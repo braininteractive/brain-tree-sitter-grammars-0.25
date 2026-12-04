@@ -110,7 +110,7 @@ export default grammar({
     [$.binary_operation, $.field_expression],
     [$._ident, $.lambda_expression],
     [$._ident, $._immediate_lambda_expression],
-    [$._complete_range_marker, $._range_marker]
+    [$._complete_range_marker_base, $._range_marker_base]
   ],
 
   externals: ($) =>
@@ -278,7 +278,7 @@ export default grammar({
       seq(
         optional($.integer_literal),
         keyword($, "wincmd"),
-        field("action", /[a-zA-Z=<>]/)
+        field("action", /[a-zA-Z=<>_+^\]}-]/)
       ),
 
     source_statement: ($) =>
@@ -556,6 +556,8 @@ export default grammar({
         "all&",
         $.option_name,
         seq($.option_name, "?"),
+        // :h :set< - set the local value from the global value
+        seq($.option_name, token.immediate("<")),
         $.no_option,
         $.inv_option,
         $.default_option
@@ -624,8 +626,12 @@ export default grammar({
         any_order("dict", "range", "abort", "closure"),
         $._cmd_separator,
         alias(optional($._separated_statements), $.body),
-        keyword($, "endfunction")
+        keyword($, "endfunction"),
+        // :h :endfunction - anything after it (a name, a `!`) is ignored.
+        optional($._endfunction_argument)
       ),
+
+    _endfunction_argument: ($) => token(prec(-1, /[^\s"|][^\n|"]*/)),
 
     function_declaration: ($) =>
       prec(
@@ -678,6 +684,13 @@ export default grammar({
       ),
 
     _range_marker: ($) =>
+      seq(
+        $._range_marker_base,
+        // :h :range-offset (`.-2`, `$+1`, `'a+`)
+        repeat($._range_offset)
+      ),
+
+    _range_marker_base: ($) =>
       choice(
         $.integer_literal,
         $.current_line,
@@ -689,6 +702,8 @@ export default grammar({
         $.mark
       ),
 
+    _range_offset: (_) => token.immediate(/[+-][0-9]*/),
+
     _complete_range: ($) =>
       choice(alias("%", $.file), $._complete_range_explicit),
 
@@ -699,6 +714,13 @@ export default grammar({
       ),
 
     _complete_range_marker: ($) =>
+      seq(
+        $._complete_range_marker_base,
+        // :h :range-offset (`.-2`, `$+1`, `'a+`)
+        repeat($._range_offset)
+      ),
+
+    _complete_range_marker_base: ($) =>
       choice(
         $.integer_literal,
         $.current_line,
@@ -766,7 +788,8 @@ export default grammar({
       ),
 
     // All keycodes should be match case insensitively (this makes it awful to read)
-    _keycode_modifier: ($) => token.immediate(/([SsCcMmAaDd]|[Aa][lL][tT])-/),
+    // Keycode tokens are above the characters of a mapping side (see `keys`).
+    _keycode_modifier: ($) => token.immediate(prec(2, /([SsCcMmAaDd]|[Aa][lL][tT])-/)),
     _keycode_in: ($) =>
       choice(
         ...[
@@ -813,14 +836,14 @@ export default grammar({
           /[Ss][Ii][Dd]/, // SID
           /[Pp][lL][uU][gG]/, // Plug
           /([Ss]-)?[Cc][hH][aA][rR]-(0[0-7]+|0[xX][0-9a-fA-F]+|[0-9]+)+/, // [S-]Char-...
-        ].map(token.immediate),
-        seq($._keycode_modifier, choice(token.immediate(/\S/), $._keycode_in)) // (<S|C|M|A|D|Alt>-)+...
+        ].map((r) => token.immediate(prec(2, r))),
+        seq($._keycode_modifier, choice(token.immediate(prec(2, /\S/)), $._keycode_in)) // (<S|C|M|A|D|Alt>-)+...
       ),
     _immediate_keycode: ($) =>
-      seq(token.immediate("<"), $._keycode_in, token.immediate(">")),
-    keycode: ($) => seq("<", $._keycode_in, token.immediate(">")),
+      seq(token.immediate("<"), $._keycode_in, token.immediate(prec(2, ">"))),
+    keycode: ($) => seq("<", $._keycode_in, token.immediate(prec(2, ">"))),
 
-    _map_lhs: ($) => keys($, /\S/),
+    _map_lhs: ($) => keys($, /\S/, /[^\s<\\]/),
     _map_rhs_statement: ($) =>
       seq(
         alias(/<[Cc][Mm][Dd]>/, $.keycode),
@@ -828,7 +851,7 @@ export default grammar({
         sep1($._statement, choice("\\|", alias(/<[Bb][Aa][Rr]>/, $.keycode))),
         alias(/<[Cc][Rr]>/, $.keycode)
       ),
-    _map_rhs: ($) => choice(keys($, /[^\s|]/, /[^|\n]/), $._map_rhs_statement),
+    _map_rhs: ($) => choice(keys($, /[^\s|]/, /[^|\n<\\]/), $._map_rhs_statement),
 
     // :h sign
 
@@ -1039,6 +1062,8 @@ export default grammar({
           optional(/[-+]/),
           choice(
             seq(choice("0x", "0X"), /[A-Fa-f0-9]+/),
+            // :h blob-literal
+            seq(choice("0z", "0Z"), /[A-Fa-f0-9]+(\.[A-Fa-f0-9]+)*/),
             seq("0", /[0-7]+/),
             seq(choice("0b", "0B"), /[0-1]+/),
             /[0-9]+/
@@ -1332,9 +1357,14 @@ function keys($, allowed_first, allowed_after = allowed_first) {
     choice(allowed_first, "<", seq("\\", /./), $.keycode),
     repeat(
       choice(
-        token.immediate(allowed_after),
+        // Above the identifier of an `<expr>` mapping's right-hand side, so
+        // that `<Plug>Name` stays one left-hand side (`allowed_after` leaves
+        // `<` and `\\` to the alternatives below).
+        token.immediate(prec(1, allowed_after)),
         token.immediate("<"),
         seq(token.immediate("\\"), token.immediate(/./)),
+        // :h map_bar - `\\|` is a backslash then an escaped bar
+        token.immediate("\\\\|"),
         alias($._immediate_keycode, $.keycode)
       )
     )

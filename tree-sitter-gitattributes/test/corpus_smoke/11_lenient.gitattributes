@@ -1,0 +1,6 @@
+# patterns listed without attributes are allowed
+*.txt text
+/vendor/
+**/generated.proto
+"* text=auto"
+*.sh text eol=lf

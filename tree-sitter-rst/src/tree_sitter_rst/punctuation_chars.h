@@ -3,7 +3,7 @@
 #ifndef TREE_SITTER_RST_PUNCTUATION_CHARS_H_
 #define TREE_SITTER_RST_PUNCTUATION_CHARS_H_
 
-const int32_t start_chars[] = {
+static const int32_t start_chars[] = {
   '"',
   '\'',
   '(',
@@ -105,7 +105,7 @@ const int32_t start_chars[] = {
   0x201f,
 };
 
-const int32_t delim_chars[] = {
+static const int32_t delim_chars[] = {
   '\\',
   '-',
   '/',
@@ -258,7 +258,7 @@ const int32_t delim_chars[] = {
   0x110c1,
   0x12473,
 };
-const int32_t delim_chars_range[][2] = {
+static const int32_t delim_chars_range[][2] = {
   { 0x55a, 0x55f },
   { 0x66a, 0x66d },
   { 0x700, 0x70d },
@@ -309,7 +309,7 @@ const int32_t delim_chars_range[][2] = {
   { 0x12470, 0x12473 },
 };
 
-const int32_t end_chars[] = {
+static const int32_t end_chars[] = {
   '\\',
   '\\',
   '.',

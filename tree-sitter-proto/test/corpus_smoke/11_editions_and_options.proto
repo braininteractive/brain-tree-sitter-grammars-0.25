@@ -1,0 +1,50 @@
+edition = "2023";
+
+package demo.config.v1;
+
+import "google/protobuf/descriptor.proto";
+
+option features.field_presence = IMPLICIT;
+option java_multiple_files = true;
+option (.demo.file_tag) = "demo" "-config";
+
+extend google.protobuf.FieldOptions {
+  Rule rule = 50000;
+}
+
+message Rule {
+  string pattern = 1;
+  repeated string tags = 2;
+}
+
+message Settings {
+  option (demo.meta) = {
+    [demo.ext_name]: 1
+    tags: []
+    items: [{ a: 1 }, { a: 2 }]
+    nested { enabled: true }
+  };
+
+  reserved 4 to 6;
+  reserved legacy, old_name;
+  extensions 1000 to max [verification = UNVERIFIED];
+
+  map<string, string> labels = 1 [(rule) = { pattern: "^[a-z]+$" }];
+  oneof source {
+    string path = 2;
+    int64 handle = 3;
+  }
+  double ratio = 7 [default = -inf];
+  bool _private_flag = 8;
+}
+
+enum Level {
+  LEVEL_UNSPECIFIED = 0;
+  LEVEL_HIGH = 1;
+  reserved -5 to -1, 9;
+  reserved "LEVEL_OLD";
+}
+
+service ConfigService {
+  rpc Watch(stream Settings) returns (stream Settings);
+}

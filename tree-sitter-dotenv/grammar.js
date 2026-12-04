@@ -12,6 +12,8 @@ module.exports = grammar({
 
   externals: $ => [
     $._end_of_assignment,
+    // a `$` that does not start a variable (`escape$`, `"cost: $5"`)
+    $._lone_dollar,
   ],
 
   rules: {
@@ -40,6 +42,22 @@ module.exports = grammar({
         optional(field("value", $._value)),
         $._end_of_assignment,
       )),
+      // a key without `=` (python-dotenv: no value; docker: taken from the environment)
+      seq(
+        field("key", choice(
+          $.identifier,
+          alias("export", $.identifier),
+        )),
+        $._end_of_assignment,
+      ),
+      prec(1, seq(
+        "export",
+        field("key", choice(
+          $.identifier,
+          alias("export", $.identifier),
+        )),
+        $._end_of_assignment,
+      )),
     ),
 
     comment: _ => /\#[^\n]*/,
@@ -47,7 +65,8 @@ module.exports = grammar({
     identifier: _ => /[A-Za-z_][A-Za-z0-9_]*/,
     variable: $ => seq('$', choice(
       $.identifier,
-      seq('{', $.identifier, '}')
+      // `${maven.property}` placeholders allow dots and dashes
+      seq('{', alias(/[A-Za-z_][A-Za-z0-9_.\-]*/, $.identifier), '}')
     )),
 
     _value: $ => choice(
@@ -56,6 +75,7 @@ module.exports = grammar({
       $.boolean,
       $.variable,
       $.value,
+      alias($._lone_dollar, $.value),
     ),
 
     // Strings
@@ -64,6 +84,19 @@ module.exports = grammar({
       $._string,
       $._literal_string,
       $._unquoted_string,
+      $._unquoted_interpolation,
+    ),
+
+    // an unquoted value made of text and variables: `hello-${NAME}`, `$HOME/bin`
+    _unquoted_interpolation: $ => seq(
+      $._unquoted_part,
+      repeat1($._unquoted_part),
+    ),
+
+    _unquoted_part: $ => choice(
+      alias($.value, $.string_content),
+      $.variable,
+      alias($._lone_dollar, $.string_content),
     ),
 
     _unquoted_string: $ => alias(/[^\#\s\"\'\$]+(?:[ \t]+[^\#\s\"\'\$]+)+/, $.string_content),
@@ -77,8 +110,10 @@ module.exports = grammar({
     _string: $ => seq(
       '"',
       optional(repeat(choice(
-        alias(/[^"\$]+/, $.string_content),
-        $.variable
+        // a backslash escapes the next character (`\"`, `\$`, `\n`)
+        alias(/([^"\\$]|\\(.|\r?\n))+/, $.string_content),
+        $.variable,
+        alias($._lone_dollar, $.string_content),
       ))),
       '"',
     ),
@@ -101,6 +136,7 @@ module.exports = grammar({
 
     boolean: _ => token(choice('true', 'false')),
 
-    value: _ => /[^\#\s\"\'\$]+/,
+    // a backslash escapes the next character (`\$HOME`, `price\$`)
+    value: _ => /([^#\s"'$\\]|\\[^\r\n]?)+/,
   },
 });

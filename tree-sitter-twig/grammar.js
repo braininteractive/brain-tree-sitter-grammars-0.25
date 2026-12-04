@@ -1,20 +1,77 @@
-const REGEX_NAME = /[a-zA-Z_\x7f-\xff][a-zA-Z0-9_\x7f-\xff]*/;
-const REGEX_STRING_SIMPLE_QUOTED = /\'([^\'\\\\]*(?:\\\\.[^\'\\\\]*)*)\'/;
-const REGEX_STRING_INTERPOLATED = /[^#"\\\\]+/;
+// Twig's lexer works on bytes: `\x7f-\xff` takes in every non-ASCII character.
+const REGEX_NAME = /([a-zA-Z_]|[^\x00-\x7e])([a-zA-Z0-9_]|[^\x00-\x7e])*/;
+const REGEX_STRING_SIMPLE_QUOTED = /'([^'\\]|\\(.|\r?\n))*'/;
+// Text of a double-quoted string: anything but `"`, `\` and the `#{` that opens
+// an interpolation (a lone `#` is text: `"##{x}"`, `"#anchor"`).
+const REGEX_STRING_INTERPOLATED = /([^#"\\]|#+[^#{"\\])+|#/;
 const REGEX_NUMBER = /[0-9]+(?:\.[0-9]+)?([Ee][\+\-][0-9]+)?/;
 
 module.exports = grammar({
   name: 'twig',
-  extras: () => [/\s/],
+  // `inline_comment`: `# ...` to the end of the line inside `{{ }}` / `{% %}`
+  // (Twig 3.15+), e.g. between the arguments of `{% props %}`.
+  extras: ($) => [/\s/, $.inline_comment],
+  externals: ($) => [
+    $._verbatim_text,
+    $._raw_text,
+    $._arrow_parameters_start,
+    $.inline_comment,
+    // Never produced: marks the states (template text, string and `{# #}`
+    // bodies) where a `#` is text, not the start of an inline comment.
+    $._no_inline_comment,
+  ],
   rules: {
     template: ($) =>
       repeat(
-        choice($.statement_directive, $.output_directive, $.comment, $.content)
+        choice(
+          $.statement_directive,
+          $.output_directive,
+          $.comment,
+          $.content,
+          $._verbatim_block
+        )
       ),
 
-    content: () => prec.right(repeat1(/[^\{]+|\{/)),
+    // `{% verbatim %}...{% endverbatim %}` (and Twig 1's `{% raw %}`): the body is
+    // literal text, even when it holds `{{ }}` or `{% %}` of another template
+    // language. The closing tag is an ordinary `statement_directive`.
+    _verbatim_block: ($) =>
+      choice(
+        seq(
+          alias($._verbatim_open, $.statement_directive),
+          optional(alias($._verbatim_text, $.content))
+        ),
+        seq(
+          alias($._raw_open, $.statement_directive),
+          optional(alias($._raw_text, $.content))
+        )
+      ),
 
-    comment: () => seq('{#', /[^#]*\#+([^\}#][^#]*\#+)*/, '}'),
+    _verbatim_open: ($) =>
+      seq(
+        choice('{%', '{%-', '{%~'),
+        alias($._verbatim_tag, $.tag_statement),
+        choice('%}', '-%}', '~%}')
+      ),
+    _verbatim_tag: ($) => alias('verbatim', $.tag),
+
+    _raw_open: ($) =>
+      seq(
+        choice('{%', '{%-', '{%~'),
+        alias($._raw_tag, $.tag_statement),
+        choice('%}', '-%}', '~%}')
+      ),
+    _raw_tag: ($) => alias('raw', $.tag),
+
+    content: ($) =>
+      prec.right(repeat1(choice(/[^\{]+|\{/, $._no_inline_comment))),
+
+    comment: ($) =>
+      seq(
+        '{#',
+        choice(/[^#]*\#+([^\}#][^#]*\#+)*/, $._no_inline_comment),
+        '}'
+      ),
 
     statement_directive: ($) =>
       seq(choice('{%', '{%-', '{%~'), $._statement, choice('%}', '-%}', '~%}')),
@@ -49,7 +106,9 @@ module.exports = grammar({
           repeat(seq(',', alias($._name, $.variable)))
         ),
         alias('in', $.keyword),
-        $._expression
+        $._expression,
+        // Twig 1.x/2.x loop filter: `{% for x in items if x.active %}`.
+        optional(seq(alias('if', $.conditional), $._expression))
       ),
 
     if_statement: ($) =>
@@ -65,7 +124,10 @@ module.exports = grammar({
           alias('endfor', $.repeat),
           alias($._name, $.tag)
         ),
-        repeat(prec.left($._expression))
+        // Custom tags take free-form arguments: `{% paginate q as info, items %}`,
+        // `{% deprecated 'x' package='y' %}`.
+        // `{% foreach list as key => value %}`.
+        repeat(choice(prec.left($._expression), ',', '=', '=>'))
       ),
 
     include_statement: ($) =>
@@ -113,14 +175,14 @@ module.exports = grammar({
         alias('from', $.tag),
         $._expression,
         alias('import', $.keyword),
+        $._imported_name,
+        repeat(seq(',', $._imported_name))
+      ),
+
+    _imported_name: ($) =>
+      seq(
         alias($._name, $.name),
-        optional(
-          seq(
-            alias('as', $.keyword),
-            alias($._name, $.name),
-            repeat(seq(',', alias($._name, $.name)))
-          )
-        )
+        optional(seq(alias('as', $.keyword), alias($._name, $.name)))
       ),
 
     output_directive: ($) =>
@@ -137,34 +199,85 @@ module.exports = grammar({
             alias($.identifier, $.variable),
             $._literal,
             $.function_call,
-            seq('(', $._expression, ')'),
+            $._parenthesized_expression,
+            $.member_expression,
             $.unary_expression,
             $.binary_expression,
             $.test_expression,
             $.ternary_expression
           ),
-          optional(repeat(seq('|', $.filter)))
+          optional($._filters)
         )
       ),
 
+    _filters: ($) => prec.right(repeat1(seq('|', $.filter))),
+
+    // A filtered value used as the object of a member access or method call:
+    // `attrs|without('a').addClass('b')` (Twig's postfix chain mixes both).
+    _filtered_member_object: ($) =>
+      prec(
+        1,
+        seq(
+        choice(
+          alias($.identifier, $.variable),
+          $._literal,
+          $.function_call,
+          $._parenthesized_expression,
+          $.member_expression
+        ),
+        $._filters
+        )
+      ),
+
+    // A dotted path, with subscripts anywhere along it: `a.b`, `a.0`,
+    // `a['k'].b[0][1]`, `a[1:2]`.
     identifier: ($) =>
       prec.left(
         seq(
           $._name,
-          repeat(seq('.', $._name)),
-          optional(
-            seq(
-              '[',
-              choice(
-                $._expression,
-                seq(optional($._expression), ':', optional($._expression))
-              ),
-              ']'
-            )
-          )
+          repeat(choice(seq('.', choice($._name, /[0-9]+/)), $._subscript))
         )
       ),
     _name: () => REGEX_NAME,
+
+    _subscript: ($) =>
+      seq(
+        '[',
+        choice(
+          $._expression,
+          seq(optional($._expression), ':', optional($._expression))
+        ),
+        ']'
+      ),
+
+    _parenthesized_expression: ($) => seq('(', $._expression, ')'),
+
+    // What a member access or method call can follow, besides a plain path
+    // (which `identifier` already covers): a call, a parenthesized expression,
+    // a literal, another member access.
+    _member_object: ($) =>
+      prec(
+        2,
+        choice(
+          $.function_call,
+          $.member_expression,
+          $._parenthesized_expression,
+          $.array,
+          $.hash,
+          $._string,
+          $._filtered_member_object
+        )
+      ),
+
+    // `a.b().c`, `(x ?? y).z`, `f()[0]`, `{a: 1}[key]`.
+    member_expression: ($) =>
+      prec.left(
+        1,
+        seq(
+          $._member_object,
+          choice(seq('.', alias($.identifier, $.variable)), $._subscript)
+        )
+      ),
 
     _literal: ($) =>
       choice($._string, $.number, $.array, $.hash, $.boolean, $.null),
@@ -185,7 +298,9 @@ module.exports = grammar({
             '\\"',
             '\\#',
             '\\\\',
+            /\\[^"#\\]/,
             REGEX_STRING_INTERPOLATED,
+            $._no_inline_comment,
             seq('#{', $._expression, '}')
           )
         ),
@@ -196,7 +311,9 @@ module.exports = grammar({
     array: ($) =>
       seq(
         '[',
-        optional(seq($._expression, repeat(seq(',', $._expression)))),
+        optional(
+          seq($._expression, repeat(seq(',', $._expression)), optional(','))
+        ),
         ']'
       ),
     hash: ($) =>
@@ -207,7 +324,15 @@ module.exports = grammar({
         '}'
       ),
     _hash_entry: ($) =>
-      seq(optional($.hash_key), alias($._expression, $.hash_value)),
+      seq(
+        optional($.hash_key),
+        choice(
+          alias($._expression, $.hash_value),
+          alias($._hash_arrow_function, $.hash_value)
+        )
+      ),
+
+    _hash_arrow_function: ($) => $.arrow_function,
 
     hash_key: ($) =>
       seq(
@@ -215,24 +340,44 @@ module.exports = grammar({
           seq('(', $._expression, ')'),
           $._string,
           $.number,
-          alias($._name, $.name)
+          alias($._name, $.name),
+          // A name key is a string: `{true: 'on', null: '-'}`. One token of its
+          // own, so that `true` / `null` stay leaves elsewhere.
+          alias(token(prec(1, choice('true', 'false', 'null', 'none'))), $.name)
         ),
         ':'
       ),
 
     function_call: ($) =>
-      seq(alias($.identifier, $.function_identifier), $.arguments),
+      prec.left(
+        2,
+        seq(
+          optional(seq($._member_object, '.')),
+          alias($.identifier, $.function_identifier),
+          $.arguments
+        )
+      ),
 
     arguments: ($) =>
-      seq('(', optional(seq($.argument, repeat(seq(',', $.argument)))), ')'),
+      seq(
+        '(',
+        optional(seq($.argument, repeat(seq(',', $.argument)), optional(','))),
+        ')'
+      ),
 
     argument: ($) =>
-      seq(optional($.argument_name), alias($._expression, $.argument_value)),
+      seq(
+        optional($.argument_name),
+        choice($.arrow_function, alias($._expression, $.argument_value))
+      ),
 
-    argument_name: () => seq(REGEX_NAME, '='),
+    // `name=value`, and (Twig 3.12+) `name: value`.
+    argument_name: () => seq(REGEX_NAME, choice('=', ':')),
 
+    // Right-associative: in a custom tag's free-form arguments, `x|f(a, b)` keeps
+    // `(a, b)` as the filter's arguments.
     filter: ($) =>
-      prec.left(
+      prec.right(
         seq(
           alias($.identifier, $.filter_identifier),
           optional(alias($.filter_arguments, $.arguments))
@@ -245,7 +390,8 @@ module.exports = grammar({
         optional(
           seq(
             alias($.filter_argument, $.argument),
-            repeat(seq(',', alias($.filter_argument, $.argument)))
+            repeat(seq(',', alias($.filter_argument, $.argument))),
+            optional(',')
           )
         ),
         ')'
@@ -264,7 +410,9 @@ module.exports = grammar({
           choice(
             alias($._name, $.name),
             seq(
-              '(',
+              // A `(` the scanner has seen to open `(a, b) =>`: keeps `(a)` in
+              // `{(a): 1}` or `f((a))` an ordinary parenthesized expression.
+              alias($._arrow_parameters_start, '('),
               optional(
                 seq(
                   alias($._name, $.name),
@@ -312,6 +460,8 @@ module.exports = grammar({
         'b-and',
         '==',
         '!=',
+        '===',
+        '!==',
         '<=>',
         '<',
         '>',
@@ -338,10 +488,13 @@ module.exports = grammar({
     unary_expression: ($) =>
       prec.left(seq(alias($.unary_operator, $.operator), $._expression)),
 
-    unary_operator: () => choice('-', '+', 'not'),
+    // `...` is the spread operator (`[...a, ...b]`, `{...a}`, `f(...args)`).
+    unary_operator: () => choice('-', '+', 'not', '...'),
 
+    // Below every binary operator: `a ? b ?? c : d` is `a ? (b ?? c) : d`.
     ternary_expression: ($) =>
-      prec.left(
+      prec.right(
+        -1,
         seq(
           $._expression,
           '?',

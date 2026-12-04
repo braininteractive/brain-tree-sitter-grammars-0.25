@@ -1,0 +1,10 @@
+syntax = "proto2";
+
+message Legacy {
+  required int32 id = 1;
+  optional string name = 2 [default = "anon"];
+  repeated int32 scores = 3 [packed = true];
+  extensions 100 to 199;
+  reserved 4, 5, 9 to 11;
+  reserved "old_field";
+}

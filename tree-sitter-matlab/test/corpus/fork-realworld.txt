@@ -1,0 +1,38 @@
+================================================================================
+Command with a dots argument at the end of the input
+================================================================================
+
+x = 1;
+cd ..
+--------------------------------------------------------------------------------
+
+(source_file
+  (assignment
+    left: (identifier)
+    right: (number))
+  (command
+    (command_name)
+    (command_argument)))
+
+================================================================================
+Multiple output with a continuation after the bracket (CRLF)
+================================================================================
+
+[a, b, ...
+    c] ...
+    = f(x);
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (assignment
+    left: (multioutput_variable
+      (identifier)
+      (identifier)
+      (line_continuation)
+      (identifier))
+    (line_continuation)
+    right: (function_call
+      name: (identifier)
+      (arguments
+        argument: (identifier)))))

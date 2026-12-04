@@ -1,0 +1,531 @@
+================================================================================
+Legacy ENV value on continuation lines
+================================================================================
+
+ENV BUILD_DEPS \
+		autoconf \
+		make gcc
+ENV GREETING hello world
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (line_continuation)
+      (unquoted_string
+        (line_continuation))))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (unquoted_string))))
+
+================================================================================
+Legacy ENV value with quoted parts and escapes
+================================================================================
+
+ENV JAVA_OPTS -Xmx1g "-Dname=a b"
+ENV WIN_PATH C:\\tools\\bin
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (unquoted_string
+        (double_quoted_string))))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (unquoted_string))))
+
+================================================================================
+Legacy LABEL form
+================================================================================
+
+LABEL description A small sample image
+LABEL maintainer "Jane Doe <jane@example.com>"
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (label_instruction
+    (label_pair
+      (unquoted_string)
+      (unquoted_string)))
+  (label_instruction
+    (label_pair
+      (unquoted_string)
+      (double_quoted_string))))
+
+================================================================================
+Several ARG declarations
+================================================================================
+
+ARG VERSION=1.0 \
+    CHANNEL \
+    BUILD_DATE=
+ARG FLAVOR
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (arg_instruction
+    (unquoted_string)
+    (unquoted_string)
+    (line_continuation)
+    (arg_pair
+      (unquoted_string))
+    (line_continuation)
+    (arg_pair
+      (unquoted_string)))
+  (arg_instruction
+    (unquoted_string)))
+
+================================================================================
+Flags without a value
+================================================================================
+
+COPY --link --chmod=755 app.sh /usr/local/bin/
+COPY --parents src/a/b.txt /dst/
+RUN --mount=type=secret,id=token,required cat /run/secrets/token
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (copy_instruction
+    (flag_param)
+    (param)
+    (path)
+    (path))
+  (copy_instruction
+    (flag_param)
+    (path)
+    (path))
+  (run_instruction
+    (mount_param
+      (mount_param_param)
+      (mount_param_param)
+      (mount_param_param))
+    (shell_command
+      (shell_fragment))))
+
+================================================================================
+Last instruction without a final newline
+================================================================================
+
+FROM alpine
+RUN echo done
+--------------------------------------------------------------------------------
+
+(source_file
+  (from_instruction
+    (image_spec
+      (image_name)))
+  (run_instruction
+    (shell_command
+      (shell_fragment))))
+
+================================================================================
+CRLF line endings in a continued RUN
+================================================================================
+
+RUN echo one \
+  && echo two
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (run_instruction
+    (shell_command
+      (shell_fragment)
+      (line_continuation)
+      (shell_fragment))))
+
+================================================================================
+Shell commands starting with a bracket
+================================================================================
+
+RUN [ -f /etc/os-release ] && cat /etc/os-release
+RUN [[ -d /tmp ]] || mkdir /tmp
+CMD [ "$MODE" = prod ] && serve
+CMD ["serve", "--port", "80"] # exec form
+ENTRYPOINT []
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (run_instruction
+    (shell_command
+      (shell_fragment)))
+  (run_instruction
+    (shell_command
+      (shell_fragment)))
+  (cmd_instruction
+    (shell_command
+      (shell_fragment)))
+  (cmd_instruction
+    (json_string_array
+      (json_string)
+      (json_string)
+      (json_string)))
+  (comment)
+  (entrypoint_instruction
+    (json_string_array)))
+
+================================================================================
+Continued shell lines starting with a bracket
+================================================================================
+
+RUN set -eux; \
+	[ -z "$EXTRA" ] || install $EXTRA; \
+	echo ok
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (run_instruction
+    (shell_command
+      (shell_fragment)
+      (line_continuation)
+      (shell_fragment)
+      (line_continuation)
+      (shell_fragment))))
+
+================================================================================
+Brackets and escapes inside a shell fragment
+================================================================================
+
+RUN grep -oP "v\K[0-9]+" versions.txt
+RUN sed -i 's/a\=b/c\-d/' file.conf
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (run_instruction
+    (shell_command
+      (shell_fragment)))
+  (run_instruction
+    (shell_command
+      (shell_fragment))))
+
+================================================================================
+Comment and empty lines inside a continued ENV
+================================================================================
+
+ENV A=1 \
+    # explain B
+    B=2 \
+
+    C=3
+RUN true
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (unquoted_string))
+    (line_continuation)
+    (comment)
+    (env_pair
+      (unquoted_string)
+      (unquoted_string))
+    (line_continuation)
+    (env_pair
+      (unquoted_string)
+      (unquoted_string)))
+  (run_instruction
+    (shell_command
+      (shell_fragment))))
+
+================================================================================
+Comment line inside a continued RUN after a spaced continuation
+================================================================================
+
+RUN apt-get install -y \ 
+    curl \ 
+    # pinned elsewhere
+    wget
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (run_instruction
+    (shell_command
+      (shell_fragment
+        (line_continuation)
+        (line_continuation)
+        (comment)))))
+
+================================================================================
+Heredoc with an empty delimiter
+================================================================================
+
+RUN cat << EOT >> /tmp/out
+
+RUN echo next
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (run_instruction
+    (shell_command
+      (shell_fragment
+        (heredoc_marker)))
+    (heredoc_block
+      (heredoc_end)))
+  (run_instruction
+    (shell_command
+      (shell_fragment))))
+
+================================================================================
+Quoted user
+================================================================================
+
+USER "$APP_UID"
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (user_instruction
+    (double_quoted_string
+      (expansion
+        (variable)))))
+
+================================================================================
+Stage name with dots
+================================================================================
+
+FROM base AS build.stage_1
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (from_instruction
+    (image_spec
+      (image_name))
+    (image_alias)))
+
+================================================================================
+VOLUME arguments that are not a JSON array
+================================================================================
+
+VOLUME [ /data ]
+VOLUME ["/a" "/b"]
+VOLUME ["/c", "/d"]
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (volume_instruction
+    (path)
+    (path)
+    (path))
+  (volume_instruction
+    (path)
+    (path))
+  (volume_instruction
+    (json_string_array
+      (json_string)
+      (json_string))))
+
+================================================================================
+Values made of quoted and unquoted parts
+================================================================================
+
+ENV PATH=$PATH:"/opt/tool/bin" CC="$PREFIX"gcc
+LABEL org.example.authors=['Sample Team']
+ARG GREETING="hello"' world'
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (unquoted_string
+        (expansion
+          (variable))
+        (double_quoted_string)))
+    (env_pair
+      (unquoted_string)
+      (unquoted_string
+        (double_quoted_string
+          (expansion
+            (variable))))))
+  (label_instruction
+    (label_pair
+      (unquoted_string)
+      (unquoted_string
+        (single_quoted_string))))
+  (arg_instruction
+    (unquoted_string)
+    (unquoted_string
+      (double_quoted_string)
+      (single_quoted_string))))
+
+================================================================================
+Dollar signs that start no expansion
+================================================================================
+
+ENV STAMP="$(date)" PID=$$ RAW=$(cat)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (double_quoted_string))
+    (env_pair
+      (unquoted_string)
+      (unquoted_string))
+    (env_pair
+      (unquoted_string)
+      (unquoted_string))))
+
+================================================================================
+Trailing blanks after paths
+================================================================================
+
+COPY src ./src 
+ADD a.tar /opt/	
+VOLUME /var/log 
+RUN true
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (copy_instruction
+    (path)
+    (path))
+  (add_instruction
+    (path)
+    (path))
+  (volume_instruction
+    (path))
+  (run_instruction
+    (shell_command
+      (shell_fragment))))
+
+================================================================================
+Continuation on the last line
+================================================================================
+
+RUN make \
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (run_instruction
+    (shell_command
+      (shell_fragment)
+      (line_continuation))))
+
+================================================================================
+Escape directive with a backtick
+================================================================================
+# syntax=docker/dockerfile:1
+# escape=`
+
+FROM mcr.microsoft.com/windows/servercore:ltsc2022
+RUN Write-Host `
+    "one"; `
+    Write-Host "two"
+WORKDIR C:\app
+ENV TOOLS `
+    C:\tools
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (comment)
+  (comment)
+  (from_instruction
+    (image_spec
+      (image_name)
+      (image_tag)))
+  (run_instruction
+    (shell_command
+      (shell_fragment)
+      (line_continuation)
+      (shell_fragment)
+      (line_continuation)
+      (shell_fragment)))
+  (workdir_instruction
+    (path))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (line_continuation)
+      (unquoted_string))))
+
+================================================================================
+Escape directive after a comment is a comment
+================================================================================
+# a comment first
+# escape=`
+FROM alpine
+RUN echo one \
+  && echo two
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (comment)
+  (comment)
+  (from_instruction
+    (image_spec
+      (image_name)))
+  (run_instruction
+    (shell_command
+      (shell_fragment)
+      (line_continuation)
+      (shell_fragment))))
+
+================================================================================
+Bare double dash ending the options
+================================================================================
+
+COPY -- src/ /dst/
+COPY --link -- a b
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (copy_instruction
+    (flag_param)
+    (path)
+    (path))
+  (copy_instruction
+    (flag_param)
+    (flag_param)
+    (path)
+    (path)))
+
+================================================================================
+Backslash before the closing single quote
+================================================================================
+
+ENV name='a\'b''
+ENV KEY 'quotes: \' \''
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (unquoted_string
+        (single_quoted_string)
+        (single_quoted_string))))
+  (env_instruction
+    (env_pair
+      (unquoted_string)
+      (single_quoted_string
+        (escape_sequence)
+        (escape_sequence)))))

@@ -24,6 +24,8 @@ struct RSTScanner {
   // Functions for the indentation levels.
   int* indent_stack;
   unsigned length;
+  // The last token was a dedent (serialized after the indent stack).
+  bool after_dedent;
 
   void (*push)(RSTScanner* scanner, int value);
   int (*pop)(RSTScanner* scanner);

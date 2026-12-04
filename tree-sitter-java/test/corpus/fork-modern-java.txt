@@ -1,0 +1,361 @@
+================================================================================
+Module import declarations (Java 25)
+================================================================================
+
+import module java.base;
+import module java.sql;
+import module.util.Helper;
+import static java.lang.Math.max;
+
+--------------------------------------------------------------------------------
+
+(program
+  (import_declaration
+    (scoped_identifier
+      scope: (identifier)
+      name: (identifier)))
+  (import_declaration
+    (scoped_identifier
+      scope: (identifier)
+      name: (identifier)))
+  (import_declaration
+    (scoped_identifier
+      scope: (scoped_identifier
+        scope: (identifier)
+        name: (identifier))
+      name: (identifier)))
+  (import_declaration
+    (scoped_identifier
+      scope: (scoped_identifier
+        scope: (scoped_identifier
+          scope: (identifier)
+          name: (identifier))
+        name: (identifier))
+      name: (identifier))))
+
+================================================================================
+Compact source file with module import and instance main (Java 25)
+================================================================================
+
+import module java.base;
+
+final String GREETING = "Hello";
+
+void main() {
+    IO.println(GREETING);
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (import_declaration
+    (scoped_identifier
+      scope: (identifier)
+      name: (identifier)))
+  (local_variable_declaration
+    (modifiers)
+    type: (type_identifier)
+    declarator: (variable_declarator
+      name: (identifier)
+      value: (string_literal
+        (string_fragment))))
+  (method_declaration
+    type: (void_type)
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (block
+      (expression_statement
+        (method_invocation
+          object: (identifier)
+          name: (identifier)
+          arguments: (argument_list
+            (identifier)))))))
+
+================================================================================
+Flexible constructor body: statements before super (Java 25)
+================================================================================
+
+class P extends Q {
+  P(long v) {
+    if (v <= 0) throw new IllegalArgumentException();
+    var s = String.valueOf(v);
+    super(s);
+    log(s);
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    name: (identifier)
+    superclass: (superclass
+      (type_identifier))
+    body: (class_body
+      (constructor_declaration
+        name: (identifier)
+        parameters: (formal_parameters
+          (formal_parameter
+            type: (integral_type)
+            name: (identifier)))
+        body: (constructor_body
+          (if_statement
+            condition: (parenthesized_expression
+              (binary_expression
+                left: (identifier)
+                right: (decimal_integer_literal)))
+            consequence: (throw_statement
+              (object_creation_expression
+                type: (type_identifier)
+                arguments: (argument_list))))
+          (local_variable_declaration
+            type: (type_identifier)
+            declarator: (variable_declarator
+              name: (identifier)
+              value: (method_invocation
+                object: (identifier)
+                name: (identifier)
+                arguments: (argument_list
+                  (identifier)))))
+          (explicit_constructor_invocation
+            constructor: (super)
+            arguments: (argument_list
+              (identifier)))
+          (expression_statement
+            (method_invocation
+              name: (identifier)
+              arguments: (argument_list
+                (identifier)))))))))
+
+================================================================================
+Flexible constructor body: statements before this (Java 25)
+================================================================================
+
+class P {
+  P(String s) {
+    requireNonNull(s);
+    this(Long.parseLong(s));
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (constructor_declaration
+        name: (identifier)
+        parameters: (formal_parameters
+          (formal_parameter
+            type: (type_identifier)
+            name: (identifier)))
+        body: (constructor_body
+          (expression_statement
+            (method_invocation
+              name: (identifier)
+              arguments: (argument_list
+                (identifier))))
+          (explicit_constructor_invocation
+            constructor: (this)
+            arguments: (argument_list
+              (method_invocation
+                object: (identifier)
+                name: (identifier)
+                arguments: (argument_list
+                  (identifier))))))))))
+
+================================================================================
+Several patterns in one case label (Java 22)
+================================================================================
+
+class S {
+  int f(Object o) {
+    return switch (o) {
+      case Circle _, Square _ -> 1;
+      case Point(var x, _), Box(var x) when x > 0 -> x;
+      default -> 0;
+    };
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (method_declaration
+        type: (integral_type)
+        name: (identifier)
+        parameters: (formal_parameters
+          (formal_parameter
+            type: (type_identifier)
+            name: (identifier)))
+        body: (block
+          (return_statement
+            (switch_expression
+              condition: (parenthesized_expression
+                (identifier))
+              body: (switch_block
+                (switch_rule
+                  (switch_label
+                    (pattern
+                      (type_pattern
+                        (type_identifier)
+                        (identifier)))
+                    (pattern
+                      (type_pattern
+                        (type_identifier)
+                        (identifier))))
+                  (expression_statement
+                    (decimal_integer_literal)))
+                (switch_rule
+                  (switch_label
+                    (pattern
+                      (record_pattern
+                        (identifier)
+                        (record_pattern_body
+                          (record_pattern_component
+                            (type_identifier)
+                            (identifier))
+                          (record_pattern_component
+                            (underscore_pattern)))))
+                    (pattern
+                      (record_pattern
+                        (identifier)
+                        (record_pattern_body
+                          (record_pattern_component
+                            (type_identifier)
+                            (identifier)))))
+                    (guard
+                      (binary_expression
+                        left: (identifier)
+                        right: (decimal_integer_literal))))
+                  (expression_statement
+                    (identifier)))
+                (switch_rule
+                  (switch_label)
+                  (expression_statement
+                    (decimal_integer_literal)))))))))))
+
+================================================================================
+Type annotations before a spread parameter ellipsis
+================================================================================
+
+class V {
+  void foo(String @NonNull ... values) {}
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (method_declaration
+        type: (void_type)
+        name: (identifier)
+        parameters: (formal_parameters
+          (spread_parameter
+            (type_identifier)
+            (marker_annotation
+              name: (identifier))
+            (variable_declarator
+              name: (identifier))))
+        body: (block)))))
+
+================================================================================
+Octal literal with underscores after the leading zero
+================================================================================
+
+int a = 0_17;
+int b = 0__7_7L;
+
+--------------------------------------------------------------------------------
+
+(program
+  (local_variable_declaration
+    type: (integral_type)
+    declarator: (variable_declarator
+      name: (identifier)
+      value: (octal_integer_literal)))
+  (local_variable_declaration
+    type: (integral_type)
+    declarator: (variable_declarator
+      name: (identifier)
+      value: (octal_integer_literal))))
+
+================================================================================
+Annotation type declared with a space after the at sign
+================================================================================
+
+public @ interface Marker {
+  String value() default "";
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (annotation_type_declaration
+    (modifiers)
+    name: (identifier)
+    body: (annotation_type_body
+      (annotation_type_element_declaration
+        type: (type_identifier)
+        name: (identifier)
+        value: (string_literal)))))
+
+================================================================================
+Unicode-escaped backslash in string and character literals
+================================================================================
+
+class Unescape {
+  String quote = "\u005c"";
+  String backslash = "\u005c\u005c";
+  String newline = "line\u005cn";
+  char apostrophe = '\u005c'';
+  char[] chars = { '\u005c\u005c', '\u005C\u005C', '\u005cn', 'x' };
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (field_declaration
+        type: (type_identifier)
+        declarator: (variable_declarator
+          name: (identifier)
+          value: (string_literal
+            (escape_sequence))))
+      (field_declaration
+        type: (type_identifier)
+        declarator: (variable_declarator
+          name: (identifier)
+          value: (string_literal
+            (escape_sequence))))
+      (field_declaration
+        type: (type_identifier)
+        declarator: (variable_declarator
+          name: (identifier)
+          value: (string_literal
+            (string_fragment)
+            (escape_sequence))))
+      (field_declaration
+        type: (integral_type)
+        declarator: (variable_declarator
+          name: (identifier)
+          value: (character_literal)))
+      (field_declaration
+        type: (array_type
+          element: (integral_type)
+          dimensions: (dimensions))
+        declarator: (variable_declarator
+          name: (identifier)
+          value: (array_initializer
+            (character_literal)
+            (character_literal)
+            (character_literal)
+            (character_literal)))))))

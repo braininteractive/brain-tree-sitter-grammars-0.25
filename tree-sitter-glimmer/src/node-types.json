@@ -55,11 +55,19 @@
         "required": false,
         "types": [
           {
+            "type": "attribute_node",
+            "named": true
+          },
+          {
             "type": "block_statement",
             "named": true
           },
           {
             "type": "comment_statement",
+            "named": true
+          },
+          {
+            "type": "doctype",
             "named": true
           },
           {
@@ -96,6 +104,10 @@
         {
           "type": "block_statement_start",
           "named": true
+        },
+        {
+          "type": "comment_statement",
+          "named": true
         }
       ]
     }
@@ -110,6 +122,10 @@
         "types": [
           {
             "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "path_expression",
             "named": true
           }
         ]
@@ -157,6 +173,18 @@
           {
             "type": "identifier",
             "named": true
+          },
+          {
+            "type": "path_expression",
+            "named": true
+          },
+          {
+            "type": "string_literal",
+            "named": true
+          },
+          {
+            "type": "sub_expression",
+            "named": true
           }
         ]
       }
@@ -190,6 +218,10 @@
       "required": false,
       "types": [
         {
+          "type": "block_statement",
+          "named": true
+        },
+        {
           "type": "mustache_statement",
           "named": true
         }
@@ -210,6 +242,10 @@
         },
         {
           "type": "comment_statement",
+          "named": true
+        },
+        {
+          "type": "doctype",
           "named": true
         },
         {
@@ -279,6 +315,10 @@
           "named": true
         },
         {
+          "type": "block_statement",
+          "named": true
+        },
+        {
           "type": "comment_statement",
           "named": true
         },
@@ -303,6 +343,10 @@
       "types": [
         {
           "type": "attribute_node",
+          "named": true
+        },
+        {
+          "type": "block_statement",
           "named": true
         },
         {
@@ -426,6 +470,14 @@
           {
             "type": "path_expression",
             "named": true
+          },
+          {
+            "type": "string_literal",
+            "named": true
+          },
+          {
+            "type": "sub_expression",
+            "named": true
           }
         ]
       }
@@ -535,6 +587,10 @@
           "named": true
         },
         {
+          "type": "block_statement",
+          "named": true
+        },
+        {
           "type": "comment_statement",
           "named": true
         },
@@ -617,11 +673,6 @@
     }
   },
   {
-    "type": "tag_name",
-    "named": true,
-    "fields": {}
-  },
-  {
     "type": "template",
     "named": true,
     "root": true,
@@ -636,6 +687,10 @@
         },
         {
           "type": "comment_statement",
+          "named": true
+        },
+        {
+          "type": "doctype",
           "named": true
         },
         {
@@ -706,23 +761,7 @@
     "named": false
   },
   {
-    "type": "area",
-    "named": false
-  },
-  {
     "type": "as",
-    "named": false
-  },
-  {
-    "type": "base",
-    "named": false
-  },
-  {
-    "type": "br",
-    "named": false
-  },
-  {
-    "type": "col",
     "named": false
   },
   {
@@ -730,15 +769,11 @@
     "named": true
   },
   {
-    "type": "embed",
-    "named": false
+    "type": "doctype",
+    "named": true
   },
   {
     "type": "false",
-    "named": false
-  },
-  {
-    "type": "hr",
     "named": false
   },
   {
@@ -746,51 +781,23 @@
     "named": true
   },
   {
-    "type": "img",
-    "named": false
-  },
-  {
-    "type": "input",
-    "named": false
-  },
-  {
-    "type": "link",
-    "named": false
-  },
-  {
-    "type": "meta",
-    "named": false
-  },
-  {
     "type": "number_literal",
     "named": true
-  },
-  {
-    "type": "param",
-    "named": false
   },
   {
     "type": "raw_text",
     "named": true
   },
   {
-    "type": "source",
-    "named": false
+    "type": "tag_name",
+    "named": true
   },
   {
     "type": "text_node",
     "named": true
   },
   {
-    "type": "track",
-    "named": false
-  },
-  {
     "type": "true",
-    "named": false
-  },
-  {
-    "type": "wbr",
     "named": false
   },
   {
@@ -802,7 +809,27 @@
     "named": false
   },
   {
+    "type": "{{#*",
+    "named": false
+  },
+  {
+    "type": "{{#>",
+    "named": false
+  },
+  {
     "type": "{{/",
+    "named": false
+  },
+  {
+    "type": "{{>",
+    "named": false
+  },
+  {
+    "type": "{{^",
+    "named": false
+  },
+  {
+    "type": "{{{",
     "named": false
   },
   {
@@ -814,7 +841,23 @@
     "named": false
   },
   {
+    "type": "{{~#*",
+    "named": false
+  },
+  {
+    "type": "{{~#>",
+    "named": false
+  },
+  {
     "type": "{{~/",
+    "named": false
+  },
+  {
+    "type": "{{~>",
+    "named": false
+  },
+  {
+    "type": "{{~{",
     "named": false
   },
   {
@@ -823,6 +866,14 @@
   },
   {
     "type": "}}",
+    "named": false
+  },
+  {
+    "type": "}}}",
+    "named": false
+  },
+  {
+    "type": "}~}}",
     "named": false
   },
   {

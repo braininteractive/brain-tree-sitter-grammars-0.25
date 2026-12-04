@@ -1,0 +1,206 @@
+================================================================================
+Empty containers
+================================================================================
+
+const A = struct {};
+const B = opaque {};
+const C = enum {};
+const D = union {};
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (struct_declaration))
+  (variable_declaration
+    (identifier)
+    (opaque_declaration))
+  (variable_declaration
+    (identifier)
+    (enum_declaration))
+  (variable_declaration
+    (identifier)
+    (union_declaration)))
+
+================================================================================
+Zig 0.15 asm clobbers struct
+================================================================================
+
+fn f() void {
+    asm volatile ("nop" ::: .{ .memory = true });
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters)
+    (builtin_type)
+    (block
+      (expression_statement
+        (asm_expression
+          (string
+            (string_content))
+          (asm_output
+            (asm_input
+              (asm_clobbers
+                (anonymous_struct_initializer
+                  (initializer_list
+                    (assignment_expression
+                      (field_expression
+                        (identifier))
+                      (boolean))))))))))))
+
+================================================================================
+async and await as names
+================================================================================
+
+const Mode = enum { auto, async, never_inline };
+const S = struct { async: bool = false, await: u8 };
+const vt: VTable = .{ .async = async, .await = await };
+fn g(async: bool) void {
+    var frame = async foo();
+    _ = frame;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (enum_declaration
+      (container_field
+        (identifier))
+      (container_field
+        (identifier))
+      (container_field
+        (identifier))))
+  (variable_declaration
+    (identifier)
+    (struct_declaration
+      (container_field
+        (identifier)
+        (builtin_type)
+        (boolean))
+      (container_field
+        (identifier)
+        (builtin_type))))
+  (variable_declaration
+    (identifier)
+    (identifier)
+    (anonymous_struct_initializer
+      (initializer_list
+        (assignment_expression
+          (field_expression
+            (identifier))
+          (identifier))
+        (assignment_expression
+          (field_expression
+            (identifier))
+          (identifier)))))
+  (function_declaration
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (builtin_type)))
+    (builtin_type)
+    (block
+      (variable_declaration
+        (identifier)
+        (async_expression
+          (call_expression
+            (identifier)
+            (arguments))))
+      (variable_declaration
+        (identifier)
+        (identifier)))))
+
+================================================================================
+Primitive-named label and pointer to if type
+================================================================================
+
+fn f(x: E) bool {
+    const p: *if (cond) c_int else u32 = undefined;
+    _ = p;
+    return switch (x) {
+        .true => true: {
+            break :true !g();
+        },
+        else => false,
+    };
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameters
+      (parameter
+        (identifier)
+        (identifier)))
+    (builtin_type)
+    (block
+      (variable_declaration
+        (identifier)
+        (pointer_type
+          (if_type_expression
+            (identifier)
+            (builtin_type)
+            (builtin_type))))
+      (variable_declaration
+        (identifier)
+        (identifier))
+      (expression_statement
+        (return_expression
+          (switch_expression
+            (identifier)
+            (switch_case
+              (field_expression
+                (identifier))
+              (labeled_type_expression
+                (block_label
+                  (identifier))
+                (block
+                  (expression_statement
+                    (break_expression
+                      (break_label
+                        (identifier))
+                      (call_expression
+                        (error_union_type
+                          (identifier))
+                        (arguments)))))))
+            (switch_case
+              (boolean))))))))
+
+================================================================================
+Parenthesized field type
+================================================================================
+
+const U = union(enum) {
+    err: (A.Error || B.Error),
+    ok: void,
+};
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (union_declaration
+      (container_field
+        (identifier)
+        (parenthesized_expression
+          (binary_expression
+            (field_expression
+              (identifier)
+              (identifier))
+            (field_expression
+              (identifier)
+              (identifier)))))
+      (container_field
+        (identifier)
+        (builtin_type)))))

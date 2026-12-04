@@ -1,0 +1,217 @@
+// Module system
+@use "sass:math";
+@use "settings" as cfg with ($accent: teal, $round: 3px);
+@use "theme" as *;
+@forward "lib/menu" hide menu-reset, $menu-gap;
+@forward "lib/chips" as chip-* show chip-base;
+@forward "kit" with ($ink: #333 !default);
+.a {
+  width: math.div($span, 3);
+  color: cfg.$accent;
+  @include cfg.skin($tone: night);
+}
+
+// Flags
+$a: 1px !default;
+$b: red !global;
+$c: 2 !default !global;
+.x {
+  $d: 3 !global;
+  color: red ! important;
+}
+
+// Maps and lists
+$stops: (
+  tiny: 410px,
+  'mid': 700px,
+  wide: (lo: 900px, hi: 1100px),
+  700: #123456,
+  4x3: (4 3),
+);
+$empty: ();
+$brackets: [];
+$list: (a b, c d,);
+$single: (a,);
+$joined: map-merge((k: v), $rest);
+$tracks: [edge-start] 2fr [body-start];
+
+// Placeholders and extend
+%notice {
+  outline: 2px dashed;
+}
+%#{$kind}-common {
+  color: red;
+}
+.a {
+  @extend %notice;
+  @extend .other, %third !optional;
+  &%variant {
+    color: blue;
+  }
+  %deep:focus {
+    color: green;
+  }
+}
+
+// Nested properties
+.a {
+  font: {
+    family: $face;
+    size: 13px;
+  }
+  margin: 0 {
+    left: 1px;
+  }
+}
+
+// Leading and trailing combinators
+.menu {
+  > li {
+    color: red;
+  }
+  + .after {
+    margin: 0;
+  }
+  ~ p {
+    padding: 0;
+  }
+  a > {
+    b {
+      color: blue;
+    }
+  }
+  * + {
+    margin: 0;
+  }
+}
+
+// Interpolation
+.glyph-#{$id} {
+  #{$edge}-top: 3px;
+  padding-#{$dir}: 0;
+  &-#{$step} {
+    width: #{$step}px;
+    height: #{$i * 10}%;
+  }
+  #{$a}-#{$b} {
+    color: red;
+  }
+  option[selected]#{$host} {
+    height: auto;
+  }
+}
+.cell-#{$n}\.5 {
+  width: 1px;
+}
+@media #{$query} and (min-width: $bp-mid) {
+  a { color: red; }
+}
+@keyframes #{$motion} {
+  0%, 50% { opacity: 0; }
+  100% { opacity: 1; }
+}
+a {
+  background: url(/pics/back#{$theme}.png);
+  src: url(#{$fonts}.woff2) format("woff2");
+}
+
+// Control flow
+@each $label, $code in $symbols {
+  .sym-#{$label} { content: $code; }
+}
+@each $key, $value, $extra in (a: 1, b: 2) {
+  .x { y: $value; }
+}
+@each $fruit in apple, kiwi-fruit, plum {
+  .#{$fruit}-badge { color: red; }
+}
+@for $k from 1 to $cols {
+  .span-#{$k} { width: percentage(math.div($k, $cols)); }
+}
+@if $a == 1 and $b != 2 or not $c {
+  a { b: c; }
+} @else if $d % 2 == 0 {
+  a { b: d; }
+} @else {
+  a { b: e; }
+}
+
+// Mixins and includes
+@mixin reset-float() {
+  &::after { clear: both; }
+}
+@mixin pill($tone, $gap: 3px 9px, $extra...) {
+  color: $tone;
+}
+@function double($n) {
+  @return $n * 2, -$n;
+}
+.btn {
+  @include reset-float();
+  @include reset-float;
+  @include pill(
+    red,
+    $gap: 1px 5px,
+  );
+  @include glow(0 3px 7px rgba($ink, (12.5/100)));
+  @include screens.above(lg) { width: 50%; }
+  @include flip using ($side) { float: $side; }
+  @include unpack($items...);
+  @include finish
+}
+
+// Values
+a {
+  margin: (-$space / 3) (-($p + $q)) -#{$z};
+  width: calc(100% - #{$rail});
+  filter: progid:DXImageTransform.Microsoft.gradient(startColorstr='#40112233', endColorstr='#40332211');
+  filter: alpha(opacity = 50);
+  filter: e(%("text"));
+  width: 120px\9;
+  *zoom: 1;
+  content: "\\";
+  background: url(data:image/svg+xml;charset=utf8,%3Csvg%3E);
+  cursor: if(sass($use-hand): pointer; else: null);
+  gap: if(not sass($count == 0): 2px);
+  color: color.adjust($tint, $lightness: -12%);
+  --custom: #{$value};
+}
+
+// Modern CSS
+p:has(input:disabled:not(:checked)), q:has([type="radio"]:indeterminate) {
+  color: red;
+}
+li:nth-child(2n + 1), li:nth-last-child(-n + 2) {
+  color: blue;
+}
+@container panel (width >= #{$least}) {
+  a { color: red; }
+}
+@-moz-document url-prefix() {
+  a { color: red; }
+}
+.md\:grid, \:root {
+  display: flex;
+}
+.a {
+  @at-root [data-mode~="on"] #{&}:focus {
+    outline: 0;
+  }
+}
+
+// Page pseudo-classes
+@page :first {
+  margin: 1in;
+}
+.a {
+  @content
+}
+
+// Logging statements ending a block, strings with interpolations over lines
+@mixin old-api($key) {
+  @if $key {
+    @warn "Rename `$prev-#{
+      $key}` to `#{$key}`"
+  }
+  @error 'no such key: #{$key}'
+}

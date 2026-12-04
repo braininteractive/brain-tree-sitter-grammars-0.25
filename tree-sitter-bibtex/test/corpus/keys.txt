@@ -1,0 +1,43 @@
+================================================================================
+keys after blanks and empty keys
+================================================================================
+
+@TechReport{ sample,
+  title = {Sample}
+}
+
+@book(
+  other ,
+  year = 2000)
+
+@misc{,
+  note = "x"
+}
+
+--------------------------------------------------------------------------------
+
+(document
+  (entry
+    (entry_type)
+    (key_brace)
+    (field
+      (identifier)
+      (value
+        (token
+          (brace_word)))))
+  (entry
+    (entry_type)
+    (key_paren)
+    (field
+      (identifier)
+      (value
+        (token
+          (number)))))
+  (entry
+    (entry_type)
+    (key_brace)
+    (field
+      (identifier)
+      (value
+        (token
+          (quote_word))))))

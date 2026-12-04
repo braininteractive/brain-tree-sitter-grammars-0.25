@@ -1,0 +1,58 @@
+/* CSS Nesting: explicit `&` and implicit (relative) nesting. */
+.card {
+  padding: 1rem;
+  border-radius: 0.5rem;
+
+  /* implicit nesting: descendant */
+  .title {
+    font-weight: 700;
+  }
+
+  /* explicit nesting selector */
+  &:hover,
+  &:focus-within {
+    box-shadow: 0 0 0 2px var(--ring);
+  }
+
+  &.is-active { outline: 2px solid currentColor; }
+  & > .icon { inline-size: 1em; }
+  & + & { margin-block-start: 1rem; }
+
+  /* relative selectors starting with a combinator */
+  > .child { padding: 0; }
+  + .sibling { gap: 1rem; }
+  ~ p { margin: 0; }
+
+  /* `&` after the parent part: context selectors */
+  .theme-dark & { background: #111; }
+  .sidebar & .title { font-size: 0.875rem; }
+
+  h2 { font-size: 1.5rem; }
+  :is(h3, h4) { margin: 0; }
+  &::before { content: ""; }
+  [data-state="open"] { display: block; }
+
+  /* nested conditional rules */
+  @media (width >= 600px) {
+    padding: 2rem;
+
+    .title { font-size: 2rem; }
+  }
+
+  @supports (display: grid) {
+    display: grid;
+  }
+
+  @container (inline-size > 30em) {
+    flex-direction: row;
+  }
+
+  @layer components {
+    color: CanvasText;
+  }
+}
+
+.menu {
+  .menu__item { display: flex; }
+  &:not(.open) .menu__item { display: none; }
+}

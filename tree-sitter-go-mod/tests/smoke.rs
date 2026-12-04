@@ -93,6 +93,7 @@ fn expected_top_level_node_kinds_are_present() {
         "retract_directive",
         "tool_directive",
         "ignore_directive",
+        "godebug_directive",
         "comment",
         "version",
         "file_path",

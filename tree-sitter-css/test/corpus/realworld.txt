@@ -1,0 +1,638 @@
+==============================
+Unquoted relative URLs
+==============================
+
+a {
+  background: #fff url(../img/bg.png) no-repeat;
+  src: url(./fonts/a.eot?#iefix) format("embedded-opentype");
+  cursor: url( /cursors/hand.cur ), pointer;
+  background-image: url();
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (color_value)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)))
+        (plain_value))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)))
+        (call_expression
+          (function_name)
+          (arguments
+            (string_value
+              (string_content)))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)))
+        (plain_value))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments))))))
+
+==============================
+Legacy IE property hacks
+==============================
+
+.clearfix {
+  *zoom: 1;
+  _height: 1px;
+  #display: inline;
+  margin-top: 1px \9;
+  color: #000\9;
+  border-radius: 0 \0/;
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier))))
+    (block
+      (declaration
+        (property_name)
+        (integer_value))
+      (declaration
+        (property_name)
+        (integer_value
+          (unit)))
+      (declaration
+        (property_name)
+        (plain_value))
+      (declaration
+        (property_name)
+        (integer_value
+          (unit))
+        (plain_value))
+      (declaration
+        (property_name)
+        (color_value)
+        (plain_value))
+      (declaration
+        (property_name)
+        (integer_value)
+        (plain_value)))))
+
+==============================
+Legacy IE filters
+==============================
+
+.btn {
+  filter: progid:DXImageTransform.Microsoft.gradient(startColorstr='#80000000', endColorstr='#80000000', GradientType=0);
+  filter: alpha(opacity = 40);
+  -ms-filter: "progid:DXImageTransform.Microsoft.Alpha(Opacity=50)";
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier))))
+    (block
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)
+            (string_value
+              (string_content))
+            (plain_value)
+            (string_value
+              (string_content))
+            (plain_value))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)
+            (integer_value))))
+      (declaration
+        (property_name)
+        (string_value
+          (string_content))))))
+
+==============================
+Legacy IE expressions
+==============================
+
+.box {
+  width: expression(document.body.clientWidth > 800 ? "800px" : "auto");
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier))))
+    (block
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)))))))
+
+==============================
+Slash before a function call
+==============================
+
+.text { color: rgb(156 163 175/var(--tw-text-opacity, 1)); }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier))))
+    (block
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (integer_value)
+            (integer_value)
+            (binary_expression
+              (integer_value)
+              (call_expression
+                (function_name)
+                (arguments
+                  (plain_value)
+                  (integer_value))))))))))
+
+==============================
+Empty values and declarations
+==============================
+
+.a {
+  --tw-ring-inset: var(--tw-empty,/*!*/ /*!*/);
+  --x: (255, 0, 0);
+  color: red;;
+  --tw-pan-y:
+}
+.b { color: blue };
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier))))
+    (block
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)
+            (comment)
+            (comment))))
+      (declaration
+        (property_name)
+        (parenthesized_value
+          (integer_value)
+          (integer_value)
+          (integer_value)))
+      (declaration
+        (property_name)
+        (plain_value))
+      (declaration
+        (property_name))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier))))
+    (block
+      (declaration
+        (property_name)
+        (plain_value)))))
+
+====================================
+HTML comment tokens at the top level
+====================================
+
+<!--
+.a { color: red; }
+-->
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier))))
+    (block
+      (declaration
+        (property_name)
+        (plain_value)))))
+
+==============================
+Names with escapes
+==============================
+
+[ng\:cloak], ng\:form, #\31 0 { display: none; }
+.cropper { wid\th: 6px; }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (attribute_selector
+        (attribute_name
+          (identifier)
+          (escape_sequence)
+          (identifier)))
+      (tag_name
+        (identifier)
+        (escape_sequence)
+        (identifier))
+      (id_selector
+        (id_name
+          (escape_sequence)
+          (identifier))))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier))))
+    (block
+      (declaration
+        (property_name
+          (identifier)
+          (escape_sequence)
+          (identifier))
+        (integer_value
+          (unit))))))
+
+==============================
+Non-ASCII identifiers
+==============================
+
+.überschrift 名前 { color: blue; }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (descendant_selector
+        (class_selector
+          (class_name
+            (identifier)))
+        (tag_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value)))))
+
+==============================
+Braces inside strings
+==============================
+
+.title::after { content: "{label}"; color: gray; }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (pseudo_element_selector
+        (class_selector
+          (class_name
+            (identifier)))
+        (tag_name)))
+    (block
+      (declaration
+        (property_name)
+        (string_value
+          (string_content)))
+      (declaration
+        (property_name)
+        (plain_value)))))
+
+===================================
+Attribute operator after whitespace
+===================================
+
+.pure-g [class *="pure-u"] { font-family: sans-serif; }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (descendant_selector
+        (class_selector
+          (class_name
+            (identifier)))
+        (attribute_selector
+          (attribute_name)
+          (string_value
+            (string_content)))))
+    (block
+      (declaration
+        (property_name)
+        (plain_value)))))
+
+================================
+Nth-child with a negative offset
+================================
+
+tr:nth-child(2n-1) td { background: #eee; }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (descendant_selector
+        (pseudo_class_selector
+          (tag_name)
+          (class_name)
+          (arguments
+            (plain_value)))
+        (tag_name)))
+    (block
+      (declaration
+        (property_name)
+        (color_value)))))
+
+================================
+Keyframe selectors with decimals
+================================
+
+@keyframes jello {
+  from, 11.1%, to { transform: none; }
+  22.2% { transform: skewX(-12.5deg); }
+  .5% { opacity: 0.5; }
+}
+
+---
+
+(stylesheet
+  (keyframes_statement
+    (keyframes_name)
+    (keyframe_block_list
+      (keyframe_block
+        (from)
+        (float_value
+          (unit))
+        (to)
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (keyframe_block
+        (float_value
+          (unit))
+        (block
+          (declaration
+            (property_name)
+            (call_expression
+              (function_name)
+              (arguments
+                (float_value
+                  (unit)))))))
+      (keyframe_block
+        (float_value
+          (unit))
+        (block
+          (declaration
+            (property_name)
+            (float_value)))))))
+
+==============================
+At-rule preludes
+==============================
+
+@CHARSET "UTF-8";
+@custom-media --narrow-window (max-width: 30em);
+@font-feature-values Font One { @styleset { nice-style: 12; } }
+@page wide:first { margin: 1in; }
+@-moz-document url-prefix() { .a { color: blue; } }
+@source inline("underline");
+@-ms-viewport { width: device-width; }
+
+---
+
+(stylesheet
+  (at_rule
+    (at_keyword)
+    (string_value
+      (string_content)))
+  (at_rule
+    (at_keyword)
+    (keyword_query)
+    (feature_query
+      (feature_name)
+      (integer_value
+        (unit))))
+  (at_rule
+    (at_keyword)
+    (keyword_query)
+    (keyword_query)
+    (block
+      (at_rule
+        (at_keyword)
+        (block
+          (declaration
+            (property_name)
+            (integer_value))))))
+  (at_rule
+    (at_keyword)
+    (keyword_query)
+    (pseudo_class_selector
+      (class_name
+        (identifier)))
+    (block
+      (declaration
+        (property_name)
+        (integer_value
+          (unit)))))
+  (at_rule
+    (at_keyword)
+    (function_query
+      (function_name))
+    (block
+      (rule_set
+        (selectors
+          (class_selector
+            (class_name
+              (identifier))))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))))
+  (at_rule
+    (at_keyword)
+    (function_query
+      (function_name)
+      (string_value
+        (string_content))))
+  (at_rule
+    (at_keyword)
+    (block
+      (declaration
+        (property_name)
+        (plain_value)))))
+
+==============================
+Tailwind custom variants
+==============================
+
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant hocus (&:hover, &:focus);
+
+---
+
+(stylesheet
+  (at_rule
+    (at_keyword)
+    (keyword_query)
+    (selectors
+      (pseudo_class_selector
+        (nesting_selector)
+        (class_name
+          (identifier))
+        (arguments
+          (class_selector
+            (class_name
+              (identifier)))
+          (descendant_selector
+            (class_selector
+              (class_name
+                (identifier)))
+            (universal_selector))))))
+  (at_rule
+    (at_keyword)
+    (keyword_query)
+    (selectors
+      (pseudo_class_selector
+        (nesting_selector)
+        (class_name
+          (identifier)))
+      (pseudo_class_selector
+        (nesting_selector)
+        (class_name
+          (identifier))))))
+
+==================================
+A last at-rule without a semicolon
+==================================
+
+.btn { @apply font-bold py-2 }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier))))
+    (block
+      (postcss_statement
+        (at_keyword)
+        (plain_value)
+        (plain_value)))))
+
+==============================
+Supports conditions with lists
+==============================
+
+@supports (background-blend-mode: difference, normal) { .a { color: red; } }
+
+---
+
+(stylesheet
+  (supports_statement
+    (feature_query
+      (feature_name)
+      (plain_value)
+      (plain_value))
+    (block
+      (rule_set
+        (selectors
+          (class_selector
+            (class_name
+              (identifier))))
+        (block
+          (declaration
+            (property_name)
+            (plain_value)))))))
+
+=======================================
+Keyframe selectors with timeline ranges
+=======================================
+
+@keyframes reveal {
+  entry 0%, exit 100% { opacity: 0; }
+  entry 1% { opacity: 1; }
+}
+
+---
+
+(stylesheet
+  (keyframes_statement
+    (keyframes_name)
+    (keyframe_block_list
+      (keyframe_block
+        (plain_value)
+        (integer_value
+          (unit))
+        (plain_value)
+        (integer_value
+          (unit))
+        (block
+          (declaration
+            (property_name)
+            (integer_value))))
+      (keyframe_block
+        (plain_value)
+        (integer_value
+          (unit))
+        (block
+          (declaration
+            (property_name)
+            (integer_value)))))))

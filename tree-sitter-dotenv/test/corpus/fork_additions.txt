@@ -1,0 +1,109 @@
+================================================================================
+Placeholders with dots and dashes
+================================================================================
+
+APP_VERSION=${project.version}
+RUNNER=${docker.runner-image.version}
+
+--------------------------------------------------------------------------------
+
+(document
+  (assignment
+    key: (identifier)
+    value: (variable
+      (identifier)))
+  (assignment
+    key: (identifier)
+    value: (variable
+      (identifier))))
+
+================================================================================
+Unquoted text joined with variables
+================================================================================
+
+GREETING=hello-${NAME}
+PATH_EXT=$HOME/bin
+PAIR=${HOST}:${PORT}
+
+--------------------------------------------------------------------------------
+
+(document
+  (assignment
+    key: (identifier)
+    value: (string
+      (string_content)
+      (variable
+        (identifier))))
+  (assignment
+    key: (identifier)
+    value: (string
+      (variable
+        (identifier))
+      (string_content)))
+  (assignment
+    key: (identifier)
+    value: (string
+      (variable
+        (identifier))
+      (string_content)
+      (variable
+        (identifier)))))
+
+================================================================================
+Escaped and literal dollar signs
+================================================================================
+
+ESCAPED=\$NAME
+TRAILING=price\$
+LITERAL_DOLLAR=cost$
+ONLY_DOLLAR=$
+QUOTED="say \"hi\" to $NAME for $5"
+
+--------------------------------------------------------------------------------
+
+(document
+  (assignment
+    key: (identifier)
+    value: (value))
+  (assignment
+    key: (identifier)
+    value: (value))
+  (assignment
+    key: (identifier)
+    value: (string
+      (string_content)
+      (string_content)))
+  (assignment
+    key: (identifier)
+    value: (value))
+  (assignment
+    key: (identifier)
+    value: (string
+      (string_content)
+      (variable
+        (identifier))
+      (string_content)
+      (string_content)
+      (string_content))))
+
+================================================================================
+Keys without a value
+================================================================================
+
+INHERITED_KEY
+export EXPORTED_KEY
+OTHER=1
+
+--------------------------------------------------------------------------------
+
+(document
+  (assignment
+    key: (identifier))
+  (assignment
+    key: (identifier))
+  (assignment
+    key: (identifier)
+    value: (number
+      (integer
+        (decimal)))))
+

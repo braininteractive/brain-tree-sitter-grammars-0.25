@@ -4,7 +4,8 @@ description = "liquid grammar for the tree-sitter parsing library"
 version = "0.25.0"
 keywords = ["incremental", "parsing", "liquid"]
 categories = ["parsing", "text-editors"]
-repository = "https://github.com/hankthetank27/tree-sitter-liquid"
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
+authors = ["braininteractive", "derek stride", "hank jackson"]
 edition = "2021"
 license = "MIT"
 

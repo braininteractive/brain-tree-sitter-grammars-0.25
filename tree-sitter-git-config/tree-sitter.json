@@ -15,6 +15,9 @@
     "description": "A tree-sitter grammar for git's configuration language",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Michael Davis",
         "email": "mcarsondavis@gmail.com"
       }

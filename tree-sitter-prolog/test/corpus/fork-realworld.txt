@@ -1,0 +1,843 @@
+================================================================================
+Zero-arity compound terms
+================================================================================
+
+p :- X = f(), Y = g(h(), a), Z = D.put(), w(X, Y, Z).
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (clause
+    head: (atom)
+    neck: (operator)
+    body: (binary_operation
+      left: (binary_operation
+        left: (variable)
+        operator: (operator)
+        right: (zero_arity_compound
+          functor: (atom)))
+      operator: (operator)
+      right: (binary_operation
+        left: (binary_operation
+          left: (variable)
+          operator: (operator)
+          right: (compound_term
+            functor: (atom)
+            arguments: (arguments
+              (zero_arity_compound
+                functor: (atom))
+              (atom))))
+        operator: (operator)
+        right: (binary_operation
+          left: (binary_operation
+            left: (variable)
+            operator: (operator)
+            right: (dict_call
+              dict: (variable)
+              function: (zero_arity_compound
+                functor: (atom))))
+          operator: (operator)
+          right: (compound_term
+            functor: (atom)
+            arguments: (arguments
+              (variable)
+              (variable)
+              (variable))))))
+    (end)))
+
+================================================================================
+Prefix operators in directives and declared prefix operators
+================================================================================
+
+:- op(1150, fx, handler).
+:- attribute dom/1, val/2.
+:- handler h.
+x(T) :- T = (:- attribute A).
+y(H) :- H = (handler _).
+:- foo bar baz.
+s :- X = 2*(succ $ 3), w(X).
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    body: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (integer)
+        (atom)
+        (atom)))
+    (end))
+  (directive
+    body: (prefix_operation
+      operator: (operator)
+      argument: (binary_operation
+        left: (binary_operation
+          left: (atom)
+          operator: (operator)
+          right: (integer))
+        operator: (operator)
+        right: (binary_operation
+          left: (atom)
+          operator: (operator)
+          right: (integer))))
+    (end))
+  (directive
+    body: (prefix_operation
+      operator: (operator)
+      argument: (atom))
+    (end))
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (variable)))
+    neck: (operator)
+    body: (binary_operation
+      left: (variable)
+      operator: (operator)
+      right: (parenthesized_term
+        (prefix_operation
+          operator: (operator)
+          argument: (prefix_operation
+            operator: (operator)
+            argument: (variable)))))
+    (end))
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (variable)))
+    neck: (operator)
+    body: (binary_operation
+      left: (variable)
+      operator: (operator)
+      right: (parenthesized_term
+        (prefix_operation
+          operator: (operator)
+          argument: (variable))))
+    (end))
+  (directive
+    body: (binary_operation
+      left: (atom)
+      operator: (operator)
+      right: (atom))
+    (end))
+  (clause
+    head: (atom)
+    neck: (operator)
+    body: (binary_operation
+      left: (binary_operation
+        left: (variable)
+        operator: (operator)
+        right: (binary_operation
+          left: (integer)
+          operator: (operator)
+          right: (parenthesized_term
+            (binary_operation
+              left: (atom)
+              operator: (operator)
+              right: (integer)))))
+      operator: (operator)
+      right: (compound_term
+        functor: (atom)
+        arguments: (arguments
+          (variable))))
+    (end)))
+
+================================================================================
+Unicode letters without case, combining marks and math symbols
+================================================================================
+
+国(中国, アジア).
+name(नमस्कार).
+:- op(700, xfx, ≤).
+le(A, B) :- A ≤ B.
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (atom)
+        (atom)))
+    (end))
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (atom)))
+    (end))
+  (directive
+    body: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (integer)
+        (atom)
+        (atom)))
+    (end))
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (variable)
+        (variable)))
+    neck: (operator)
+    body: (binary_operation
+      left: (variable)
+      operator: (operator)
+      right: (variable))
+    (end)))
+
+================================================================================
+Partial strings
+================================================================================
+
+p(L, K) :- L = "abc"||K.
+q(L) :- L = "a" | | "b" | /* c */ | [].
+r(L) :- L = "a" | % c
+  | "b".
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (variable)
+        (variable)))
+    neck: (operator)
+    body: (binary_operation
+      left: (variable)
+      operator: (operator)
+      right: (binary_operation
+        left: (string)
+        operator: (operator)
+        right: (variable)))
+    (end))
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (variable)))
+    neck: (operator)
+    body: (binary_operation
+      left: (variable)
+      operator: (operator)
+      right: (binary_operation
+        left: (string)
+        operator: (operator)
+        right: (binary_operation
+          left: (string)
+          operator: (operator)
+          right: (atom))))
+    (end))
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (variable)))
+    neck: (operator)
+    body: (binary_operation
+      left: (variable)
+      operator: (operator)
+      right: (binary_operation
+        left: (string)
+        operator: (operator)
+        right: (string)))
+    (end)))
+
+================================================================================
+Prefix operators declared by the file: symbols
+================================================================================
+
+is_sat(~A) :- is_sat(A).
+help(foldl(:callable, +list, --stream)).
+find(D, V) :- xpath(D, //a(@href), V).
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (prefix_operation
+          operator: (operator)
+          argument: (variable))))
+    neck: (operator)
+    body: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (variable)))
+    (end))
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (compound_term
+          functor: (atom)
+          arguments: (arguments
+            (prefix_operation
+              operator: (operator)
+              argument: (atom))
+            (prefix_operation
+              operator: (operator)
+              argument: (atom))
+            (prefix_operation
+              operator: (operator)
+              argument: (atom))))))
+    (end))
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (variable)
+        (variable)))
+    neck: (operator)
+    body: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (variable)
+        (binary_operation
+          left: (atom)
+          operator: (operator)
+          right: (parenthesized_term
+            (prefix_operation
+              operator: (operator)
+              argument: (atom))))
+        (variable)))
+    (end)))
+
+================================================================================
+Operator symbols used as atoms
+================================================================================
+
+a(X, Y) :- ( X = - ; X = + ), ( Op = // -> Y = 1 ; Y = 2 ).
+... --> [] ; [_], ... .
+b :- \+ exists_file(f), X = - - 1, w(X).
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (variable)
+        (variable)))
+    neck: (operator)
+    body: (binary_operation
+      left: (parenthesized_term
+        (binary_operation
+          left: (binary_operation
+            left: (variable)
+            operator: (operator)
+            right: (atom))
+          operator: (operator)
+          right: (binary_operation
+            left: (variable)
+            operator: (operator)
+            right: (atom))))
+      operator: (operator)
+      right: (parenthesized_term
+        (binary_operation
+          left: (binary_operation
+            left: (binary_operation
+              left: (variable)
+              operator: (operator)
+              right: (atom))
+            operator: (operator)
+            right: (binary_operation
+              left: (variable)
+              operator: (operator)
+              right: (integer)))
+          operator: (operator)
+          right: (binary_operation
+            left: (variable)
+            operator: (operator)
+            right: (integer)))))
+    (end))
+  (clause
+    head: (atom)
+    neck: (operator)
+    body: (binary_operation
+      left: (atom)
+      operator: (operator)
+      right: (binary_operation
+        left: (list
+          (variable))
+        operator: (operator)
+        right: (atom)))
+    (end))
+  (clause
+    head: (atom)
+    neck: (operator)
+    body: (binary_operation
+      left: (prefix_operation
+        operator: (operator)
+        argument: (compound_term
+          functor: (atom)
+          arguments: (arguments
+            (atom))))
+      operator: (operator)
+      right: (binary_operation
+        left: (binary_operation
+          left: (variable)
+          operator: (operator)
+          right: (prefix_operation
+            operator: (operator)
+            argument: (prefix_operation
+              operator: (operator)
+              argument: (integer))))
+        operator: (operator)
+        right: (compound_term
+          functor: (atom)
+          arguments: (arguments
+            (variable)))))
+    (end)))
+
+================================================================================
+Operators above 999 in arguments and list elements
+================================================================================
+
+opt_type(http, nonneg|boolean).
+w :- when(ground(A) ; ground(B), go), f(a :- b, c), g(:- a).
+o(X) :- X = [nonneg;oneof([false]), default(1)], Y = [:- dynamic(p/1)], w(Y).
+e :- throw(error(permission_error(create, operator, (|)), op/3)).
+dcg_constr(( _'|'_ )).
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (atom)
+        (binary_operation
+          left: (atom)
+          operator: (operator)
+          right: (atom))))
+    (end))
+  (clause
+    head: (atom)
+    neck: (operator)
+    body: (binary_operation
+      left: (compound_term
+        functor: (atom)
+        arguments: (arguments
+          (binary_operation
+            left: (compound_term
+              functor: (atom)
+              arguments: (arguments
+                (variable)))
+            operator: (operator)
+            right: (compound_term
+              functor: (atom)
+              arguments: (arguments
+                (variable))))
+          (atom)))
+      operator: (operator)
+      right: (binary_operation
+        left: (compound_term
+          functor: (atom)
+          arguments: (arguments
+            (binary_operation
+              left: (atom)
+              operator: (operator)
+              right: (atom))
+            (atom)))
+        operator: (operator)
+        right: (compound_term
+          functor: (atom)
+          arguments: (arguments
+            (prefix_operation
+              operator: (operator)
+              argument: (atom))))))
+    (end))
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (variable)))
+    neck: (operator)
+    body: (binary_operation
+      left: (binary_operation
+        left: (variable)
+        operator: (operator)
+        right: (list
+          (binary_operation
+            left: (atom)
+            operator: (operator)
+            right: (compound_term
+              functor: (atom)
+              arguments: (arguments
+                (list
+                  (atom)))))
+          (compound_term
+            functor: (atom)
+            arguments: (arguments
+              (integer)))))
+      operator: (operator)
+      right: (binary_operation
+        left: (binary_operation
+          left: (variable)
+          operator: (operator)
+          right: (list
+            (prefix_operation
+              operator: (operator)
+              argument: (compound_term
+                functor: (atom)
+                arguments: (arguments
+                  (binary_operation
+                    left: (atom)
+                    operator: (operator)
+                    right: (integer)))))))
+        operator: (operator)
+        right: (compound_term
+          functor: (atom)
+          arguments: (arguments
+            (variable)))))
+    (end))
+  (clause
+    head: (atom)
+    neck: (operator)
+    body: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (compound_term
+          functor: (atom)
+          arguments: (arguments
+            (compound_term
+              functor: (atom)
+              arguments: (arguments
+                (atom)
+                (atom)
+                (parenthesized_term
+                  (atom))))
+            (binary_operation
+              left: (atom)
+              operator: (operator)
+              right: (integer))))))
+    (end))
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (parenthesized_term
+          (binary_operation
+            left: (variable)
+            operator: (operator)
+            right: (variable)))))
+    (end)))
+
+================================================================================
+Spaced digit groups and a comment after the clause end
+================================================================================
+
+n(X) :- X = -0b10000000 00000000, Y = 0o17 777, w(Y).
+road(amsterdam, utrecht, 40)./* a comment */
+road(amsterdam, haarlem, 20).
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (variable)))
+    neck: (operator)
+    body: (binary_operation
+      left: (binary_operation
+        left: (variable)
+        operator: (operator)
+        right: (prefix_operation
+          operator: (operator)
+          argument: (integer)))
+      operator: (operator)
+      right: (binary_operation
+        left: (binary_operation
+          left: (variable)
+          operator: (operator)
+          right: (integer))
+        operator: (operator)
+        right: (compound_term
+          functor: (atom)
+          arguments: (arguments
+            (variable)))))
+    (end))
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (atom)
+        (atom)
+        (integer)))
+    (end))
+  (comment)
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (atom)
+        (atom)
+        (integer)))
+    (end)))
+
+================================================================================
+Quoted operators
+================================================================================
+
+:- op(500, xfy, '').
+t :- integer('-'1), N = -'-'2, X = '-', write(1 '' 2), w(N, X).
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    body: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (integer)
+        (atom)
+        (atom)))
+    (end))
+  (clause
+    head: (atom)
+    neck: (operator)
+    body: (binary_operation
+      left: (compound_term
+        functor: (atom)
+        arguments: (arguments
+          (prefix_operation
+            operator: (operator)
+            argument: (integer))))
+      operator: (operator)
+      right: (binary_operation
+        left: (binary_operation
+          left: (variable)
+          operator: (operator)
+          right: (prefix_operation
+            operator: (operator)
+            argument: (prefix_operation
+              operator: (operator)
+              argument: (integer))))
+        operator: (operator)
+        right: (binary_operation
+          left: (binary_operation
+            left: (variable)
+            operator: (operator)
+            right: (atom))
+          operator: (operator)
+          right: (binary_operation
+            left: (compound_term
+              functor: (atom)
+              arguments: (arguments
+                (binary_operation
+                  left: (integer)
+                  operator: (operator)
+                  right: (integer))))
+            operator: (operator)
+            right: (compound_term
+              functor: (atom)
+              arguments: (arguments
+                (variable)
+                (variable)))))))
+    (end)))
+
+================================================================================
+Prefix and postfix operators declared by the file
+================================================================================
+
+:- op(200, xf, ff).
+:- op(900, fy, not).
+:- op(9, yf, .>).
+:- module(m, [op(200, xfx, @@), op(200, xf, @@), op(1150, fx, user:(mode))]).
+x :- T = 1 ff - 1, U = (1 ff) - -1, V = [a ff, b], w(T, U, V).
+y :- not member(a, [b]), X = not, f(not), not(z).
+z :- A = (a @@), B = a @@ b, C = (a.> .>), w(A, B, C).
+:- mode foo(+).
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (directive
+    body: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (integer)
+        (atom)
+        (atom)))
+    (end))
+  (directive
+    body: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (integer)
+        (atom)
+        (atom)))
+    (end))
+  (directive
+    body: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (integer)
+        (atom)
+        (atom)))
+    (end))
+  (directive
+    body: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (atom)
+        (list
+          (compound_term
+            functor: (atom)
+            arguments: (arguments
+              (integer)
+              (atom)
+              (atom)))
+          (compound_term
+            functor: (atom)
+            arguments: (arguments
+              (integer)
+              (atom)
+              (atom)))
+          (compound_term
+            functor: (atom)
+            arguments: (arguments
+              (integer)
+              (atom)
+              (binary_operation
+                left: (atom)
+                operator: (operator)
+                right: (parenthesized_term
+                  (atom))))))))
+    (end))
+  (clause
+    head: (atom)
+    neck: (operator)
+    body: (binary_operation
+      left: (binary_operation
+        left: (variable)
+        operator: (operator)
+        right: (binary_operation
+          left: (postfix_operation
+            argument: (integer)
+            operator: (operator))
+          operator: (operator)
+          right: (integer)))
+      operator: (operator)
+      right: (binary_operation
+        left: (binary_operation
+          left: (variable)
+          operator: (operator)
+          right: (binary_operation
+            left: (parenthesized_term
+              (postfix_operation
+                argument: (integer)
+                operator: (operator)))
+            operator: (operator)
+            right: (prefix_operation
+              operator: (operator)
+              argument: (integer))))
+        operator: (operator)
+        right: (binary_operation
+          left: (binary_operation
+            left: (variable)
+            operator: (operator)
+            right: (list
+              (postfix_operation
+                argument: (atom)
+                operator: (operator))
+              (atom)))
+          operator: (operator)
+          right: (compound_term
+            functor: (atom)
+            arguments: (arguments
+              (variable)
+              (variable)
+              (variable))))))
+    (end))
+  (clause
+    head: (atom)
+    neck: (operator)
+    body: (binary_operation
+      left: (prefix_operation
+        operator: (operator)
+        argument: (compound_term
+          functor: (atom)
+          arguments: (arguments
+            (atom)
+            (list
+              (atom)))))
+      operator: (operator)
+      right: (binary_operation
+        left: (binary_operation
+          left: (variable)
+          operator: (operator)
+          right: (atom))
+        operator: (operator)
+        right: (binary_operation
+          left: (compound_term
+            functor: (atom)
+            arguments: (arguments
+              (atom)))
+          operator: (operator)
+          right: (compound_term
+            functor: (atom)
+            arguments: (arguments
+              (atom))))))
+    (end))
+  (clause
+    head: (atom)
+    neck: (operator)
+    body: (binary_operation
+      left: (binary_operation
+        left: (variable)
+        operator: (operator)
+        right: (parenthesized_term
+          (postfix_operation
+            argument: (atom)
+            operator: (operator))))
+      operator: (operator)
+      right: (binary_operation
+        left: (binary_operation
+          left: (variable)
+          operator: (operator)
+          right: (binary_operation
+            left: (atom)
+            operator: (operator)
+            right: (atom)))
+        operator: (operator)
+        right: (binary_operation
+          left: (binary_operation
+            left: (variable)
+            operator: (operator)
+            right: (parenthesized_term
+              (postfix_operation
+                argument: (postfix_operation
+                  argument: (atom)
+                  operator: (operator))
+                operator: (operator))))
+          operator: (operator)
+          right: (compound_term
+            functor: (atom)
+            arguments: (arguments
+              (variable)
+              (variable)
+              (variable))))))
+    (end))
+  (directive
+    body: (prefix_operation
+      operator: (operator)
+      argument: (compound_term
+        functor: (atom)
+        arguments: (arguments
+          (atom))))
+    (end)))

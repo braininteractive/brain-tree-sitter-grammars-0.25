@@ -1,0 +1,314 @@
+#include "tree_sitter/parser.h"
+
+#include <string.h>
+#include <wctype.h>
+
+enum TokenType {
+    DESCENDANT_OP,
+    PSEUDO_CLASS_SELECTOR_COLON,
+    ERROR_RECOVERY,
+    URL_NAME,
+    UNQUOTED_URL,
+    EXPRESSION_NAME,
+    EXPRESSION_BODY,
+    SLASH_BEFORE_CALL,
+    HASH_HACK_PROPERTY_NAME,
+    IF_NAME,
+};
+
+static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
+
+static inline void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
+
+// Advances past a quoted string whose opening quote is the lookahead.
+static void skip_string(TSLexer *lexer) {
+    int32_t quote = lexer->lookahead;
+    advance(lexer);
+    while (!lexer->eof(lexer) && lexer->lookahead != quote && lexer->lookahead != '\n') {
+        if (lexer->lookahead == '\\') {
+            advance(lexer);
+        }
+        advance(lexer);
+    }
+    if (lexer->lookahead == quote) {
+        advance(lexer);
+    }
+}
+
+// `url(` / `expression(`: the function name, matched without case, when an
+// opening parenthesis follows immediately.
+static bool scan_raw_function_name(TSLexer *lexer, const bool *valid_symbols) {
+    static const char URL[] = "url";
+    static const char EXPRESSION[] = "expression";
+    static const char IF[] = "if";
+    char name[11];
+    unsigned length = 0;
+    while (length < sizeof(name) - 1 && lexer->lookahead < 128 &&
+           (iswalpha(lexer->lookahead) || lexer->lookahead == '-' || lexer->lookahead == '_')) {
+        name[length++] = (char)towlower(lexer->lookahead);
+        advance(lexer);
+    }
+    name[length] = '\0';
+    if (lexer->lookahead != '(') {
+        return false;
+    }
+    lexer->mark_end(lexer);
+    if (valid_symbols[URL_NAME] && length == sizeof(URL) - 1 && memcmp(name, URL, length) == 0) {
+        lexer->result_symbol = URL_NAME;
+        return true;
+    }
+    if (valid_symbols[EXPRESSION_NAME] && length == sizeof(EXPRESSION) - 1 && memcmp(name, EXPRESSION, length) == 0) {
+        lexer->result_symbol = EXPRESSION_NAME;
+        return true;
+    }
+    if (valid_symbols[IF_NAME] && length == sizeof(IF) - 1 && memcmp(name, IF, length) == 0) {
+        lexer->result_symbol = IF_NAME;
+        return true;
+    }
+    return false;
+}
+
+// `#name:` where no `{` follows before the next `;` or `}`: the legacy IE7
+// property hack `#zoom: 1`, not an id selector such as `#main:hover { ... }`.
+static bool scan_hash_hack_property_name(TSLexer *lexer) {
+    advance(lexer);
+    if (!(iswalpha(lexer->lookahead) || lexer->lookahead == '_' || lexer->lookahead == '-')) {
+        return false;
+    }
+    while (iswalnum(lexer->lookahead) || lexer->lookahead == '_' || lexer->lookahead == '-') {
+        advance(lexer);
+    }
+    lexer->mark_end(lexer);
+    while (iswspace(lexer->lookahead)) {
+        advance(lexer);
+    }
+    if (lexer->lookahead != ':') {
+        return false;
+    }
+    while (!lexer->eof(lexer)) {
+        int32_t c = lexer->lookahead;
+        if (c == '{') {
+            return false;
+        }
+        if (c == ';' || c == '}') {
+            break;
+        }
+        if (c == '"' || c == '\'') {
+            skip_string(lexer);
+        } else {
+            advance(lexer);
+        }
+    }
+    lexer->result_symbol = HASH_HACK_PROPERTY_NAME;
+    return true;
+}
+
+// `/` followed by `name(`: the division operator before a function call.
+static bool scan_slash_before_call(TSLexer *lexer) {
+    advance(lexer);
+    lexer->mark_end(lexer);
+    if (lexer->lookahead == '-') {
+        advance(lexer);
+    }
+    if (!(iswalpha(lexer->lookahead) || lexer->lookahead == '_' || lexer->lookahead == '-')) {
+        return false;
+    }
+    while (iswalnum(lexer->lookahead) || lexer->lookahead == '-' || lexer->lookahead == '_') {
+        advance(lexer);
+    }
+    if (lexer->lookahead != '(') {
+        return false;
+    }
+    lexer->result_symbol = SLASH_BEFORE_CALL;
+    return true;
+}
+
+// The unquoted URL of `url(...)`: everything up to whitespace or `)`.
+static bool scan_unquoted_url(TSLexer *lexer) {
+    while (iswspace(lexer->lookahead)) {
+        skip(lexer);
+    }
+    if (lexer->lookahead == '"' || lexer->lookahead == '\'' || lexer->lookahead == ')' || lexer->eof(lexer)) {
+        return false;
+    }
+    while (!lexer->eof(lexer) && !iswspace(lexer->lookahead) && lexer->lookahead != ')') {
+        if (lexer->lookahead == '\\') {
+            advance(lexer);
+            if (lexer->eof(lexer)) {
+                break;
+            }
+        }
+        advance(lexer);
+    }
+    lexer->mark_end(lexer);
+    lexer->result_symbol = UNQUOTED_URL;
+    return true;
+}
+
+// The script of `expression(...)`: everything up to the matching `)`.
+static bool scan_expression_body(TSLexer *lexer) {
+    while (iswspace(lexer->lookahead)) {
+        skip(lexer);
+    }
+    unsigned depth = 0;
+    bool has_content = false;
+    while (!lexer->eof(lexer)) {
+        int32_t c = lexer->lookahead;
+        if (c == ')' && depth == 0) {
+            break;
+        }
+        if (c == '"' || c == '\'') {
+            skip_string(lexer);
+        } else {
+            if (c == '(') {
+                depth++;
+            } else if (c == ')') {
+                depth--;
+            }
+            advance(lexer);
+        }
+        has_content = true;
+        lexer->mark_end(lexer);
+    }
+    if (!has_content || lexer->eof(lexer)) {
+        return false;
+    }
+    lexer->result_symbol = EXPRESSION_BODY;
+    return true;
+}
+
+void *tree_sitter_css_external_scanner_create() { return NULL; }
+
+void tree_sitter_css_external_scanner_destroy(void *payload) {}
+
+unsigned tree_sitter_css_external_scanner_serialize(void *payload, char *buffer) { return 0; }
+
+void tree_sitter_css_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {}
+
+bool tree_sitter_css_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
+    if (valid_symbols[ERROR_RECOVERY]) {
+        return false;
+    }
+
+    if (valid_symbols[UNQUOTED_URL]) {
+        return scan_unquoted_url(lexer);
+    }
+
+    if (valid_symbols[EXPRESSION_BODY]) {
+        return scan_expression_body(lexer);
+    }
+
+    if ((valid_symbols[URL_NAME] || valid_symbols[EXPRESSION_NAME] || valid_symbols[IF_NAME] ||
+         valid_symbols[SLASH_BEFORE_CALL]) &&
+        !valid_symbols[DESCENDANT_OP] && !valid_symbols[PSEUDO_CLASS_SELECTOR_COLON]) {
+        while (iswspace(lexer->lookahead)) {
+            skip(lexer);
+        }
+        if (lexer->lookahead == '/') {
+            return valid_symbols[SLASH_BEFORE_CALL] && scan_slash_before_call(lexer);
+        }
+        int32_t c = towlower(lexer->lookahead);
+        if (c == 'u' || c == 'e' || c == 'i') {
+            return scan_raw_function_name(lexer, valid_symbols);
+        }
+        return false;
+    }
+
+    if (iswspace(lexer->lookahead) && valid_symbols[DESCENDANT_OP]) {
+        lexer->result_symbol = DESCENDANT_OP;
+
+        skip(lexer);
+        while (iswspace(lexer->lookahead)) {
+            skip(lexer);
+        }
+        lexer->mark_end(lexer);
+
+        if (lexer->lookahead == '*') {
+            // `[class *="x"]`: an attribute operator, not a universal selector.
+            advance(lexer);
+            return lexer->lookahead != '=';
+        }
+
+        if (lexer->lookahead == '#' || lexer->lookahead == '.' || lexer->lookahead == '[' || lexer->lookahead == '-' ||
+            lexer->lookahead == '&' || lexer->lookahead == '_' || lexer->lookahead == '\\' ||
+            lexer->lookahead >= 0x80 || iswalnum(lexer->lookahead)) {
+            return true;
+        }
+
+        if (lexer->lookahead == ':') {
+            advance(lexer);
+            if (iswspace(lexer->lookahead)) {
+                return false;
+            }
+            for (;;) {
+                if (lexer->lookahead == ';' || lexer->lookahead == '}' || lexer->eof(lexer)) {
+                    return false;
+                }
+                if (lexer->lookahead == '{') {
+                    return true;
+                }
+                if (lexer->lookahead == '"' || lexer->lookahead == '\'') {
+                    skip_string(lexer);
+                    continue;
+                }
+                advance(lexer);
+            }
+        }
+    }
+
+    if (valid_symbols[HASH_HACK_PROPERTY_NAME] && !valid_symbols[DESCENDANT_OP]) {
+        while (iswspace(lexer->lookahead)) {
+            skip(lexer);
+        }
+        if (lexer->lookahead == '#') {
+            return scan_hash_hack_property_name(lexer);
+        }
+    }
+
+    if (valid_symbols[PSEUDO_CLASS_SELECTOR_COLON]) {
+        while (iswspace(lexer->lookahead)) {
+            skip(lexer);
+        }
+        if (lexer->lookahead == ':') {
+            advance(lexer);
+            if (lexer->lookahead == ':') {
+                return false;
+            }
+            lexer->mark_end(lexer);
+            lexer->result_symbol = PSEUDO_CLASS_SELECTOR_COLON;
+
+            // We need a `{` to be a pseudo class selector, a `;` indicates a property.
+            // This does not apply if we're in a comment, however.
+            bool in_comment = false;
+            while (lexer->lookahead != ';' && lexer->lookahead != '}' && !lexer->eof(lexer)) {
+                if (!in_comment && (lexer->lookahead == '"' || lexer->lookahead == '\'')) {
+                    // A `{` inside a string (`content: "{x}"`) does not open a block.
+                    skip_string(lexer);
+                } else {
+                    advance(lexer);
+                }
+                if (lexer->lookahead == '{' && !in_comment) {
+                    return true;
+                }
+                if (lexer->lookahead == '/' && !in_comment) {
+                    advance(lexer);
+                    if (lexer->lookahead == '*') {
+                        in_comment = true;
+                    }
+                } else if (lexer->lookahead == '*' && in_comment) {
+                    advance(lexer);
+                    if (lexer->lookahead == '/') {
+                        in_comment = false;
+                    }
+                }
+            }
+
+            // If we're at eof, and we happened to *not* find an opening brace to indicate we have a pseudo class
+            // selector, we should *still* return one at EOF. This will improve error recovery, and the malformed code
+            // can be parsed as an erroneous pseudo-class selector, rather than an erroneous property.
+            return lexer->eof(lexer);
+        }
+    }
+
+    return false;
+}

@@ -6,7 +6,7 @@
       "scope": "source.blade.php",
       "file-types": [
         "blade",
-        "php"
+        "blade.php"
       ],
       "highlights": "queries/highlights.scm",
       "injections": "queries/injections.scm"
@@ -17,6 +17,9 @@
     "license": "MIT",
     "description": "Laravel Blade grammar for tree-sitter",
     "authors": [
+      {
+        "name": "braininteractive"
+      },
       {
         "name": "Emran Ramezan",
         "email": "Emran@opulence.design"

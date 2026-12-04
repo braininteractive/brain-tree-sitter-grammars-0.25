@@ -8,6 +8,10 @@
 > tests/smoke.rs. Upstream corpus: 104/104; smoke corpus: 0.00% error nodes under the
 > cargo <5% gate.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves.
+> **fork.13:** `_` allowed in label keys (`\label{tab:sample_data}`), `:` in paths (`C:/img.png`).
+> node-types unchanged. Local corpus 28 → 37 of 64 clean (the rest: Apex `.cls` files and TeX
+> macro internals in `.sty`/`.cls`).
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-latex
 

@@ -1,0 +1,18 @@
+================================================================================
+Last statement without a line break
+================================================================================
+
+echo one
+complete -c foo -d "last line"
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    name: (word)
+    argument: (word))
+  (command
+    name: (word)
+    argument: (word)
+    argument: (word)
+    argument: (word)
+    argument: (double_quote_string)))

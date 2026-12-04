@@ -2,11 +2,12 @@
 name = "tree-sitter-dotenv"
 description = "Dotenv grammar for tree-sitter"
 version = "0.25.0"
+authors = ["braininteractive", "Henrik Hautakoski <henrik.hautakoski@gmail.com>"]
 license = "MIT"
 readme = "README.md"
 keywords = ["incremental", "parsing", "tree-sitter", "dotenv"]
 categories = ["parsing", "text-editors"]
-repository = "https://github.com/pnx/tree-sitter-dotenv"
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
 edition = "2021"
 autoexamples = false
 

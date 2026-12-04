@@ -15,8 +15,12 @@
   ],
   "metadata": {
     "version": "0.6.1",
+    "license": "MIT",
     "description": "pip requirements grammar for tree-sitter",
     "authors": [
+      {
+        "name": "braininteractive"
+      },
       {
         "name": "ObserverOfTime",
         "email": "chronobserver@disroot.org",

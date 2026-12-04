@@ -1,0 +1,186 @@
+===========================
+last line without a newline
+===========================
+
+build/
+*.log
+---
+
+(document
+  (pattern
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (directory_separator))
+  (pattern
+    (wildcard_chars)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)))
+
+===================
+empty path segments
+===================
+
+//generated/client
+out//cache//
+
+
+---
+
+(document
+  (pattern
+    (directory_separator)
+    (directory_separator)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (directory_separator)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char))
+  (pattern
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (directory_separator)
+    (directory_separator)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (directory_separator)
+    (directory_separator)))
+
+=======================
+spaces inside a pattern
+=======================
+
+My  Documents
+*.tmp    # not a comment
+    # indented, so a pattern
+
+
+---
+
+(document
+  (pattern
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char))
+  (pattern
+    (wildcard_chars)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char))
+  (pattern
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)))
+
+===========================================
+trailing spaces are not part of the pattern
+===========================================
+
+dist 
+coverage   
+
+
+---
+
+(document
+  (pattern
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char))
+  (pattern
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)))
+
+=============
+lone negation
+=============
+
+!
+
+
+---
+
+(document
+  (pattern
+    (negation)))

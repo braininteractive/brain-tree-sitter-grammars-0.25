@@ -1,0 +1,394 @@
+================================================================================
+Method calls and subscripts chained after calls
+================================================================================
+
+{{ user.getProfile().displayName }}
+{{ items[0].title }}
+{{ (config.value ?? '')[0:1] }}
+{{ data['summary']['errors'] }}
+{{ {a: 'x', b: 'y'}[key] }}
+
+--------------------------------------------------------------------------------
+
+(template
+  (output_directive
+    (member_expression
+      (function_call
+        (function_identifier)
+        (arguments))
+      (variable)))
+  (output_directive
+    (variable
+      (number)))
+  (output_directive
+    (member_expression
+      (binary_expression
+        (variable)
+        (operator)
+        (string))
+      (number)
+      (number)))
+  (output_directive
+    (variable
+      (string)
+      (string)))
+  (output_directive
+    (member_expression
+      (hash
+        (hash_key
+          (name))
+        (hash_value
+          (string))
+        (hash_key
+          (name))
+        (hash_value
+          (string)))
+      (variable)))
+  (content))
+
+================================================================================
+Method call on a call result and on a filtered value
+================================================================================
+
+{{ query.limit(10).all() }}
+{{ attrs|without('id').addClass('x') }}
+
+--------------------------------------------------------------------------------
+
+(template
+  (output_directive
+    (function_call
+      (function_call
+        (function_identifier)
+        (arguments
+          (argument
+            (argument_value
+              (number)))))
+      (function_identifier)
+      (arguments)))
+  (output_directive
+    (function_call
+      (variable)
+      (filter
+        (filter_identifier)
+        (arguments
+          (argument
+            (argument_value
+              (string)))))
+      (function_identifier)
+      (arguments
+        (argument
+          (argument_value
+            (string))))))
+  (content))
+
+================================================================================
+Trailing commas, named arguments with a colon, spread
+================================================================================
+
+{{ tag('span', {
+    text: [
+        'a',
+        'b',
+    ],
+}, ) }}
+{{ icon(name, alt: label) }}
+{{ [...first, ...second] }}
+
+--------------------------------------------------------------------------------
+
+(template
+  (output_directive
+    (function_call
+      (function_identifier)
+      (arguments
+        (argument
+          (argument_value
+            (string)))
+        (argument
+          (argument_value
+            (hash
+              (hash_key
+                (name))
+              (hash_value
+                (array
+                  (string)
+                  (string)))))))))
+  (output_directive
+    (function_call
+      (function_identifier)
+      (arguments
+        (argument
+          (argument_value
+            (variable)))
+        (argument
+          (argument_name)
+          (argument_value
+            (variable))))))
+  (output_directive
+    (array
+      (unary_expression
+        (operator)
+        (variable))
+      (unary_expression
+        (operator)
+        (variable))))
+  (content))
+
+================================================================================
+Arrow functions in method arguments and hash values
+================================================================================
+
+{{ items.sortBy(o => o.rank) }}
+{{ select({ valueFn: (a, b) => a ~ b, (k): 1 }) }}
+
+--------------------------------------------------------------------------------
+
+(template
+  (output_directive
+    (function_call
+      (function_identifier)
+      (arguments
+        (argument
+          (arrow_function
+            (name)
+            (variable))))))
+  (output_directive
+    (function_call
+      (function_identifier)
+      (arguments
+        (argument
+          (argument_value
+            (hash
+              (hash_key
+                (name))
+              (hash_value
+                (arrow_function
+                  (name)
+                  (name)
+                  (binary_expression
+                    (variable)
+                    (operator)
+                    (variable))))
+              (hash_key
+                (variable))
+              (hash_value
+                (number))))))))
+  (content))
+
+================================================================================
+Ternary binds looser than null-coalescing; strict comparison
+================================================================================
+
+{% set label = label !== '' ? label ?? 'x' : item.label %}
+
+--------------------------------------------------------------------------------
+
+(template
+  (statement_directive
+    (assignment_statement
+      (keyword)
+      (variable)
+      (ternary_expression
+        (binary_expression
+          (variable)
+          (operator)
+          (string))
+        (binary_expression
+          (variable)
+          (operator)
+          (string))
+        (variable))))
+  (content))
+
+================================================================================
+Strings: escaped quotes, a lone hash, non-ASCII names
+================================================================================
+
+{{ 'it\'s' ~ "#anchor ##{id}\n" }}
+{{ x|replace({‹: ''}) }}
+
+--------------------------------------------------------------------------------
+
+(template
+  (output_directive
+    (binary_expression
+      (string)
+      (operator)
+      (interpolated_string
+        (variable))))
+  (output_directive
+    (variable)
+    (filter
+      (filter_identifier)
+      (arguments
+        (argument
+          (argument_value
+            (hash
+              (hash_key
+                (name))
+              (hash_value
+                (string))))))))
+  (content))
+
+================================================================================
+Custom tags with free-form arguments
+================================================================================
+
+{% paginate query.limit(10) as pageInfo, entries %}
+{% tag 'div' with {class: 'x'}|merge(attrs ?? {}, recursive=true) %}
+{% foreach list as key => value %}
+{% deprecated 'Use other.twig' package='acme/ui' %}
+
+--------------------------------------------------------------------------------
+
+(template
+  (statement_directive
+    (tag_statement
+      (tag)
+      (function_call
+        (function_identifier)
+        (arguments
+          (argument
+            (argument_value
+              (number)))))
+      (variable)
+      (variable)
+      (variable)))
+  (statement_directive
+    (tag_statement
+      (tag)
+      (string)
+      (variable)
+      (hash
+        (hash_key
+          (name))
+        (hash_value
+          (string)))
+      (filter
+        (filter_identifier)
+        (arguments
+          (argument
+            (argument_value
+              (binary_expression
+                (variable)
+                (operator)
+                (hash))))
+          (argument
+            (argument_name)
+            (argument_value
+              (boolean)))))))
+  (statement_directive
+    (tag_statement
+      (tag)
+      (variable)
+      (variable)
+      (variable)
+      (variable)))
+  (statement_directive
+    (tag_statement
+      (tag)
+      (string)
+      (variable)
+      (string)))
+  (content))
+
+================================================================================
+Loop filter, import list, keyword hash keys
+================================================================================
+
+{% for page in pages if page.visible %}{% endfor %}
+{% from 'forms.twig' import input as field, select %}
+{% set options = { true: 'On', false: 'Off' } %}
+
+--------------------------------------------------------------------------------
+
+(template
+  (statement_directive
+    (for_statement
+      (repeat)
+      (variable)
+      (keyword)
+      (variable)
+      (conditional)
+      (variable)))
+  (statement_directive
+    (tag_statement
+      (repeat)))
+  (statement_directive
+    (from_statement
+      (tag)
+      (string)
+      (keyword)
+      (name)
+      (keyword)
+      (name)
+      (name)))
+  (statement_directive
+    (assignment_statement
+      (keyword)
+      (variable)
+      (hash
+        (hash_key
+          (name))
+        (hash_value
+          (string))
+        (hash_key
+          (name))
+        (hash_value
+          (string)))))
+  (content))
+
+================================================================================
+Verbatim body is text
+================================================================================
+
+{% verbatim %}
+  <li v-for="i in items">{{ i.name || i }}</li>{% if %}
+{%- endverbatim %}
+{% raw %}{{ a || b }}{% endraw %}
+
+--------------------------------------------------------------------------------
+
+(template
+  (statement_directive
+    (tag_statement
+      (tag)))
+  (content)
+  (statement_directive
+    (tag_statement
+      (tag)))
+  (statement_directive
+    (tag_statement
+      (tag)))
+  (content)
+  (statement_directive
+    (tag_statement
+      (tag)))
+  (content))
+
+================================================================================
+Inline comments inside tags
+================================================================================
+
+{% props
+    ## string|null The 'label' of the "item".
+    label = null,  # trailing note
+%}
+<p># not a comment {{ label # comment }}</p>
+
+--------------------------------------------------------------------------------
+
+(template
+  (statement_directive
+    (tag_statement
+      (tag)
+      (inline_comment)
+      (variable)
+      (null))
+    (inline_comment))
+  (content)
+  (output_directive
+    (variable)
+    (inline_comment))
+  (content))

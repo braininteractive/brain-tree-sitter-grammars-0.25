@@ -22,7 +22,8 @@ module.exports = grammar({
     [$.set_block],
     [$.trans_block],
     [$.pluralize_block],
-    [$.autoescape_block]
+    [$.autoescape_block],
+    [$.number_literal, $.float_literal],
   ],
   rules: {
     source: $ => repeat(choice($._node)),
@@ -43,6 +44,8 @@ module.exports = grammar({
       $.with_block,
       $.trans_block,
       $.autoescape_block,
+      // SaltStack: `{% load_yaml as x %}...{% endload %}` captures like `set`.
+      alias($._salt_load_block, $.set_block),
     ),
     ...gram.rules,
     ...defineBlocks(directive, $ => $._node),
@@ -54,6 +57,16 @@ module.exports = grammar({
         choice('}}', '-}}', '+}}'),
       ),
     statement: $ => directive($, gram.rules.statement($)),
+
+    _salt_load_block: $ =>
+      seq(
+        directive($, alias($._salt_load_statement, $.set_block_statement)),
+        repeat($._node),
+        directive($, alias($._salt_endload_statement, $.endset_statement)),
+      ),
+    _salt_load_statement: $ =>
+      seq(choice('load_yaml', 'load_json', 'load_text'), 'as', $.identifier),
+    _salt_endload_statement: _ => 'endload',
     
     raw_block: $ =>
       seq($.raw_start, alias(repeat($._raw_char), $.raw_body), $.raw_end),

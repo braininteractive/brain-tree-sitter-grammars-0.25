@@ -2,16 +2,16 @@
 name = "tree-sitter-scss"
 description = "SCSS grammar for tree-sitter"
 version = "0.25.0"
-authors = ["Amaan Qureshi <amaanq12@gmail.com>"]
+authors = ["braininteractive", "Amaan Qureshi <amaanq12@gmail.com>"]
 license = "MIT"
 keywords = ["incremental", "parsing", "tree-sitter", "scss"]
 categories = ["parsing", "text-editors"]
-repository = "https://github.com/tree-sitter-grammars/tree-sitter-scss"
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
 edition = "2021"
 autoexamples = false
 
 build = "bindings/rust/build.rs"
-include = ["bindings/rust/*", "grammar.js", "queries/*", "src/*", "tree-sitter.json"]
+include = ["LICENSE", "bindings/rust/*", "grammar.js", "queries/*", "src/*", "tree-sitter.json"]
 
 [lib]
 path = "bindings/rust/lib.rs"

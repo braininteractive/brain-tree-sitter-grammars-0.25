@@ -10,6 +10,20 @@
 > **Rebase policy:** conform/tests-only diff, rebased onto upstream when it moves; retired
 > if upstream ships an equivalent 0.25-line release.
 > **Upstream PR:** pending where noted; n/a for pure pins.
+> **fork.13:** the external scanner kept its "end of file reached" flag in a `static` global
+> shared by every parser in the process: parsers running at the same time overwrote each other's
+> flag and could emit the zero-width end token forever (hang). The flag now lives in the scanner
+> payload (allocated in `create`, freed in `destroy`) and is carried by the serialized state, so a
+> reused parser and concurrent parsers are independent. Regression test in `tests/hardening.rs`.
+> No tree changes: generated files are byte-identical; 20,000 real-world `.properties` files parse
+> to the same trees as before.
+> **fork.13 (real-world clean rate):** all 41,853 local `.properties` files: **99.83% → 100%
+> clean** (0 regressions against the scanner-fixed grammar above). Java reads a `[` without its
+> `]` in a key and a `${` without its `}` in a value literally, and so does the grammar now (the
+> parser tries both readings: `method(I[B)V=a`, `start=${`, `help=written as ${}`); an index or
+> a substitution that closes keeps its tree (5 clean files change, where the literal reading is
+> the one Java makes, e.g. a key that is just `[`). node-types.json byte-identical.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-properties
 

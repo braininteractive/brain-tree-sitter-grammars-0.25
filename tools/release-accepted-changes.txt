@@ -1,0 +1,5 @@
+# Node-type changes reported as breaking by node_types_diff.py and accepted, with the reason
+tree-sitter-go-sum	root `checksum_database` may now be empty: empty go.sum files are valid
+tree-sitter-razor	`razor_page_directive` child optional (bare `@page`, the most common form); `razor_comment` no longer an extra
+tree-sitter-zig	`struct`/`opaque`/`enum`/`union` children optional: `struct {}` used to parse with a hidden MISSING node
+tree-sitter-graphql	root `source_file` may be empty: empty and comment-only schema files are valid

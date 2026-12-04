@@ -1,0 +1,83 @@
+========================
+Decimal and negative default values
+========================
+
+model Wallet {
+  id      Int   @id
+  balance Float @default(0.0)
+  offset  Int   @default(-1)
+  ratio   Float @default(1.5e-3)
+}
+
+---
+
+(program
+  (model_declaration
+    (identifier)
+    (statement_block
+      (column_declaration
+        (identifier)
+        (column_type
+          (identifier))
+        (attribute
+          (identifier)))
+      (column_declaration
+        (identifier)
+        (column_type
+          (identifier))
+        (attribute
+          (call_expression
+            (identifier)
+            (arguments
+              (number)))))
+      (column_declaration
+        (identifier)
+        (column_type
+          (identifier))
+        (attribute
+          (call_expression
+            (identifier)
+            (arguments
+              (number)))))
+      (column_declaration
+        (identifier)
+        (column_type
+          (identifier))
+        (attribute
+          (call_expression
+            (identifier)
+            (arguments
+              (number))))))))
+
+================================================================================
+Enum block attributes
+================================================================================
+
+enum Role {
+  USER
+  ADMIN
+
+  @@map("user_role")
+  @@schema("auth")
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (enum_declaration
+    (identifier)
+    (enum_block
+      (enumeral
+        (identifier))
+      (enumeral
+        (identifier))
+      (block_attribute_declaration
+        (call_expression
+          (identifier)
+          (arguments
+            (string))))
+      (block_attribute_declaration
+        (call_expression
+          (identifier)
+          (arguments
+            (string)))))))

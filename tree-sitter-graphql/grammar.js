@@ -4,7 +4,9 @@ module.exports = grammar({
   extras: ($) => [/[\s\uFEFF\u0009\u0020\u000A\u000D]/, $.comma, $.comment],
 
   rules: {
-    source_file: ($) => $.document,
+    // An empty (or comment-only) file is accepted: tools generate them (e.g.
+    // Hasura's metadata/actions.graphql), and editors open them.
+    source_file: ($) => optional($.document),
     document: ($) => repeat1($.definition),
     definition: ($) =>
       choice(
@@ -26,14 +28,23 @@ module.exports = grammar({
         repeat1($.root_operation_type_definition),
         "}"
       ),
+    // `extend schema @link(...)` (directives only) or operation types, as many
+    // as needed.
     schema_extension: ($) =>
-      seq(
-        "extend",
-        "schema",
-        optional($.directives),
-        "{",
-        $.root_operation_type_definition,
-        "}"
+      prec.right(
+        seq(
+          "extend",
+          "schema",
+          choice(
+            seq(
+              $.directives,
+              optional(
+                seq("{", repeat1($.root_operation_type_definition), "}")
+              )
+            ),
+            seq("{", repeat1($.root_operation_type_definition), "}")
+          )
+        )
       ),
     type_extension: ($) =>
       choice(
@@ -54,7 +65,7 @@ module.exports = grammar({
             $.name,
             optional($.implements_interfaces),
             optional($.directives),
-            $.fields_definition
+            choice($.fields_definition, $._empty_fields)
           ),
           seq(
             "extend",
@@ -74,7 +85,7 @@ module.exports = grammar({
             $.name,
             optional($.implements_interfaces),
             optional($.directives),
-            $.fields_definition
+            choice($.fields_definition, $._empty_fields)
           ),
           seq(
             "extend",
@@ -136,6 +147,9 @@ module.exports = grammar({
         seq("implements", optional("&"), $.named_type)
       ),
     fields_definition: ($) => seq("{", repeat1($.field_definition), "}"),
+    // `type NoFields {}`: accepted by older parsers (graphql-js
+    // allowLegacySDLEmptyFields, graphql-go).
+    _empty_fields: ($) => seq("{", "}"),
     field_definition: ($) =>
       seq(
         optional($.description),
@@ -197,7 +211,7 @@ module.exports = grammar({
           $.name,
           optional($.implements_interfaces),
           optional($.directives),
-          optional($.fields_definition)
+          optional(choice($.fields_definition, $._empty_fields))
         )
       ),
     interface_type_definition: ($) =>
@@ -208,7 +222,7 @@ module.exports = grammar({
           $.name,
           optional($.implements_interfaces),
           optional($.directives),
-          optional($.fields_definition)
+          optional(choice($.fields_definition, $._empty_fields))
         )
       ),
     union_type_definition: ($) =>
@@ -258,7 +272,7 @@ module.exports = grammar({
         optional($.alias),
         $.name,
         optional($.arguments),
-        optional($.directive),
+        repeat($.directive),
         optional($.selection_set)
       ),
     alias: ($) => seq($.name, ":"),
@@ -277,10 +291,21 @@ module.exports = grammar({
         $.object_value
       ),
     variable: ($) => seq("$", $.name),
+    // The text between the quotes is lexed as immediate tokens that outrank
+    // `comment`, so `"#tag"` stays a string; `\"` escapes are allowed, and a
+    // block string may contain `\"""`.
     string_value: ($) =>
       choice(
-        seq('"""', /([^"]|\n|""?[^"])*/, '"""'),
-        seq('"', /[^"\\\n]*/, '"')
+        seq(
+          '"""',
+          repeat(token.immediate(prec(1, /([^"\\]|\\(""")?|"[^"]|""[^"])+/))),
+          token.immediate('"""')
+        ),
+        seq(
+          '"',
+          repeat(token.immediate(prec(1, /([^"\\\n]|\\[^\n])+/))),
+          token.immediate('"')
+        )
       ),
     int_value: ($) => /-?(0|[1-9][0-9]*)/,
     float_value: ($) =>

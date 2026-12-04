@@ -1,0 +1,88 @@
+// Selector lists over several lines
+.a
+  &:hover,
+  &:focus,
+  &.is-active
+    color: red
+  html,
+  body
+    margin: 0
+
+// Pseudo-classes and declarations
+.a
+  td:not(.is-picked)
+    color: red
+  a:not(.chip):not(.pill)
+    color: blue
+  color:red
+  font:bold
+
+// Combinators
+ul > li
+  color: red
+li + li
+  margin: 0
+.a
+  & > .b,
+  & + dd::after
+    color: red
+  > a
+    color: blue
+  :focus >,
+  .x
+    color: green
+
+// Maps and lists over several lines
+$tones: ("light": ($paper, $ink), "dark": ($ink, $paper))
+$quad: ($p, $q,
+  $r, $s)
+$empty: ()
+$all: map_merge($all, ($key: ($fg, $bg)))
+
+// Interpolation
+.is-grid-#{$axis}-#{$n}
+  display: flex
+.#{$abbr}-#{$key}
+  #{$prop}-#{$side}: $gap
+  &:nth-child(#{$i}+1)
+    color: red
+@media screen and (#{$feat}: #{$val})
+  .a
+    color: red
+
+// Strings, words and URLs
+$tag: '<img alt="logo"'
+$list: "#{$list}, local('#{$name}')"
+.a
+  content: '"'
+  transition: color 300ms, opacity 300ms
+  stroke-linecap: round
+  background: url(icon-data($shape, $tint)) center / cover no-repeat, $base
+  background-image: url(/pics/back#{$mode}.png)
+  src: url(a/b.woff2)
+  color: var(--tone-head--#{$mode})
+  input[type=url]
+    border: 0
+
+// Imports, escapes and old hacks
+@import helpers/spacing
+@import ~kit/lib/styles/base
+\:root
+  --x: 1
+.float\:right > span
+  text-align: left
+.b
+  *display: inline-block
+  filter: alpha(opacity=($alpha * 100))
+  filter: progid:DXImageTransform.Microsoft.Alpha(Opacity=60)
+
+// Calls and includes
+@function f($color)
+  @return change-color($c, $saturation: $s)
+.a
+  +animate(all 0.3s ease-out)
+  &:has(> input):before
+    content: ""
+@-moz-document url-prefix()
+  .b
+    color: red

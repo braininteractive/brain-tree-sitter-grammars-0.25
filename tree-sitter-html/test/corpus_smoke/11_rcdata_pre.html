@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RCDATA: a < b && c > d &mdash; done</title>
+</head>
+<body>
+<textarea name="snippet" rows="4" cols="40">
+<p class="x">Markup is not parsed here</p>
+<!-- nor are comments -->
+a < b & c &lt;tag&gt;
+</textarea>
+<textarea name="empty"></textarea>
+<TEXTAREA NAME="upper">Upper-case &amp; mixed</TEXTAREA>
+<pre>
+function lt(a, b) {
+  return a &lt; b &amp;&amp; b &gt; 0;
+}
+</pre>
+<pre><code class="language-html">&lt;div&gt;escaped&lt;/div&gt;</code></pre>
+<listing-like>not a real element, just a custom one</listing-like>
+</body>
+</html>

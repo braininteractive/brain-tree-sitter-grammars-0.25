@@ -1,0 +1,131 @@
+================================================
+If with media, supports, style and else branches
+================================================
+
+a { width: if(media(width >= 600px): 1px; supports(display: grid): 2px; style(--x: y): 3px; else: 4px); }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (if_expression
+          (function_name)
+          (if_branch
+            condition: (function_query
+              (function_name)
+              (feature_name)
+              (integer_value
+                (unit)))
+            value: (integer_value
+              (unit)))
+          (if_branch
+            condition: (function_query
+              (function_name)
+              (feature_name)
+              (plain_value))
+            value: (integer_value
+              (unit)))
+          (if_branch
+            condition: (function_query
+              (function_name)
+              (feature_name)
+              (plain_value))
+            value: (integer_value
+              (unit)))
+          (if_branch
+            condition: (keyword_query)
+            value: (integer_value
+              (unit))))))))
+
+====================================================
+If nested in other values, with a trailing semicolon
+====================================================
+
+a { margin: 0 calc(if(style(--compact): 4px;) * 2) auto; }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (integer_value)
+        (call_expression
+          (function_name)
+          (arguments
+            (binary_expression
+              (if_expression
+                (function_name)
+                (if_branch
+                  condition: (function_query
+                    (function_name)
+                    (keyword_query))
+                  value: (integer_value
+                    (unit))))
+              (integer_value))))
+        (plain_value)))))
+
+==========================================
+If with else alone and combined conditions
+==========================================
+
+a {
+  color: if(else: red);
+  gap: if(not media(print) and supports(gap: 1px): 1rem, 2rem; (style(--a: 1) or style(--b: 2)): 0; else:);
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (if_expression
+          (function_name)
+          (if_branch
+            condition: (keyword_query)
+            value: (plain_value))))
+      (declaration
+        (property_name)
+        (if_expression
+          (function_name)
+          (if_branch
+            condition: (binary_query
+              (unary_query
+                (function_query
+                  (function_name)
+                  (keyword_query)))
+              (function_query
+                (function_name)
+                (feature_name)
+                (integer_value
+                  (unit))))
+            value: (integer_value
+              (unit))
+            value: (integer_value
+              (unit)))
+          (if_branch
+            condition: (parenthesized_query
+              (binary_query
+                (function_query
+                  (function_name)
+                  (feature_name)
+                  (integer_value))
+                (function_query
+                  (function_name)
+                  (feature_name)
+                  (integer_value))))
+            value: (integer_value))
+          (if_branch
+            condition: (keyword_query)))))))

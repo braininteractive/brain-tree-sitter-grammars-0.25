@@ -1,0 +1,45 @@
+/* Everyday layout: grid, flexbox, logical properties. */
+.page {
+  display: grid;
+  grid-template-columns: [full-start] minmax(1rem, 1fr) [content-start] min(65ch, 100% - 2rem) [content-end] minmax(1rem, 1fr) [full-end];
+  grid-template-areas:
+    "header header"
+    "sidebar main"
+    "footer footer";
+  gap: 1rem 2rem;
+}
+
+.page > * { grid-column: content; }
+.page > .full-bleed { grid-column: full; }
+.header { grid-area: header; }
+.sidebar { grid-area: 1 / 1 / 3 / 2; }
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  grid-auto-rows: minmax(100px, auto);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-inline: auto;
+  padding-block: 1lh;
+  inset-inline-start: 0;
+}
+
+.sticky {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 10;
+}
+
+.truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-wrap: balance;
+}

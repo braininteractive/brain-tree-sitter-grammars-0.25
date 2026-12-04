@@ -18,6 +18,7 @@ for every file.
 | `generics.groovy` | `generic_type`, `type_arguments`, class / interface / trait `type_parameters`, method `method_type_parameters`, wildcards (`?`, `? extends`, `? super`), nested and qualified generic bases |
 | `jenkins_pipeline.groovy` | realistic Jenkinsfile shape — nested `pipeline { stages { stage(...) { steps { ... } } } }` closures, GString interpolation, named-argument command chains |
 | `gradle_buildscript.groovy` | Gradle DSL — `plugins { id '...' }`, `dependencies { implementation '...' }`, `tasks.named('test') { ... }`, configuration closures |
+| `real_code_shapes.groovy` | Java-style members (`final` locals and parameters, typed declarations, for-each with `:`, lambdas, anonymous classes, array creation, `synchronized`), a Spock specification, Gradle dependencies and a Jenkins shared-library step with command expressions as values |
 
 Adding new stress files is encouraged — keep them syntactically
 valid Groovy that exercises constructs from `SPECIFICATION.md` §3

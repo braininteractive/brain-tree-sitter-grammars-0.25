@@ -1,0 +1,77 @@
+===============================================
+Class names that are cast words in arguments
+===============================================
+
+<?php
+
+f(String::X);
+f(Int::class, 1);
+g(Object::X, 2);
+[new Binary($d, Binary::T)];
+
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (function_call_expression
+      function: (name)
+      arguments: (arguments
+        (argument
+          (class_constant_access_expression (name) (name))))))
+  (expression_statement
+    (function_call_expression
+      function: (name)
+      arguments: (arguments
+        (argument
+          (class_constant_access_expression (name) (name)))
+        (argument (integer)))))
+  (expression_statement
+    (function_call_expression
+      function: (name)
+      arguments: (arguments
+        (argument
+          (class_constant_access_expression (name) (name)))
+        (argument (integer)))))
+  (expression_statement
+    (array_creation_expression
+      (array_element_initializer
+        (object_creation_expression
+          (name)
+          (arguments
+            (argument (variable_name (name)))
+            (argument
+              (class_constant_access_expression (name) (name)))))))))
+
+===============================================
+Every cast word as a class name or constant in arguments
+===============================================
+
+<?php
+
+f(Bool::A, BOOLEAN::B, integer::C, Float::D, Double::E, Real::F, Unset::G, binary::H);
+f(INT, Integer, STRING);
+
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (function_call_expression
+      function: (name)
+      arguments: (arguments
+        (argument (class_constant_access_expression (name) (name)))
+        (argument (class_constant_access_expression (name) (name)))
+        (argument (class_constant_access_expression (name) (name)))
+        (argument (class_constant_access_expression (name) (name)))
+        (argument (class_constant_access_expression (name) (name)))
+        (argument (class_constant_access_expression (name) (name)))
+        (argument (class_constant_access_expression (name) (name)))
+        (argument (class_constant_access_expression (name) (name))))))
+  (expression_statement
+    (function_call_expression
+      function: (name)
+      arguments: (arguments
+        (argument (name))
+        (argument (name))
+        (argument (name))))))

@@ -10,6 +10,15 @@
 > under the cargo <5% gate.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25-line release.
+> **fork.13 (real-world clean rate):** local corpus of 15,991 `.gitignore`/`.dockerignore`/
+> `.npmignore`/`.prettierignore`/`.eslintignore` files: **88.89% → 100% clean** (0 regressions
+> against the fork.12 grammar). Git reads every line that is not a comment as a pattern, so the
+> grammar now accepts every line: the last line may end without a newline (1,748 files); empty
+> path segments (`//name`, `a//b`, `a//`); spaces inside a pattern (`My  Documents`,
+> `*.js    # not a comment`, an indented `# ...`) — trailing spaces (up to 64) are part of the
+> line end, so a single trailing space is no longer a `pattern_char` (13 clean files change by
+> that); a lone `!`. No node kind or field changed (node-types.json byte-identical).
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-gitignore
 

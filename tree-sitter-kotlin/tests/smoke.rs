@@ -86,6 +86,10 @@ fn expected_top_level_node_kinds_are_present() {
         "lambda_literal",
         "when_expression",
         "call_expression",
+        // fork.13 additions
+        "when_guard",
+        "context_parameters",
+        "backing_field",
     ];
     let mut seen = vec![false; expected.len()];
 

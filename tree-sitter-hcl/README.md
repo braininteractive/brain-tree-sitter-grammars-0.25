@@ -14,10 +14,25 @@
 > Rust binding and `parser.c` at ABI 15; verified against tree-sitter 0.25 with
 > tree-sitter-cli 0.25.10. No binding or grammar changes were needed.
 > **Changes vs upstream:** added a synthetic smoke-test corpus
-> (`test/corpus_smoke/`, 12 Terraform/HCL files) and `tests/smoke.rs` only.
-> **Rebase policy:** test-only diff, rebased onto upstream when it moves; retired if
-> the pin is no longer needed.
+> (`test/corpus_smoke/`, 12 Terraform/HCL files) and `tests/smoke.rs`. Grammar changes: see fork.13.
+> **Rebase policy:** grammar diff since fork.13, rebased onto upstream when it moves; retired if
+> upstream ships equivalent fixes.
 > **Upstream PR:** pending (link will be added here once opened).
+> **fork.13:** real-world fixes in `make_grammar.js`, shared by `hcl_ng` and the
+> `dialects/terraform` grammar (both regenerated; node-types additive only: `attribute` may hold
+> `string_lit`). Now parsed: numbers with an exponent and no fraction (`1e10`); and the older HCL
+> syntax still read by Consul, Nomad and Vault agent configuration: nested objects without `=`
+> inside objects (`config { ... }` in a list of objects), commas between attributes, quoted
+> attribute names and block types (`"driver.raw_exec.enable" = "1"`, `"meta" { }`), dotted
+> attribute names (`driver.allowlist = "x"`, `disable_compat_1.9 = true`). Clean files: local
+> corpus 95.4% (3653/3830) → 98.98% (3791/3830) of all files, 100% of valid ones (the 33 left
+> are hashicorp/hcl v1 parser test fixtures and Terraform <= 0.11 test inputs; 6 more are
+> encrypted files or invalid fixtures); terraform-aws-vpc + terraform-aws-eks +
+> terraform-provider-aws (`*.tf`) + nomad 5931/5948 → 5947/5948 (the one left is an Upstart job
+> named `.nomad`); terragrunt + terraform-google-kubernetes-engine + consul +
+> packer-plugin-amazon + vault 4696/4728 → 4716/4728 (the 12 left are terragrunt's invalid test
+> fixtures).
+> **Licence:** Apache-2.0, unchanged (upstream licence is not MIT/BSD/ISC).
 
 tree-sitter grammar for the [HCL](https://github.com/hashicorp/hcl/blob/main/hclsyntax/spec.md) language
 

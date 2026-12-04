@@ -1,0 +1,18 @@
+- simple
+- - nested
+  - sequence
+- key: value
+  other: value
+- ? explicit
+  : in sequence
+-   extra indented
+-
+  empty-line item
+- [flow, inside, block]
+- {flow: map}
+- !!str tagged
+- &anchor anchored
+- *anchor
+- |
+  block in sequence
+-

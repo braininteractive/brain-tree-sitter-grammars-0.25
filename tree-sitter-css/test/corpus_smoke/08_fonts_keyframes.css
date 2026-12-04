@@ -1,0 +1,42 @@
+/* @font-face, @keyframes and @counter-style. */
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/inter.woff2") format("woff2"), url(/fonts/inter.woff) format("woff");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153;
+}
+
+@keyframes spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+@keyframes fade-in {
+  0% { opacity: 0; translate: 0 8px; }
+  100% { opacity: 1; translate: none; }
+}
+
+@-webkit-keyframes legacy {
+  from { left: 0; }
+  to { left: 100px; }
+}
+
+@counter-style thumbs {
+  system: cyclic;
+  symbols: "👍";
+  suffix: " ";
+}
+
+.loader {
+  animation: spin 1s linear infinite, pulse 2s ease-in-out infinite alternate;
+  font-family: "Inter", sans-serif;
+  font-feature-settings: "liga" 1, "tnum";
+  font-variation-settings: "wght" 650;
+}

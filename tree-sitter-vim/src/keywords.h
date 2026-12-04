@@ -98,7 +98,7 @@ typedef enum {
   UNKNOWN_COMMAND
 } kwid;
 
-keyword keywords[] = {
+static const keyword keywords[] = {
   [FUNCTION] = {
     .mandat = "fu",
     .opt = "nction",

@@ -79,6 +79,7 @@
 [
   (import)
   (importstr)
+  (importbin)
 ] @include
 
 ; References

@@ -1,0 +1,9 @@
+# Minimum node counts. Format: <filename>\t<node-kind>\t<minimum-count>
+gradlew.bat	if_statement	5
+gradlew.bat	goto_statement	3
+kafka-run-class.bat	for_statement	13
+kafka-run-class.bat	delayed_variable	10
+microsoft-printtrace.cmd	redirect_file	202
+npocmaka-binaryTree.bat	call_statement	10
+openvino-install-service.bat	delayed_variable	33
+reactos-remaster.cmd	label	6

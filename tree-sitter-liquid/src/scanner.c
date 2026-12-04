@@ -14,10 +14,11 @@ enum TokenType {
     NONE
 };
 
-const char *end = "end";
-const char *raw_tag = "raw";
-const char *comment_tag = "comment";
-const char *doc_tag = "doc";
+// fork: read-only and file-local (were mutable, exported globals)
+static const char end[] = "end";
+static const char raw_tag[] = "raw";
+static const char comment_tag[] = "comment";
+static const char doc_tag[] = "doc";
 
 static void advance(TSLexer *lexer) {
     lexer->advance(lexer, false);

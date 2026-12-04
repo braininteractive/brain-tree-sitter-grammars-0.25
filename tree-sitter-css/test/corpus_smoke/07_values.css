@@ -1,0 +1,45 @@
+/* Custom properties, var() fallbacks and modern color and math functions. */
+:root {
+  --brand: oklch(70% 0.15 250);
+  --brand-hover: oklch(from var(--brand) calc(l - 0.1) c h);
+  --empty:;
+  --space: ;
+  --list: [1, 2, 3];
+  --gap: 8px;
+  --calc: calc(100% - var(--gap, 8px));
+  --font-stack: "Inter", system-ui, -apple-system, sans-serif;
+}
+
+.a {
+  color: var(--brand, var(--fallback, #fff));
+  background: color-mix(in oklch, var(--brand) 60%, white);
+  border-color: rgb(from var(--brand) r g b / 50%);
+  outline-color: hsl(from red calc(h + 30) s l);
+  caret-color: light-dark(#000, #fff);
+  accent-color: color(display-p3 1 0.5 0);
+  text-decoration-color: lab(50% 40 59.5);
+  column-rule-color: oklch(0.7 0.1 200 / 0.5);
+  color: rgb(0 0 0 / 50%);
+  background-color: #12345678;
+  border-top-color: #abc;
+}
+
+.b {
+  width: clamp(1rem, 2.5vw + 1rem, 3rem);
+  height: min(100vh, max(50vh, 400px));
+  margin: calc(1rem * -1) auto !important;
+  inset: calc((100% - 2 * var(--gap)) / 3);
+  translate: calc(-1 * var(--offset, 0px)) 0;
+  font-size: max(1rem, min(2vw, 1.5rem));
+  padding: calc(var(--space-1) + 2px) calc(var(--space-2) * 1.5);
+  inline-size: calc(100cqi - 2rem);
+  block-size: 100dvh;
+  aspect-ratio: 16 / 9;
+  rotate: 45deg;
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.05);
+  line-height: 1.5;
+  z-index: -1;
+  opacity: .5;
+  flex: 1 1 0%;
+  letter-spacing: 1e-2em;
+}

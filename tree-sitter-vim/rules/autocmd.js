@@ -138,7 +138,8 @@ const EVENTS = [
 
 export default {
   // If an event is valid, it should take precedence over identifier
-  au_event: (_) => token(prec(1, choice(...EVENTS))),
+  // `*` is every event (`autocmd! * <buffer>`).
+  au_event: (_) => token(prec(1, choice(...EVENTS, "*"))),
   au_event_list: ($) => commaSep1($.au_event),
 
   _augroup_name: ($) => alias($.identifier, $.augroup_name),
@@ -197,6 +198,9 @@ export default {
   augroup_statement: ($) =>
     seq(
       maybe_bang($, keyword($, "augroup")),
-      alias($.identifier, $.augroup_name)
+      // Any characters but blanks, `|` and `"` (`augroup rust.vim`).
+      alias(choice($.identifier, $._augroup_name_chars), $.augroup_name)
     ),
+
+  _augroup_name_chars: (_) => /[^\s|"]+/,
 };

@@ -106,6 +106,10 @@
         "named": true
       },
       {
+        "type": "empty_collection_literal",
+        "named": true
+      },
+      {
         "type": "float_literal",
         "named": true
       },
@@ -438,6 +442,25 @@
           }
         ]
       }
+    }
+  },
+  {
+    "type": "backing_field",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "type",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -847,6 +870,25 @@
     }
   },
   {
+    "type": "context_parameters",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "parameter",
+          "named": true
+        },
+        {
+          "type": "type",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "delegation_specifier",
     "named": true,
     "fields": {},
@@ -921,6 +963,11 @@
         }
       ]
     }
+  },
+  {
+    "type": "empty_collection_literal",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "enum_class_body",
@@ -1138,6 +1185,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "context_parameters",
+          "named": true
+        },
         {
           "type": "function_type_parameters",
           "named": true
@@ -1460,6 +1511,10 @@
           "named": true
         },
         {
+          "type": "context_parameters",
+          "named": true
+        },
+        {
           "type": "function_modifier",
           "named": true
         },
@@ -1712,11 +1767,15 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": true,
       "types": [
         {
           "type": "type",
+          "named": true
+        },
+        {
+          "type": "type_modifiers",
           "named": true
         }
       ]
@@ -1754,6 +1813,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "backing_field",
+          "named": true
+        },
         {
           "type": "expression",
           "named": true
@@ -2462,7 +2525,7 @@
       }
     },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": true,
       "types": [
         {
@@ -2471,6 +2534,10 @@
         },
         {
           "type": "statement",
+          "named": true
+        },
+        {
+          "type": "when_guard",
           "named": true
         }
       ]
@@ -2490,6 +2557,21 @@
         },
         {
           "type": "when_subject",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "when_guard",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
           "named": true
         }
       ]
@@ -2590,6 +2672,54 @@
   },
   {
     "type": "$",
+    "named": false
+  },
+  {
+    "type": "$$",
+    "named": false
+  },
+  {
+    "type": "$$\"",
+    "named": false
+  },
+  {
+    "type": "$$\"\"\"",
+    "named": false
+  },
+  {
+    "type": "$$$",
+    "named": false
+  },
+  {
+    "type": "$$$\"",
+    "named": false
+  },
+  {
+    "type": "$$$\"\"\"",
+    "named": false
+  },
+  {
+    "type": "$$$$",
+    "named": false
+  },
+  {
+    "type": "$$$$\"",
+    "named": false
+  },
+  {
+    "type": "$$$$\"\"\"",
+    "named": false
+  },
+  {
+    "type": "$$$${",
+    "named": false
+  },
+  {
+    "type": "$$${",
+    "named": false
+  },
+  {
+    "type": "$${",
     "named": false
   },
   {
@@ -2795,6 +2925,10 @@
   },
   {
     "type": "constructor",
+    "named": false
+  },
+  {
+    "type": "context",
     "named": false
   },
   {

@@ -33,8 +33,8 @@ def c_repr(ch) -> str:
 
 def generate_c_chars_define(name: str, chars: str, expects_range=False) -> list[str]:
     INDENT = " " * 2
-    c_chars = [f"const int32_t {name}[] = {{"]
-    c_char_ranges = [f"const int32_t {name}_range[][2] = {{"]
+    c_chars = [f"static const int32_t {name}[] = {{"]
+    c_char_ranges = [f"static const int32_t {name}_range[][2] = {{"]
     range_start = None
     for i, ch in enumerate(chars):
         if range_start is not None:

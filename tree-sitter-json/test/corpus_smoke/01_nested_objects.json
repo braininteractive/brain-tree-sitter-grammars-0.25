@@ -1,0 +1,18 @@
+{
+  "id": 1024,
+  "name": "Widget",
+  "active": true,
+  "deleted": false,
+  "parent": null,
+  "owner": {
+    "id": 7,
+    "name": "Ada",
+    "address": {
+      "street": "12 Example Road",
+      "city": "Springfield",
+      "geo": { "lat": 51.5007, "lng": -0.1246 }
+    }
+  },
+  "tags": ["alpha", "beta"],
+  "metrics": { "views": 1500, "ratio": 0.75, "trend": [1, 2, 3] }
+}

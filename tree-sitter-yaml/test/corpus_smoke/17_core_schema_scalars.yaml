@@ -1,0 +1,23 @@
+null_tilde: ~
+null_word: null
+null_capital: Null
+null_empty:
+bool_true: true
+bool_false: False
+bool_upper: TRUE
+int_decimal: 12345
+int_negative: -42
+int_positive: +7
+int_octal: 0o17
+int_hex: 0xFF
+float_plain: 3.14
+float_exp: 6.02e+23
+float_neg_exp: -1.5E-3
+float_dot: .5
+float_inf: .inf
+float_neg_inf: -.Inf
+float_nan: .NaN
+timestamp_like: 2026-11-19T10:15:30Z
+date_like: 2026-11-19
+string_yes: yes
+string_on: on

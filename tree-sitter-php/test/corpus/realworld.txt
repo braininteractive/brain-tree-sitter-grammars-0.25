@@ -1,0 +1,270 @@
+===============================================
+Legacy brace offset access
+===============================================
+
+<?php
+
+$code = (ord($s{0}) << 8) | ord($s{1});
+$c = $obj->prop{2};
+$map{$key} = 1;
+
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (assignment_expression
+      (variable_name
+        (name))
+      (binary_expression
+        (parenthesized_expression
+          (binary_expression
+            (function_call_expression
+              (name)
+              (arguments
+                (argument
+                  (subscript_expression
+                    (variable_name
+                      (name))
+                    (integer)))))
+            (integer)))
+        (function_call_expression
+          (name)
+          (arguments
+            (argument
+              (subscript_expression
+                (variable_name
+                  (name))
+                (integer))))))))
+  (expression_statement
+    (assignment_expression
+      (variable_name
+        (name))
+      (subscript_expression
+        (member_access_expression
+          (variable_name
+            (name))
+          (name))
+        (integer))))
+  (expression_statement
+    (assignment_expression
+      (subscript_expression
+        (variable_name
+          (name))
+        (variable_name
+          (name)))
+      (integer))))
+
+===============================================
+Constants named like type keywords
+===============================================
+
+<?php
+
+class Type
+{
+    const VOID = 1;
+    private const ITERABLE = [];
+    const MIXED = 2, CALLABLE = 3;
+    const int COUNT = 4;
+}
+
+const VOID = 0;
+
+---
+
+(program
+  (php_tag)
+  (class_declaration
+    (name)
+    (declaration_list
+      (const_declaration
+        (const_element
+          (name)
+          (integer)))
+      (const_declaration
+        (visibility_modifier)
+        (const_element
+          (name)
+          (array_creation_expression)))
+      (const_declaration
+        (const_element
+          (name)
+          (integer))
+        (const_element
+          (name)
+          (integer)))
+      (const_declaration
+        (primitive_type)
+        (const_element
+          (name)
+          (integer)))))
+  (const_declaration
+    (const_element
+      (name)
+      (integer))))
+
+===============================================
+Keyword property names in string interpolation
+===============================================
+
+<?php
+
+"supported by $case->class::parse() and $obj->function";
+
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (encapsed_string
+      (string_content)
+      (member_access_expression
+        (variable_name
+          (name))
+        (name))
+      (string_content)
+      (member_access_expression
+        (variable_name
+          (name))
+        (name)))))
+
+===============================================
+Heredoc body with comment-like lines
+===============================================
+
+<?php
+
+return <<<CODE
+<?php
+ 
+/*
+)
+ 
+{
+;
+}
+*/
+}
+CODE;
+
+---
+
+(program
+  (php_tag)
+  (return_statement
+    (heredoc
+      (heredoc_start)
+      (heredoc_body
+        (string_content)
+        (string_content)
+        (string_content)
+        (string_content)
+        (string_content)
+        (string_content)
+        (string_content)
+        (string_content)
+        (string_content)
+        (string_content))
+      (heredoc_end))))
+
+===============================================
+Class named Object (before PHP 7.2)
+===============================================
+
+<?php
+
+class Object extends Base {}
+$o = new Object();
+function f(object $x): object { return $x; }
+
+---
+
+(program
+  (php_tag)
+  (class_declaration
+    (name)
+    (base_clause
+      (name))
+    (declaration_list))
+  (expression_statement
+    (assignment_expression
+      (variable_name
+        (name))
+      (object_creation_expression
+        (name)
+        (arguments))))
+  (function_definition
+    (name)
+    (formal_parameters
+      (simple_parameter
+        (primitive_type)
+        (variable_name
+          (name))))
+    (primitive_type)
+    (compound_statement
+      (return_statement
+        (variable_name
+          (name))))))
+
+===============================================
+Labels named self and parent
+===============================================
+
+<?php
+
+self:;
+parent: echo 1;
+self::run();
+
+---
+
+(program
+  (php_tag)
+  (named_label_statement
+    (name))
+  (empty_statement)
+  (named_label_statement
+    (name))
+  (echo_statement
+    (integer))
+  (expression_statement
+    (scoped_call_expression
+      (relative_scope)
+      (name)
+      (arguments))))
+
+===============================================
+Function named readonly
+===============================================
+
+<?php
+
+function readonly($value, $current = true) { return $value; }
+echo readonly($a);
+
+---
+
+(program
+  (php_tag)
+  (function_definition
+    (name)
+    (formal_parameters
+      (simple_parameter
+        (variable_name
+          (name)))
+      (simple_parameter
+        (variable_name
+          (name))
+        (boolean)))
+    (compound_statement
+      (return_statement
+        (variable_name
+          (name)))))
+  (echo_statement
+    (function_call_expression
+      (name)
+      (arguments
+        (argument
+          (variable_name
+            (name)))))))

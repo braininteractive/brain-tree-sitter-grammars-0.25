@@ -19,6 +19,9 @@
     "description": "LESS grammar for tree-sitter",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "jimliang",
         "email": "769925821@qq.com"
       }

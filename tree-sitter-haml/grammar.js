@@ -19,9 +19,12 @@ module.exports = grammar({
           $.ruby_block_sanitized,
           $.ruby_block_preserve,
           $.ruby_block_run,
-          $.ruby_interpolation,
+          $._interpolated_text,
           $.filter,
           $.escaped_text,
+          // Plain text, e.g. raw HTML (`</td></tr>`), at the top level. It
+          // never starts with a blank, so indentation stays outside tokens.
+          alias($._top_level_text, $.verbatim_string),
         ),
       ),
     doctype: ($) =>
@@ -44,7 +47,10 @@ module.exports = grammar({
         optional($.attributes),
         optional(choice(
           alias(">", $.nuke_outer_whitespace),
-          alias("<", $.nuke_inner_whitespace)
+          alias("<", $.nuke_inner_whitespace),
+          // Both, in either order (`%p<>`, `%p><`).
+          seq(alias(">", $.nuke_outer_whitespace), alias(token.immediate("<"), $.nuke_inner_whitespace)),
+          seq(alias("<", $.nuke_inner_whitespace), alias(token.immediate(">"), $.nuke_outer_whitespace)),
         )),
         optional(alias("/", $.self_close_slash)),
         choice(
@@ -68,7 +74,7 @@ module.exports = grammar({
         $.ruby_block_sanitized,
         $.ruby_block_preserve,
         $.ruby_block_run,
-        $.ruby_interpolation,
+        $._interpolated_text,
         $.filter,
         $.escaped_text,
         $.verbatim_string,
@@ -154,6 +160,7 @@ module.exports = grammar({
         ),
       ),
     ),
+    _top_level_text: () => token(prec(-1, /[^ \t\r\n][^\n]*/)),
     escaped_text: ($) => seq("\\", $._text, $._newline),
     ruby_block_output: ($) =>
       seq(
@@ -206,6 +213,13 @@ module.exports = grammar({
         ),
       ),
     ruby_interpolation: ($) => seq("#", $.ruby_expression),
+    // A line that starts with an interpolation is plain text: the rest of the
+    // line (`#{n}. item`) follows as a `verbatim_string`.
+    _interpolated_text: ($) =>
+      seq(
+        $.ruby_interpolation,
+        optional(alias(token.immediate(prec(2, /[^\n]+/)), $.verbatim_string)),
+      ),
     ruby_expression: ($) =>
       seq(
         "{",

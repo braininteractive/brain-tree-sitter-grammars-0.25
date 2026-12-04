@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Iframes</title></head>
+<body>
+<iframe srcdoc="<p>Hello, <b>world</b> &amp; friends</p>" sandbox title="Inline document"></iframe>
+<iframe srcdoc='<!DOCTYPE html><title>t</title><p class="x">single-quoted</p>' sandbox="allow-scripts allow-same-origin"></iframe>
+<iframe src="https://www.example.com/embed/123" width="560" height="315"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture"
+        referrerpolicy="strict-origin-when-cross-origin" allowfullscreen loading="lazy"></iframe>
+<object data="doc.pdf" type="application/pdf" width="600" height="400">
+  <p>Fallback: <a href="doc.pdf">download the PDF</a>.</p>
+</object>
+</body>
+</html>

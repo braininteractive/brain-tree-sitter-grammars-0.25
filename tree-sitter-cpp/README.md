@@ -1,0 +1,156 @@
+# tree-sitter-cpp (fork)
+
+> **Provenance (fork):** forked from <https://github.com/tree-sitter/tree-sitter-cpp>
+> (commit `c009222808634c1014f82438d4883753516a2c24`, 2026-09-17; upstream crate 0.23.4).
+> Regenerated with tree-sitter CLI 0.25.10 → **ABI 15** (`src/parser.c`, `src/grammar.json`,
+> `src/node-types.json`, `src/tree_sitter/*.h` committed; external scanner `src/scanner.c` is C,
+> upstream's raw-string scanner plus the fork's whole-line macro tokens from `src/macro_line.h`).
+> **Base grammar:** `grammar.js` extends tree-sitter-c. It was generated against **this monorepo's
+> `tree-sitter-c` fork** (crate 0.25.0: upstream tree-sitter-c `b780e47fc780ddc8da13afa35a3f4ed5c157823d`
+> plus the C23 fixes listed in its README), not the npm `tree-sitter-c` 0.24.1 that upstream's lockfile
+> resolves. To regenerate: `npm install`, then replace `node_modules/tree-sitter-c` with a copy of
+> `../tree-sitter-c`, then `tree-sitter generate`. The same `node_modules` setup is needed for the
+> highlight tests of `tree-sitter test`: as upstream, `tree-sitter.json` layers the C highlights from
+> `node_modules/tree-sitter-c/queries/highlights.scm` (without it the corpus still runs, 216/216).
+> **Changes vs upstream:**
+> - Inherited from the C fork (all additive): `__has_include(<h>)` / `__has_include("h")` arguments;
+>   `#embed` inside braces (`initializer_list` gains `preproc_call`); attributes on enumerators and
+>   after `*`; delimited/named escapes `\x{41}` `\u{1F600}` `\o{101}` `\N{NAME}` (C++23); plus
+>   C-only syntax that becomes reachable (`unsigned _BitInt(N)` → new kind `bit_int_specifier`,
+>   `_Complex`, `_Imaginary`, `_Thread_local`, `static`/`register`/`thread_local` in compound
+>   literals). Two C-fork changes are deliberately **not** inherited (this grammar overrides the
+>   rules): directives between brace-initializer elements (`initializer_list` keeps upstream's
+>   shape plus `#embed`) and labels at the end of a block (`labeled_statement` is upstream's). In
+>   C++ both made error recovery on real code worse (see Known gaps).
+> - C++ grammar fixes, each purely additive to `node-types.json` (no kind or field renamed or
+>   removed), each with a case in `test/corpus/fork_cpp23.txt`:
+>   - C++23 `if consteval { }` / `if !consteval { }` / `if not consteval { }` (was ERROR): an
+>     `if_statement` alternative without a condition (relaxation: field **`condition`** `required`
+>     true → false). Same shape as upstream PRs #362 / #375.
+>   - Explicit instantiation of class templates, `template class S<int>;`,
+>     `extern template class std::vector<int>;` (was a MISSING node): `template_instantiation`
+>     may have no declarator (relaxation: field **`declarator`** `required` true → false).
+>   - `enum [[attr]] E` / `enum class [[attr]] E` (was ERROR): `attribute_declaration` children.
+>   - `p->*member` (was ERROR): `field_expression` field **`operator`** gains `->*`, like `.*`.
+>   - `= default` / `= delete` definitions outside a class body: `X::X() = default;`,
+>     `X::~X() = default;`, `void X::f() = delete;`, `X& X::operator=(X&&) noexcept = default;`,
+>     `bool X::operator==(const X&) const = default;`, `bool operator==(const A&, const A&) = default;`,
+>     `void f(int) = delete;`. Each is a `function_definition` ending in a `default_method_clause` /
+>     `delete_method_clause` (already possible children, so no node-types change), outranking the
+>     other readings with a dynamic precedence (`PREC.DEFAULTED`). Upstream HEAD read the constructor
+>     and destructor forms as an assignment to a call of `X::~X()` with an identifier `default` (a
+>     regression from crates.io 0.23.4, whose tree this restores), the others as a declaration
+>     initialised by `default` or with a MISSING node. **Deliberate departure from upstream's corpus:**
+>     the second half of "Default comparison declarations" in `test/corpus/declarations.txt`
+>     (`friend auto operator<=>(A const &, A const &) = default;`) pinned that declaration; its expected
+>     tree is changed to the `function_definition` + `default_method_clause` shape.
+>   - C++17 using-declaration lists and packs, `using A::f, B::g;`, `using Ts::operator()...;`
+>     (was ERROR): several targets and an optional `...` in `using_declaration`.
+>   - Nested qualified template arguments closed by `>>>`, e.g.
+>     `std::make_shared<std::unordered_map<K, std::optional<V>>>()` (a MISSING node at upstream HEAD,
+>     clean in crates.io 0.23.4): the plain name of a `qualified_identifier` no longer carries
+>     upstream's `prec.dynamic(1)` (added with reflection support); `::template name` keeps it. No
+>     node-types change. Trade-off, chosen deliberately: upstream HEAD's reading of
+>     `T x(Ns::f(a));` as a variable with an initializer came from the same precedence, so such
+>     lines go back to 0.23.4's reading as a function declaration.
+> - `Cargo.toml`: version 0.25.0, `links = "tree_sitter_cpp"`, `tree-sitter` dev-dependency 0.25
+>   (upstream 0.26.5), the optional `tree-sitter = "0.26"` regular dependency removed (unused),
+>   licence/authors/repository per the fork licence below, README in `include`. `tree-sitter.json`
+>   metadata version 0.25.0 / licence / authors. Rust binding: `LANGUAGE`, `NODE_TYPES`,
+>   `HIGHLIGHT_QUERY`, `TAGS_QUERY` kept, `INJECTIONS_QUERY` added, C++23 doc example,
+>   query-compile test. `build.rs`: C11 `parser.c` + `scanner.c`, also rerun when `src/macro_line.h` changes.
+> - Added a synthetic smoke corpus (`test/corpus_smoke/`, 14 files) and `tests/smoke.rs`.
+>
+> Exported C symbols: `tree_sitter_cpp`, `tree_sitter_cpp_external_scanner_*` only.
+> **Upstream corpus:** 198/198 (including upstream's copy of the C corpus; one expected tree changed,
+> see above; +18 fork cases = 216/216); highlight tests pass.
+> **Smoke set:** **C++23**, 14 files, 0 ERROR / 0 MISSING nodes: modules (`export module m;`,
+> partitions, `import std;`, `import <vector>;`, header units, global module fragment,
+> `module :private;`), concepts + requires-clauses/expressions, abbreviated templates, coroutines
+> (`co_await`/`co_yield`/`co_return`), `if consteval`, explicit object parameters, `auto(x)` (parses;
+> see Known gaps),
+> multidimensional `operator[]` and `a[1, 2]`, `[[assume(x)]]`, `static operator()`, static lambdas,
+> `consteval`/`constinit`, designated initialisers, `<=>`, structured bindings, `using enum`,
+> template lambdas, fold expressions, raw strings, user-defined literals, `#elifdef`, `z`/`uz`
+> suffixes, ranges pipelines, `std::expected`/`std::print`; ordinary C++ (classes, inheritance,
+> templates incl. CTAD/deduction guides/explicit instantiation, namespaces, operator overloading,
+> exceptions, lambdas, smart pointers, pointers to members, every comment and string kind).
+> **Known gaps** (parked in `test/corpus_gaps/`, not read by the smoke test): `auto(x).f();` at the
+> very start of an expression statement is read as a declaration and gives an ERROR, as at upstream
+> (`decay_copy_statement.cpp`); elsewhere `auto(x)` / `auto{x}` parse without error but, as upstream,
+> as a call / compound literal of a name spelled `auto`. Directives between brace-initializer
+> elements (`initializer_conditionals.cpp`) and a label ending a block (`label_at_block_end.cpp`)
+> parse in the C fork but not here (see above). C++26 syntax beyond what upstream already has
+> (reflection, annotations, expansion statements) is not targeted.
+> **fork.13 real-code pass** (50,000 real C++ files incl. `.h`, crates.io tree-sitter-cpp 0.23.4 as
+> baseline): clean files 66.0% → 85.7% of all; of the files that are C++ (C++ endings, and `.h` assigned
+> to C++ by content and project as in `tools/census.py`) 62.7% → 82.1%; 0 regressions; error nodes
+> 0.307% → 0.136%. Fresh repos: leveldb/abseil-cpp/nlohmann-json 39.8% → 79.5%, re2/ninja/benchmark/CLI11
+> 69.3% → 84.0%, imgui/aria2/rapidjson 62.2% → 83.0%.
+> Inherited from the C fork (see its README; all additive): annotation macros (`macro_modifier`,
+> `macro_declarator`), `macro_statement`, file-level macro lines without `;`, `static DEFINE_X(...);`,
+> `extern "C"` conditional pairs, X-macro enumerators, comma-less macro rows, `case a ... b:`, `args...`.
+> C++-only fixes (synthetic cases in `test/corpus/fork_cpp23.txt`): `class EXPORT_MACRO Name { ... }`
+> (`class_specifier` gains `macro_modifier`); bare macro lines in namespace bodies (`ABSL_NAMESPACE_BEGIN`,
+> only before a declaration-like member or the closing brace); member macro lines with preprocessor-style
+> arguments in class bodies (`EIGEN_DENSE_PUBLIC_INTERFACE(Matrix)`; never `S()` / `S(int)`, which stay
+> constructors); `container_of(p, struct s, m)`; trailing `__counted_by(n)` on members; unnamed bit-fields;
+> `new T*[n]` (`new_expression.declarator` gains `abstract_pointer_declarator`); braced default arguments
+> `const T &x = {}` (`optional_parameter_declaration.default_value` gains `initializer_list`); `enum : T {...}`
+> with no name; unnamed member pointers `R (C::*)(Args...)` in parentheses, shaped like the named form
+> (`abstract_parenthesized_declarator` gains `qualified_identifier`, whose `name` gains
+> `abstract_pointer_declarator`; the unparenthesized `int C::*` is still not read); whole-line upper-case
+> macros through the C fork's external scanner (`src/macro_line.h`, its tokens appended to `externals`):
+> `Q_OBJECT`, `Q_PROPERTY(int w READ w)`, `DISALLOW_COPY_AND_ASSIGN(T)` without `;`, `U_NAMESPACE_BEGIN`,
+> `FIELD_LIST(uint8_t)`, `TRACE_SCOPE(x)` before a statement, and outside class bodies
+> `CHECK_THROWS_AS(f(), error&);`, each an `expression_statement` (in C++ a lone type name such as
+> `uint8_t` also makes the arguments one token). Decided lexically, so no GLR version is added. This step
+> alone: 84.6% → 85.7% (C++ files 79.7% → 82.1%), 0 regressions and 177 changed trees against the step
+> before (mostly macro lines that were the head of a `macro_statement` or an annotation of the next
+> declaration); imgui/aria2/rapidjson 82.7% → 83.0%. Not taken from the C fork, because each added GLR
+> versions that crowded out correct parses of template-heavy C++: the grammar-level (dynamic-precedence)
+> macro lines in function bodies, `MACRO(args)` member lines with full expressions, `unsigned`/`long` as
+> macro arguments.
+> **Ceiling:** without macro expansion the rest stays out of reach: upper-case macros inside expressions
+> or declarations, or standing for members or statements in forms a lexical rule cannot tell apart from
+> code (5.3% of the sample), conditionals splitting a construct (1.2%), other preprocessor lines (0.9%),
+> Linux tracepoint headers (0.7%), Objective-C headers named `.h` (0.7%).
+> The remaining 5.7% is mostly lower-case macros (`__malloc`, `__TBB_override`), doc snippets that are not
+> whole files, C headers using C++ keywords as names, assembly headers, plus a small tail of real gaps
+> (`typedef int T::*p;`, `int C::*` as a template argument). Expect about 80–85% of valid C++ on
+> macro-heavy code.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
+> **Rebase policy:** grammar fixes + conform/tests diff, rebased onto upstream (and onto this
+> monorepo's tree-sitter-c fork) when they move; each fix is dropped once upstream lands an
+> equivalent.
+> **Upstream PR:** pending.
+
+# tree-sitter-cpp
+
+[![CI][ci]](https://github.com/tree-sitter/tree-sitter-cpp/actions/workflows/ci.yml)
+[![discord][discord]](https://discord.gg/w7nTvsVJhm)
+[![matrix][matrix]](https://matrix.to/#/#tree-sitter-chat:matrix.org)
+[![crates][crates]](https://crates.io/crates/tree-sitter-cpp)
+[![npm][npm]](https://www.npmjs.com/package/tree-sitter-cpp)
+[![pypi][pypi]](https://pypi.org/project/tree-sitter-cpp)
+
+C++ grammar for [tree-sitter](https://github.com/tree-sitter/tree-sitter).
+
+## References
+
+- [Hyperlinked C++ BNF Grammar](http://www.nongnu.org/hcb/)
+- [EBNF Syntax: C++](http://www.externsoft.ch/download/cpp-iso.html)
+
+[ci]: https://img.shields.io/github/actions/workflow/status/tree-sitter/tree-sitter-cpp/ci.yml?logo=github&label=CI
+[discord]: https://img.shields.io/discord/1063097320771698699?logo=discord&label=discord
+[matrix]: https://img.shields.io/matrix/tree-sitter-chat%3Amatrix.org?logo=matrix&label=matrix
+[npm]: https://img.shields.io/npm/v/tree-sitter-cpp?logo=npm
+[crates]: https://img.shields.io/crates/v/tree-sitter-cpp?logo=rust
+[pypi]: https://img.shields.io/pypi/v/tree-sitter-cpp?logo=pypi&logoColor=ffd242
+
+## Maintenance & support
+
+This grammar is a **fork maintained for our own use, provided as-is, with no support and no SLA.**
+We are **not responsible for its ongoing maintenance.** Issues may go unanswered; pull requests
+are welcome but are not guaranteed to be reviewed or merged. The upstream project (see the
+provenance header above) is the canonical source — please prefer contributing fixes there.

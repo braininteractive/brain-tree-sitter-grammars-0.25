@@ -207,6 +207,7 @@ module.exports = grammar({
       $.struct_definition,
       $.interface_definition,
       $.enum_definition,
+      $.error_definition,
     ),
 
     if_statement: $ => seq(
@@ -235,6 +236,8 @@ module.exports = grammar({
       optional('async'),
       'for',
       field('left', $._left_hand_side),
+      // Vyper 0.4 types the loop variable: `for i: uint256 in range(n):`.
+      optional(seq(':', field('type', alias($.primary_expression, $.type)))),
       'in',
       field('right', $._expressions),
       ':',
@@ -285,6 +288,16 @@ module.exports = grammar({
     event_definition: $ => seq(
       'event',
       field('name', $.identifier),
+      optional(seq('(', ')')),
+      ':',
+      field('body', $._suite)
+    ),
+
+    // Vyper 0.5 custom errors: `error InsufficientBalance:` + fields (or
+    // `pass`), raised with `assert ok, InsufficientBalance(...)`.
+    error_definition: $ => seq(
+      'error',
+      field('name', $.identifier),
       ':',
       field('body', $._suite)
     ),
@@ -325,7 +338,7 @@ module.exports = grammar({
     ),
 
     enum_definition: $ => seq(
-      'enum',
+      choice('enum', 'flag'),
       field('name', $.identifier),
       ':',
       field('members', $.enum_members),
@@ -526,8 +539,15 @@ module.exports = grammar({
       $.tuple,
       $.parenthesized_expression,
       $.generator_expression,
-      $.ellipsis
+      $.ellipsis,
+      $.extcall,
+      $.staticcall,
     ),
+
+    // Vyper 0.4 marks calls to other contracts: `extcall token.transfer(to, n)`,
+    // `staticcall oracle.price()`.
+    extcall: $ => prec(PREC.unary, seq('extcall', $.primary_expression)),
+    staticcall: $ => prec(PREC.unary, seq('staticcall', $.primary_expression)),
 
     not_operator: $ => prec(PREC.not, seq(
       'not',
@@ -664,7 +684,7 @@ module.exports = grammar({
     subscript: $ => prec(PREC.call, seq(
       field('value', $.primary_expression),
       '[',
-      commaSep1(field('subscript', choice($.expression, $.slice))),
+      commaSep1(field('subscript', choice($.expression, $.slice, $.named_expression))),
       optional(','),
       ']'
     )),
@@ -677,6 +697,13 @@ module.exports = grammar({
     ),
 
     ellipsis: $ => '...',
+
+    // `initializes: token[ownable := ownable]` (Vyper 0.4 modules)
+    named_expression: $ => seq(
+      field('name', $.identifier),
+      ':=',
+      field('value', $.expression)
+    ),
 
     call: $ => prec(PREC.call, seq(
       field('function', $.primary_expression),
@@ -897,9 +924,15 @@ module.exports = grammar({
 
     identifier: $ => /[_\p{XID_Start}][_\p{XID_Continue}]*/,
 
+    // Soft keywords: still usable as names (`flag: public(bool)` predates
+    // Vyper 0.4's `flag` declarations).
     keyword_identifier: $ => prec(-3, alias(
       choice(
         'print',
+        'flag',
+        'error',
+        'extcall',
+        'staticcall',
       ),
       $.identifier
     )),

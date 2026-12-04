@@ -7,6 +7,8 @@
 > (test/corpus_smoke/, 10 files) and tests/smoke.rs. Upstream corpus: 71/71; smoke
 > corpus: 0.00% error nodes under the cargo <5% gate.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves.
+> **fork.13:** `tree-sitter` moved from `[dependencies]` to `[dev-dependencies]` (the library needs
+> only `tree-sitter-language`); `LICENSE` is now in the packaged files. No source changes.
 
 # tree-sitter-just
 

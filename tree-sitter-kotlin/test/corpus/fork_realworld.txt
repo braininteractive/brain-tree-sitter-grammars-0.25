@@ -1,0 +1,1035 @@
+==================
+When guards
+==================
+
+fun describe(x: Any) = when (x) {
+    is Int if x > 0 -> "positive"
+    is String if x.isEmpty() -> "empty"
+    else if x == 0 -> "zero"
+    else -> "other"
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters
+      (parameter
+        (identifier)
+        (user_type
+          (identifier))))
+    (function_body
+      (when_expression
+        (when_subject
+          (identifier))
+        (when_entry
+          (type_test
+            (user_type
+              (identifier)))
+          (when_guard
+            (binary_expression
+              (identifier)
+              (number_literal)))
+          (string_literal
+            (string_content)))
+        (when_entry
+          (type_test
+            (user_type
+              (identifier)))
+          (when_guard
+            (call_expression
+              (navigation_expression
+                (identifier)
+                (identifier))
+              (value_arguments)))
+          (string_literal
+            (string_content)))
+        (when_entry
+          (when_guard
+            (binary_expression
+              (identifier)
+              (number_literal)))
+          (string_literal
+            (string_content)))
+        (when_entry
+          (string_literal
+            (string_content)))))))
+
+==================
+Infix get
+==================
+
+fun f() {
+    val id = table.insert {
+        it[name] = "sample"
+    } get table.id
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (property_declaration
+          (variable_declaration
+            (identifier))
+          (infix_expression
+            (call_expression
+              (navigation_expression
+                (identifier)
+                (identifier))
+              (annotated_lambda
+                (lambda_literal
+                  (assignment
+                    (index_expression
+                      (identifier)
+                      (identifier))
+                    (string_literal
+                      (string_content))))))
+            (identifier)
+            (navigation_expression
+              (identifier)
+              (identifier))))))))
+
+==================
+Modifier keywords used as names
+==================
+
+fun f() {
+    open = isOpen
+    open.value = true
+    private = record.private
+    final = final.trim()
+    window.apply { open(url) }
+    val task = suspend {
+        work()
+    }
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (assignment
+          (identifier)
+          (identifier))
+        (assignment
+          (navigation_expression
+            (identifier)
+            (identifier))
+          (identifier))
+        (assignment
+          (identifier)
+          (navigation_expression
+            (identifier)
+            (identifier)))
+        (assignment
+          (identifier)
+          (call_expression
+            (navigation_expression
+              (identifier)
+              (identifier))
+            (value_arguments)))
+        (call_expression
+          (navigation_expression
+            (identifier)
+            (identifier))
+          (annotated_lambda
+            (lambda_literal
+              (call_expression
+                (identifier)
+                (value_arguments
+                  (value_argument
+                    (identifier)))))))
+        (property_declaration
+          (variable_declaration
+            (identifier))
+          (call_expression
+            (identifier)
+            (annotated_lambda
+              (lambda_literal
+                (call_expression
+                  (identifier)
+                  (value_arguments))))))))))
+
+==================
+Context parameters
+==================
+
+context(logger: Logger, _: Scope)
+fun log(message: String) = logger.info(message)
+
+context(Logger)
+fun legacy() {}
+
+fun <C> withContext(block: context(C) () -> Unit) = Unit
+
+---
+
+(source_file
+  (function_declaration
+    (modifiers
+      (context_parameters
+        (parameter
+          (identifier)
+          (user_type
+            (identifier)))
+        (parameter
+          (identifier)
+          (user_type
+            (identifier)))))
+    (identifier)
+    (function_value_parameters
+      (parameter
+        (identifier)
+        (user_type
+          (identifier))))
+    (function_body
+      (call_expression
+        (navigation_expression
+          (identifier)
+          (identifier))
+        (value_arguments
+          (value_argument
+            (identifier))))))
+  (function_declaration
+    (modifiers
+      (context_parameters
+        (user_type
+          (identifier))))
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block)))
+  (function_declaration
+    (type_parameters
+      (type_parameter
+        (identifier)))
+    (identifier)
+    (function_value_parameters
+      (parameter
+        (identifier)
+        (function_type
+          (context_parameters
+            (user_type
+              (identifier)))
+          (function_type_parameters)
+          (user_type
+            (identifier)))))
+    (function_body
+      (identifier))))
+
+==================
+Multi-dollar strings
+==================
+
+val a = $$"value $${x} and ${not_interpolated} $$name"
+val b = $$$"price: $$$amount and $$literal"
+val c = $$"""
+  {"key": $$value, "template": "${raw}"}
+"""
+val d = """ends with quotes"""""
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (string_literal
+      (string_content)
+      (interpolation
+        (identifier))
+      (string_content)
+      (string_content)
+      (string_content)
+      (interpolation
+        (identifier))))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (string_literal
+      (string_content)
+      (interpolation
+        (identifier))
+      (string_content)
+      (string_content)
+      (string_content)
+      (string_content)))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (multiline_string_literal
+      (string_content)
+      (interpolation
+        (identifier))
+      (string_content)
+      (string_content)
+      (string_content)))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (multiline_string_literal
+      (string_content))))
+
+==================
+Explicit backing fields
+==================
+
+class Model {
+    val state: StateFlow<State>
+        field = MutableStateFlow(State())
+
+    val busy: StateFlow<Boolean>
+        field: MutableStateFlow<Boolean> = MutableStateFlow(false)
+}
+
+---
+
+(source_file
+  (class_declaration
+    (identifier)
+    (class_body
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (user_type
+            (identifier)
+            (type_arguments
+              (type_projection
+                (user_type
+                  (identifier))))))
+        (backing_field
+          (call_expression
+            (identifier)
+            (value_arguments
+              (value_argument
+                (call_expression
+                  (identifier)
+                  (value_arguments)))))))
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (user_type
+            (identifier)
+            (type_arguments
+              (type_projection
+                (user_type
+                  (identifier))))))
+        (backing_field
+          (user_type
+            (identifier)
+            (type_arguments
+              (type_projection
+                (user_type
+                  (identifier)))))
+          (call_expression
+            (identifier)
+            (value_arguments
+              (value_argument
+                (identifier)))))))))
+
+==================
+Annotated accessors on a new line
+==================
+
+class Server {
+    var factory: Factory?
+        @Synchronized get() = current
+
+        @Synchronized set(value) {
+            current = value
+        }
+
+    var config: Config.() -> Unit = {}
+        @Deprecated(
+            "use configure",
+            replaceWith = ReplaceWith("configure(value)")
+        )
+        set(value) {
+            field = value
+        }
+
+    val manager
+        @OptIn(Internal::class)
+        get() = lookup()
+}
+
+---
+
+(source_file
+  (class_declaration
+    (identifier)
+    (class_body
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (nullable_type
+            (user_type
+              (identifier))))
+        (getter
+          (modifiers
+            (annotation
+              (user_type
+                (identifier))))
+          (function_body
+            (identifier)))
+        (setter
+          (modifiers
+            (annotation
+              (user_type
+                (identifier))))
+          (identifier)
+          (function_body
+            (block
+              (assignment
+                (identifier)
+                (identifier))))))
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (function_type
+            (user_type
+              (identifier))
+            (function_type_parameters)
+            (user_type
+              (identifier))))
+        (lambda_literal)
+        (setter
+          (modifiers
+            (annotation
+              (constructor_invocation
+                (user_type
+                  (identifier))
+                (value_arguments
+                  (value_argument
+                    (string_literal
+                      (string_content)))
+                  (value_argument
+                    (identifier)
+                    (call_expression
+                      (identifier)
+                      (value_arguments
+                        (value_argument
+                          (string_literal
+                            (string_content))))))))))
+          (identifier)
+          (function_body
+            (block
+              (assignment
+                (identifier)
+                (identifier))))))
+      (property_declaration
+        (variable_declaration
+          (identifier))
+        (getter
+          (modifiers
+            (annotation
+              (constructor_invocation
+                (user_type
+                  (identifier))
+                (value_arguments
+                  (value_argument
+                    (navigation_expression
+                      (identifier)
+                      (identifier)))))))
+          (function_body
+            (call_expression
+              (identifier)
+              (value_arguments))))))))
+
+==================
+Variables and functions named get, set, where, by
+==================
+
+fun f() {
+    val bit = 1
+    set = set or bit
+    get(key)
+    val handler = 2
+    get("/") {
+        respond(handler)
+    }
+    where?.let { render(it) }
+    where = predicate
+    by.write("by")
+    val in1 = source
+    in1.skip(1)
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (property_declaration
+          (variable_declaration
+            (identifier))
+          (number_literal))
+        (assignment
+          (identifier)
+          (infix_expression
+            (identifier)
+            (identifier)
+            (identifier)))
+        (call_expression
+          (identifier)
+          (value_arguments
+            (value_argument
+              (identifier))))
+        (property_declaration
+          (variable_declaration
+            (identifier))
+          (number_literal))
+        (call_expression
+          (call_expression
+            (identifier)
+            (value_arguments
+              (value_argument
+                (string_literal
+                  (string_content)))))
+          (annotated_lambda
+            (lambda_literal
+              (call_expression
+                (identifier)
+                (value_arguments
+                  (value_argument
+                    (identifier)))))))
+        (call_expression
+          (navigation_expression
+            (identifier)
+            (identifier))
+          (annotated_lambda
+            (lambda_literal
+              (call_expression
+                (identifier)
+                (value_arguments
+                  (value_argument
+                    (identifier)))))))
+        (assignment
+          (identifier)
+          (identifier))
+        (call_expression
+          (navigation_expression
+            (identifier)
+            (identifier))
+          (value_arguments
+            (value_argument
+              (string_literal
+                (string_content)))))
+        (property_declaration
+          (variable_declaration
+            (identifier))
+          (identifier))
+        (call_expression
+          (navigation_expression
+            (identifier)
+            (identifier))
+          (value_arguments
+            (value_argument
+              (number_literal))))))))
+
+==================
+Primary constructor on the next line
+==================
+
+class Adapter
+  @RequiresApi(30)
+  internal constructor() : Base {
+}
+
+class Outer {
+    class Options
+    private constructor(val strings: List<String>) {
+    }
+}
+
+public actual abstract class Pool<T : Any>
+actual constructor(actual final override val capacity: Int) : ObjectPool<T> {
+}
+
+---
+
+(source_file
+  (class_declaration
+    (identifier)
+    (primary_constructor
+      (modifiers
+        (annotation
+          (constructor_invocation
+            (user_type
+              (identifier))
+            (value_arguments
+              (value_argument
+                (number_literal)))))
+        (visibility_modifier))
+      (class_parameters))
+    (delegation_specifiers
+      (delegation_specifier
+        (user_type
+          (identifier))))
+    (class_body))
+  (class_declaration
+    (identifier)
+    (class_body
+      (class_declaration
+        (identifier)
+        (primary_constructor
+          (modifiers
+            (visibility_modifier))
+          (class_parameters
+            (class_parameter
+              (identifier)
+              (user_type
+                (identifier)
+                (type_arguments
+                  (type_projection
+                    (user_type
+                      (identifier))))))))
+        (class_body))))
+  (class_declaration
+    (modifiers
+      (visibility_modifier)
+      (platform_modifier)
+      (inheritance_modifier))
+    (identifier)
+    (type_parameters
+      (type_parameter
+        (identifier)
+        (user_type
+          (identifier))))
+    (primary_constructor
+      (modifiers
+        (platform_modifier))
+      (class_parameters
+        (class_parameter
+          (modifiers
+            (platform_modifier)
+            (inheritance_modifier)
+            (member_modifier))
+          (identifier)
+          (user_type
+            (identifier)))))
+    (delegation_specifiers
+      (delegation_specifier
+        (user_type
+          (identifier)
+          (type_arguments
+            (type_projection
+              (user_type
+                (identifier)))))))
+    (class_body)))
+
+==================
+Trailing commas in type parameters, type arguments and indexing
+==================
+
+fun <
+    T,
+    R,
+> pair(a: T, b: R): Map<
+    T,
+    R,
+> = lookup[
+    a,
+    b,
+]
+
+---
+
+(source_file
+  (function_declaration
+    (type_parameters
+      (type_parameter
+        (identifier))
+      (type_parameter
+        (identifier)))
+    (identifier)
+    (function_value_parameters
+      (parameter
+        (identifier)
+        (user_type
+          (identifier)))
+      (parameter
+        (identifier)
+        (user_type
+          (identifier))))
+    (user_type
+      (identifier)
+      (type_arguments
+        (type_projection
+          (user_type
+            (identifier)))
+        (type_projection
+          (user_type
+            (identifier)))))
+    (function_body
+      (index_expression
+        (identifier)
+        (identifier)
+        (identifier)))))
+
+==================
+Annotated parenthesized function type
+==================
+
+fun item(badge: @Composable (RowScope.() -> Unit)) {}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters
+      (parameter
+        (identifier)
+        (parenthesized_type
+          (type_modifiers
+            (annotation
+              (user_type
+                (identifier))))
+          (function_type
+            (user_type
+              (identifier))
+            (function_type_parameters)
+            (user_type
+              (identifier))))))
+    (function_body
+      (block))))
+
+==================
+Members on the same line as the braces
+==================
+
+@file:JvmMultifileClass @file:JvmName("FlowKt")
+
+package sample
+
+class A { val x = 1 }
+
+interface I { fun f() }
+
+enum class Mode {
+    FAST { override fun cost(): Int = 1 },
+    SLOW { override fun cost(): Int = 2 };
+
+    abstract fun cost(): Int
+}
+
+---
+
+(source_file
+  (file_annotation
+    (user_type
+      (identifier)))
+  (file_annotation
+    (constructor_invocation
+      (user_type
+        (identifier))
+      (value_arguments
+        (value_argument
+          (string_literal
+            (string_content))))))
+  (package_header
+    (qualified_identifier
+      (identifier)))
+  (class_declaration
+    (identifier)
+    (class_body
+      (property_declaration
+        (variable_declaration
+          (identifier))
+        (number_literal))))
+  (class_declaration
+    (identifier)
+    (class_body
+      (function_declaration
+        (identifier)
+        (function_value_parameters))))
+  (class_declaration
+    (modifiers
+      (class_modifier))
+    (identifier)
+    (enum_class_body
+      (enum_entry
+        (identifier)
+        (class_body
+          (function_declaration
+            (modifiers
+              (member_modifier))
+            (identifier)
+            (function_value_parameters)
+            (user_type
+              (identifier))
+            (function_body
+              (number_literal)))))
+      (enum_entry
+        (identifier)
+        (class_body
+          (function_declaration
+            (modifiers
+              (member_modifier))
+            (identifier)
+            (function_value_parameters)
+            (user_type
+              (identifier))
+            (function_body
+              (number_literal)))))
+      (function_declaration
+        (modifiers
+          (inheritance_modifier))
+        (identifier)
+        (function_value_parameters)
+        (user_type
+          (identifier))))))
+
+==================
+Names dynamic, nullable callable references, leading callable references
+==================
+
+fun schema(name: String, dynamic: Boolean = false) = name
+
+fun f() {
+    var dynamic = 0
+    val joined = first.zip(second, String?::plus)
+    suspend fun run() {
+        work()
+    }
+    ::run.startCoroutine(completion)
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters
+      (parameter
+        (identifier)
+        (user_type
+          (identifier)))
+      (parameter
+        (identifier)
+        (user_type
+          (identifier)))
+      (identifier))
+    (function_body
+      (identifier)))
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (property_declaration
+          (variable_declaration
+            (identifier))
+          (number_literal))
+        (property_declaration
+          (variable_declaration
+            (identifier))
+          (call_expression
+            (navigation_expression
+              (identifier)
+              (identifier))
+            (value_arguments
+              (value_argument
+                (identifier))
+              (value_argument
+                (callable_reference
+                  (nullable_type
+                    (user_type
+                      (identifier)))
+                  (identifier))))))
+        (function_declaration
+          (modifiers
+            (function_modifier))
+          (identifier)
+          (function_value_parameters)
+          (function_body
+            (block
+              (call_expression
+                (identifier)
+                (value_arguments)))))
+        (call_expression
+          (navigation_expression
+            (callable_reference
+              (identifier))
+            (identifier))
+          (value_arguments
+            (value_argument
+              (identifier))))))))
+
+==================
+Empty collection literal in annotation arguments
+==================
+
+annotation class Single(val binds: Array<KClass<*>> = [], val eager: Boolean = false)
+
+@Single(binds = [])
+class Component
+
+---
+
+(source_file
+  (class_declaration
+    (modifiers
+      (class_modifier))
+    (identifier)
+    (primary_constructor
+      (class_parameters
+        (class_parameter
+          (identifier)
+          (user_type
+            (identifier)
+            (type_arguments
+              (type_projection
+                (user_type
+                  (identifier)
+                  (type_arguments
+                    (type_projection))))))
+          (empty_collection_literal))
+        (class_parameter
+          (identifier)
+          (user_type
+            (identifier))
+          (identifier)))))
+  (class_declaration
+    (modifiers
+      (annotation
+        (constructor_invocation
+          (user_type
+            (identifier))
+          (value_arguments
+            (value_argument
+              (identifier)
+              (empty_collection_literal))))))
+    (identifier)))
+
+==================
+Enum entry named enum
+==================
+
+enum class Attribute {
+    maxItems,
+    enum,
+    pattern,
+}
+
+---
+
+(source_file
+  (class_declaration
+    (modifiers
+      (class_modifier))
+    (identifier)
+    (enum_class_body
+      (enum_entry
+        (identifier))
+      (enum_entry
+        (identifier))
+      (enum_entry
+        (identifier)))))
+
+==================
+Dollar run without a name in a multi-dollar string
+==================
+
+val fixture = $$"$$\"x\" and $$name"
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (string_literal
+      (string_content)
+      (string_content)
+      (escape_sequence)
+      (string_content)
+      (interpolation
+        (identifier)))))
+
+==================
+Lambda starting with a parenthesized expression
+==================
+
+fun f() {
+    val principal = credentials?.let { (authenticate)(call, it) }
+    dependencies {
+        (constraints) {
+            api("org.example:lib:1.0")
+        }
+    }
+    val sum = pairs.map { (a, b) -> a + b }
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (property_declaration
+          (variable_declaration
+            (identifier))
+          (call_expression
+            (navigation_expression
+              (identifier)
+              (identifier))
+            (annotated_lambda
+              (lambda_literal
+                (call_expression
+                  (parenthesized_expression
+                    (identifier))
+                  (value_arguments
+                    (value_argument
+                      (identifier))
+                    (value_argument
+                      (identifier))))))))
+        (call_expression
+          (identifier)
+          (annotated_lambda
+            (lambda_literal
+              (call_expression
+                (parenthesized_expression
+                  (identifier))
+                (annotated_lambda
+                  (lambda_literal
+                    (call_expression
+                      (identifier)
+                      (value_arguments
+                        (value_argument
+                          (string_literal
+                            (string_content)))))))))))
+        (property_declaration
+          (variable_declaration
+            (identifier))
+          (call_expression
+            (navigation_expression
+              (identifier)
+              (identifier))
+            (annotated_lambda
+              (lambda_literal
+                (lambda_parameters
+                  (multi_variable_declaration
+                    (variable_declaration
+                      (identifier))
+                    (variable_declaration
+                      (identifier))))
+                (binary_expression
+                  (identifier)
+                  (identifier))))))))))

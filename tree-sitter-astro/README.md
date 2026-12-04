@@ -16,6 +16,10 @@
 > **Rebase policy:** binding/regen/tests diff, rebased onto upstream when it moves; retired
 > if upstream ships an equivalent 0.25 binding.
 > **Upstream PR:** pending (binding modernization is upstream-PR material).
+> **fork.13 (real-world clean rate):** frontmatter scanner recognises regex literals (after an operator
+> or opening bracket), so quotes/backticks inside them (`/`([^`]+)`/g`) no longer swallow the closing
+> `---`. node-types unchanged. Local 21 → 22/22; withastro/docs + starlight 173/173. 0 regressions.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-astro
 

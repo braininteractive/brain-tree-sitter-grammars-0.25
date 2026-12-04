@@ -5,7 +5,10 @@
       "camelcase": "Graphql",
       "scope": "source.graphql",
       "path": ".",
-      "file-types": ["graphql", "gql"],
+      "file-types": [
+        "graphql",
+        "gql"
+      ],
       "injection-regex": "graphql|gql"
     }
   ],
@@ -15,7 +18,12 @@
     "description": "GraphQL grammar for tree-sitter",
     "links": {
       "repository": "https://github.com/bkegley/tree-sitter-graphql"
-    }
+    },
+    "authors": [
+      {
+        "name": "braininteractive"
+      }
+    ]
   },
   "bindings": {
     "rust": true

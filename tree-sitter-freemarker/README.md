@@ -24,6 +24,12 @@
 > **Rebase policy:** binding-only diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25 binding.
 > **Upstream PR:** pending (link will be added here once opened).
+> **fork.13 (real templates):** clean parses 87.3% → 99.9% of all local `.ftl` files (100% of valid; 4
+> UTF-16 files). New external scanner for directive parameters and `${}` expressions: strings, parentheses,
+> brackets and hash literals may hold `>`, `]`, `/`, `}`. Self-closing `<#x/>`, `[#x/]`; namespaced, `.`-prefixed
+> and non-ASCII directive names; `</@>` / `[/@]` (zero-width name); comments closed after a run of dashes.
+> `node-types.json` unchanged.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 [Apache FreeMarker](https://freemarker.apache.org/) template grammar for
 [tree-sitter](https://github.com/tree-sitter/tree-sitter).

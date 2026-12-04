@@ -1,0 +1,20 @@
+# Leading comment
+#no space after hash
+key: value # trailing comment
+list: # comment after key
+  # comment before item
+  - one # after item
+  # between items
+  - two
+map:
+  # indented comment
+  a: 1    #   aligned comment
+  b: "string # not a comment" # real comment
+  c: 'also # not a comment'
+  d: plain#notacomment
+url: http://example.com/#fragment
+flow: [1, 2] # after flow
+block: | # after block indicator
+  # this line is content, not a comment
+  text
+# final comment

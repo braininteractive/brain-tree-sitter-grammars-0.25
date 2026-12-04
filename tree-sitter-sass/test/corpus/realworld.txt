@@ -1,0 +1,602 @@
+========================================
+Selector lists over several lines
+========================================
+
+.a
+  &:hover,
+  &:focus,
+  &.is-active
+    color: red
+  html,
+  body
+    margin: 0
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (rule_set
+        (selectors
+          (pseudo_class_selector
+            (nesting_selector)
+            (class_name))
+          (pseudo_class_selector
+            (nesting_selector)
+            (class_name))
+          (class_selector
+            (nesting_selector)
+            (class_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (rule_set
+        (selectors
+          (tag_name)
+          (tag_name))
+        (block
+          (declaration
+            (property_name)
+            (integer_value)))))))
+
+========================================
+Pseudo-classes and declarations
+========================================
+
+.a
+  td:not(.is-picked)
+    color: red
+  a:not(.chip):not(.pill)
+    color: blue
+  color:red
+  font:bold
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (rule_set
+        (selectors
+          (pseudo_class_selector
+            (tag_name)
+            (class_name)
+            (arguments
+              (class_selector
+                (class_name)))))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (rule_set
+        (selectors
+          (pseudo_class_selector
+            (pseudo_class_selector
+              (tag_name)
+              (class_name)
+              (arguments
+                (class_selector
+                  (class_name))))
+            (class_name)
+            (arguments
+              (class_selector
+                (class_name)))))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (declaration
+        (property_name)
+        (plain_value))
+      (declaration
+        (property_name)
+        (plain_value)))))
+
+========================================
+Combinators
+========================================
+
+ul > li
+  color: red
+li + li
+  margin: 0
+.a
+  & > .b,
+  & + dd::after
+    color: red
+  > a
+    color: blue
+  :focus >,
+  .x
+    color: green
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (child_selector
+        (tag_name)
+        (tag_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (adjacent_sibling_selector
+        (tag_name)
+        (tag_name)))
+    (block
+      (declaration
+        (property_name)
+        (integer_value))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (rule_set
+        (selectors
+          (child_selector
+            (nesting_selector)
+            (class_selector
+              (class_name)))
+          (pseudo_element_selector
+            (adjacent_sibling_selector
+              (nesting_selector)
+              (tag_name))
+            (element_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (rule_set
+        (selectors
+          (child_selector
+            (tag_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))
+          (rule_set
+            (selectors
+              (pseudo_class_selector
+                (class_name))
+              (class_selector
+                (class_name))))
+          (declaration
+            (property_name)
+            (plain_value)))))))
+
+========================================
+Maps and lists over several lines
+========================================
+
+$tones: ("light": ($paper, $ink), "dark": ($ink, $paper))
+$quad: ($p, $q,
+  $r, $s)
+$empty: ()
+$all: map_merge($all, ($key: ($fg, $bg)))
+
+---
+
+(stylesheet
+  (declaration
+    (variable_name)
+    (map_value
+      (map_pair
+        (string_value)
+        (parenthesized_value
+          (variable_value)
+          (variable_value)))
+      (map_pair
+        (string_value)
+        (parenthesized_value
+          (variable_value)
+          (variable_value)))))
+  (declaration
+    (variable_name)
+    (parenthesized_value
+      (variable_value)
+      (variable_value)
+      (variable_value)
+      (variable_value)))
+  (declaration
+    (variable_name)
+    (list_value))
+  (declaration
+    (variable_name)
+    (call_expression
+      (function_name)
+      (arguments
+        (variable_value)
+        (map_value
+          (map_pair
+            (variable_value)
+            (parenthesized_value
+              (variable_value)
+              (variable_value))))))))
+
+========================================
+Semicolons and a last line without a newline
+========================================
+
+.a
+  -webkit-tap-highlight-color: transparent;
+  color: red;
+.b
+  cursor: pointer
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value)))))
+
+========================================
+Interpolation
+========================================
+
+.is-grid-#{$axis}-#{$n}
+  display: flex
+.#{$abbr}-#{$key}
+  #{$prop}-#{$side}: $gap
+  &:nth-child(#{$i}+1)
+    color: red
+@media screen and (#{$feat}: #{$val})
+  .a
+    color: red
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (interpolation
+            (variable_value))
+          (interpolation
+            (variable_value)))))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (interpolation
+            (variable_value))
+          (interpolation
+            (variable_value)))))
+    (block
+      (declaration
+        (property_name
+          (interpolation
+            (variable_value))
+          (interpolation
+            (variable_value)))
+        (variable_value))
+      (rule_set
+        (selectors
+          (pseudo_class_selector
+            (nesting_selector)
+            (class_name)
+            (arguments
+              (interpolation
+                (variable_value))
+              (integer_value))))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))))
+  (media_statement
+    (binary_query
+      (keyword_query)
+      (feature_query
+        (feature_name
+          (variable_value))
+        (plain_value
+          (interpolation
+            (variable_value)))))
+    (block
+      (rule_set
+        (selectors
+          (class_selector
+            (class_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value)))))))
+
+========================================
+Strings, words and URLs
+========================================
+
+$tag: '<img alt="logo"'
+$list: "#{$list}, local('#{$name}')"
+.a
+  content: '"'
+  transition: color 300ms, opacity 300ms
+  stroke-linecap: round
+  background: url(icon-data($shape, $tint)) center / cover no-repeat, $base
+  background-image: url(/pics/back#{$mode}.png)
+  src: url(a/b.woff2)
+  color: var(--tone-head--#{$mode})
+  input[type=url]
+    border: 0
+
+---
+
+(stylesheet
+  (declaration
+    (variable_name)
+    (string_value))
+  (declaration
+    (variable_name)
+    (string_value
+      (interpolation
+        (variable_value))
+      (interpolation
+        (variable_value))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (string_value))
+      (declaration
+        (property_name)
+        (plain_value)
+        (integer_value
+          (unit))
+        (plain_value)
+        (integer_value
+          (unit)))
+      (declaration
+        (property_name)
+        (plain_value))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (call_expression
+              (function_name)
+              (arguments
+                (variable_value)
+                (variable_value)))))
+        (binary_expression
+          (plain_value)
+          (plain_value))
+        (plain_value)
+        (variable_value))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)
+            (interpolation
+              (variable_value))
+            (plain_value))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value))))
+      (declaration
+        (property_name)
+        (call_expression
+          (var_function
+            (function_name)
+            (custom_property_name)
+            (interpolation
+              (variable_value)))))
+      (rule_set
+        (selectors
+          (attribute_selector
+            (tag_name)
+            (attribute_name)
+            (plain_value)))
+        (block
+          (declaration
+            (property_name)
+            (integer_value)))))))
+
+========================================
+Imports, escapes and old hacks
+========================================
+
+@import helpers/spacing
+@import ~kit/lib/styles/base
+\:root
+  --x: 1
+.float\:right > span
+  text-align: left
+.b
+  *display: inline-block
+  filter: alpha(opacity=($alpha * 100))
+  filter: progid:DXImageTransform.Microsoft.Alpha(Opacity=60)
+
+---
+
+(stylesheet
+  (import_statement
+    (binary_expression
+      (plain_value)
+      (plain_value)))
+  (import_statement
+    (plain_value))
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (integer_value))))
+  (rule_set
+    (selectors
+      (child_selector
+        (class_selector
+          (class_name))
+        (tag_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)
+            (parenthesized_value
+              (binary_expression
+                (variable_value)
+                (integer_value))))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)
+            (integer_value)))))))
+
+========================================
+Calls and includes
+========================================
+
+@function f($color)
+  @return change-color($c, $saturation: $s)
+.a
+  +animate(all 0.3s ease-out)
+  &:has(> input):before
+    content: ""
+@-moz-document url-prefix()
+  .b
+    color: red
+
+---
+
+(stylesheet
+  (function_statement
+    (name)
+    (parameters
+      (parameter
+        (variable_name)))
+    (block
+      (return_statement
+        (call_expression
+          (function_name)
+          (arguments
+            (variable_value)
+            (argument_name)
+            (variable_value))))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (include_statement
+        (shorthand_include)
+        (mixin_name)
+        (arguments
+          (argument
+            (argument_value
+              (plain_value))
+            (argument_value
+              (float_value
+                (unit)))
+            (argument_value
+              (plain_value)))))
+      (rule_set
+        (selectors
+          (pseudo_class_selector
+            (pseudo_class_selector
+              (nesting_selector)
+              (class_name)
+              (arguments
+                (child_selector
+                  (tag_name))))
+            (class_name)))
+        (block
+          (declaration
+            (property_name)
+            (string_value))))))
+  (at_rule
+    (at_keyword)
+    (call_expression
+      (function_name)
+      (arguments))
+    (block
+      (rule_set
+        (selectors
+          (class_selector
+            (class_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value)))))))
+
+========================================
+Indented comments
+========================================
+
+/* A comment
+   over several lines
+.a
+  /* inner
+     comment
+  b: c
+
+---
+
+(stylesheet
+  (comment)
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (comment)
+      (declaration
+        (property_name)
+        (plain_value)))))

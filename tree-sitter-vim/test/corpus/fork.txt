@@ -1,0 +1,217 @@
+================================================================================
+:py3, :python3 and :pyx script heredocs
+================================================================================
+
+function! s:Def()
+py3 << EOF
+import vim
+# a Python comment
+EOF
+endfunction
+python3 << trim END
+  x = 1
+  END
+pyx print(1)
+
+--------------------------------------------------------------------------------
+
+(script_file
+  (function_definition
+    (bang)
+    (function_declaration
+      name: (scoped_identifier
+        (scope)
+        (identifier))
+      parameters: (parameters))
+    (body
+      (python_statement
+        (script
+          (marker_definition)
+          (body)
+          (endmarker)))))
+  (python_statement
+    (script
+      (parameter)
+      (marker_definition)
+      (body)
+      (endmarker)))
+  (python_statement
+    (chunk)))
+
+================================================================================
+:endfunction with an ignored argument
+================================================================================
+
+function F()
+  return 1
+endfunction F
+function G()
+endfunction!
+
+--------------------------------------------------------------------------------
+
+(script_file
+  (function_definition
+    (function_declaration
+      name: (identifier)
+      parameters: (parameters))
+    (body
+      (return_statement
+        (integer_literal))))
+  (function_definition
+    (function_declaration
+      name: (identifier)
+      parameters: (parameters))))
+
+================================================================================
+Interpolated strings
+================================================================================
+
+echo $"Hello {name}"
+let p = $'{ s:list->join('|') } {{literal}}'
+
+--------------------------------------------------------------------------------
+
+(script_file
+  (echo_statement
+    (string_literal))
+  (let_statement
+    (identifier)
+    (string_literal)))
+
+================================================================================
+:set option<
+================================================================================
+
+setlocal suffixesadd< buftype<
+setl fo< com<
+
+--------------------------------------------------------------------------------
+
+(script_file
+  (setlocal_statement
+    (set_item
+      option: (option_name))
+    (set_item
+      option: (option_name)))
+  (setlocal_statement
+    (set_item
+      option: (option_name))
+    (set_item
+      option: (option_name))))
+
+================================================================================
+Line continuation starting with && and ?
+================================================================================
+
+if a
+      \&& b
+      \? 1
+      \: 2
+endif
+
+--------------------------------------------------------------------------------
+
+(script_file
+  (if_statement
+    condition: (ternary_expression
+      condition: (binary_operation
+        left: (identifier)
+        right: (identifier))
+      left: (integer_literal)
+      right: (integer_literal))))
+
+================================================================================
+augroup names, autocmd *, command -range=-1, delcommand -buffer, wincmd _, blob
+================================================================================
+
+augroup rust.vim.Delimit
+  autocmd! * <buffer>
+augroup END
+command! -range=-1 G call F()
+delcommand -buffer G
+wincmd _
+let b = 0zcafe.babe
+
+--------------------------------------------------------------------------------
+
+(script_file
+  (augroup_statement
+    (augroup_name))
+  (autocmd_statement
+    (bang)
+    (au_event_list
+      (au_event))
+    (pattern))
+  (augroup_statement
+    (augroup_name))
+  (command_statement
+    (bang)
+    (command_attribute
+      val: (integer_literal))
+    name: (command_name)
+    repl: (command))
+  (delcommand_statement
+    (command_name))
+  (wincmd_statement)
+  (let_statement
+    (identifier)
+    (integer_literal)))
+
+================================================================================
+<expr> mapping on <Plug>, escaped bar after a backslash, range offsets
+================================================================================
+
+nnoremap <expr> <Plug>Name <SID>go() . "_"
+nnoremap [[ :call search('a\\|b')<CR>
+.-2
+$+1d
+
+--------------------------------------------------------------------------------
+
+(script_file
+  (map_statement
+    lhs: (map_side
+      (keycode))
+    rhs: (binary_operation
+      left: (call_expression
+        function: (scoped_identifier
+          (scope)
+          (identifier)))
+      right: (string_literal)))
+  (map_statement
+    lhs: (map_side)
+    rhs: (map_side
+      (keycode)))
+  (range_statement
+    start: (current_line))
+  (unknown_builtin_statement
+    range: (range
+      start: (last_line))
+    (unknown_command_name)))
+
+================================================================================
+Script heredoc with a lower case end marker
+================================================================================
+
+pythonx << endpython
+import os
+endpython
+python3 << trim EOF
+  x = 1
+  EOF
+
+--------------------------------------------------------------------------------
+
+(script_file
+  (python_statement
+    (script
+      (marker_definition)
+      (body)
+      (endmarker)))
+  (python_statement
+    (script
+      (parameter)
+      (marker_definition)
+      (body)
+      (endmarker))))

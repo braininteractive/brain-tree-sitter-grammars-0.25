@@ -1,0 +1,443 @@
+================================================================================
+Proto2 map and oneof fields without labels, groups with options
+================================================================================
+
+syntax = "proto2";
+
+message Config {
+  map<string, string> labels = 1;
+  oneof kind {
+    string name = 2;
+    int64 id = 3;
+  }
+  optional bool _internal = 4 [default = false];
+  optional double limit = 5 [default = -inf];
+  optional group Item = 6 [deprecated = true] {
+    optional int32 x = 1;
+  }
+  extensions 100 to max;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (syntax2)
+  (message
+    (message_name)
+    (message_body
+      (map_field
+        (key_type)
+        (type)
+        (identifier)
+        (int_lit
+          (decimal_lit)))
+      (oneof
+        (oneof_name)
+        (oneof_body
+          (field
+            (type)
+            (identifier)
+            (int_lit
+              (decimal_lit)))
+          (field
+            (type)
+            (identifier)
+            (int_lit
+              (decimal_lit)))))
+      (field
+        (optional)
+        (type)
+        (identifier)
+        (int_lit
+          (decimal_lit))
+        (field_options
+          (field_option
+            (option_name
+              (identifier))
+            (constant
+              (bool
+                (false))))))
+      (field
+        (optional)
+        (type)
+        (identifier)
+        (int_lit
+          (decimal_lit))
+        (field_options
+          (field_option
+            (option_name
+              (identifier))
+            (constant
+              (full_ident
+                (identifier))))))
+      (group_field
+        (optional)
+        (identifier)
+        (int_lit
+          (decimal_lit))
+        (field_options
+          (field_option
+            (option_name
+              (identifier))
+            (constant
+              (bool
+                (true)))))
+        (message_body
+          (field
+            (optional)
+            (type)
+            (identifier)
+            (int_lit
+              (decimal_lit)))))
+      (extensions
+        (ranges
+          (range
+            (int_lit
+              (decimal_lit))
+            (max)))))))
+
+================================================================================
+File without a syntax statement, enum reserved ranges
+================================================================================
+
+// no syntax statement: protoc assumes proto2
+package demo.v1;
+
+import "other.proto";
+
+option java_package = "com.example.demo";
+
+enum Level {
+  LEVEL_UNSPECIFIED = 0;
+  reserved -5 to -1, 7;
+  reserved "OLD";
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (comment)
+  (package
+    (full_ident
+      (identifier)
+      (identifier)))
+  (import
+    (string))
+  (option
+    (option_name
+      (identifier))
+    (constant
+      (string)))
+  (enum
+    (enum_name)
+    (enum_body
+      (value
+        (identifier)
+        (int_lit
+          (decimal_lit)))
+      (reserved
+        (ranges
+          (range
+            (int_lit
+              (decimal_lit))
+            (int_lit
+              (decimal_lit)))
+          (range
+            (int_lit
+              (decimal_lit)))))
+      (reserved
+        (field_names
+          (string))))))
+
+================================================================================
+Editions file with aggregate option values
+================================================================================
+
+edition = "2023";
+
+package demo;
+
+import "google/protobuf/descriptor.proto";
+
+option features.field_presence = IMPLICIT;
+option (.demo.file_tag) = "x" "y";
+
+message Base {
+  reserved foo, bar;
+  extensions 1000 to 2000 [
+    declaration = { number: 1000, full_name: ".demo.ext", type: ".demo.Ext" },
+    verification = DECLARATION
+  ];
+}
+
+extend google.protobuf.FieldOptions {
+  Rule rule = 50000;
+}
+
+message Rule {
+  option (demo.meta) = {
+    [demo.ext_name]: 1
+    tags: []
+    items: [{ a: 1 }, { a: 2 }]
+    [type.googleapis.com/demo.Any] { b: "\x7" }
+    note: "a" 'b'
+  };
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (edition
+    (edition_version))
+  (package
+    (full_ident
+      (identifier)))
+  (import
+    (string))
+  (option
+    (option_name
+      (identifier)
+      (identifier))
+    (constant
+      (full_ident
+        (identifier))))
+  (option
+    (option_name
+      (full_ident
+        (identifier)
+        (identifier)))
+    (constant
+      (string)))
+  (message
+    (message_name)
+    (message_body
+      (reserved
+        (field_names
+          (identifier)
+          (identifier)))
+      (extensions
+        (ranges
+          (range
+            (int_lit
+              (decimal_lit))
+            (int_lit
+              (decimal_lit))))
+        (field_options
+          (field_option
+            (option_name
+              (identifier))
+            (constant
+              (message_value
+                (identifier)
+                (constant
+                  (int_lit
+                    (decimal_lit)))
+                (identifier)
+                (constant
+                  (string))
+                (identifier)
+                (constant
+                  (string)))))
+          (field_option
+            (option_name
+              (identifier))
+            (constant
+              (full_ident
+                (identifier))))))))
+  (extend
+    (message_or_enum_type
+      (identifier)
+      (identifier)
+      (identifier))
+    (field
+      (type
+        (message_or_enum_type
+          (identifier)))
+      (identifier)
+      (int_lit
+        (decimal_lit))))
+  (message
+    (message_name)
+    (message_body
+      (option
+        (option_name
+          (full_ident
+            (identifier)
+            (identifier)))
+        (constant
+          (message_value
+            (full_ident
+              (identifier)
+              (identifier))
+            (constant
+              (int_lit
+                (decimal_lit)))
+            (identifier)
+            (identifier)
+            (constant
+              (message_value
+                (identifier)
+                (constant
+                  (int_lit
+                    (decimal_lit)))))
+            (constant
+              (message_value
+                (identifier)
+                (constant
+                  (int_lit
+                    (decimal_lit)))))
+            (full_ident
+              (identifier)
+              (identifier)
+              (identifier))
+            (full_ident
+              (identifier)
+              (identifier))
+            (constant
+              (message_value
+                (identifier)
+                (constant
+                  (string
+                    (escape_sequence)))))
+            (identifier)
+            (constant
+              (string))))))))
+
+================================================================================
+Edition 2024: option imports and symbol visibility
+================================================================================
+
+edition = "2024";
+
+import option "custom_options.proto";
+
+export message Outer {
+  local enum Kind {
+    KIND_UNSPECIFIED = 0;
+  }
+  local message Inner {}
+  local.Config local = 1;
+  export.Thing export = 2;
+  Kind kind = 3;
+}
+
+local enum Mode {
+  MODE_UNSPECIFIED = 0;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (edition
+    (edition_version))
+  (import
+    (string))
+  (message
+    (message_name)
+    (message_body
+      (enum
+        (enum_name)
+        (enum_body
+          (value
+            (identifier)
+            (int_lit
+              (decimal_lit)))))
+      (message
+        (message_name)
+        (message_body))
+      (field
+        (type
+          (message_or_enum_type
+            (identifier)
+            (identifier)))
+        (identifier)
+        (int_lit
+          (decimal_lit)))
+      (field
+        (type
+          (message_or_enum_type
+            (identifier)
+            (identifier)))
+        (identifier)
+        (int_lit
+          (decimal_lit)))
+      (field
+        (type
+          (message_or_enum_type
+            (identifier)))
+        (identifier)
+        (int_lit
+          (decimal_lit)))))
+  (enum
+    (enum_name)
+    (enum_body
+      (value
+        (identifier)
+        (int_lit
+          (decimal_lit))))))
+
+================================================================================
+Test edition name
+================================================================================
+
+edition = "UNSTABLE";
+
+message M {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (edition
+    (edition_version))
+  (message
+    (message_name)
+    (message_body)))
+
+================================================================================
+Proto2 group inside a oneof (no label)
+================================================================================
+
+syntax = "proto2";
+
+message Envelope {
+  oneof payload {
+    string name = 1;
+    group Inline = 2 [deprecated = true] {
+      optional string text = 3;
+    }
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (syntax2)
+  (message
+    (message_name)
+    (message_body
+      (oneof
+        (oneof_name)
+        (oneof_body
+          (field
+            (type)
+            (identifier)
+            (int_lit
+              (decimal_lit)))
+          (oneof_group
+            (identifier)
+            (int_lit
+              (decimal_lit))
+            (field_options
+              (field_option
+                (option_name
+                  (identifier))
+                (constant
+                  (bool
+                    (true)))))
+            (message_body
+              (field
+                (optional)
+                (type)
+                (identifier)
+                (int_lit
+                  (decimal_lit))))))))))

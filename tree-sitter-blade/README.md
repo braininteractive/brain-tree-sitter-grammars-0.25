@@ -9,10 +9,35 @@
 > (`src/scanner.c`) kept compiled; added a synthetic smoke-test corpus
 > (`test/corpus_smoke/`) and `tests/smoke.rs`. The `queries/` directory
 > (including `injections.scm` for the embedded PHP/HTML/JS regions) is preserved
-> verbatim. No grammar-rule changes.
-> **Rebase policy:** binding-only diff, rebased onto upstream when it moves;
-> retired if upstream publishes an equivalent 0.25 crate.
-> **Upstream PR:** pending (link will be added here once opened).
+> verbatim. Grammar changes: see fork.13.
+> **Rebase policy:** grammar diff since fork.13, rebased onto upstream when it moves;
+> retired if upstream ships equivalent fixes.
+> **Upstream PR:** pending (link will be added here once opened); the fork.13 fixes are upstream
+> candidates.
+> **fork.13:** real-world fixes in `grammar.js` (mirrored in `main/grammar.ts`, the bundle's
+> source) and `src/scanner.c`; node-types additive only (`start_tag` / `end_tag` may hold a
+> `php_statement`, `attribute` a `conditional`, `conditional` an `attribute`). The scanner now
+> tells `@name` sequences apart: an unknown `@name(...)` with no `@endname` ahead is a custom
+> directive (`@icon('x')`, `@lang('k')`; the search stops after 8 same-name directives or 1 MiB,
+> so it stays linear), the one-line `@push('stack', $html)` / `@prepend(...)` take no end,
+> `@name` with no `(` that is no directive is text (`user@example.com`, `refs="menu@toggle"`,
+> `refs="x@content"`), and `@click.prevent`, `@cancel` (no `@can`), `@error` are attribute
+> names; before `@endif`, `@else`, `@break`... it closes an element opened inside the block
+> (`<br>`, `@if($link) <a href="..."> @endif`), whose later `</a>` is an `erroneous_end_tag`.
+> Also parsed: sections closed by `@stop` / `@overwrite` / `@append` / `@endSection`;
+> `@section('x', 'a ' . (f() ? 'b' : ''))`; `@endPush`, `@endpushOnce` and other case
+> variants of the stack directives (Blade resolves built-ins case-insensitively);
+> conditionals, directives, elements and loops among a tag's attributes
+> (`<option @if($s) selected @endif>`, `<div @yield('attrs')>`); dynamic tag names
+> (`<{{ $tag }}>...</{{ $tag }}>`); echoes glued to attribute names and as unquoted values
+> (`x-trap{{ $m }}="open"`, `:required={{ $r }}`); `<?php` without `?>` at the end of a file.
+> Corpus: `test/corpus/fork-realworld.txt` (10 cases).
+> **Real code (fork.13):** a local corpus of 375 `.blade.php` files: 150 → 374 clean
+> (40.0% → 99.73%), 0 regressions; the last file holds invalid markup (`<div class=>`).
+> Unbiased check: laravel/framework, Filament and Livewire views (539 files) 89.2% → 100%;
+> Akaunting, Pterodactyl, Breeze, Jetstream and Bagisto (1,284 files) 73.0% → 99.53% (99.61% of
+> the valid files; see the fork.13 report for the 5 interleaved-tag files left).
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 ---
 

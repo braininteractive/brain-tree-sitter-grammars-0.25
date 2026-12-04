@@ -31,7 +31,19 @@ exports.rules = {
   oct_literal: _ => /0[oO][0-7_]+/,
   bin_literal: _ => /0[bB][01_]+/,
   hex_literal: _ => /0[xX][\da-fA-F_]+/,
-  float_literal: $ => prec(2, seq($.dec_literal, '.', $.dec_literal)),
+  // Not a static precedence: `item.0.name` is an attribute path, so a number
+  // followed by `.` is tried both ways and the float wins only when it fits.
+  float_literal: $ =>
+    prec.dynamic(
+      1,
+      seq(
+        $.dec_literal,
+        '.',
+        $.dec_literal,
+        // `1.5e3`, `2.0E-4`
+        optional(seq(choice('e', 'E', 'e+', 'e-', 'E+', 'E-'), $.dec_literal)),
+      ),
+    ),
 
   list_literal: $ => seq('[', commaSep($.expression), optional(','), ']'),
   tuple_literal: $ =>
@@ -39,9 +51,10 @@ exports.rules = {
   dict_literal: $ =>
     seq('{', commaSep(seq($.expression, ':', $.expression)), optional(','), '}'),
 
+  // `/\\./`: any escape, so `"a \\"` ends at its second quote.
   string_literal: _ =>
     choice(
-      seq('"', repeat(choice(/[^"]/, '\\"')), '"'),
-      seq("'", repeat(choice(/[^']/, "\\'")), "'"),
+      seq('"', repeat(choice(/[^"]/, '\\"', /\\(.|\r?\n)/)), '"'),
+      seq("'", repeat(choice(/[^']/, "\\'", /\\(.|\r?\n)/)), "'"),
     ),
 };

@@ -18,6 +18,9 @@
     "description": "FreeMarker template grammar for tree-sitter",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Andrea Debernardi"
       }
     ],

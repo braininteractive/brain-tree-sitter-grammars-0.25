@@ -54,7 +54,27 @@ typedef enum TokenType {
     TOKEN_CSV_TABLE_BLOCK_MARKER,
     TOKEN_DSV_TABLE_BLOCK_MARKER,
     TOKEN_TERM,
-    TOKEN_DESCRIPTION_MARKER
+    TOKEN_DESCRIPTION_MARKER,
+    TOKEN_SETEXT_TITLE_H0,
+    TOKEN_SETEXT_TITLE_H1,
+    TOKEN_SETEXT_TITLE_H2,
+    TOKEN_SETEXT_TITLE_H3,
+    TOKEN_SETEXT_TITLE_H4,
+    TOKEN_TITLE_ATTR_H0,
+    TOKEN_TITLE_ATTR_H1,
+    TOKEN_TITLE_ATTR_H2,
+    TOKEN_TITLE_ATTR_H3,
+    TOKEN_TITLE_ATTR_H4,
+    TOKEN_TITLE_ATTR_H5,
+    TOKEN_TITLE_BLOCK_TITLE_H0,
+    TOKEN_TITLE_BLOCK_TITLE_H1,
+    TOKEN_TITLE_BLOCK_TITLE_H2,
+    TOKEN_TITLE_BLOCK_TITLE_H3,
+    TOKEN_TITLE_BLOCK_TITLE_H4,
+    TOKEN_TITLE_BLOCK_TITLE_H5,
+    TOKEN_AUTHOR_NL,
+    TOKEN_REVISION_NL,
+    TOKEN_EMPTY_CELL_BAR
 } TokenType;
 
 static inline bool parse_table_attr(TSLexer *lexer);
@@ -72,3 +92,12 @@ static inline bool is_ascii_alpha_lower(i32 ch);
 static inline bool is_geek_lower(i32 ch);
 static inline bool is_newline(i32 ch);
 static inline bool is_eof(TSLexer *lexer);
+static inline bool is_line_end(TSLexer *lexer);
+static inline bool blank_rest(TSLexer *lexer);
+static inline bool scan_macro_rest(TSLexer *lexer);
+static inline bool is_word_char(i32 ch);
+static inline int setext_level(i32 ch);
+static inline int scan_setext_underline(TSLexer *lexer, usize title_len);
+static inline int scan_title_after_attrs(TSLexer *lexer);
+static inline bool scan_author_line(TSLexer *lexer);
+static inline bool scan_revision_line(TSLexer *lexer);

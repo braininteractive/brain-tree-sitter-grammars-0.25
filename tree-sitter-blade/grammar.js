@@ -220,6 +220,11 @@ var import_grammar = __toESM(require_grammar());
 var nodes = new NodeMap();
 var grammar_default = grammar(import_grammar.default, {
   name: "blade",
+  // Appended to tree-sitter-html's external tokens (see src/scanner.c):
+  // `@name(...)` custom directives that have no `@endname`, and `@name` text.
+  // `_attribute_value_marker` is never produced: it tells the scanner it is
+  // inside a quoted attribute value.
+  externals: ($, original) => original.concat([$._custom_directive, $._at_text, $._attribute_value_marker, $._at_attribute_name]),
   rules: {
     // The entire grammar
     _node: ($) => choice(
@@ -279,11 +284,12 @@ var grammar_default = grammar(import_grammar.default, {
     // ! PHP Statements
     php_statement: ($) => choice($._escaped, $._unescaped, $._setup, $._raw, $._php),
     // From tree-sitter-php
-    _php: ($) => seq(
+    // The closing `?>` is optional at the end of a file, as in PHP.
+    _php: ($) => prec.right(seq(
       $.php_tag,
       optional(alias($.text, $.php_only)),
-      $.php_end_tag
-    ),
+      optional($.php_end_tag)
+    )),
     php_tag: (_) => /<\?([pP][hH][pP]|=)?/,
     php_end_tag: (_) => "?>",
     // --------------------
@@ -309,9 +315,55 @@ var grammar_default = grammar(import_grammar.default, {
     attribute: ($) => choice(
       $._blade_attribute,
       $._html_attribute,
-      $.php_statement
+      $.php_statement,
+      alias($._attribute_conditional, $.conditional),
+      // `<div @yield('attrs')>`
+      $._inline_directive
     ),
-    attribute_name: (_) => token(prec(-1, /[^<>"'/=\s]+/)),
+    // `<option @if($x) selected @else disabled @endif>`: a conditional whose
+    // branches are attributes.
+    _attribute_conditional: ($) => seq(
+      alias(
+        choice(
+          "@if",
+          "@unless",
+          "@isset",
+          "@empty",
+          "@auth",
+          "@guest",
+          "@can",
+          "@cannot",
+          "@canany",
+          "@error",
+          "@env",
+          "@feature"
+        ),
+        $.directive_start
+      ),
+      optional($._directive_parameter),
+      // Components sometimes emit markup or loop between attributes.
+      repeat(choice($.attribute, $.conditional_keyword, $.element, $.loop)),
+      alias(
+        choice(
+          "@endif",
+          "@endunless",
+          "@endisset",
+          "@endempty",
+          "@endauth",
+          "@endguest",
+          "@endcan",
+          "@endcannot",
+          "@endcanany",
+          "@enderror",
+          "@endenv",
+          "@endfeature"
+        ),
+        $.directive_end
+      )
+    ),
+    // Stops before `{{` / `{!!`: `x-on:{{ $event }}="..."` is a name and an echo.
+    attribute_name: (_) =>
+      token(prec(-1, /([^<>"'/=\s{]|\{[^<>"'/=\s{!])+/)),
     attribute_value: (_) => token(prec(-1, /[^<>"'/=\s]+/)),
     quoted_attribute_value: ($) => choice(
       seq(
@@ -347,14 +399,40 @@ var grammar_default = grammar(import_grammar.default, {
     ),
     // utilised from tree-sitter-html
     _html_attribute: ($) => seq(
-      $.attribute_name,
+      choice(
+        $.attribute_name,
+        // `@click.prevent="..."` (Vue/Alpine), told apart from directives by
+        // the scanner: `@cancel` is no `@can`.
+        alias($._at_attribute_name, $.attribute_name)
+      ),
+      // `x-trap{{ $modifier }}="open"`: echoes glued to the name
+      repeat(alias($._attribute_name_echo, $.php_statement)),
       optional(
         seq(
           "=",
-          choice($.attribute_value, $.quoted_attribute_value)
+          // `:required={{ $required ? 'true' : 'false' }}`
+          choice($.attribute_value, $.quoted_attribute_value, $.php_statement)
         )
       )
     ),
+    _attribute_name_echo: ($) => seq(
+      alias(token.immediate(prec(1, "{{")), "{{"),
+      optional(alias($.text, $.php_only)),
+      "}}"
+    ),
+    // tree-sitter-html override: also an element whose tag name is an echo,
+    // `<{{ $tag }} class="x">...</{{ $tag }}>` (the scanner's tag stack does
+    // not see it).
+    element: ($, original) => choice(
+      original,
+      seq(
+        alias($._dynamic_start_tag, $.start_tag),
+        repeat($._node),
+        alias($._dynamic_end_tag, $.end_tag)
+      )
+    ),
+    _dynamic_start_tag: ($) => seq("<", $.php_statement, repeat($.attribute), ">"),
+    _dynamic_end_tag: ($) => seq("</", $.php_statement, ">"),
     // ! Conditional Blade Attribute Directives
     _blade_attribute: ($) => seq(
       alias(
@@ -406,7 +484,9 @@ var grammar_default = grammar(import_grammar.default, {
           "@field",
           "@options",
           // WireUI
-          "@wireUiScripts"
+          "@wireUiScripts",
+          // any other `@name(...)` the scanner finds no `@endname` for
+          $._custom_directive
         ),
         $.directive
       ),
@@ -440,7 +520,8 @@ var grammar_default = grammar(import_grammar.default, {
         "(",
         alias(/[^,()]+/, $.parameter),
         ",",
-        alias(/[^,()]+/, $.parameter),
+        // `@section('class', 'a ' . (cond() ? 'b' : ''))`
+        repeat1($.parameter),
         ")"
       ),
       seq(
@@ -461,7 +542,7 @@ var grammar_default = grammar(import_grammar.default, {
             )
           )
         ),
-        alias(/@(endsection|show)/, $.directive_end)
+        alias(/@(end[sS]ection|show|stop|overwrite|append)/, $.directive_end)
       )
     ),
     once: ($) => seq(
@@ -511,10 +592,10 @@ var grammar_default = grammar(import_grammar.default, {
           )
         )
       ),
-      alias("@endpush", $.directive_end)
+      alias(choice("@endpush", /@end[pP]ush/), $.directive_end)
     ),
     _pushOnce: ($) => seq(
-      alias("@pushOnce", $.directive_start),
+      alias(choice("@pushOnce", /@[pP]ush[oO]nce/), $.directive_start),
       $._directive_parameter,
       optional(
         repeat1(
@@ -535,10 +616,10 @@ var grammar_default = grammar(import_grammar.default, {
           )
         )
       ),
-      alias("@endPushOnce", $.directive_end)
+      alias(choice("@endPushOnce", /@end[pP]ush[oO]nce/), $.directive_end)
     ),
     _pushIf: ($) => seq(
-      alias("@pushIf", $.directive_start),
+      alias(choice("@pushIf", /@[pP]ush[iI]f/), $.directive_start),
       $._directive_parameter,
       optional(
         repeat1(
@@ -559,7 +640,7 @@ var grammar_default = grammar(import_grammar.default, {
           )
         )
       ),
-      alias("@endPushIf", $.directive_end)
+      alias(choice("@endPushIf", /@end[pP]ush[iI]f/), $.directive_end)
     ),
     _prepend: ($) => seq(
       alias("@prepend", $.directive_start),
@@ -583,10 +664,10 @@ var grammar_default = grammar(import_grammar.default, {
           )
         )
       ),
-      alias("@endprepend", $.directive_end)
+      alias(choice("@endprepend", /@end[pP]repend/), $.directive_end)
     ),
     _prependOnce: ($) => seq(
-      alias("@prependOnce", $.directive_start),
+      alias(choice("@prependOnce", /@[pP]repend[oO]nce/), $.directive_start),
       $._directive_parameter,
       optional(
         repeat1(
@@ -607,7 +688,7 @@ var grammar_default = grammar(import_grammar.default, {
           )
         )
       ),
-      alias("@endPrependOnce", $.directive_end)
+      alias(choice("@endPrependOnce", /@end[pP]repend[oO]nce/), $.directive_end)
     ),
     // !Conditionals
     conditional: ($) => choice(
@@ -993,6 +1074,8 @@ var grammar_default = grammar(import_grammar.default, {
       // custom directive conflict resolution
       choice(
         $._escaped_directive,
+        // `@name` that is no directive (`user@host`, `refs="menu@toggle"`)
+        $._at_text,
         token(prec(-1, /@[a-zA-Z\d]*[^\(-]/)),
         // orphan tags
         token(prec(-2, /[{}!@()?,-]/)),
@@ -1009,6 +1092,8 @@ var grammar_default = grammar(import_grammar.default, {
       repeat1(
         choice(
           $._escaped_directive,
+          $._at_text,
+          $._attribute_value_marker,
           token(prec(-2, /[{}]/)),
           token(prec(-1, /[^'{}]/))
         )
@@ -1018,6 +1103,8 @@ var grammar_default = grammar(import_grammar.default, {
       repeat1(
         choice(
           $._escaped_directive,
+          $._at_text,
+          $._attribute_value_marker,
           token(prec(-2, /[{}]/)),
           token(prec(-1, /[^"{}]/))
         )

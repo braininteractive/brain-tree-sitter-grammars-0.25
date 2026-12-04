@@ -1,0 +1,113 @@
+=============
+operators after subscripts, slices, named endblock
+=============
+
+# block body scoped
+# set _ = items[0] + 1
+# set head = items[:3] | join(', ')
+# if key is not in ['a', 'b']
+# endif
+# endblock body
+
+---
+
+(source
+  (block_block
+    (block_statement
+      (identifier))
+    (line_statement
+      (set_statement
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (identifier)))))
+        (binary_operator)
+        (expression
+          (expression
+            (expression
+              (binary_expression
+                (unary_expression
+                  (primary_expression
+                    (identifier)))))
+            (expression
+              (binary_expression
+                (unary_expression
+                  (primary_expression
+                    (literal
+                      (number_literal
+                        (dec_literal))))))))
+          (binary_operator)
+          (expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (literal
+                    (number_literal
+                      (dec_literal))))))))))
+    (line_statement
+      (set_statement
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (identifier)))))
+        (binary_operator)
+        (expression
+          (expression
+            (expression
+              (binary_expression
+                (unary_expression
+                  (primary_expression
+                    (identifier)))))
+            (expression
+              (binary_expression
+                (unary_expression
+                  (primary_expression
+                    (literal
+                      (number_literal
+                        (dec_literal))))))))
+          (binary_operator)
+          (expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (function_call
+                    (identifier)
+                    (arg
+                      (expression
+                        (binary_expression
+                          (unary_expression
+                            (primary_expression
+                              (literal
+                                (string_literal)))))))))))))))
+    (if_block
+      (if_statement
+        (expression
+          (binary_expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (identifier))))
+            (binary_operator)
+            (binary_operator)
+            (binary_operator)
+            (unary_expression
+              (primary_expression
+                (literal
+                  (list_literal
+                    (expression
+                      (binary_expression
+                        (unary_expression
+                          (primary_expression
+                            (literal
+                              (string_literal))))))
+                    (expression
+                      (binary_expression
+                        (unary_expression
+                          (primary_expression
+                            (literal
+                              (string_literal)))))))))))))
+      (endif_statement))
+    (endblock_statement
+      (identifier))))

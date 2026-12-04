@@ -1,0 +1,12 @@
+This is a third-party file included verbatim in tree-sitter-cmd solely as a
+parse-regression test fixture. It is NOT part of the tree-sitter-cmd grammar
+and is NOT covered by this repository's MIT license; it remains under the
+license of its upstream project, shown below.
+
+File:           venv-activate.bat
+Upstream:       pypa/virtualenv
+Source:         https://github.com/pypa/virtualenv/blob/34066ecfcaca9164b82341b81de491d043cc2b9e/src/virtualenv/activation/batch/activate.bat
+Git blob:       06192921fd2bcc84ca852788e0cd4a26ee998000
+SPDX-License-Identifier: MIT
+Copyright (c) the virtualenv developers
+Full license:   https://github.com/pypa/virtualenv/blob/34066ecfcaca9164b82341b81de491d043cc2b9e/LICENSE

@@ -1,0 +1,1220 @@
+========================================
+Module system
+========================================
+
+@use "sass:math";
+@use "settings" as cfg with ($accent: teal, $round: 3px);
+@use "theme" as *;
+@forward "lib/menu" hide menu-reset, $menu-gap;
+@forward "lib/chips" as chip-* show chip-base;
+@forward "kit" with ($ink: #333 !default);
+.a {
+  width: math.div($span, 3);
+  color: cfg.$accent;
+  @include cfg.skin($tone: night);
+}
+
+---
+
+(stylesheet
+  (use_statement
+    (string_value))
+  (use_statement
+    (string_value)
+    (as_clause
+      (identifier))
+    (with_clause
+      (map_value
+        (map_pair
+          (variable)
+          (plain_value))
+        (map_pair
+          (variable)
+          (integer_value
+            (unit))))))
+  (use_statement
+    (string_value)
+    (as_clause))
+  (forward_statement
+    (string_value)
+    (visibility_clause
+      (identifier)
+      (variable)))
+  (forward_statement
+    (string_value)
+    (as_clause
+      (identifier))
+    (visibility_clause
+      (identifier)))
+  (forward_statement
+    (string_value)
+    (with_clause
+      (map_value
+        (map_pair
+          (variable)
+          (color_value)
+          (default)))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (variable)
+            (integer_value))))
+      (declaration
+        (property_name)
+        (plain_value))
+      (include_statement
+        (identifier)
+        (arguments
+          (argument
+            (variable)
+            (plain_value)))))))
+
+========================================
+Flags
+========================================
+
+$a: 1px !default;
+$b: red !global;
+$c: 2 !default !global;
+.x {
+  $d: 3 !global;
+  color: red ! important;
+}
+
+---
+
+(stylesheet
+  (declaration
+    (property_name)
+    (integer_value
+      (unit))
+    (default))
+  (declaration
+    (property_name)
+    (plain_value)
+    (global))
+  (declaration
+    (property_name)
+    (integer_value)
+    (default)
+    (global))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (integer_value)
+        (global))
+      (declaration
+        (property_name)
+        (plain_value)
+        (important)))))
+
+========================================
+Maps and lists
+========================================
+
+$stops: (
+  tiny: 410px,
+  'mid': 700px,
+  wide: (lo: 900px, hi: 1100px),
+  700: #123456,
+  4x3: (4 3),
+);
+$empty: ();
+$brackets: [];
+$list: (a b, c d,);
+$single: (a,);
+$joined: map-merge((k: v), $rest);
+$tracks: [edge-start] 2fr [body-start];
+
+---
+
+(stylesheet
+  (declaration
+    (property_name)
+    (map_value
+      (map_pair
+        (plain_value)
+        (integer_value
+          (unit)))
+      (map_pair
+        (string_value)
+        (integer_value
+          (unit)))
+      (map_pair
+        (plain_value)
+        (map_value
+          (map_pair
+            (plain_value)
+            (integer_value
+              (unit)))
+          (map_pair
+            (plain_value)
+            (integer_value
+              (unit)))))
+      (map_pair
+        (integer_value)
+        (color_value))
+      (map_pair
+        (integer_value
+          (unit))
+        (parenthesized_value
+          (integer_value)
+          (integer_value)))))
+  (declaration
+    (property_name)
+    (plain_value))
+  (declaration
+    (property_name)
+    (plain_value))
+  (declaration
+    (property_name)
+    (list_value
+      (plain_value)
+      (plain_value)
+      (plain_value)
+      (plain_value)))
+  (declaration
+    (property_name)
+    (list_value
+      (plain_value)))
+  (declaration
+    (property_name)
+    (call_expression
+      (function_name)
+      (arguments
+        (map_value
+          (map_pair
+            (plain_value)
+            (plain_value)))
+        (variable))))
+  (declaration
+    (property_name)
+    (grid_value
+      (plain_value))
+    (integer_value
+      (unit))
+    (grid_value
+      (plain_value))))
+
+========================================
+Placeholders and extend
+========================================
+
+%notice {
+  outline: 2px dashed;
+}
+%#{$kind}-common {
+  color: red;
+}
+.a {
+  @extend %notice;
+  @extend .other, %third !optional;
+  &%variant {
+    color: blue;
+  }
+  %deep:focus {
+    color: green;
+  }
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (placeholder
+        (identifier)))
+    (block
+      (declaration
+        (property_name)
+        (integer_value
+          (unit))
+        (plain_value))))
+  (rule_set
+    (selectors
+      (placeholder
+        (interpolation
+          (variable))
+        (identifier)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (extend_statement
+        (placeholder
+          (identifier)))
+      (extend_statement
+        (class_selector
+          (class_name))
+        (placeholder
+          (identifier)))
+      (rule_set
+        (selectors
+          (placeholder
+            (nesting_selector)
+            (identifier)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (rule_set
+        (selectors
+          (pseudo_class_selector
+            (placeholder
+              (identifier))
+            (class_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value)))))))
+
+========================================
+Nested properties
+========================================
+
+.a {
+  font: {
+    family: $face;
+    size: 13px;
+  }
+  margin: 0 {
+    left: 1px;
+  }
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (block
+          (declaration
+            (property_name)
+            (variable))
+          (declaration
+            (property_name)
+            (integer_value
+              (unit)))))
+      (declaration
+        (property_name)
+        (integer_value)
+        (block
+          (declaration
+            (property_name)
+            (integer_value
+              (unit))))))))
+
+========================================
+Leading and trailing combinators
+========================================
+
+.menu {
+  > li {
+    color: red;
+  }
+  + .after {
+    margin: 0;
+  }
+  ~ p {
+    padding: 0;
+  }
+  a > {
+    b {
+      color: blue;
+    }
+  }
+  * + {
+    margin: 0;
+  }
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (rule_set
+        (selectors
+          (child_selector
+            (tag_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (rule_set
+        (selectors
+          (adjacent_sibling_selector
+            (class_selector
+              (class_name))))
+        (block
+          (declaration
+            (property_name)
+            (integer_value))))
+      (rule_set
+        (selectors
+          (sibling_selector
+            (tag_name)))
+        (block
+          (declaration
+            (property_name)
+            (integer_value))))
+      (rule_set
+        (selectors
+          (child_selector
+            (tag_name)))
+        (block
+          (rule_set
+            (selectors
+              (tag_name))
+            (block
+              (declaration
+                (property_name)
+                (plain_value))))))
+      (rule_set
+        (selectors
+          (adjacent_sibling_selector
+            (universal_selector)))
+        (block
+          (declaration
+            (property_name)
+            (integer_value)))))))
+
+========================================
+Interpolation
+========================================
+
+.glyph-#{$id} {
+  #{$edge}-top: 3px;
+  padding-#{$dir}: 0;
+  &-#{$step} {
+    width: #{$step}px;
+    height: #{$i * 10}%;
+  }
+  #{$a}-#{$b} {
+    color: red;
+  }
+  option[selected]#{$host} {
+    height: auto;
+  }
+}
+.cell-#{$n}\.5 {
+  width: 1px;
+}
+@media #{$query} and (min-width: $bp-mid) {
+  a { color: red; }
+}
+@keyframes #{$motion} {
+  0%, 50% { opacity: 0; }
+  100% { opacity: 1; }
+}
+a {
+  background: url(/pics/back#{$theme}.png);
+  src: url(#{$fonts}.woff2) format("woff2");
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier)
+          (interpolation
+            (variable)))))
+    (block
+      (declaration
+        (property_name
+          (interpolation
+            (variable))
+          (identifier))
+        (integer_value
+          (unit)))
+      (declaration
+        (property_name
+          (identifier)
+          (interpolation
+            (variable)))
+        (integer_value))
+      (rule_set
+        (selectors
+          (class_selector
+            (nesting_selector)
+            (class_name
+              (identifier)
+              (interpolation
+                (variable)))))
+        (block
+          (declaration
+            (property_name)
+            (interpolation
+              (variable))
+            (identifier))
+          (declaration
+            (property_name)
+            (interpolation
+              (binary_expression
+                (variable)
+                (integer_value)))
+            (identifier))))
+      (rule_set
+        (selectors
+          (tag_name
+            (interpolation
+              (variable))
+            (identifier)
+            (interpolation
+              (variable))))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (rule_set
+        (selectors
+          (attribute_selector
+            (tag_name)
+            (attribute_name))
+          (interpolation
+            (variable)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier)
+          (interpolation
+            (variable))
+          (identifier))))
+    (block
+      (declaration
+        (property_name)
+        (integer_value
+          (unit)))))
+  (media_statement
+    (binary_query
+      (interpolation
+        (variable))
+      (feature_query
+        (feature_name)
+        (variable)))
+    (block
+      (rule_set
+        (selectors
+          (tag_name))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))))
+  (keyframes_statement
+    (keyframes_name
+      (interpolation
+        (variable)))
+    (keyframe_block_list
+      (keyframe_block
+        (integer_value
+          (unit))
+        (integer_value
+          (unit))
+        (block
+          (declaration
+            (property_name)
+            (integer_value))))
+      (keyframe_block
+        (integer_value
+          (unit))
+        (block
+          (declaration
+            (property_name)
+            (integer_value))))))
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)
+            (interpolation
+              (variable))
+            (plain_value))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (interpolation
+              (variable))
+            (plain_value)))
+        (call_expression
+          (function_name)
+          (arguments
+            (string_value)))))))
+
+========================================
+Control flow
+========================================
+
+@each $label, $code in $symbols {
+  .sym-#{$label} { content: $code; }
+}
+@each $key, $value, $extra in (a: 1, b: 2) {
+  .x { y: $value; }
+}
+@each $fruit in apple, kiwi-fruit, plum {
+  .#{$fruit}-badge { color: red; }
+}
+@for $k from 1 to $cols {
+  .span-#{$k} { width: percentage(math.div($k, $cols)); }
+}
+@if $a == 1 and $b != 2 or not $c {
+  a { b: c; }
+} @else if $d % 2 == 0 {
+  a { b: d; }
+} @else {
+  a { b: e; }
+}
+
+---
+
+(stylesheet
+  (each_statement
+    (variable)
+    (variable)
+    (variable)
+    (block
+      (rule_set
+        (selectors
+          (class_selector
+            (class_name
+              (identifier)
+              (interpolation
+                (variable)))))
+        (block
+          (declaration
+            (property_name)
+            (variable))))))
+  (each_statement
+    (variable)
+    (variable)
+    (variable)
+    (map_value
+      (map_pair
+        (plain_value)
+        (integer_value))
+      (map_pair
+        (plain_value)
+        (integer_value)))
+    (block
+      (rule_set
+        (selectors
+          (class_selector
+            (class_name)))
+        (block
+          (declaration
+            (property_name)
+            (variable))))))
+  (each_statement
+    (variable)
+    (plain_value)
+    (plain_value)
+    (plain_value)
+    (block
+      (rule_set
+        (selectors
+          (class_selector
+            (class_name
+              (interpolation
+                (variable))
+              (identifier))))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))))
+  (for_statement
+    (variable)
+    (integer_value)
+    (variable)
+    (block
+      (rule_set
+        (selectors
+          (class_selector
+            (class_name
+              (identifier)
+              (interpolation
+                (variable)))))
+        (block
+          (declaration
+            (property_name)
+            (call_expression
+              (function_name)
+              (arguments
+                (call_expression
+                  (function_name)
+                  (arguments
+                    (variable)
+                    (variable))))))))))
+  (if_statement
+    (binary_expression
+      (binary_expression
+        (binary_expression
+          (binary_expression
+            (variable)
+            (integer_value))
+          (variable))
+        (integer_value))
+      (unary_expression
+        (variable)))
+    (block
+      (rule_set
+        (selectors
+          (tag_name))
+        (block
+          (declaration
+            (property_name)
+            (plain_value)))))
+    (else_if_clause
+      (binary_expression
+        (binary_expression
+          (variable)
+          (integer_value))
+        (integer_value))
+      (block
+        (rule_set
+          (selectors
+            (tag_name))
+          (block
+            (declaration
+              (property_name)
+              (plain_value))))))
+    (else_clause
+      (block
+        (rule_set
+          (selectors
+            (tag_name))
+          (block
+            (declaration
+              (property_name)
+              (plain_value))))))))
+
+========================================
+Mixins and includes
+========================================
+
+@mixin reset-float() {
+  &::after { clear: both; }
+}
+@mixin pill($tone, $gap: 3px 9px, $extra...) {
+  color: $tone;
+}
+@function double($n) {
+  @return $n * 2, -$n;
+}
+.btn {
+  @include reset-float();
+  @include reset-float;
+  @include pill(
+    red,
+    $gap: 1px 5px,
+  );
+  @include glow(0 3px 7px rgba($ink, (12.5/100)));
+  @include screens.above(lg) { width: 50%; }
+  @include flip using ($side) { float: $side; }
+  @include unpack($items...);
+  @include finish
+}
+
+---
+
+(stylesheet
+  (mixin_statement
+    (identifier)
+    (block
+      (rule_set
+        (selectors
+          (pseudo_element_selector
+            (nesting_selector)
+            (tag_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))))
+  (mixin_statement
+    (identifier)
+    (parameters
+      (parameter
+        (variable))
+      (parameter
+        (variable)
+        (integer_value
+          (unit))
+        (integer_value
+          (unit)))
+      (parameter
+        (variable)))
+    (block
+      (declaration
+        (property_name)
+        (variable))))
+  (function_statement
+    (identifier)
+    (parameters
+      (parameter
+        (variable)))
+    (block
+      (return_statement
+        (binary_expression
+          (variable)
+          (integer_value))
+        (unary_expression
+          (variable)))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (include_statement
+        (identifier)
+        (arguments))
+      (include_statement
+        (identifier))
+      (include_statement
+        (identifier)
+        (arguments
+          (argument
+            (plain_value))
+          (argument
+            (variable)
+            (integer_value
+              (unit))
+            (integer_value
+              (unit)))))
+      (include_statement
+        (identifier)
+        (arguments
+          (argument
+            (integer_value)
+            (integer_value
+              (unit))
+            (integer_value
+              (unit))
+            (call_expression
+              (function_name)
+              (arguments
+                (variable)
+                (parenthesized_value
+                  (binary_expression
+                    (float_value)
+                    (integer_value))))))))
+      (include_statement
+        (identifier)
+        (arguments
+          (argument
+            (plain_value)))
+        (block
+          (declaration
+            (property_name)
+            (integer_value
+              (unit)))))
+      (include_statement
+        (identifier)
+        (parameters
+          (parameter
+            (variable)))
+        (block
+          (declaration
+            (property_name)
+            (variable))))
+      (include_statement
+        (identifier)
+        (arguments
+          (argument
+            (variable))))
+      (include_statement
+        (identifier)))))
+
+========================================
+Values
+========================================
+
+a {
+  margin: (-$space / 3) (-($p + $q)) -#{$z};
+  width: calc(100% - #{$rail});
+  filter: progid:DXImageTransform.Microsoft.gradient(startColorstr='#40112233', endColorstr='#40332211');
+  filter: alpha(opacity = 50);
+  filter: e(%("text"));
+  width: 120px\9;
+  *zoom: 1;
+  content: "\\";
+  background: url(data:image/svg+xml;charset=utf8,%3Csvg%3E);
+  cursor: if(sass($use-hand): pointer; else: null);
+  gap: if(not sass($count == 0): 2px);
+  color: color.adjust($tint, $lightness: -12%);
+  --custom: #{$value};
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (parenthesized_value
+          (unary_expression
+            (binary_expression
+              (variable)
+              (integer_value))))
+        (binary_expression
+          (parenthesized_value
+            (unary_expression
+              (parenthesized_value
+                (binary_expression
+                  (variable)
+                  (variable)))))
+          (interpolation
+            (variable))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (binary_expression
+              (integer_value
+                (unit))
+              (interpolation
+                (variable))))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)
+            (string_value)
+            (plain_value)
+            (string_value))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)
+            (integer_value))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)
+            (parenthesized_value
+              (string_value)))))
+      (declaration
+        (property_name)
+        (integer_value
+          (unit))
+        (plain_value))
+      (declaration
+        (property_name)
+        (integer_value))
+      (declaration
+        (property_name)
+        (string_value))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (call_expression
+              (function_name)
+              (arguments
+                (variable)))
+            (plain_value)
+            (plain_value)
+            (plain_value))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (unary_expression
+              (call_expression
+                (function_name)
+                (arguments
+                  (binary_expression
+                    (variable)
+                    (integer_value)))))
+            (integer_value
+              (unit)))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (variable)
+            (argument
+              (variable)
+              (integer_value
+                (unit))))))
+      (declaration
+        (property_name)
+        (interpolation
+          (variable))))))
+
+========================================
+Modern CSS
+========================================
+
+p:has(input:disabled:not(:checked)), q:has([type="radio"]:indeterminate) {
+  color: red;
+}
+li:nth-child(2n + 1), li:nth-last-child(-n + 2) {
+  color: blue;
+}
+@container panel (width >= #{$least}) {
+  a { color: red; }
+}
+@-moz-document url-prefix() {
+  a { color: red; }
+}
+.md\:grid, \:root {
+  display: flex;
+}
+.a {
+  @at-root [data-mode~="on"] #{&}:focus {
+    outline: 0;
+  }
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (pseudo_class_selector
+        (tag_name)
+        (class_name)
+        (arguments
+          (pseudo_class_selector
+            (pseudo_class_selector
+              (tag_name)
+              (class_name))
+            (class_name)
+            (arguments
+              (pseudo_class_selector
+                (class_name))))))
+      (pseudo_class_selector
+        (tag_name)
+        (class_name)
+        (arguments
+          (pseudo_class_selector
+            (attribute_selector
+              (attribute_name)
+              (string_value))
+            (class_name)))))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (pseudo_class_selector
+        (tag_name)
+        (class_name)
+        (arguments
+          (plain_value)))
+      (pseudo_class_selector
+        (tag_name)
+        (class_name)
+        (arguments
+          (plain_value))))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (container_statement
+    (container_name)
+    (feature_query
+      (feature_name)
+      (interpolation
+        (variable)))
+    (block
+      (rule_set
+        (selectors
+          (tag_name))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))))
+  (at_rule
+    (at_keyword)
+    (call_expression
+      (function_name)
+      (arguments))
+    (block
+      (rule_set
+        (selectors
+          (tag_name))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name))
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (at_root_statement
+        (selectors
+          (pseudo_class_selector
+            (descendant_selector
+              (attribute_selector
+                (attribute_name)
+                (string_value))
+              (tag_name
+                (interpolation
+                  (nesting_selector))))
+            (class_name)))
+        (block
+          (declaration
+            (property_name)
+            (integer_value)))))))
+
+========================================
+Stray semicolons and a last statement without one
+========================================
+
+.a { b: c; };
+.d { e: f;; }
+@import 'a', 'b';
+$last: 1
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (import_statement
+    (string_value)
+    (string_value))
+  (declaration
+    (property_name)
+    (integer_value)))
+
+========================================
+Page pseudo-classes
+========================================
+
+@page :first {
+  margin: 1in;
+}
+.a {
+  @content
+}
+
+---
+
+(stylesheet
+  (at_rule
+    (at_keyword)
+    (pseudo_class_selector
+      (class_name))
+    (block
+      (declaration
+        (property_name)
+        (integer_value
+          (unit)))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (at_rule
+        (at_keyword)))))
+
+========================================
+Logging statements ending a block, strings with interpolations over lines
+========================================
+
+@mixin old-api($key) {
+  @if $key {
+    @warn "Rename `$prev-#{
+      $key}` to `#{$key}`"
+  }
+  @error 'no such key: #{$key}'
+}
+
+---
+
+(stylesheet
+  (mixin_statement
+    (identifier)
+    (parameters
+      (parameter
+        (variable)))
+    (block
+      (if_statement
+        (variable)
+        (block
+          (warn_statement
+            (string_value))))
+      (error_statement
+        (string_value)))))

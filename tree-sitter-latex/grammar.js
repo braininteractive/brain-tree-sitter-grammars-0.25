@@ -403,11 +403,13 @@ module.exports = grammar({
 
     delimiter: $ => /&/,
 
-    path: $ => /[^\*\"\[\]:;,\|\{\}<>]+/,
+    // `:` is allowed for drive letters (`C:/images/a.png`).
+    path: $ => /[^\*\"\[\];,\|\{\}<>]+/,
 
     uri: $ => /[^\[\]\{\}]+/,
 
-    label: $ => /[^\\\[\]\{\}\$\(\)=&%\s_\^\#\~,]+/,
+    // `_` is literal in a label key (`fig:sample_data`).
+    label: $ => /[^\\\[\]\{\}\$\(\)=&%\s\^\#\~,]+/,
 
     argc: $ => /\d/,
 

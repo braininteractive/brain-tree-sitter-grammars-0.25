@@ -1,0 +1,12 @@
+This is a third-party file included verbatim in tree-sitter-cmd solely as a
+parse-regression test fixture. It is NOT part of the tree-sitter-cmd grammar
+and is NOT covered by this repository's MIT license; it remains under the
+license of its upstream project, shown below.
+
+File:           pyenv-version.bat
+Upstream:       pyenv-win
+Source:         https://github.com/pyenv-win/pyenv-win/blob/9187dee5d9c04905ca14be7095133229f4ea7f45/pyenv-win/libexec/pyenv-version.bat
+Git blob:       f02eac0fa8efb063e66ead1427fd62ddecd8c2b3
+SPDX-License-Identifier: MIT
+Copyright (c) the pyenv-win contributors
+Full license:   https://github.com/pyenv-win/pyenv-win/blob/9187dee5d9c04905ca14be7095133229f4ea7f45/LICENSE

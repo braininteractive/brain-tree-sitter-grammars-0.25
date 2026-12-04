@@ -228,7 +228,7 @@
           "type": "REPEAT",
           "content": {
             "type": "SYMBOL",
-            "name": "_statement"
+            "name": "_declaration"
           }
         },
         {
@@ -290,8 +290,21 @@
           "name": "start_delimiter"
         },
         {
-          "type": "STRING",
-          "value": "#"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "STRING",
+              "value": "#"
+            },
+            {
+              "type": "STRING",
+              "value": "$"
+            },
+            {
+              "type": "STRING",
+              "value": "<"
+            }
+          ]
         },
         {
           "type": "ALIAS",
@@ -319,7 +332,7 @@
           "type": "REPEAT",
           "content": {
             "type": "SYMBOL",
-            "name": "_statement"
+            "name": "_declaration"
           }
         },
         {

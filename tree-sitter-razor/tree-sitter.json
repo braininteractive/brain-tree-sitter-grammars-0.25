@@ -6,7 +6,8 @@
       "path": ".",
       "scope": "source.razor",
       "file-types": [
-        "razor"
+        "razor",
+        "cshtml"
       ],
       "injection-regex": "^razor$",
       "highlights": [
@@ -21,6 +22,9 @@
     "version": "0.1.1",
     "license": "MIT",
     "authors": [
+      {
+        "name": "braininteractive"
+      },
       {
         "name": "tris203",
         "email": "admin@snappeh.com"

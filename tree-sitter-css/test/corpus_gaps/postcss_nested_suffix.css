@@ -1,0 +1,4 @@
+/* Not native CSS: postcss-nested / Sass suffix nesting with `&-suffix`. */
+.card {
+  &-title { font-weight: 700; }
+}

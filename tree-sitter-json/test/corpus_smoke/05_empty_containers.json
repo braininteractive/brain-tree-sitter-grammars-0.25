@@ -1,0 +1,10 @@
+{
+  "empty_object": {},
+  "empty_array": [],
+  "empty_string": "",
+  "nested_empty": { "a": {}, "b": [], "c": [[], {}], "d": [{}] },
+  "spaced_empty": {   },
+  "spaced_array": [
+
+  ]
+}

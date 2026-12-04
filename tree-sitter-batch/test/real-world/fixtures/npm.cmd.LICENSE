@@ -1,0 +1,12 @@
+This is a third-party file included verbatim in tree-sitter-cmd solely as a
+parse-regression test fixture. It is NOT part of the tree-sitter-cmd grammar
+and is NOT covered by this repository's MIT license; it remains under the
+license of its upstream project, shown below.
+
+File:           npm.cmd
+Upstream:       npm (bundled in nodejs/node)
+Source:         https://github.com/nodejs/node/blob/ad86a12964814633acc5c374feed09291a51e743/deps/npm/bin/npm.cmd
+Git blob:       1a02e83ac365a91ee3e3d3c502ef39abef93f6d3
+SPDX-License-Identifier: Artistic-2.0
+Copyright npm, Inc. and contributors
+Full license:   https://github.com/nodejs/node/blob/ad86a12964814633acc5c374feed09291a51e743/deps/npm/LICENSE

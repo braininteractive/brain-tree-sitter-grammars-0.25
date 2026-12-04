@@ -20,6 +20,9 @@
     "description": "A tree-sitter grammar for the Swift programming language.",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Alex Pinkus",
         "email": "alex.pinkus@gmail.com"
       }

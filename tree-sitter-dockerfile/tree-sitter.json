@@ -19,9 +19,12 @@
   ],
   "metadata": {
     "version": "0.2.0",
-    "license": "ISC",
+    "license": "MIT",
     "description": "A tree-sitter module for the Dockerfile grammar",
     "authors": [
+      {
+        "name": "braininteractive"
+      },
       {
         "name": "Camden Cheek",
         "email": "camden@ccheek.com"

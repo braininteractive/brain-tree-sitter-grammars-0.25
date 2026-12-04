@@ -1,0 +1,4 @@
+/* A custom property whose value is a {}-block (allowed by CSS Variables). */
+:root {
+  --config: { "theme": "dark", "density": 2 };
+}

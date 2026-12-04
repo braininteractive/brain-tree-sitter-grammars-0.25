@@ -12,6 +12,16 @@ module.exports = grammar({
 
   extras: _ => [],
 
+  // Directive parameters and interpolation expressions are scanned by
+  // src/scanner.c, which skips over strings, parentheses, brackets and hash
+  // literals (that may contain `>`, `]`, `/` or `}`).
+  externals: $ => [
+    $.directive_content,
+    $._square_directive_content,
+    $.expression,
+    $._implicit_directive_name,
+  ],
+
   rules: {
     template: $ => repeat(choice(
       $.directive,
@@ -35,12 +45,11 @@ module.exports = grammar({
       '}',
     ),
 
-    expression: _ => /[^}]+/,
-
     // Comments: <#-- ... --> or [#-- ... --]
     comment: $ => choice(
-      seq('<#--', optional($.comment_content), '-->'),
-      seq('[#--', optional($.comment_content), '--]'),
+      // (the closing `-->` may follow a run of dashes: `<#------->`)
+      seq('<#--', optional($.comment_content), alias(/--+>/, '-->')),
+      seq('[#--', optional($.comment_content), alias(/--+\]/, '--]')),
     ),
 
     // Match the whole comment body in one token, allowing interior hyphens
@@ -57,40 +66,46 @@ module.exports = grammar({
       $.square_user_directive,
     ),
 
-    // Angle bracket directives: <#keyword> and </#keyword>
+    // Angle bracket directives: <#keyword>, </#keyword> and the
+    // self-closing form <#keyword .../> (e.g. `<#assign x = 1/>`, `<#t/>`)
     angle_directive: $ => seq(
       choice('<#', '</#'),
       $.directive_name,
       optional($.directive_content),
-      '>',
+      choice('>', '/>'),
     ),
 
-    // Square bracket directives: [#keyword] and [/#keyword]
+    // Square bracket directives: [#keyword], [/#keyword] and [#keyword .../]
     square_directive: $ => seq(
       choice('[#', '[/#'),
       $.directive_name,
-      optional($.directive_content),
-      ']',
+      optional(alias($._square_directive_content, $.directive_content)),
+      choice(']', '/]'),
     ),
 
     // User directives with @: <@name> and </@name>
     angle_user_directive: $ => seq(
-      choice('<@', '</@'),
-      $.directive_name,
+      choice(
+        seq('<@', $.directive_name),
+        // `</@>` ends the innermost user directive: its name is implicit
+        seq('</@', choice($.directive_name, alias($._implicit_directive_name, $.directive_name))),
+      ),
       optional($.directive_content),
       choice('>', '/>'),
     ),
 
     // User directives with @: [@name] and [/@name]
     square_user_directive: $ => seq(
-      choice('[@', '[/@'),
-      $.directive_name,
-      optional($.directive_content),
+      choice(
+        seq('[@', $.directive_name),
+        seq('[/@', choice($.directive_name, alias($._implicit_directive_name, $.directive_name))),
+      ),
+      optional(alias($._square_directive_content, $.directive_content)),
       choice(']', '/]'),
     ),
 
-    directive_name: _ => /[a-zA-Z_][a-zA-Z0-9_]*/,
-
-    directive_content: _ => /[^>\]\/>\/\]]+/,
+    // A name, or a namespaced macro name (`<@layout.page>`, `<@s.url>`)
+    // (`.main.foo`: a special-variable namespace; names may be non-ASCII)
+    directive_name: _ => /\.?[\p{L}_$][\p{L}\p{N}_$]*(\.[\p{L}_$][\p{L}\p{N}_$]*)*/,
   },
 });

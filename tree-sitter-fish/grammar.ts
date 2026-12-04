@@ -73,10 +73,14 @@ module.exports = grammar({
     word: ($) => $.word,
 
     rules: {
-        program: $ => repeat(seq(
+        // The last statement may end the file without a terminator.
+        program: $ => seq(
+            repeat(seq(
+                optional($._statement),
+                $._terminator,
+            )),
             optional($._statement),
-            $._terminator,
-        )),
+        ),
 
         conditional_execution: $ => choice(
             prec.right(-1, seq(choice('and', 'or'), $._statement)),

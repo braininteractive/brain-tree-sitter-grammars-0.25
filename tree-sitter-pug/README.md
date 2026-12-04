@@ -35,6 +35,20 @@
 > **Rebase policy:** toolchain/binding-only diff, rebased onto upstream when it moves;
 > retired if upstream ships an equivalent 0.25 binding.
 > **Upstream PR:** pending (link will be added here once opened).
+> **fork.13 (real templates):** clean parses on real `.pug`/`.jade` files rose from 45.6% to 94.1% of all
+> files (100% of valid files except the 2 below; the rest are pug's own error/anti-case fixtures and old-Jade
+> files). Scanner: line end and every open block close at the end of the file; blank and whitespace-only
+> lines are skipped before indentation is decided; trailing spaces before a line break; a line indented
+> between two levels stays in its text block; new external tokens scan JavaScript in attribute values,
+> mixin arguments and `#{}`/`{{}}` interpolation (strings and brackets skipped, pug's end-of-attribute rule).
+> Grammar: classes/attribute lists/`&attributes` in any order; `!=` attributes, spaced `=`, quoted and
+> spread attribute names; mixin calls with classes, attributes, text and blocks; mixins in blocks;
+> rest/default mixin parameters; bare `block`; `#[...]` tag interpolation (tags, mixins, `|`, filters,
+> `= code`); `#{}` tag names; escaped `\#[`; literal HTML lines; any `doctype` value; code blocks with
+> any statement and blank lines; empty `if`/filter/text blocks; `each ... of`, `$x`, `[k, v]`; comments in
+> `case`, `when` labels with `:` in strings/objects; `when x: | text`; `script.foo` is a tag. `node-types.json`
+> additive only. Not supported: `-` alone with no code block (empty code line).
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 This is a general tree-sitter parser grammar for the [pug](https://github.com/pugjs/pug) language with some extra features built in for Angular and Vue development.
 

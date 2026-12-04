@@ -78,3 +78,21 @@ Three chars set delimiter
     (start_delimiter)
     (identifier)
     (end_delimiter)))
+
+========
+Set delimiter with surrounding spaces
+========
+
+{{= | | =}}
+|text|
+
+---
+
+(template
+  (set_delimiter_statement
+    (start_delimiter)
+    (end_delimiter))
+  (interpolation_statement
+    (start_delimiter)
+    (identifier)
+    (end_delimiter)))

@@ -21,29 +21,50 @@ export default grammar({
   conflicts: $ => [
     // FIXME: prec.right breaks inline comments
     [$.requirement],
+    // fork: whether the spaces after a marker lead to `and`/`or` or to an
+    // inline comment is only known after them
+    [$.marker_spec, $._marker_and, $._marker_or],
+    // fork: likewise for spaces before the `,` of a version list
+    [$._version_list],
   ],
 
   word: $ => $.package,
 
   rules: {
-    file: $ => repeat(
-      choice(
-        seq(
-          optional($._space),
-          optional($.comment),
-          /\r?\n/
-        ),
-        seq(
-          optional($._space),
-          choice(
-            $.requirement,
-            $.url,
-            alias(/[./]\S*/, $.path),
-            $.global_opt
+    file: $ => seq(
+      repeat(
+        choice(
+          seq(
+            optional($._space),
+            optional($.comment),
+            /\r?\n/
           ),
-          $._end_of_line
+          seq(
+            optional($._space),
+            $._statement,
+            $._end_of_line
+          )
         )
-      )
+      ),
+      optional($._last_line)
+    ),
+
+    _statement: $ => choice(
+      $.requirement,
+      $.url,
+      alias(/[./]\S*/, $.path),
+      $.global_opt
+    ),
+
+    // fork: the last line may end at the end of the file, without a newline
+    _last_line: $ => choice(
+      seq(optional($._space), $.comment),
+      seq(
+        optional($._space),
+        $._statement,
+        optional(choice(seq($._space, $.comment), $._space))
+      ),
+      $._space
     ),
 
     requirement: $ => seq(
@@ -105,7 +126,7 @@ export default grammar({
       )
     ),
 
-    _version_list: $ => prec.left(seq(
+    _version_list: $ => (seq(
       optional($._space),
       $.version_cmp,
       optional($._space),
@@ -126,16 +147,26 @@ export default grammar({
       '<', '<=', '!=', '==', '>=', '>', '!=', '===', '~='
     )),
 
-    marker_spec: $ => prec.right(seq(
+    marker_spec: $ => seq(
       optional($._space),
       ';',
       optional($._space),
       $._marker
-    )),
+    ),
 
     marker_op: $ => choice('in', seq('not', $._space, 'in')),
 
+    // fork: the legacy dotted names (`sys.platform`, `os.name`, ...) are still
+    // accepted by pip, and so are PEP 751's `extras` and `dependency_groups`
     marker_var: _ => choice(
+      'os.name',
+      'sys.platform',
+      'platform.version',
+      'platform.machine',
+      'platform.python_implementation',
+      'python_implementation',
+      'extras',
+      'dependency_groups',
       'python_version',
       'python_full_version',
       'os_name',
@@ -157,12 +188,14 @@ export default grammar({
       $._marker_paren
     ),
 
+    // fork: either side of a comparison may be a variable or a string
+    // (`"3.8" <= python_version`, `'linux' in sys_platform`)
     _marker_expr: $ => seq(
-      $.marker_var,
+      choice($.marker_var, $.quoted_string),
       optional($._space),
       choice($.version_cmp, $.marker_op),
       optional($._space),
-      $.quoted_string
+      choice($.marker_var, $.quoted_string)
     ),
 
     _marker_paren: $ => prec.left(seq(
@@ -218,7 +251,8 @@ export default grammar({
           $.option
         ),
         optional($._space),
-        choice($.url, $.quoted_string)
+        // fork: an index given through an environment variable (`${PIP_INDEX_URL}`)
+        choice($.url, $.quoted_string, $.argument)
       ),
       seq(
         alias(
@@ -229,7 +263,7 @@ export default grammar({
           $.option
         ),
         choice('=', $._space),
-        choice($.url, $.quoted_string)
+        choice($.url, $.quoted_string, $.argument)
       ),
       seq(
         alias(

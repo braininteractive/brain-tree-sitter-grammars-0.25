@@ -1,0 +1,168 @@
+===========================================================
+Function with typed parameters, a default and a return type
+===========================================================
+
+@function --name(--a <length>, --b type(<number> | <percentage>): 10px) returns <length> {
+  result: calc(var(--a) + var(--b));
+}
+
+---
+
+(stylesheet
+  (function_statement
+    name: (function_name)
+    parameters: (function_parameters
+      (function_parameter
+        name: (parameter_name)
+        type: (syntax_type))
+      (function_parameter
+        name: (parameter_name)
+        type: (type_function
+          (function_name)
+          (syntax_type)
+          (syntax_type))
+        value: (integer_value
+          (unit))))
+    return_type: (syntax_type)
+    body: (block
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (binary_expression
+              (call_expression
+                (function_name)
+                (arguments
+                  (plain_value)))
+              (call_expression
+                (function_name)
+                (arguments
+                  (plain_value))))))))))
+
+===========================================
+Function with conditional rules in its body
+===========================================
+
+@function --size(--s) {
+  result: var(--s);
+  @media (width >= 600px) { result: calc(var(--s) * 2); }
+  @supports (display: grid) { result: 0; }
+}
+
+---
+
+(stylesheet
+  (function_statement
+    name: (function_name)
+    parameters: (function_parameters
+      (function_parameter
+        name: (parameter_name)))
+    body: (block
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value))))
+      (media_statement
+        (feature_query
+          (feature_name)
+          (integer_value
+            (unit)))
+        (block
+          (declaration
+            (property_name)
+            (call_expression
+              (function_name)
+              (arguments
+                (binary_expression
+                  (call_expression
+                    (function_name)
+                    (arguments
+                      (plain_value)))
+                  (integer_value)))))))
+      (supports_statement
+        (feature_query
+          (feature_name)
+          (plain_value))
+        (block
+          (declaration
+            (property_name)
+            (integer_value)))))))
+
+===============================================
+Function without parameter types or return type
+===============================================
+
+@function --narrow-wide(--narrow, --wide) { result: var(--wide); }
+@function --zero() returns type(*) { result: 0; }
+
+---
+
+(stylesheet
+  (function_statement
+    name: (function_name)
+    parameters: (function_parameters
+      (function_parameter
+        name: (parameter_name))
+      (function_parameter
+        name: (parameter_name)))
+    body: (block
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value))))))
+  (function_statement
+    name: (function_name)
+    parameters: (function_parameters)
+    return_type: (type_function
+      (function_name))
+    body: (block
+      (declaration
+        (property_name)
+        (integer_value)))))
+
+==============================
+Custom function calls
+==============================
+
+.a { width: --name(1px, 2); margin: calc(--zero() + 1px) --size(var(--x)); }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier))))
+    (block
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (integer_value
+              (unit))
+            (integer_value))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (binary_expression
+              (call_expression
+                (function_name)
+                (arguments))
+              (integer_value
+                (unit)))))
+        (call_expression
+          (function_name)
+          (arguments
+            (call_expression
+              (function_name)
+              (arguments
+                (plain_value)))))))))

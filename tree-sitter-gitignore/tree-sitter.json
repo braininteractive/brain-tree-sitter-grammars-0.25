@@ -1,5 +1,5 @@
 {
   "grammars": [{"name": "gitignore", "camelcase": "gitignore", "scope": "source.gitignore", "path": ".", "file-types": []}],
-  "metadata": {"version": "0.25.0", "license": "MIT"},
+  "metadata": {"version": "0.25.0", "license": "MIT", "authors": [{"name": "braininteractive"}, {"name": "shunsambongi"}]},
   "bindings": {"rust": true}
 }

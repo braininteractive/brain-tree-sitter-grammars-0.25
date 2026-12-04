@@ -11,6 +11,23 @@
 > **Rebase policy:** conform/tests-only diff, rebased onto upstream when it moves; retired
 > if upstream ships an equivalent 0.25-line release.
 > **Upstream PR:** pending where noted; n/a for pure pins.
+> **fork.13:** real-code coverage, local corpus 76.0% → 98.7% of files clean (99.9% of
+> valid files; the rest are templates and deliberate syntax-error fixtures). Fixed: empty
+> `{}` script blocks; `using` statements; PS7 ternary,
+> `??`/`??=`, `?.`/`?[`; `-cin`/`-iin`/`-cnotin`/`-inotin`; case-insensitive number
+> suffixes; generic type names (`` List`1[T] ``, `Outer+Inner`, `[[T]]`, assembly-qualified,
+> `[T[]][]`); class/enum attributes, `: base()`, dotted/generic base types, enum base types
+> and expression values; attributed assignments; `.Method{ }` and `.ForEach(args)`; method
+> chains, bare-word arrays, `$var\path` / `${v}/x` / quoted glue, `-p=value`, `--`, lone
+> `-`/`+` in command arguments; `./x` and `/bin/x` command names; keyword-prefixed command
+> names (`ForEach-Object`, `Process-Item` at block start); `else`/`catch` on the next line
+> inside an expression; backtick continuation before `)`; `#` after a variable inside a
+> string; empty and blank-line here-strings; `switch` clauses on one line, quoted patterns,
+> abbreviated flags; `clean {}`; background `&`. New node kinds (additive): `assembly_name`,
+> `base_constructor_call`, `empty_script_block` (`{}`), `null_coalescing_expression`,
+> `ternary_expression`, `using_statement`. Known gap: a script with no statement (only
+> comments or only `param()`) still errors, as `program` requires its `statement_list`.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-powershell
 

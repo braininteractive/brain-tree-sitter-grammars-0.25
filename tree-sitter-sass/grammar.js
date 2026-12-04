@@ -19,10 +19,27 @@ module.exports = grammar({
     $._newline,
     $._string_content,
     $._error_sentinel,
+    $._descendant_operator,
+    // The colon of `a:hover` where a declaration `a: hover` is also possible.
+    $._pseudo_class_colon,
+    // The text of a single-quoted string (`_string_content` is for `"`).
+    $._single_quoted_string_content,
+    // An unquoted URL argument, `url(a/b.png)`.
+    $._unquoted_url,
+    // A `/*` comment without `*/`, over the lines indented below it.
+    $._indented_comment,
+    // A combinator starting a relative selector (`> li`, `+ a`, `~ p`), from
+    // the scanner so that error recovery cannot use it.
+    $._leading_child_combinator,
+    $._leading_sibling_combinator,
+    $._leading_adjacent_sibling_combinator,
   ],
 
   extras: ($) => [
-    /[ \t]/,
+    // A newline is whitespace where no statement can end: inside parentheses,
+    // after a comma in a selector or value list. Elsewhere the scanner turns
+    // it into a `_newline` token first.
+    /[ \t\r\n\f]/,
     $.comment,
     $.single_line_comment,
   ],
@@ -32,7 +49,6 @@ module.exports = grammar({
   conflicts: ($) => [
     [$._selector, $._identifier_with_interpolation],
     [$._query, $._identifier_with_interpolation],
-    [$.include_statement, $._identifier_with_interpolation],
     [$.container_statement, $._identifier_with_interpolation],
     [$._range_operator, $._binary_operator],
     [$.tag_name, $._value],
@@ -81,11 +97,14 @@ module.exports = grammar({
       prec.right(
         seq(
           '@import',
-          sep1(',', $._value),
+          sep1(',', choice($._value, alias($._import_path, $.plain_value))),
           optional(sep1(',', $._query)),
           $._newline,
         ),
       ),
+
+    // An unquoted path: `@import utilities/color`, `@import ~bourbon/x`.
+    _import_path: (_) => token(prec(-1, /[~@a-zA-Z0-9_.\/-]+/)),
 
     use_statement: ($) =>
       seq(
@@ -295,7 +314,8 @@ module.exports = grammar({
     include_argument: ($) =>
       seq(
         optional(seq(alias($.variable_identifier, $.argument_name), ':')),
-        alias($._value, $.argument_value),
+        // A space-separated list: `+transition(all 0.2s ease-in)`.
+        repeat1(alias($._value, $.argument_value)),
       ),
 
     using_clause: ($) => seq('using', $.parameters),
@@ -413,7 +433,12 @@ module.exports = grammar({
     rule_set: ($) => prec.right(seq($.selectors, $._newline, optional($.block))),
 
     selectors: ($) =>
-      sep1(',', choice($._selector, $._block_direct_selector)),
+      sep1(',', choice(
+        $._selector,
+        $._block_direct_selector,
+        // A trailing combinator: `:target >`.
+        seq($._selector, choice('>', '~', '+')),
+      )),
 
     block: ($) =>
       seq($._indent, repeat($._block_item), $._dedent),
@@ -464,12 +489,14 @@ module.exports = grammar({
         ),
       ),
 
-    _block_direct_child_selector: ($) => seq('>', field('right', $._selector)),
+    _block_direct_child_selector: ($) =>
+      seq(alias($._leading_child_combinator, '>'), field('right', $._selector)),
 
-    _block_direct_sibling_selector: ($) => seq('~', field('right', $._selector)),
+    _block_direct_sibling_selector: ($) =>
+      seq(alias($._leading_sibling_combinator, '~'), field('right', $._selector)),
 
     _block_direct_adjacent_sibling_selector: ($) =>
-      seq('+', field('right', $._selector)),
+      seq(alias($._leading_adjacent_sibling_combinator, '+'), field('right', $._selector)),
 
     // === Selectors ===
 
@@ -531,7 +558,7 @@ module.exports = grammar({
         1,
         seq(
           optional($._selector),
-          token(':'),
+          choice(token(':'), alias($._pseudo_class_colon, ':')),
           choice(
             $._nth_child_pseudo_class_selector,
             seq(
@@ -602,7 +629,7 @@ module.exports = grammar({
 
     descendant_selector: ($) =>
       prec.left(
-        seq(field('left', $._selector), /[ \t]+/, field('right', $._selector)),
+        seq(field('left', $._selector), $._descendant_operator, field('right', $._selector)),
       ),
 
     sibling_selector: ($) =>
@@ -624,7 +651,8 @@ module.exports = grammar({
     pseudo_class_with_selector_arguments: ($) =>
       seq(
         token.immediate('('),
-        sep(',', $._selector),
+        // A relative selector may start with a combinator: `:has(> img)`.
+        sep(',', choice($._selector, $._block_direct_selector)),
         ')',
       ),
 
@@ -636,6 +664,8 @@ module.exports = grammar({
           alias('odd', $.plain_value),
           alias(token(prec(3, /-?(\d)*n(\s*[+-]\s*\d+)?/)), $.plain_value),
           $.integer_value,
+          // `:nth-child(#{$i + 1})`, `:nth-child(#{$i}+1)`.
+          seq($.interpolation, repeat(choice($.integer_value, $.interpolation))),
         ),
         optional(seq('of', $._selector)),
         ')',
@@ -652,11 +682,18 @@ module.exports = grammar({
             ':',
             $._value,
             repeat(seq(optional(','), $._value)),
-            optional(choice($.default, $.global)),
+            repeat(choice($.default, $.global)),
             $._newline,
           ),
           seq(
-            alias($.property_name_token, $.property_name),
+            alias(
+              choice(
+                $.property_name_token,
+                // Legacy IE hack: `*zoom: 1`.
+                /\*[a-zA-Z_-][a-zA-Z0-9_-]*/,
+              ),
+              $.property_name,
+            ),
             ':',
             $._value,
             repeat(seq(optional(','), $._value)),
@@ -686,10 +723,22 @@ module.exports = grammar({
         $.selector_query,
         $.parenthesized_query,
         $.interpolation,
+        // `@-moz-document url-prefix()`.
+        alias($._query_call, $.call_expression),
       ),
 
+    _query_call: ($) =>
+      prec(-1, seq(field('name', alias($._identifier, $.function_name)), field('arguments', $.arguments))),
+
     feature_query: ($) =>
-      prec(-1, seq('(', alias($._identifier, $.feature_name), ':', repeat1($._value), ')')),
+      prec(-1, seq(
+        '(',
+        // `(#{$feature}: #{$value})`.
+        choice(alias($._identifier, $.feature_name), alias($.interpolation, $.feature_name)),
+        ':',
+        repeat1($._value),
+        ')',
+      )),
 
     parenthesized_query: ($) => seq('(', $._query, ')'),
 
@@ -740,12 +789,15 @@ module.exports = grammar({
           $.float_value,
           $.string_value,
           $.list_value,
+          alias($._empty_list, $.list_value),
           $.map_value,
           $.binary_expression,
           $.unary_expression,
           $.parenthesized_value,
           $.call_expression,
           alias($.nesting_selector, $.nesting_value),
+          // A function name used as a word: `transition: color 1s`, `round`, `[type=url]`.
+          alias(choice($._color_function_name, $._gradient_function_name, $._math_function_name, 'url'), $.plain_value),
         ),
       ),
 
@@ -757,7 +809,17 @@ module.exports = grammar({
         alias(token(seq('--', /[a-zA-Z_-][a-zA-Z0-9_-]*/)), $.custom_property_name),
       ),
 
-    parenthesized_value: ($) => seq('(', $._value, ')'),
+    parenthesized_value: ($) =>
+      seq(
+        '(',
+        $._value,
+        repeat(seq(optional(','), $._value)),
+        optional(','),
+        ')',
+      ),
+
+    // An empty list: `$list: ()`.
+    _empty_list: (_) => seq('(', ')'),
 
     map_value: ($) =>
       prec(1, seq('(', sep1(',', $.map_pair), optional(','), ')')),
@@ -769,6 +831,7 @@ module.exports = grammar({
           field('key', $._value),
           ':',
           field('value', $._value),
+          repeat($._value),
           optional($.default),
         ),
       ),
@@ -794,10 +857,7 @@ module.exports = grammar({
       seq(
         field(
           'name',
-          alias(
-            token(prec(1, /rgba?|hsla?|hwb|lab|lch|oklch|oklab|color(-mix)?/)),
-            $.function_name,
-          ),
+          alias($._color_function_name, $.function_name),
         ),
         field('arguments', $.arguments),
       ),
@@ -806,10 +866,7 @@ module.exports = grammar({
       seq(
         field(
           'name',
-          alias(
-            token(prec(1, /(repeating-)?(linear|radial|conic)-gradient/)),
-            $.function_name,
-          ),
+          alias($._gradient_function_name, $.function_name),
         ),
         field('arguments', $.arguments),
       ),
@@ -818,27 +875,33 @@ module.exports = grammar({
       seq(
         field(
           'name',
-          alias(
-            token(prec(1, /calc|min|max|clamp|abs|sign|round|mod|rem|sin|cos|tan|asin|acos|atan2?|pow|sqrt|hypot|log|exp/)),
-            $.function_name,
-          ),
+          alias($._math_function_name, $.function_name),
         ),
         field('arguments', $.arguments),
       ),
+
+    _color_function_name: (_) => token(prec(1, /rgba?|hsla?|hwb|lab|lch|oklch|oklab|color(-mix)?/)),
+
+    _gradient_function_name: (_) => token(prec(1, /(repeating-)?(linear|radial|conic)-gradient/)),
+
+    _math_function_name: (_) =>
+      token(prec(1, /calc|min|max|clamp|abs|sign|round|mod|rem|sin|cos|tan|asin|acos|atan2?|pow|sqrt|hypot|log|exp/)),
 
     var_function: ($) =>
       seq(
         field('name', alias('var', $.function_name)),
         token.immediate('('),
         alias(token(seq('--', /[a-zA-Z_-][a-zA-Z0-9_-]*/)), $.custom_property_name),
-        optional(seq(',', $._value)),
+        // `var(--color-#{$name})`.
+        repeat($.interpolation),
+        optional(seq(',', $._value, repeat(seq(optional(','), $._value)))),
         ')',
       ),
 
     string_value: ($) => choice($._single_quoted_string, $._double_quoted_string),
 
     _single_quoted_string: ($) =>
-      seq("'", repeat(choice($._string_content, $.interpolation, $.escape_sequence)), "'"),
+      seq("'", repeat(choice($._single_quoted_string_content, $.interpolation, $.escape_sequence)), "'"),
 
     _double_quoted_string: ($) =>
       seq('"', repeat(choice($._string_content, $.interpolation, $.escape_sequence)), '"'),
@@ -909,7 +972,14 @@ module.exports = grammar({
           field('name', alias($._identifier, $.function_name)),
           field('arguments', $.arguments),
         ),
+        // Legacy IE filters: `progid:DXImageTransform.Microsoft.gradient(...)`.
+        seq(
+          field('name', alias($._progid_name, $.function_name)),
+          field('arguments', $.arguments),
+        ),
       ),
+
+    _progid_name: (_) => token(prec(1, /[pP][rR][oO][gG][iI][dD]:\s*[a-zA-Z0-9_.]+/)),
 
     _binary_operator: (_) =>
       prec(
@@ -936,29 +1006,39 @@ module.exports = grammar({
       seq(
         token.immediate('('),
         choice(
-          sep(choice(',', ';'), repeat($._value)),
-          seq(sep1(choice(',', ';'), repeat($._value)), ',', $.rest_argument),
+          sep(choice(',', ';'), choice(repeat(choice($._value, '=')), $._keyword_argument)),
+          seq(sep1(choice(',', ';'), choice(repeat(choice($._value, '=')), $._keyword_argument)), ',', $.rest_argument),
           $.rest_argument,
         ),
         ')',
       ),
 
+    // A keyword argument: `change-color($c, $lightness: 10%)`.
+    _keyword_argument: ($) =>
+      seq(alias($.variable_identifier, $.argument_name), ':', repeat1($._value)),
+
     rest_argument: ($) =>
       seq(alias($.variable_identifier, $.variable_value), $._spread),
 
     arguments_for_url: ($) =>
-      seq(
+      prec(1, seq(
         token.immediate('('),
         optional(
           choice(
             $.string_value,
-            alias($.unquoted_url_value, $.plain_value),
+            // An unquoted URL, possibly with interpolations: `url(/img/bg#{$type}.png)`.
+            seq(
+              choice(alias($._unquoted_url, $.plain_value), $.interpolation),
+              repeat(choice(alias($._unquoted_url, $.plain_value), $.interpolation)),
+            ),
             $.variable_identifier,
-            $.interpolation,
+            // `url(svg-icon($a))`, `url($base + "a.png")`.
+            $.call_expression,
+            $.binary_expression,
           ),
         ),
         ')',
-      ),
+      )),
 
     unquoted_url_value: (_) =>
       token(
@@ -980,7 +1060,7 @@ module.exports = grammar({
 
     _identifier: ($) => $._identifier_token,
 
-    _identifier_token: (_) => /((--|-?[a-zA-Z_]))([a-zA-Z0-9\-_])*/,
+    _identifier_token: (_) => /((--|-?([a-zA-Z_]|[^\x00-\x7F]|\\[^\r\n])))([a-zA-Z0-9\-_]|[^\x00-\x7F]|\\[^\r\n])*/,
 
     variable_identifier: (_) => /\$[a-zA-Z_-][a-zA-Z0-9_-]*/,
 
@@ -988,7 +1068,10 @@ module.exports = grammar({
 
     // === Comments ===
 
-    comment: (_) => token(seq('/*', /[^*]*\*+([^/*][^*]*\*+)*/, '/')),
+    comment: ($) => choice(
+      token(seq('/*', /[^*]*\*+([^/*][^*]*\*+)*/, '/')),
+      $._indented_comment,
+    ),
 
     single_line_comment: (_) => token(seq('//', /.*/)),
 
@@ -999,7 +1082,10 @@ module.exports = grammar({
     interpolation: ($) => seq('#{', choice($._value, $.binary_expression), '}'),
 
     _identifier_with_interpolation: ($) =>
-      prec.left(1, repeat1(choice($._identifier, $.interpolation))),
+      // `_interpolation_dash`: the `-` between interpolations: `#{$a}-#{$b}`.
+      prec.left(1, repeat1(choice($._identifier, $.interpolation, $._interpolation_dash))),
+
+    _interpolation_dash: (_) => token.immediate('-'),
 
     _plain_value_with_interpolation: ($) =>
       repeat1(choice($._plain_value, $.interpolation)),

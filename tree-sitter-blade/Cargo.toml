@@ -2,10 +2,10 @@
 name = "tree-sitter-blade"
 description = "blade grammar for the tree-sitter parsing library"
 version = "0.25.0"
-authors = ["Emran M. Rahaman <Emran@opulence.design>"]
+authors = ["braininteractive", "Emran M. Rahaman <Emran@opulence.design>"]
 keywords = ["incremental", "parsing", "tree-sitter", "blade"]
 categories = ["parsing", "text-editors"]
-repository = "https://github.com/EmranMR/tree-sitter-blade"
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
 edition = "2021"
 license = "MIT"
 autoexamples = false

@@ -1,0 +1,215 @@
+================================================================================
+Release, pseudo-version and pre-release versions
+================================================================================
+
+example.com/mod v1.2.3 h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.com/mod v1.2.3/go.mod h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.com/mod v0.0.0-20240102030405-0123456789ab h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.com/mod v1.5.0-rc.1 h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.com/mod v2.0.0+incompatible h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+
+--------------------------------------------------------------------------------
+
+(checksum_database
+  (checksum
+    (module_path)
+    (version
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version))
+    (checksum_value
+      (hash_version)
+      (hash)))
+  (checksum
+    (module_path)
+    (version
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version))
+    (checksum_value
+      (hash_version)
+      (hash)))
+  (checksum
+    (module_path)
+    (version
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (number_with_decimal)
+      (hex_number))
+    (checksum_value
+      (hash_version)
+      (hash)))
+  (checksum
+    (module_path)
+    (version
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (number))
+    (checksum_value
+      (hash_version)
+      (hash)))
+  (checksum
+    (module_path)
+    (version
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version))
+    (checksum_value
+      (hash_version)
+      (hash))))
+
+================================================================================
+Other SemVer pre-release identifiers
+================================================================================
+
+example.com/mod v1.2.0-RC2 h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.com/mod v1.2.0-preview3/go.mod h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.com/mod v0.4.1-beta h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.com/mod v2.0.1-vendor-3 h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.com/mod v3.1.0-build.7 h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.com/mod v9.0.0-x-rc1.0.20240102030405-0123456789ab+incompatible h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.com/mod v1.0.0-20240102030405-0123456789ab.2 h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+
+--------------------------------------------------------------------------------
+
+(checksum_database
+  (checksum
+    (module_path)
+    (version
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (pre_release_tag))
+    (checksum_value
+      (hash_version)
+      (hash)))
+  (checksum
+    (module_path)
+    (version
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (pre_release_tag))
+    (checksum_value
+      (hash_version)
+      (hash)))
+  (checksum
+    (module_path)
+    (version
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version))
+    (checksum_value
+      (hash_version)
+      (hash)))
+  (checksum
+    (module_path)
+    (version
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (pre_release_tag))
+    (checksum_value
+      (hash_version)
+      (hash)))
+  (checksum
+    (module_path)
+    (version
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (pre_release_tag))
+    (checksum_value
+      (hash_version)
+      (hash)))
+  (checksum
+    (module_path)
+    (version
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (pre_release_tag))
+    (checksum_value
+      (hash_version)
+      (hash)))
+  (checksum
+    (module_path)
+    (version
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (number_with_decimal)
+      (hex_number)
+      (pre_release_tag))
+    (checksum_value
+      (hash_version)
+      (hash))))
+
+================================================================================
+Module path with a tilde
+================================================================================
+
+example.org/~someone/tool v0.1.0/go.mod h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+
+--------------------------------------------------------------------------------
+
+(checksum_database
+  (checksum
+    (module_path)
+    (version
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version)
+      (module_version))
+    (checksum_value
+      (hash_version)
+      (hash))))
+
+================================================================================
+Empty file
+================================================================================
+
+
+--------------------------------------------------------------------------------
+
+(checksum_database)

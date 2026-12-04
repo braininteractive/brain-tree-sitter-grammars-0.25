@@ -387,14 +387,6 @@
         }
       ]
     },
-    "key_brace": {
-      "type": "PATTERN",
-      "value": "[^,\\s\\t\\n\\}]*"
-    },
-    "key_paren": {
-      "type": "PATTERN",
-      "value": "[^,\\s\\t\\n]*"
-    },
     "field": {
       "type": "SEQ",
       "members": [
@@ -677,7 +669,16 @@
   ],
   "conflicts": [],
   "precedences": [],
-  "externals": [],
+  "externals": [
+    {
+      "type": "SYMBOL",
+      "name": "key_brace"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "key_paren"
+    }
+  ],
   "inline": [],
   "supertypes": [],
   "reserved": {}

@@ -6,7 +6,8 @@ license = "MIT"
 readme = "README.md"
 keywords = ["incremental", "parsing", "tree-sitter", "glimmer"]
 categories = ["parsing", "text-editors"]
-repository = "https://github.com/ember-tooling/tree-sitter-glimmer"
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
+authors = ["braininteractive", "NullVoxPopuli"]
 edition = "2021"
 autoexamples = false
 

@@ -8,10 +8,15 @@
 /// <reference types="tree-sitter-cli/dsl" />
 // @ts-check
 
-const CHARSET = 'a-zA-Z0-9%\\+\\-\\.@_\\*\\?\\/';
+const START_CHARSET = 'a-zA-Z0-9%\\+\\-\\.@_\\*\\?\\/~\\u0080-\\uFFFF';
+// glob brackets (`*.[ch]`) inside a word, not at its start
+const CHARSET = START_CHARSET + '\\[\\]';
 const ESCAPE_SET = 'abtnvfrE!"#\\$&\'\\(\\)\\*,;<>\\?\\[\\\\\\]^`{\\|}~';
 
-const NL = token.immediate(/[\r\n]+/);
+const NEWLINE = token.immediate(/[\r\n]+/);
+// A line terminator: a newline, or the end of the file when its last line has
+// no newline (external zero-width token, see src/scanner.c).
+const NL = choice(NEWLINE, sym('_eof'));
 const WS = token.immediate(/[\t ]+/);
 const SPLIT = alias(token.immediate(seq('\\', /\r?\n|\r/)), '\\');
 
@@ -65,6 +70,20 @@ export default grammar({
 
   word: $ => $.word,
 
+  externals: $ => [
+    $._eof,
+    $._empty_pattern,
+    $._empty_value,
+    $._dollar_eol,
+    $._empty_line,
+    $._define_body,
+  ],
+
+  conflicts: $ => [
+    [$.variable_reference, $.substitution_reference, $.automatic_variable,
+      $.function_call, $.shell_function, $._escaped_dollar],
+  ],
+
   inline: $ => [
     $._targets,
     $._target_pattern,
@@ -92,7 +111,9 @@ export default grammar({
       $.rule,
       $._variable_definition,
       $._directive,
-      seq($._function, NL),
+      seq($._function, optional(WS), NL),
+      // `$(recurse)`: a variable whose value is expanded into makefile text
+      seq($._variable, optional(WS), NL),
     ),
 
     // Rules {{{
@@ -116,19 +137,33 @@ export default grammar({
     // 4.12.1
     _static_pattern_rule: $ => prec.right(seq(
       $._targets,
-      ':',
+      choice(':', '::'),
       optional(WS),
       $._target_pattern,
       ':',
       optional(WS),
       optional($._prerequisites_pattern),
+      optional(seq(
+        '|',
+        optional(WS),
+        optional($._order_only_prerequisites),
+      )),
       choice(
         $.recipe,
         NL,
       ),
     )),
 
-    _targets: $ => alias($.list, $.targets),
+    _targets: $ => choice(
+      alias($.list, $.targets),
+      // a directive name used as a target: `include: a.h b.h`
+      alias($._keyword_target, $.targets),
+    ),
+
+    _keyword_target: $ => alias(
+      choice('include', 'sinclude', 'export', 'unexport', 'vpath'),
+      $.word,
+    ),
 
     // LINT: List shall have length one
     _target_pattern: $ => field(
@@ -142,7 +177,8 @@ export default grammar({
       seq(
         optional($._normal_prerequisites),
         '|',
-        $._order_only_prerequisites,
+        optional(WS),
+        optional($._order_only_prerequisites),
       ),
     ),
 
@@ -214,7 +250,8 @@ export default grammar({
       field('name', 'VPATH'),
       optional(WS),
       field('operator', choice(...DEFINE_OPS)),
-      field('value', $.paths),
+      // `VPATH :=` clears the search path (a zero-width value)
+      field('value', choice($.paths, alias($._empty_paths, $.paths))),
       NL,
     ),
 
@@ -222,7 +259,10 @@ export default grammar({
       field('name', '.RECIPEPREFIX'),
       optional(WS),
       field('operator', choice(...DEFINE_OPS)),
-      field('value', alias($._assignment_text, $.text)),
+      field('value', choice(
+        alias($._assignment_text, $.text),
+        alias($._empty_line, $.text),
+      )),
       NL,
     ),
 
@@ -230,7 +270,7 @@ export default grammar({
     variable_assignment: $ => seq(
       optional($._target_or_pattern_assignment),
       $._name,
-      optional(WS),
+      repeat(choice(WS, SPLIT)),
       field('operator', choice(...DEFINE_OPS)),
       optional(WS),
       optional(field('value', alias($._assignment_text, $.text))),
@@ -239,8 +279,9 @@ export default grammar({
 
     _target_or_pattern_assignment: $ => seq(
       field('target_or_pattern', $.list),
-      ':',
+      choice(':', '::'),
       optional(WS),
+      repeat(choice('export', 'override', 'private')),
     ),
 
     shell_assignment: $ => seq(
@@ -254,15 +295,23 @@ export default grammar({
 
     define_directive: $ => seq(
       'define',
-      field('name', $.word),
+      field('name', choice(
+        $.word,
+        $.concatenation,
+        $._variable,
+        $._function,
+      )),
       optional(WS),
       optional(field('operator', choice(...DEFINE_OPS))),
       optional(WS),
       NL,
+      // the body runs to the matching `endef`; nested define/endef pairs are
+      // counted as make counts them (src/scanner.c)
       optional(field('value',
-        alias(repeat1($._rawline), $.raw_text),
+        alias($._define_body, $.raw_text),
       )),
       token(prec(1, 'endef')),
+      optional(WS),
       NL,
     ),
     // }}}
@@ -314,7 +363,7 @@ export default grammar({
 
     // 6.9
     undefine_directive: $ => seq(
-      'undefine', field('variable', $.word), NL,
+      'undefine', field('variable', $.word), optional(WS), NL,
     ),
 
     // 6.13
@@ -330,17 +379,20 @@ export default grammar({
       repeat($.elsif_directive),
       optional($.else_directive),
       'endif',
+      optional(WS),
       NL,
     ),
 
     elsif_directive: $ => seq(
       'else',
+      optional(WS),
       field('condition', $._conditional_directives),
       optional(field('consequence', $._conditional_consequence)),
     ),
 
     else_directive: $ => seq(
       'else',
+      optional(WS),
       NL,
       optional(field('consequence', $._conditional_consequence)),
     ),
@@ -358,27 +410,27 @@ export default grammar({
     )),
 
     ifeq_directive: $ => seq(
-      'ifeq', $._conditional_args_cmp, NL,
+      'ifeq', $._conditional_args_cmp, optional(WS), NL,
     ),
 
     ifneq_directive: $ => seq(
-      'ifneq', $._conditional_args_cmp, NL,
+      'ifneq', $._conditional_args_cmp, optional(WS), NL,
     ),
 
     ifdef_directive: $ => seq(
-      'ifdef', field('variable', $._primary), NL,
+      'ifdef', field('variable', $._primary), optional(WS), NL,
     ),
 
     ifndef_directive: $ => seq(
-      'ifndef', field('variable', $._primary), NL,
+      'ifndef', field('variable', $._primary), optional(WS), NL,
     ),
 
     _conditional_args_cmp: $ => choice(
       seq(
         '(',
-        optional(field('arg0', $._primary)),
+        optional(field('arg0', $._conditional_arg)),
         ',',
-        optional(field('arg1', $._primary)),
+        optional(field('arg1', $._conditional_arg)),
         ')',
       ),
       seq(
@@ -386,6 +438,50 @@ export default grammar({
         field('arg1', $._primary),
       ),
     ),
+
+    // `ifeq ($(A):$(B),y:)`: an argument is any text up to `,` or `)`
+    _conditional_arg: $ => choice(
+      $._primary,
+      alias($._conditional_text, $.concatenation),
+    ),
+
+    _conditional_text: $ => choice(
+      seq(
+        $._primary,
+        $._conditional_punctuation,
+        repeat(choice(
+          $.word, $.string, $._variable, $._function, $._conditional_punctuation,
+        )),
+      ),
+      seq(
+        repeat1($._conditional_punctuation),
+        choice($.word, $.string, $._variable, $._function),
+        repeat(choice(
+          $.word, $.string, $._variable, $._function, $._conditional_punctuation,
+        )),
+      ),
+    ),
+
+    _conditional_punctuation: _ => token(prec(-1, /[:=|;&<>!]+/)),
+
+    _replacement_text: $ => choice(
+      seq(
+        $._primary,
+        $._replacement_punctuation,
+        repeat(choice(
+          $.word, $.string, $._variable, $._function, $._replacement_punctuation,
+        )),
+      ),
+      seq(
+        repeat1($._replacement_punctuation),
+        choice($.word, $.string, $._variable, $._function),
+        repeat(choice(
+          $.word, $.string, $._variable, $._function, $._replacement_punctuation,
+        )),
+      ),
+    ),
+
+    _replacement_punctuation: _ => token(prec(-1, /[,=:]+/)),
 
     // }}}
     // Variables {{{
@@ -398,7 +494,20 @@ export default grammar({
     variable_reference: $ => seq(
       choice('$', '$$'),
       choice(
-        delimitedVariable($._primary),
+        delimitedVariable(choice(
+          $._primary,
+          // a function name not followed by arguments names a variable
+          alias(choice(...FUNCTIONS.map(f => token.immediate(f))), $.word),
+          // `$()`: the empty variable (a zero-width word), as in `space := $() $()`
+          alias($._empty_value, $.word),
+          // `$(name:)`: a colon without `=` belongs to the variable name
+          seq($._primary, ':', optional($._primary)),
+          // `$(go list ./... | grep x)`: not a function, so make reads the
+          // whole text as the name of an (undefined) variable
+          seq($._primary, $._name_punctuation, repeat(choice(
+            $.word, $.string, $._variable, $._function, $._name_punctuation,
+          ))),
+        )),
         // TODO are those legal? $) $$$
         alias(token.immediate(/./), $.word), // match any single digit
         // alias(token.immediate('\\\n'), $.word)
@@ -409,11 +518,18 @@ export default grammar({
     substitution_reference: $ => seq(
       choice('$', '$$'),
       delimitedVariable(seq(
-        field('text', $._primary),
+        field('text', choice(
+          $._primary,
+          ...AUTOMATIC_VARS.map(c => token(prec(1, c))),
+        )),
         ':',
-        field('pattern', $._primary),
+        field('pattern', choice($._primary, alias($._empty_pattern, $.word))),
         '=',
-        field('replacement', $._primary),
+        field('replacement', choice(
+          $._primary,
+          alias($._empty_value, $.word),
+          alias($._replacement_text, $.concatenation),
+        )),
       )),
     ),
 
@@ -444,43 +560,74 @@ export default grammar({
       $.shell_function,
     ),
 
-    function_call: $ => seq(
-      choice('$', '$$'),
-      token.immediate('('),
-      field('function', choice(
-        ...FUNCTIONS.map(f => token.immediate(f)),
-      )),
-      optional(WS),
-      $.arguments,
-      ')',
+    function_call: $ => choice(
+      seq(
+        choice('$', '$$'),
+        token.immediate('('),
+        field('function', choice(
+          ...FUNCTIONS.map(f => token.immediate(f)),
+        )),
+        optional(WS),
+        $.arguments,
+        ')',
+      ),
+      seq(
+        choice('$', '$$'),
+        token.immediate('{'),
+        field('function', choice(
+          ...FUNCTIONS.map(f => token.immediate(f)),
+        )),
+        optional(WS),
+        alias($._brace_arguments, $.arguments),
+        '}',
+      ),
     ),
 
     arguments: $ => seq(
-      field('argument', $.text),
+      // `$(info )`: an empty sole argument (a zero-width text)
+      field('argument', choice($.text, alias($._empty_value, $.text))),
       repeat(seq(
         ',',
-        field('argument', $.text),
+        optional(field('argument', $.text)),
+      )),
+    ),
+
+    _brace_arguments: $ => seq(
+      field('argument', choice(alias($._brace_text, $.text), alias($._empty_value, $.text))),
+      repeat(seq(
+        ',',
+        optional(field('argument', alias($._brace_text, $.text))),
       )),
     ),
 
     // 8.13
-    shell_function: $ => seq(
-      choice('$', '$$'),
-      token.immediate('('),
-      field('function', 'shell'),
-      optional(WS),
-      alias($._paren_text, $.shell_command),
-      ')',
+    shell_function: $ => choice(
+      seq(
+        choice('$', '$$'),
+        token.immediate('('),
+        field('function', 'shell'),
+        optional(WS),
+        alias($._paren_text, $.shell_command),
+        ')',
+      ),
+      seq(
+        choice('$', '$$'),
+        token.immediate('{'),
+        field('function', 'shell'),
+        optional(WS),
+        alias($._brace_text, $.shell_command),
+        '}',
+      ),
     ),
     // }}}
     // Primary and lists {{{
     list: $ => prec(1, seq(
       $._primary,
       repeat(seq(
-        choice(WS, SPLIT),
+        repeat1(choice(WS, SPLIT)),
         $._primary,
       )),
-      optional(WS),
+      repeat(choice(WS, SPLIT)),
     )),
 
     paths: $ => seq(
@@ -506,7 +653,12 @@ export default grammar({
     )),
     // }}}
     // Names {{{
-    _name: $ => field('name', $.word),
+    _name: $ => field('name', choice(
+      $.word,
+      $.concatenation,
+      $._variable,
+      $._function,
+    )),
 
     string: $ => field('string', choice(
       seq('"', optional($._string), '"'),
@@ -519,15 +671,21 @@ export default grammar({
       token(prec(-1, /([^'"$\r\n\\]|\\\\|\\[^\r\n])+/)),
     )),
 
-    word: _ => token(repeat1(choice(
-      new RegExp('[' + CHARSET + ']'),
-      new RegExp('\\\\[' + ESCAPE_SET + ']'),
-      new RegExp('\\\\[0-9]{3}'),
-    ))),
+    word: _ => {
+      const escapes = [
+        new RegExp('\\\\[' + ESCAPE_SET + ']'),
+        new RegExp('\\\\[0-9]{3}'),
+        /\\[ :=%]/, // escaped space, colon, equals sign, percent
+      ];
+      return token(seq(
+        choice(new RegExp('[' + START_CHARSET + ']'), ...escapes),
+        repeat(choice(new RegExp('[' + CHARSET + ']'), ...escapes)),
+      ));
+    },
 
     // 11.1
     archive: $ => seq(
-      field('archive', $.word),
+      field('archive', choice($.word, $._variable)),
       token.immediate('('),
       field('members', $.list),
       token.immediate(')'),
@@ -537,14 +695,40 @@ export default grammar({
     // TODO external parser for .RECIPEPREFIX
     _recipeprefix: _ => '\t',
 
-    // TODO prefixed line in define is recipe
-    _rawline: _ => token(/.*[\r\n]+/), // any line
+
+    // `$$(cmd | filter)`: an escaped dollar before a shell command
+    // substitution. `$$(name)` stays a (deferred) variable reference when it
+    // is one; this reading is only kept when that one fails.
+    _shell_substitution: $ => prec.dynamic(-1, seq(
+      $._escaped_dollar,
+      token.immediate('('),
+      optional($._paren_text),
+      ')',
+    )),
+
+    _escaped_dollar: $ => alias('$$', $.escape),
+
+    _empty_paths: $ => alias($._empty_line, $.word),
+
+    _name_punctuation: _ => token(prec(-1, /[|=,;&<>!]+/)),
 
     _paren_group: $ => seq(
       '(',
       optional($._paren_text),
       ')',
     ),
+
+    _brace_group: $ => seq(
+      '{',
+      optional($._brace_text),
+      '}',
+    ),
+
+    _brace_text: $ => makeText($, {
+      disallow: ['\\$', '\\{', '\\}', '\\n', '\\r', '\\'],
+      allowSplit: true,
+      extraFenced: [$._brace_group],
+    }),
 
     _line_text: $ => makeText($, {
       disallow: ['\\$', '\\n', '\\r', '\\'],
@@ -566,7 +750,7 @@ export default grammar({
     text: $ => $._paren_text,
     // }}}
 
-    comment: _ => token(prec(-1, /#.*/)),
+    comment: _ => token(prec(-1, /#([^\\\r\n]|\\\r?\n|\\[^\r\n])*\\?/)),
   },
 });
 
@@ -604,6 +788,8 @@ function makeText($, opts) {
     $._variable,
     $._function,
     alias('$$', $.escape),
+    $._shell_substitution,
+    $._dollar_eol,
     alias('//', $.escape),
     ...(opts.extraFenced ?? []),
   );

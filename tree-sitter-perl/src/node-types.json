@@ -11497,6 +11497,10 @@
           "named": true
         },
         {
+          "type": "escaped_delimiter",
+          "named": true
+        },
+        {
           "type": "hash_element_expression",
           "named": true
         },

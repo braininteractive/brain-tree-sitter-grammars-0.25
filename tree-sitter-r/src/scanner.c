@@ -146,11 +146,11 @@ static bool raw_string_state_deserialize(RawStringState* raw_string_state, Deser
 // `SCOPE_SIZE` to be 1 everywhere, but we are careful just in case.
 typedef char Scope;
 
-const Scope SCOPE_TOP_LEVEL = 0;
-const Scope SCOPE_BRACE = 1;
-const Scope SCOPE_PAREN = 2;
-const Scope SCOPE_BRACKET = 3;
-const Scope SCOPE_BRACKET2 = 4;
+static const Scope SCOPE_TOP_LEVEL = 0;
+static const Scope SCOPE_BRACE = 1;
+static const Scope SCOPE_PAREN = 2;
+static const Scope SCOPE_BRACKET = 3;
+static const Scope SCOPE_BRACKET2 = 4;
 
 // A stack data structure for tracking the current `Scope`
 //
@@ -297,7 +297,7 @@ typedef struct {
   Scopes scopes;
 } Payload;
 
-const unsigned PAYLOAD_SIZE = sizeof(Payload);
+static const unsigned PAYLOAD_SIZE = sizeof(Payload);
 
 static void payload_reset(Payload* payload) {
   raw_string_state_reset(&payload->raw_string_state);

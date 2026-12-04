@@ -1,0 +1,164 @@
+====================
+simple command
+====================
+
+echo hello world
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (text))
+    argument: (argument
+      (text))))
+
+======================================
+keyword-like executable names and paths
+======================================
+
+if.exe arg
+set.exe arg
+.\for.exe arg
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (text)))
+  (command
+    name: (command_name)
+    argument: (argument
+      (text)))
+  (command
+    name: (command_name)
+    argument: (argument
+      (text))))
+
+====================
+quiet prefix
+====================
+
+@echo off
+
+---
+
+(program
+  (quiet_statement
+    quiet: (quiet)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (text)))))
+
+====================
+path command name
+====================
+
+C:\Windows\System32\cmd.exe /c dir
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (text))
+    argument: (argument
+      (text))))
+
+====================
+quoted argument
+====================
+
+copy "a b.txt" dest
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (string))
+    argument: (argument
+      (text))))
+
+======================
+concatenated fragments
+======================
+
+echo C:\%ROOT%\bin\app.exe
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (text)
+      (variable)
+      (text))))
+
+=======================
+blank line then command
+=======================
+
+
+echo hi
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (text))))
+
+=============================
+sigil can lead a command name
+=============================
+
+! echo disabled debug line
+
+---
+
+(program
+  (command
+    name: (command_name
+      (text))
+    argument: (argument
+      (text))
+    argument: (argument
+      (text))
+    argument: (argument
+      (text))
+    argument: (argument
+      (text))))
+
+=======================================
+equals stays adjacent after word fragments
+=======================================
+
+echo %X%=value "x"=y %%i=value pre%X%=tail
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (variable)
+      (text))
+    argument: (argument
+      (string)
+      (text))
+    argument: (argument
+      (loop_variable)
+      (text))
+    argument: (argument
+      (text)
+      (variable)
+      (text))))

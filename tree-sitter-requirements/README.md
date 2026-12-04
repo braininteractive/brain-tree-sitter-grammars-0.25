@@ -8,6 +8,18 @@
 > Upstream corpus: 10/10; smoke corpus: 0.00% error nodes under the cargo <5% gate.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25-line release.
+> **fork.13 (real-world clean rate):** local corpus of 1,171 `requirements*.txt`/`constraints.txt`
+> files: **56.96% → 99.23% clean** (0 regressions against the fork.12 grammar); the 9 remaining
+> files are not pip requirements (reStructuredText docs named `constraints.txt`, cookiecutter
+> templates, a C++ package list), i.e. 100% of the valid files parse cleanly. Fixed: the last
+> line may end without a newline (368 files); an inline comment after an environment marker
+> (`; python_version < "3.8"  # why`) and spaces before the `,` of a version list (both now
+> decided by the GLR parser instead of a precedence that guessed wrong); legacy marker names
+> (`sys.platform`, `os.name`, `platform.machine`, ...) and PEP 751's `extras` /
+> `dependency_groups`; a string on the left of a marker comparison (`"3.8" <= python_version`);
+> an index URL given through an environment variable (`--index-url ${PIP_INDEX_URL}`).
+> node-types.json: new tokens only.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 
 

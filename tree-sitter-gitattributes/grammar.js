@@ -62,7 +62,8 @@ module.exports = grammar({
   word: $ => $.attr_name,
 
   rules: {
-    file: $ => repeat($._line),
+    // fork: the last line may end at the end of the file, without a newline
+    file: $ => seq(repeat($._line), optional($._last_line)),
 
     _line: $ => seq(
       optional($._space),
@@ -74,9 +75,22 @@ module.exports = grammar({
       choice($._eol, $._eof)
     ),
 
+    _last_line: $ => choice(
+      seq(
+        optional($._space),
+        choice(
+          $.comment,
+          $._attr_list,
+          $.macro_def
+        )
+      ),
+      $._space
+    ),
+
+    // fork: a pattern without attributes is valid (git ignores the line)
     _attr_list: $ => seq(
       prec.left(choice($.pattern, $.quoted_pattern)),
-      repeat1(seq($._space, $.attribute)),
+      repeat(seq($._space, $.attribute)),
       optional($._space)
     ),
 

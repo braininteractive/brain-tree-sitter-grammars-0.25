@@ -1,0 +1,1482 @@
+====================
+assignment
+====================
+
+set x=1
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_assignment
+      name: (variable_name)
+      value: (argument
+        (text)))))
+
+====================================================
+assignment name is segmented around redirections
+====================================================
+
+set x>out.txt =value
+set PATH >value.txt EXTRA=one
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_assignment
+      name: (variable_name)
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)))
+      name: (variable_name)
+      value: (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_assignment
+      name: (variable_name)
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)))
+      name: (variable_name)
+      value: (argument
+        (text)))))
+
+============================================
+prompt name is segmented around redirections
+============================================
+
+set /p na>out.txt me=prompt
+set /p foo >out bar=prompt
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      name: (variable_name)
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)))
+      name: (variable_name)
+      prompt: (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      name: (variable_name)
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)))
+      name: (variable_name)
+      prompt: (argument
+        (text)))))
+
+=======================================================
+spaced redirect can split an assignment variable name
+=======================================================
+
+set foo >out bar=value
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_assignment
+      name: (variable_name)
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)))
+      name: (variable_name)
+      value: (argument
+        (text)))))
+
+=======================================================
+adjacent redirect target stops at assignment delimiter
+=======================================================
+
+set x>out=value
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_assignment
+      name: (variable_name)
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)))
+      value: (argument
+        (text)))))
+
+==================================================
+quoted names protect metacharacters in all SET forms
+==================================================
+
+set "x(1)&|<>^=value"
+set /p "x(1)&|<>^=prompt"
+set "x(1)&|<>^"
+(set "x(1)&|<>^=value")
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name)
+      value: (argument (text))))
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      name: (variable_name)
+      prompt: (argument (text))))
+  (set_statement
+    (keyword)
+    (set_display (variable_name)))
+  (block
+    (set_statement
+      (keyword)
+      (set_quoted
+        name: (variable_name)
+        value: (argument (text))))))
+
+================================================
+quoted names retain expansions beside punctuation
+================================================
+
+set "x%N%(1)=value"
+set /p "x!N!&y =prompt"
+set "x%N%>y"
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name (text) (variable) (text))
+      value: (argument (text))))
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      name: (variable_name (text) (delayed_variable) (text))
+      prompt: (argument (text))))
+  (set_statement
+    (keyword)
+    (set_display
+      (variable_name (text) (variable) (text)))))
+
+===============================
+assignment with spaces in value
+===============================
+
+set msg=hello world
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_assignment
+      name: (variable_name)
+      value: (argument
+        (text)
+        (text)
+        (text)))))
+
+====================
+quoted assignment
+====================
+
+set "PATH=%PATH%;C:\bin"
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name)
+      value: (argument
+        (variable)
+        (text)))))
+
+====================================
+dynamic assignment names keep parts
+====================================
+
+set %~1r=%value%
+set _nt!nt!=!line!
+set "%arg_name%=true"
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_assignment
+      name: (variable_name
+        (parameter_tilde)
+        (text))
+      value: (argument
+        (variable))))
+  (set_statement
+    (keyword)
+    (set_assignment
+      name: (variable_name
+        (text)
+        (delayed_variable))
+      value: (argument
+        (delayed_variable))))
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name
+        (variable))
+      value: (argument
+        (text)))))
+
+=========================================
+literal sigils in assignment names
+=========================================
+
+set foo!bar=value
+set 100%=literal
+set "foo!bar=quoted"
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_assignment
+      name: (variable_name
+        (text)
+        (text)
+        (text))
+      value: (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_assignment
+      name: (variable_name
+        (text)
+        (text))
+      value: (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name
+        (text)
+        (text)
+        (text))
+      value: (argument
+        (text)))))
+
+====================================================
+dynamic assignment name keeps trailing whitespace
+====================================================
+
+set foo%X% =value
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_assignment
+      name: (variable_name
+        (text)
+        (variable)
+        (text))
+      value: (argument
+        (text)))))
+
+============================
+quoted empty assignment value
+============================
+
+set "changed="
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name))))
+
+=========================================
+quoted assignment uses the last set quote
+=========================================
+
+set "x=a"b"
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name)
+      value: (argument
+        (text)
+        (text)
+        (text)))))
+
+====================================================
+text after the final assignment quote is ignored
+====================================================
+
+set "x=a"tail
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name)
+      value: (argument
+        (text))
+      ignored: (set_ignored_suffix))))
+
+==================================================
+ignored assignment suffix follows a continuation
+==================================================
+
+set "x=a"tail^
+more
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name)
+      value: (argument
+        (text))
+      ignored: (set_ignored_suffix))))
+
+=====================================================
+top-level close parenthesis does not stop last quote
+=====================================================
+
+set "x=a")b"
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name)
+      value: (argument
+        (text)
+        (text)
+        (text)))))
+
+==========================================
+later command quotes do not extend the set
+==========================================
+
+set "x=y" & echo "z"
+
+---
+
+(program
+  (seq_list
+    left: (set_statement
+      (keyword)
+      (set_quoted
+        name: (variable_name)
+        value: (argument
+          (text))))
+    right: (command
+      name: (command_name)
+      argument: (argument
+        (string)))))
+
+====================
+arithmetic
+====================
+
+set /a count=count+1
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_arith
+      (set_flag)
+      expression: (argument
+        (text)))))
+
+====================
+prompt
+====================
+
+set /p name=Enter name:
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      name: (variable_name)
+      prompt: (argument
+        (text)
+        (text)
+        (text)))))
+
+====================
+quoted prompt
+====================
+
+set /p "answer=Enter your choice: "
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      name: (variable_name)
+      prompt: (argument
+        (text)))))
+
+================================
+quoted prompt with a dynamic name
+================================
+
+set /p "!slot!=Prompt: "
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      name: (variable_name
+        (delayed_variable))
+      prompt: (argument
+        (text)))))
+
+============================================
+text after the final prompt quote is ignored
+============================================
+
+set /p "answer=Prompt"tail
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      name: (variable_name)
+      prompt: (argument
+        (text))
+      ignored: (set_ignored_suffix))))
+
+====================
+display all
+====================
+
+set
+
+---
+
+(program
+  (set_statement
+    (keyword)))
+
+====================
+display prefix
+====================
+
+set PATH
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_display
+      (variable_name))))
+
+=====================
+quoted display prefix
+=====================
+
+set "PATH"
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_display
+      (variable_name))))
+
+===========================
+assignment name with spaces
+===========================
+
+set sim salabim=magic
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_assignment
+      name: (variable_name)
+      value: (argument
+        (text)))))
+
+============================================
+set /a parentheses stay arithmetic (no block)
+============================================
+
+set /a x=2*(3+4)
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_arith
+      (set_flag)
+      expression: (argument
+        (text)
+        (text)
+        (text)
+        (text)))))
+
+============================================
+set /a bare ampersand splits the command
+============================================
+
+set /a x=a&b
+
+---
+
+(program
+  (seq_list
+    left: (set_statement
+      (keyword)
+      (set_arith
+        (set_flag)
+        expression: (argument
+          (text))))
+    right: (command
+      name: (command_name))))
+
+====================
+compact arithmetic flag
+====================
+
+set/a x=1
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_arith
+      (set_flag)
+      expression: (argument
+        (text)))))
+
+====================
+compact prompt flag
+====================
+
+set/p x=Prompt:
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      name: (variable_name)
+      prompt: (argument
+        (text)))))
+
+==================================
+leading input redirect on set prompt
+==================================
+
+<NUL set /p =hello
+
+---
+
+(program
+  (set_statement
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))
+    (keyword)
+    (set_prompt
+      (set_flag)
+      prompt: (argument
+        (text)))))
+
+========================
+caret-quoted assignments
+========================
+
+set ^"XCALL=call foo^"
+set ^"@quot=""
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      (escape_sequence)
+      (text)
+      (text)
+      (escape_sequence)))
+  (set_statement
+    (keyword)
+    (set_quoted
+      (escape_sequence)
+      (text)
+      (string))))
+
+===============================================
+caret-quoted assignment stops at command operator
+===============================================
+
+set ^"X=foo^" & echo "hi"
+
+---
+
+(program
+  (seq_list
+    left: (set_statement
+      (keyword)
+      (set_quoted
+        (escape_sequence)
+        (text)
+        (escape_sequence)))
+    right: (command
+      name: (command_name)
+      argument: (argument
+        (string)))))
+
+=======================================================
+caret-escaped SET quotes do not protect outer operators
+=======================================================
+
+set ^"x=foo&echo second^"
+set ^"x=foo>out tail^"
+(set ^"x=foo) & echo second^"
+
+---
+
+(program
+  (seq_list
+    left: (set_statement
+      (keyword)
+      (set_quoted
+        (escape_sequence)
+        (text)))
+    right: (command
+      name: (command_name)
+      argument: (argument
+        (text)
+        (escape_sequence))))
+  (set_statement
+    (keyword)
+    (set_quoted
+      (escape_sequence)
+      (text)
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument (text)))
+      (text)
+      (escape_sequence)))
+  (seq_list
+    left: (block
+      (set_statement
+        (keyword)
+        (set_quoted
+          (escape_sequence)
+          (text))))
+    right: (command
+      name: (command_name)
+      argument: (argument
+        (text)
+        (escape_sequence)))))
+
+=======================================================
+caret-quoted SET keeps expansions and protected operators
+=======================================================
+
+set ^"x=%PATH%!SUFFIX!^&done^"
+set ^"x=one^
+two^"
+set ^"x=unclosed
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      (escape_sequence)
+      (text)
+      (variable)
+      (delayed_variable)
+      (escape_sequence)
+      (text)
+      (escape_sequence)))
+  (set_statement
+    (keyword)
+    (set_quoted
+      (escape_sequence)
+      (text)
+      (escape_sequence)
+      (text)
+      (escape_sequence)))
+  (set_statement
+    (keyword)
+    (set_quoted
+      (escape_sequence)
+      (text))))
+
+=======================================================
+assignment preserves redirections in source order
+=======================================================
+
+>pre.txt set >mid.txt x=one >value.txt two >post.txt
+
+---
+
+(program
+  (set_statement
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))
+    (keyword)
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))
+    (set_assignment
+      name: (variable_name)
+      value: (argument
+        (text)
+        (text))
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)))
+      value: (argument
+        (text)
+        (text)
+        (text)))
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))))
+
+===================================================
+prompt preserves redirections in source order
+===================================================
+
+set /p >prompt.txt name=one <input.txt two >post.txt
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)))
+      name: (variable_name)
+      prompt: (argument
+        (text)
+        (text))
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)))
+      prompt: (argument
+        (text)
+        (text)
+        (text)))
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))))
+
+=======================================================
+arithmetic preserves redirections in source order
+=======================================================
+
+set /a >arith.txt x=1 >value.txt y=2 >post.txt
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_arith
+      (set_flag)
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)))
+      expression: (argument
+        (text))
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)))
+      expression: (argument
+        (text)))
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))))
+
+===================================================
+quoted set preserves redirections in source order
+===================================================
+
+set "x=one" >value.txt two >post.txt
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name)
+      value: (argument
+        (text))
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)))
+      ignored: (set_ignored_suffix))
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))))
+
+======================================================
+quoted prompt ignores suffix after its last wrapper
+======================================================
+
+set /p "name=one" >value.txt two >post.txt
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      name: (variable_name)
+      prompt: (argument
+        (text))
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)))
+      ignored: (set_ignored_suffix))
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))))
+
+====================================================
+display preserves redirections in source order
+====================================================
+
+set PATH >value.txt EXTRA >post.txt
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_display
+      (variable_name)
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)))
+      (variable_name))
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))))
+
+===============================================
+internal SET quotes protect later metacharacters
+===============================================
+
+set "x=a"b"c&d"
+set "x=a"b"c|d"
+set "x=a"b"c>d"
+
+---
+
+(program (set_statement (keyword) (set_quoted name: (variable_name) value: (argument (text) (text) (text) (text) (text)))) (set_statement (keyword) (set_quoted name: (variable_name) value: (argument (text) (text) (text) (text) (text)))) (set_statement (keyword) (set_quoted name: (variable_name) value: (argument (text) (text) (text) (text) (text)))))
+
+============================================================
+continued ignored SET suffix keeps the forced literal
+============================================================
+
+set "x=y"junk^
+&echo after
+(set "x=y"junk^
+))
+
+---
+
+(program (set_statement (keyword) (set_quoted name: (variable_name) value: (argument (text)) ignored: (set_ignored_suffix))) (block (set_statement (keyword) (set_quoted name: (variable_name) value: (argument (text)) ignored: (set_ignored_suffix)))))
+
+======================================================
+quoted SET value segments survive removed redirections
+======================================================
+
+set "x=a"b>out c"
+set /p "x=a"b>out c"
+set "x=a"b>"out q" c"
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name)
+      value: (argument
+        (text)
+        (text)
+        (text))
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)))
+      value: (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      name: (variable_name)
+      prompt: (argument
+        (text)
+        (text)
+        (text))
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)))
+      prompt: (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name)
+      value: (argument
+        (text)
+        (text)
+        (text))
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (string)))
+      value: (argument
+        (text)))))
+
+=======================================================
+quotes in delayed caret-SET text protect later operators
+=======================================================
+
+set ^"x=!a"b!&echo hidden^"
+set ^"x=!a"b! !c!&echo hidden^"
+set ^"x=!a"b"c!&echo visible^"
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      (escape_sequence)
+      (text)
+      (text)))
+  (set_statement
+    (keyword)
+    (set_quoted
+      (escape_sequence)
+      (text)
+      (text)))
+  (seq_list
+    left: (set_statement
+      (keyword)
+      (set_quoted
+        (escape_sequence)
+        (text)
+        (delayed_variable)))
+    right: (command
+      name: (command_name)
+      argument: (argument
+        (text)
+        (escape_sequence)))))
+
+======================================================
+SET wrapper quotes exclude redirect expansion contents
+======================================================
+
+set "x=a"b>%v:"=% c"
+set "x=a"b>out% c"
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name)
+      value: (argument
+        (text)
+        (text)
+        (text))
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (variable)))
+      value: (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name)
+      value: (argument
+        (text)
+        (text)
+        (text))
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)
+          (text)))
+      value: (argument
+        (text)))))
+
+=======================================================
+delayed quotes protect caret-SET redirection filenames
+=======================================================
+
+set ^"x=foo>!a"b! !c!&echo hidden^"
+set ^"x=foo>!a"b!"&echo visible
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      (escape_sequence)
+      (text))
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text))))
+  (seq_list
+    left: (set_statement
+      (keyword)
+      (set_quoted
+        (escape_sequence)
+        (text))
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text))))
+    right: (command
+      name: (command_name)
+      argument: (argument
+        (text)))))
+
+=======================================================
+quoted SET names end at operators after delayed quotes
+=======================================================
+
+set "x!a"!&echo y=z"
+set "x!a"!>out&echo y=z"
+
+---
+
+(program
+  (seq_list
+    left: (set_statement
+      (keyword)
+      (set_display
+        (variable_name
+          (text)
+          (delayed_variable))))
+    right: (command
+      name: (command_name)
+      argument: (argument
+        (text)
+        (string))))
+  (seq_list
+    left: (set_statement
+      (keyword)
+      (set_display
+        (variable_name
+          (text)
+          (delayed_variable)))
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text))))
+    right: (command
+      name: (command_name)
+      argument: (argument
+        (text)
+        (string)))))
+
+======================================================
+SET values resume after expanded duplication targets
+======================================================
+
+set "x=a"b>&%fd%c"
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name)
+      value: (argument
+        (text)
+        (text)
+        (text))
+      redirect: (redirect_dup
+        operator: (redirect_dup_operator)
+        target: (variable))
+      value: (argument
+        (text)))))
+
+=====================================
+SET names keep parentheses and internal quotes
+=====================================
+
+set x(y)=z
+set x"y"=z
+set /p x(y)=prompt
+set /p x"y"=prompt
+set x(y)
+set x"a&b"
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_assignment
+      (variable_name
+        (text)
+        (text)
+        (text)
+        (text))
+      (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_assignment
+      (variable_name
+        (text)
+        (string))
+      (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      (variable_name
+        (text)
+        (text)
+        (text)
+        (text))
+      (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      (variable_name
+        (text)
+        (string))
+      (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_display
+      (variable_name
+        (text)
+        (text)
+        (text)
+        (text))))
+  (set_statement
+    (keyword)
+    (set_display
+      (variable_name
+        (text)
+        (string)))))
+
+==================
+internal SET name quotes protect delayed references
+==================
+set x"!a&b!"=v
+set /p x"!a|b!"=prompt
+set x"!a>b!"
+
+---
+
+(program
+  (set_statement (keyword) (set_assignment
+    (variable_name (text) (string (delayed_variable)))
+    (argument (text))))
+  (set_statement (keyword) (set_prompt (set_flag)
+    (variable_name (text) (string (delayed_variable)))
+    (argument (text))))
+  (set_statement (keyword) (set_display
+    (variable_name (text) (string (delayed_variable))))))
+
+==================
+SET values resume after modified parameter duplication targets
+==================
+set "x=a"b>&%~1c"
+set /p "x=a"b>&%~1c"
+set "x=a"b>&%*c"
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      (variable_name)
+      (argument
+        (text)
+        (text)
+        (text))
+      (redirect_dup
+        (redirect_dup_operator)
+        (parameter_tilde))
+      (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      (variable_name)
+      (argument
+        (text)
+        (text)
+        (text))
+      (redirect_dup
+        (redirect_dup_operator)
+        (parameter_tilde))
+      (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_quoted
+      (variable_name)
+      (argument
+        (text)
+        (text)
+        (text))
+      (redirect_dup
+        (redirect_dup_operator)
+        (all_arguments))
+      (argument
+        (text)))))
+
+==================
+Quoted SET names keep internal quotes
+==================
+set "a"b"=x"
+set /p "a"b"=prompt"
+set "a"b"
+set "a"b=x"
+set "a"&echo tail
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      (variable_name
+        (text)
+        (text)
+        (text)
+        (text))
+      (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      (variable_name
+        (text)
+        (text)
+        (text)
+        (text))
+      (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_display
+      (variable_name
+        (text)
+        (text)
+        (text))))
+  (set_statement
+    (keyword)
+    (set_quoted
+      (variable_name
+        (text)
+        (text)
+        (text))
+      (argument
+        (text))))
+  (seq_list
+    (set_statement
+      (keyword)
+      (set_display
+        (variable_name)))
+    (command
+      (command_name)
+      (argument
+        (text)))))
+
+==================
+Quoted SET names retain fragments around redirects
+==================
+set "a"b>nul c"=x"
+set /p "a"b>nul c"=prompt"
+set "a"b>nul c"
+set "a"2>nul=x"
+set "a"b>&2"
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      (variable_name
+        (text)
+        (text)
+        (text))
+      (redirect_file
+        (redirect_operator)
+        (argument
+          (text)))
+      (variable_name
+        (text)
+        (text))
+      (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      (variable_name
+        (text)
+        (text)
+        (text))
+      (redirect_file
+        (redirect_operator)
+        (argument
+          (text)))
+      (variable_name
+        (text)
+        (text))
+      (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_display
+      (variable_name
+        (text)
+        (text)
+        (text))
+      (redirect_file
+        (redirect_operator)
+        (argument
+          (text)))
+      (variable_name)))
+  (set_statement
+    (keyword)
+    (set_quoted
+      (variable_name
+        (text)
+        (text))
+      (redirect_file
+        (file_descriptor)
+        (redirect_operator)
+        (argument
+          (text)))
+      (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_display
+      (variable_name
+        (text)
+        (text)
+        (text))
+      (redirect_dup
+        (redirect_dup_operator)
+        (file_descriptor)))))

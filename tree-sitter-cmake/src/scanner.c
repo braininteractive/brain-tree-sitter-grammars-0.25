@@ -74,6 +74,9 @@ static void parse_bracketed_content(struct TreeSitterCMakeState *state,
       if (level == state->level && lexer->lookahead == ']') {
         break;
       }
+      // Not the closing bracket: the current character may itself start it
+      // (`[=[ ... \]]=]`), so examine it again instead of consuming it.
+      continue;
     }
 
     advance_mark(lexer);
@@ -103,8 +106,18 @@ static bool is_close_brackets(struct TreeSitterCMakeState *state,
   return true;
 }
 
+// `token` remembers the last bracket token; LINE_COMMENT stands for "none", so a
+// fresh or reset scanner never expects bracket content (the state used to be
+// left uninitialised, which made error recovery depend on stale memory).
+static void reset_state(struct TreeSitterCMakeState *state) {
+  state->level = 0;
+  state->token = LINE_COMMENT;
+}
+
 void *tree_sitter_cmake_external_scanner_create() {
-  return ts_malloc(sizeof(struct TreeSitterCMakeState));
+  struct TreeSitterCMakeState *state = ts_malloc(sizeof(struct TreeSitterCMakeState));
+  reset_state(state);
+  return state;
 }
 
 void tree_sitter_cmake_external_scanner_destroy(void *payload) {
@@ -123,8 +136,7 @@ void tree_sitter_cmake_external_scanner_deserialize(void *payload,
   if (length == STATE_SIZE) {
     memcpy(payload, buffer, length);
   } else {
-    struct TreeSitterCMakeState *state = payload;
-    state->level = 0;
+    reset_state(payload);
   }
 }
 
@@ -154,6 +166,14 @@ bool tree_sitter_cmake_external_scanner_scan(void *payload, TSLexer *lexer,
       return true;
     }
   }
+  // Content of a bracket comment may itself start with '#' (a banner such
+  // as "#[==[\n# Title #\n]==]"): scan it before the line-comment branch.
+  if (valid_symbols[BRACKET_COMMENT_CONTENT] &&
+      state->token == BRACKET_COMMENT_OPEN) {
+    parse_bracketed_content(payload, lexer);
+    state->token = lexer->result_symbol = BRACKET_COMMENT_CONTENT;
+    return true;
+  }
   if (lexer->lookahead == '#') {
     if (!valid_symbols[BRACKET_COMMENT_OPEN] && !valid_symbols[LINE_COMMENT]) {
       return false;
@@ -172,12 +192,6 @@ bool tree_sitter_cmake_external_scanner_scan(void *payload, TSLexer *lexer,
 
     mark_end(lexer);
     lexer->result_symbol = LINE_COMMENT;
-    return true;
-  }
-  if (valid_symbols[BRACKET_COMMENT_CONTENT] &&
-      state->token == BRACKET_COMMENT_OPEN) {
-    parse_bracketed_content(payload, lexer);
-    state->token = lexer->result_symbol = BRACKET_COMMENT_CONTENT;
     return true;
   }
   if (valid_symbols[BRACKET_COMMENT_CLOSE] &&

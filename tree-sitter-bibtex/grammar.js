@@ -29,6 +29,9 @@ const IDENTIFIER = seq(IDENTIFIER_FIRST, repeat(IDENTIFIER_LATER));
 
 module.exports = grammar({
   name: 'bibtex',
+  // The entry key is read by the external scanner (src/scanner.c), which
+  // skips the blanks before it; the key may be empty.
+  externals: $ => [$.key_brace, $.key_paren],
   rules: {
     document: $ => repeat(choice($._command_or_entry, $.junk)),
 
@@ -95,9 +98,9 @@ module.exports = grammar({
         )
       ),
 
-    key_brace: $ => /[^,\s\t\n\}]*/, // "braces key" / can be empty (will not throw error) but cannot be referenced this way
-
-    key_paren: $ => /[^,\s\t\n]*/, // "parentheses key" // the ) is actually allowed
+    // key_brace: "braces key" -- can be empty (will not throw error) but cannot be referenced this way
+    // key_paren: "parentheses key" -- the ) is actually allowed
+    // Both are external tokens (see `externals`).
 
     field: $ => seq(field('name', $.identifier), '=', field('value', $.value)),
 

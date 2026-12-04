@@ -12,6 +12,15 @@
   ],
   "metadata": {
     "version": "1.0.0",
+    "license": "MIT",
+    "authors": [
+      {
+        "name": "braininteractive"
+      },
+      {
+        "name": "UserNobody14"
+      }
+    ],
     "links": {
       "repository": "https://github.com/UserNobody14/tree-sitter-dart"
     }

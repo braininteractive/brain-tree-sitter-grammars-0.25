@@ -1,0 +1,113 @@
+================================================================================
+simple and grid tables
+================================================================================
+
+Intro.
+
+=====  =====
+A      B
+=====  =====
+1      2
+=====  =====
+
++-----+-----+
+| a   | b   |
++=====+=====+
+| c   | d   |
++-----+     +
+| e   |     |
++-----+-----+
+
+  ====  ====
+  x     y
+  ====  ====
+
+After.
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph)
+  (table)
+  (table)
+  (block_quote
+    (table))
+  (paragraph))
+
+================================================================================
+elements ending without a blank line
+================================================================================
+
+.. note:: A note
+   continued
+Paragraph after the note.
+
+1. one
+2. two
+Paragraph after the list.
+
+--------------------------------------------------------------------------------
+
+(document
+  (directive
+    (type)
+    (body
+      (arguments)
+      (content)))
+  (paragraph)
+  (enumerated_list
+    (list_item
+      (body
+        (paragraph)))
+    (list_item
+      (body
+        (paragraph))))
+  (paragraph))
+
+================================================================================
+directive content indented less than its first line
+================================================================================
+
+.. raw:: html
+
+        <div>
+    </div>
+
+After.
+
+--------------------------------------------------------------------------------
+
+(document
+  (directive
+    (type)
+    (body
+      (arguments)
+      (content)))
+  (paragraph))
+
+================================================================================
+colons in text
+================================================================================
+
+- item : with a colon
+- c::d and "::" are text
+
+term : classifier
+   definition
+
+--------------------------------------------------------------------------------
+
+(document
+  (bullet_list
+    (list_item
+      (body
+        (paragraph)))
+    (list_item
+      (body
+        (paragraph))))
+  (definition_list
+    (list_item
+      (term)
+      (classifier)
+      (definition
+        (paragraph)))))

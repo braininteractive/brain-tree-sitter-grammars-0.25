@@ -1,0 +1,20 @@
+? simple explicit key
+: value
+? - list
+  - as key
+: list key value
+? {flow: map}
+: flow map key
+? |
+  block scalar
+  key
+: block key value
+? [a, b]
+: [c, d]
+? explicit key without value
+plain: after explicit
+nested:
+  ? inner explicit
+  : inner value
+  ? - seq
+  : - seq value

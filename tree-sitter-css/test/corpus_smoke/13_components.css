@@ -1,0 +1,45 @@
+/* Component styles written with nesting, layers and custom properties. */
+@layer components {
+  .btn {
+    --_bg: var(--btn-bg, var(--brand));
+    --_fg: var(--btn-fg, white);
+
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    padding: 0.5em 1em;
+    color: var(--_fg);
+    background: var(--_bg);
+    border: 1px solid transparent;
+    border-radius: 999px;
+    transition: background-color 150ms ease, transform 150ms ease;
+
+    &:hover { background: color-mix(in srgb, var(--_bg) 85%, black); }
+    &:active { transform: translateY(1px); }
+    &:disabled,
+    &[aria-disabled="true"] {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    &.btn--ghost {
+      --_bg: transparent;
+      --_fg: var(--brand);
+      border-color: currentColor;
+    }
+
+    .icon { inline-size: 1.25em; block-size: 1.25em; }
+
+    @media (forced-colors: active) {
+      border-color: ButtonText;
+    }
+  }
+
+  .field {
+    display: grid;
+    gap: 0.25rem;
+
+    &:has(input:focus-visible) label { color: var(--brand); }
+    &:has(:user-invalid) .hint { color: crimson; }
+  }
+}

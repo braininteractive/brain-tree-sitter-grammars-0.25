@@ -46,6 +46,10 @@
         {
           "type": "attribute",
           "named": true
+        },
+        {
+          "type": "javascript",
+          "named": true
         }
       ]
     }
@@ -128,11 +132,87 @@
       "required": true,
       "types": [
         {
+          "type": "block_append",
+          "named": true
+        },
+        {
+          "type": "block_definition",
+          "named": true
+        },
+        {
+          "type": "block_prepend",
+          "named": true
+        },
+        {
+          "type": "buffered_code",
+          "named": true
+        },
+        {
+          "type": "case",
+          "named": true
+        },
+        {
+          "type": "comment",
+          "named": true
+        },
+        {
+          "type": "conditional",
+          "named": true
+        },
+        {
+          "type": "doctype",
+          "named": true
+        },
+        {
+          "type": "each",
+          "named": true
+        },
+        {
+          "type": "extends",
+          "named": true
+        },
+        {
+          "type": "filter",
+          "named": true
+        },
+        {
+          "type": "include",
+          "named": true
+        },
+        {
           "type": "javascript",
           "named": true
         },
         {
+          "type": "mixin_definition",
+          "named": true
+        },
+        {
+          "type": "mixin_use",
+          "named": true
+        },
+        {
+          "type": "pipe",
+          "named": true
+        },
+        {
+          "type": "script_block",
+          "named": true
+        },
+        {
           "type": "tag",
+          "named": true
+        },
+        {
+          "type": "unbuffered_code",
+          "named": true
+        },
+        {
+          "type": "unescaped_buffered_code",
+          "named": true
+        },
+        {
+          "type": "while",
           "named": true
         }
       ]
@@ -146,6 +226,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "comment",
+          "named": true
+        },
         {
           "type": "javascript",
           "named": true
@@ -226,6 +310,14 @@
           "named": true
         },
         {
+          "type": "mixin_definition",
+          "named": true
+        },
+        {
+          "type": "mixin_use",
+          "named": true
+        },
+        {
           "type": "pipe",
           "named": true
         },
@@ -285,11 +377,35 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
+          "type": "content",
+          "named": true
+        },
+        {
           "type": "filter",
+          "named": true
+        },
+        {
+          "type": "javascript",
+          "named": true
+        },
+        {
+          "type": "mixin_use",
+          "named": true
+        },
+        {
+          "type": "pipe",
+          "named": true
+        },
+        {
+          "type": "tag",
+          "named": true
+        },
+        {
+          "type": "unbuffered_code",
           "named": true
         }
       ]
@@ -471,6 +587,10 @@
         {
           "type": "attribute_name",
           "named": true
+        },
+        {
+          "type": "javascript",
+          "named": true
         }
       ]
     }
@@ -503,6 +623,21 @@
     }
   },
   {
+    "type": "mixin_name",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "javascript",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "mixin_use",
     "named": true,
     "fields": {},
@@ -515,7 +650,59 @@
           "named": true
         },
         {
+          "type": "attributes",
+          "named": true
+        },
+        {
+          "type": "buffered_code",
+          "named": true
+        },
+        {
+          "type": "children",
+          "named": true
+        },
+        {
+          "type": "class",
+          "named": true
+        },
+        {
+          "type": "content",
+          "named": true
+        },
+        {
+          "type": "filter",
+          "named": true
+        },
+        {
+          "type": "id",
+          "named": true
+        },
+        {
+          "type": "javascript",
+          "named": true
+        },
+        {
           "type": "mixin_name",
+          "named": true
+        },
+        {
+          "type": "mixin_use",
+          "named": true
+        },
+        {
+          "type": "pipe",
+          "named": true
+        },
+        {
+          "type": "tag",
+          "named": true
+        },
+        {
+          "type": "unbuffered_code",
+          "named": true
+        },
+        {
+          "type": "unescaped_buffered_code",
           "named": true
         }
       ]
@@ -530,11 +717,35 @@
       "required": false,
       "types": [
         {
+          "type": "children",
+          "named": true
+        },
+        {
           "type": "content",
           "named": true
         },
         {
+          "type": "filter",
+          "named": true
+        },
+        {
           "type": "javascript",
+          "named": true
+        },
+        {
+          "type": "mixin_use",
+          "named": true
+        },
+        {
+          "type": "pipe",
+          "named": true
+        },
+        {
+          "type": "tag",
+          "named": true
+        },
+        {
+          "type": "unbuffered_code",
           "named": true
         }
       ]
@@ -706,11 +917,23 @@
           "named": true
         },
         {
+          "type": "filter",
+          "named": true
+        },
+        {
           "type": "id",
           "named": true
         },
         {
           "type": "javascript",
+          "named": true
+        },
+        {
+          "type": "mixin_use",
+          "named": true
+        },
+        {
+          "type": "pipe",
           "named": true
         },
         {
@@ -726,7 +949,26 @@
           "named": true
         },
         {
+          "type": "unbuffered_code",
+          "named": true
+        },
+        {
           "type": "unescaped_buffered_code",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "tag_name",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "javascript",
           "named": true
         }
       ]
@@ -741,11 +983,87 @@
       "required": true,
       "types": [
         {
+          "type": "block_append",
+          "named": true
+        },
+        {
+          "type": "block_definition",
+          "named": true
+        },
+        {
+          "type": "block_prepend",
+          "named": true
+        },
+        {
+          "type": "buffered_code",
+          "named": true
+        },
+        {
+          "type": "case",
+          "named": true
+        },
+        {
+          "type": "comment",
+          "named": true
+        },
+        {
+          "type": "conditional",
+          "named": true
+        },
+        {
+          "type": "doctype",
+          "named": true
+        },
+        {
+          "type": "each",
+          "named": true
+        },
+        {
+          "type": "extends",
+          "named": true
+        },
+        {
+          "type": "filter",
+          "named": true
+        },
+        {
+          "type": "include",
+          "named": true
+        },
+        {
           "type": "javascript",
           "named": true
         },
         {
+          "type": "mixin_definition",
+          "named": true
+        },
+        {
+          "type": "mixin_use",
+          "named": true
+        },
+        {
+          "type": "pipe",
+          "named": true
+        },
+        {
+          "type": "script_block",
+          "named": true
+        },
+        {
           "type": "tag",
+          "named": true
+        },
+        {
+          "type": "unbuffered_code",
+          "named": true
+        },
+        {
+          "type": "unescaped_buffered_code",
+          "named": true
+        },
+        {
+          "type": "while",
           "named": true
         }
       ]
@@ -760,11 +1078,87 @@
       "required": true,
       "types": [
         {
+          "type": "block_append",
+          "named": true
+        },
+        {
+          "type": "block_definition",
+          "named": true
+        },
+        {
+          "type": "block_prepend",
+          "named": true
+        },
+        {
+          "type": "buffered_code",
+          "named": true
+        },
+        {
+          "type": "case",
+          "named": true
+        },
+        {
+          "type": "comment",
+          "named": true
+        },
+        {
+          "type": "conditional",
+          "named": true
+        },
+        {
+          "type": "doctype",
+          "named": true
+        },
+        {
+          "type": "each",
+          "named": true
+        },
+        {
+          "type": "extends",
+          "named": true
+        },
+        {
+          "type": "filter",
+          "named": true
+        },
+        {
+          "type": "include",
+          "named": true
+        },
+        {
           "type": "javascript",
           "named": true
         },
         {
+          "type": "mixin_definition",
+          "named": true
+        },
+        {
+          "type": "mixin_use",
+          "named": true
+        },
+        {
+          "type": "pipe",
+          "named": true
+        },
+        {
+          "type": "script_block",
+          "named": true
+        },
+        {
           "type": "tag",
+          "named": true
+        },
+        {
+          "type": "unbuffered_code",
+          "named": true
+        },
+        {
+          "type": "unescaped_buffered_code",
+          "named": true
+        },
+        {
+          "type": "while",
           "named": true
         }
       ]
@@ -825,6 +1219,10 @@
     "named": false
   },
   {
+    "type": "!{",
+    "named": false
+  },
+  {
     "type": "\"",
     "named": false
   },
@@ -833,7 +1231,15 @@
     "named": false
   },
   {
+    "type": "#[",
+    "named": false
+  },
+  {
     "type": "#{",
+    "named": false
+  },
+  {
+    "type": "&attributes",
     "named": false
   },
   {
@@ -881,6 +1287,10 @@
     "named": false
   },
   {
+    "type": "]",
+    "named": false
+  },
+  {
     "type": "attribute_modifier",
     "named": true
   },
@@ -921,19 +1331,11 @@
     "named": true
   },
   {
-    "type": "mixin_name",
-    "named": true
-  },
-  {
     "type": "script.",
     "named": false
   },
   {
     "type": "self_close_slash",
-    "named": true
-  },
-  {
-    "type": "tag_name",
     "named": true
   },
   {

@@ -13,6 +13,7 @@ enum TokenType {
     IMPLICIT_END_TAG,
     RAW_TEXT,
     COMMENT,
+    RCDATA_TEXT, // declared by the HTML base grammar; not produced by this scanner
     TEMPLATE_START_TAG_NAME,
     TEXT_FRAGMENT,
     INTERPOLATION_TEXT,
@@ -308,6 +309,7 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
     if (!is_error_recovery && lexer->lookahead != '<' &&
         (valid_symbols[TEXT_FRAGMENT] || valid_symbols[INTERPOLATION_TEXT])) {
         bool advanced_once = false;
+        bool has_content = false;
 
         if (!valid_symbols[COMMENT]) {
             while (iswspace(lexer->lookahead)) {
@@ -325,6 +327,8 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
                         goto loop_exit;
                     }
                     advanced_once = true;
+                    has_content = true;
+                    lexer->mark_end(lexer);
                     break;
 
                 case '{':
@@ -334,6 +338,8 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
                         goto loop_exit;
                     }
                     advanced_once = true;
+                    has_content = true;
+                    lexer->mark_end(lexer);
                     break;
 
                 case '}':
@@ -348,6 +354,8 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
                     }
                     advance(lexer);
                     advanced_once = true;
+                    has_content = true;
+                    lexer->mark_end(lexer);
                     break;
 
                 case '\r':
@@ -368,7 +376,7 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
                                 skip(lexer);
                             }
                         }
-                        if (lexer->lookahead == '<' || lexer->lookahead == '>') {
+                        if (lexer->lookahead == '<') {
                             goto loop_exit;
                         }
                     } else {
@@ -376,14 +384,28 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
                     }
                     break;
 
-                default:
+                default: {
                     advanced_once |= lexer->lookahead != '\n';
+                    bool is_space = iswspace(lexer->lookahead);
                     advance(lexer);
+                    if (!is_space) {
+                        // Keeps the end of the text current, for text that runs to
+                        // the end of the file; every other exit marks it itself.
+                        lexer->mark_end(lexer);
+                        has_content = true;
+                    }
                     break;
+                }
             }
         }
 
         if (lexer->eof(lexer)) {
+            // Text running to the end of the file (stray characters after the
+            // last block).
+            if (has_content && valid_symbols[TEXT_FRAGMENT]) {
+                lexer->result_symbol = TEXT_FRAGMENT;
+                return true;
+            }
             return false;
         }
 

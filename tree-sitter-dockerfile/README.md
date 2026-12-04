@@ -6,10 +6,30 @@ tree-sitter-dockerfile
 > **Changes vs upstream:** Rust binding modernized to the `tree-sitter-language`
 > `LanguageFn` API (`pub const LANGUAGE`); `tree-sitter` moved to a dev-dependency;
 > `parser.c` regenerated with tree-sitter-cli 0.25.10 (ABI 15); added a synthetic
-> smoke-test corpus (`test/corpus_smoke/`) and `tests/smoke.rs`. No grammar-rule changes.
-> **Rebase policy:** binding-only diff, rebased onto upstream when it moves; retired if
-> upstream ships an equivalent 0.25 binding.
+> smoke-test corpus (`test/corpus_smoke/`) and `tests/smoke.rs`. Grammar changes: see fork.13.
+> **Rebase policy:** grammar diff since fork.13, rebased onto upstream when it moves; retired if
+> upstream ships equivalent fixes.
 > **Upstream PR:** pending (link will be added here once opened).
+> **fork.13:** real-world fixes in `grammar.js` and `src/scanner.c` (node-types additive only: new
+> kinds `arg_pair`, `flag_param`; `user_instruction.user` also takes `double_quoted_string`;
+> `unquoted_string` may hold `double_quoted_string` / `single_quoted_string` parts). Now parsed:
+> the legacy `ENV key value` / `LABEL key value` form with the value on continuation lines (the
+> value is the rest of the instruction); several declarations per `ARG`, and `ARG NAME=`;
+> value-less options (`COPY --link`, `--parents`, `--mount=...,readonly`); comment and empty lines
+> inside a continued instruction; shell commands starting with `[` (the scanner checks, as Docker
+> does, whether the arguments are a JSON array) and `[` / `\=` inside shell text; `VOLUME [ /x ]`;
+> `USER "$UID"`; dotted stage names; values mixing quoted and unquoted parts, `\x` escapes and a
+> `$` that starts no expansion; blanks after the last COPY/ADD/VOLUME path; CRLF continuations; a
+> last line without a newline or ending in a continuation (also `RUN x \` at the very end); an
+> `# escape=` parser directive naming a backtick at the top of the file (the scanner reads it and
+> then takes backtick line continuations); a bare `--` ending the options; a `\` before the closing single
+> quote where `\'` cannot be an escape (`'a\'b''`, read as Docker does). The tree root now
+> starts at byte 0 (an empty token there carries the directives). Clean files: local corpus
+> 82.3% (3325/4041) → 98.8% (3992/4041) of all files, 83.3% → 100% of valid ones (the 49 left are
+> templates and invalid BuildKit parser fixtures); docker-library/postgres + php +
+> nodejs/docker-node 24/110 → 110/110; docker-library/python + redis + nginx 7/52 → 52/52.
+> Remaining known gaps: `test/corpus_gaps/`.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 Dockerfile grammar for [tree-sitter][].
 

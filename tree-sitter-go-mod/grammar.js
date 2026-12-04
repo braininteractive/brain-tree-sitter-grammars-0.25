@@ -18,6 +18,7 @@ module.exports = grammar({
         $.replace_directive,
         $.retract_directive,
         $.ignore_directive,
+        $.godebug_directive,
       ),
 
     _string_literal: ($) =>
@@ -48,7 +49,9 @@ module.exports = grammar({
         ),
       ),
 
-    _identifier: ($) => token(/[^\s,\[\]/][^\s,\[\]]+/),
+    // fork: a one-character identifier is allowed too (`module _`, written by
+    // tools such as bingo); `(`, `)` and `=>` still lex as their own tokens.
+    _identifier: ($) => token(/[^\s,\[\]/][^\s,\[\]]*/),
 
     _string_or_ident: ($) => choice($._string_literal, $._identifier),
 
@@ -144,6 +147,28 @@ module.exports = grammar({
       ),
 
     ignore_spec: ($) => seq($.file_path, "\n"),
+
+    // fork: `godebug key=value` (Go 1.23), single-line or block form.
+    godebug_directive: ($) =>
+      seq(
+        "godebug",
+        choice(
+          $.godebug_spec,
+          seq("(", "\n", repeat($.godebug_spec), ")", "\n"),
+        ),
+      ),
+
+    godebug_spec: ($) =>
+      seq(
+        field("key", $.godebug_key),
+        token.immediate("="),
+        field("value", $.godebug_value),
+        "\n",
+      ),
+
+    godebug_key: ($) => /[^\s=,()\[\]"'`]+/,
+
+    godebug_value: ($) => token.immediate(/[^\s,"'`]+/),
 
     comment: ($) => seq("//", /.*/),
   },

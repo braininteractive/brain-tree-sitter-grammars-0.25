@@ -1,0 +1,27 @@
+================================================================================
+Label keys with underscores and drive-letter paths
+================================================================================
+
+\label{tab:sample_data}
+\ref{tab:sample_data}
+\includegraphics[width=\textwidth]{C:/images/figure_1.png}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (label_definition
+    (curly_group_label
+      (label)))
+  (label_reference
+    (curly_group_label_list
+      (label)))
+  (graphics_include
+    (brack_group_key_value
+      (key_value_pair
+        (text
+          (word))
+        (value
+          (generic_command
+            (command_name)))))
+    (curly_group_path
+      (path))))

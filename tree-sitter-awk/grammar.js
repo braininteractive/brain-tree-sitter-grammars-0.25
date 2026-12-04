@@ -93,7 +93,7 @@ module.exports = grammar({
         )
       ),
 
-    else_clause: $ => seq('else', choice($.block, $._statement)),
+    else_clause: $ => seq('else', repeat($.comment), choice($.block, $._statement)),
 
     while_statement: $ =>
       prec.right(
@@ -399,7 +399,8 @@ module.exports = grammar({
     _regex_bracket_exp: $ =>
       seq(
         token.immediate('['),
-        repeat1(choice($._regex_char_escaped, $._regex_char, $._regex_char_class)),
+        // A `/` inside brackets does not end the regex (`/[^/]+$/`).
+        repeat1(choice($._regex_char_escaped, $._regex_char, $._regex_char_class, token.immediate('/'))),
         token.immediate(']')
       ),
 

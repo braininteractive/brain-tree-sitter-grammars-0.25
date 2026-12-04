@@ -1,0 +1,33 @@
+/* @supports conditions and media queries (incl. range syntax). */
+@supports (display: grid) and (not (display: inline-grid)) {
+  .layout { display: grid; }
+}
+
+@supports selector(:has(a)) {
+  .parent:has(> a) { cursor: pointer; }
+}
+
+@supports not selector(:is(a, b)) {
+  .fallback { display: block; }
+}
+
+@supports font-tech(color-COLRv1) {
+  .emoji { font-family: "Color Emoji"; }
+}
+
+@supports (--css: variables) or (display: flex) {
+  .x { color: red; }
+}
+
+@media (width >= 600px) { .a { color: red; } }
+@media (width<30em) or (height > 40em) { .b { color: red; } }
+@media (400px <= width <= 700px) { .c { color: red; } }
+@media (aspect-ratio > 16/9) { .d { color: red; } }
+@media (resolution >= 2dppx) { .e { color: red; } }
+@media screen and (min-width: 600px), print and (orientation: landscape) { .f { color: red; } }
+@media (prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference) { .g { color: red; } }
+@media not all and (monochrome) { .h { color: red; } }
+@media only screen and (max-width: 767.98px) { .i { color: red; } }
+@media (hover: hover) and (pointer: fine) { a:hover { text-decoration: underline; } }
+@media (prefers-reduced-motion) { * { animation: none !important; } }
+@media print { nav, footer { display: none; } }

@@ -4,12 +4,63 @@
 #include "tokens.h"
 #include <stdio.h>
 
+/// The scanner sits at the first non-blank character of a line that follows
+/// an element ending at an unindent.  True when that line can continue the
+/// element (another item of the same list, line of a line block, explicit
+/// markup, doctest line or attribution), so no blank line may be implied.
+/// Only looks ahead: the caller's token end is already marked.
+static bool next_line_continues(RSTScanner* scanner)
+{
+  const bool* valid_symbols = scanner->valid_symbols;
+  int32_t c = scanner->lookahead;
+
+  if (valid_symbols[T_CHAR_BULLET] && is_char_bullet(c)) {
+    return true;
+  }
+  if (valid_symbols[T_FIELD_MARK] && c == ':') {
+    return true;
+  }
+  if (valid_symbols[T_LINE_BLOCK_MARK] && c == '|') {
+    return true;
+  }
+  if (valid_symbols[T_EXPLICIT_MARKUP_START] && c == '.') {
+    return true;
+  }
+  if (valid_symbols[T_DOCTEST_BLOCK_MARK] && c == '>') {
+    return true;
+  }
+  if (valid_symbols[T_ATTRIBUTION_MARK] && is_attribution_mark(c)) {
+    return true;
+  }
+  if (valid_symbols[T_NUMERIC_BULLET] && (is_numeric_bullet(c) || c == '(')) {
+    // An enumerator: `1.`, `(a)`, `iv)`, `#.` ... followed by a blank.
+    if (c == '(') {
+      scanner->advance(scanner);
+    }
+    int length = 0;
+    while (is_alphanumeric(scanner->lookahead) || scanner->lookahead == '#') {
+      scanner->advance(scanner);
+      length++;
+    }
+    if (length > 0 && (scanner->lookahead == '.' || scanner->lookahead == ')')) {
+      scanner->advance(scanner);
+      if (is_space(scanner->lookahead) || scanner->lookahead == CHAR_EOF) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 static bool parse_indent(RSTScanner* scanner)
 {
   const bool* valid_symbols = scanner->valid_symbols;
   TSLexer* lexer = scanner->lexer;
 
   lexer->mark_end(lexer);
+
+  bool was_dedent = scanner->after_dedent;
+  scanner->after_dedent = false;
 
   int indent = 0;
   int newlines = 0;
@@ -37,6 +88,17 @@ static bool parse_indent(RSTScanner* scanner)
   }
 
   int current_indent = scanner->back(scanner);
+  // A line indented less than the block it follows but more than the
+  // enclosing one still belongs to the block (docutils takes the smallest
+  // indentation of an indented block): the block's indentation becomes the
+  // line's instead of closing the block.
+  if (newlines && indent < current_indent && scanner->length > 0) {
+    int outer_indent = scanner->length > 1 ? scanner->indent_stack[scanner->length - 2] : 0;
+    if (indent > outer_indent && scanner->lookahead != CHAR_EOF) {
+      scanner->indent_stack[scanner->length - 1] = indent;
+      current_indent = indent;
+    }
+  }
   if (indent > current_indent && valid_symbols[T_INDENT]) {
     scanner->push(scanner, indent);
     lexer->result_symbol = T_INDENT;
@@ -45,11 +107,23 @@ static bool parse_indent(RSTScanner* scanner)
   if (newlines) {
     if (indent < current_indent && valid_symbols[T_DEDENT]) {
       scanner->pop(scanner);
+      scanner->after_dedent = true;
       lexer->result_symbol = T_DEDENT;
       return true;
     }
 
     if ((newlines > 1 || scanner->lookahead == CHAR_EOF) && valid_symbols[T_BLANKLINE]) {
+      lexer->result_symbol = T_BLANKLINE;
+      return true;
+    }
+
+    // An element that ends at an unindent without a blank line after it
+    // (docutils warns "ends without a blank line" and carries on): right
+    // after the dedent, when nothing can continue, the line break stands
+    // for the separating blank line.
+    if (newlines == 1 && was_dedent && indent <= current_indent && valid_symbols[T_BLANKLINE]
+        && !valid_symbols[T_NEWLINE] && !valid_symbols[T_NEWLINE_INDENT] && !valid_symbols[T_TEXT]
+        && !next_line_continues(scanner)) {
       lexer->result_symbol = T_BLANKLINE;
       return true;
     }
@@ -85,6 +159,10 @@ static bool parse_overline(RSTScanner* scanner)
 
   while (true) {
     if (scanner->lookahead != adornment) {
+      if (adornment == '+' && overline_length == 1 && valid_symbols[T_TABLE]
+          && (scanner->lookahead == '-' || scanner->lookahead == '=')) {
+        return parse_grid_table(scanner) || parse_text(scanner, false);
+      }
       bool ok = fallback_adornment(scanner, adornment, overline_length);
       if (ok) {
         return true;
@@ -107,6 +185,10 @@ static bool parse_overline(RSTScanner* scanner)
   }
 
   if (!is_newline(scanner->lookahead)) {
+    if (adornment == '=' && scanner->lookahead == '=' && valid_symbols[T_TABLE]
+        && parse_simple_table(scanner)) {
+      return true;
+    }
     return parse_text(scanner, false);
   }
 
@@ -179,6 +261,10 @@ static bool parse_underline(RSTScanner* scanner)
 
   while (!is_newline(scanner->lookahead)) {
     if (scanner->lookahead != adornment) {
+      if (adornment == '+' && underline_length == 1 && valid_symbols[T_TABLE]
+          && (scanner->lookahead == '-' || scanner->lookahead == '=')) {
+        return parse_grid_table(scanner) || parse_text(scanner, false);
+      }
       bool ok = fallback_adornment(scanner, adornment, underline_length);
       if (ok) {
         return true;
@@ -201,6 +287,10 @@ static bool parse_underline(RSTScanner* scanner)
   }
 
   if (!is_newline(scanner->lookahead)) {
+    if (adornment == '=' && scanner->lookahead == '=' && valid_symbols[T_TABLE]
+        && parse_simple_table(scanner)) {
+      return true;
+    }
     return parse_text(scanner, false);
   }
 
@@ -331,7 +421,13 @@ bool parse_char_bullet(RSTScanner* scanner)
     return false;
   }
 
+  int32_t bullet = scanner->lookahead;
   scanner->advance(scanner);
+  if (bullet == '+' && valid_symbols[T_TABLE]
+      && (scanner->lookahead == '-' || scanner->lookahead == '=')) {
+    scanner->lexer->mark_end(scanner->lexer);
+    return parse_grid_table(scanner) || parse_text(scanner, true);
+  }
   bool ok = parse_inner_list_element(scanner, 1, T_CHAR_BULLET);
   if (ok) {
     return true;
@@ -922,7 +1018,23 @@ static bool parse_literal_block_mark(RSTScanner* scanner)
 
   scanner->advance(scanner);
 
+  // `::` inside a word (`"::"`, `a::b`) is text.
+  if (!is_space(scanner->lookahead) && scanner->lookahead != CHAR_EOF) {
+    return parse_text(scanner, true);
+  }
+
   return parse_innner_literal_block_mark(scanner);
+}
+
+/// A `::` (already marked) that does not open a literal block (no blank
+/// line or no indented block after it) is ordinary text, as docutils reads it.
+static bool literal_mark_as_text(RSTScanner* scanner)
+{
+  if (!scanner->valid_symbols[T_TEXT]) {
+    return false;
+  }
+  scanner->lexer->result_symbol = T_TEXT;
+  return true;
 }
 
 static bool parse_innner_literal_block_mark(RSTScanner* scanner)
@@ -951,7 +1063,7 @@ static bool parse_innner_literal_block_mark(RSTScanner* scanner)
   // Make sure there is blank line
   while (!is_newline(scanner->lookahead)) {
     if (!is_space(scanner->lookahead)) {
-      return false;
+      return literal_mark_as_text(scanner);
     }
     scanner->advance(scanner);
   }
@@ -977,10 +1089,10 @@ static bool parse_innner_literal_block_mark(RSTScanner* scanner)
   } else if (indent == scanner->back(scanner) && is_adornment_char(scanner->lookahead)) {
     lexer->result_symbol = T_LITERAL_QUOTED_BLOCK_MARK;
   } else {
-    return false;
+    return literal_mark_as_text(scanner);
   }
   if (!valid_symbols[lexer->result_symbol]) {
-    return false;
+    return literal_mark_as_text(scanner);
   }
   return true;
 }
@@ -1587,5 +1699,203 @@ static bool parse_text(RSTScanner* scanner, bool mark_end)
     lexer->mark_end(lexer);
   }
   lexer->result_symbol = T_TEXT;
+  return true;
+}
+
+// Tables
+// ======
+//
+// A table is one opaque token, from its first border to its last.
+
+/// Width of the indentation at the start of a line (tabs count TAB_STOP,
+/// as in parse_indent), consuming it.
+static int table_line_indent(RSTScanner* scanner)
+{
+  int indent = 0;
+  while (is_space(scanner->lookahead) && !is_newline(scanner->lookahead)) {
+    indent += scanner->lookahead == CHAR_TAB ? TAB_STOP : 1;
+    scanner->advance(scanner);
+  }
+  return indent;
+}
+
+/// Consumes the rest of the line; true when it holds only `chars` and blanks
+/// (and, when `last` is not 0, its last non-blank character is `last`).
+static bool table_line_only(RSTScanner* scanner, const char* chars, int32_t last)
+{
+  bool ok = true;
+  int32_t last_seen = 0;
+  while (!is_newline(scanner->lookahead) && scanner->lookahead != CHAR_EOF) {
+    int32_t c = scanner->lookahead;
+    if (!is_space(c)) {
+      if (c > 127 || strchr(chars, (int)c) == NULL) {
+        ok = false;
+      }
+      last_seen = c;
+    }
+    scanner->advance(scanner);
+  }
+  return ok && (last == 0 || last_seen == last);
+}
+
+/// Skips the line break at the end of a line; false at the end of input.
+static bool table_next_line(RSTScanner* scanner)
+{
+  if (scanner->lookahead == CHAR_EOF) {
+    return false;
+  }
+  scanner->advance(scanner);
+  return scanner->lookahead != CHAR_EOF;
+}
+
+/// A simple table (`=====  =====` borders).  The scanner sits on the `=` of
+/// the second column of the top border; the first column and the blanks are
+/// consumed and the token start is the start of the border.  The table runs
+/// to the first border that is followed by a blank line (or the end of the
+/// block).  False when the top border is not a border; nothing is marked.
+static bool parse_simple_table(RSTScanner* scanner)
+{
+  TSLexer* lexer = scanner->lexer;
+  int table_indent = scanner->back(scanner);
+
+  if (!table_line_only(scanner, "=", 0)) {
+    return false;
+  }
+  lexer->mark_end(lexer);
+  int borders = 1;
+  bool last_was_border = true;
+
+  while (table_next_line(scanner)) {
+    int indent = table_line_indent(scanner);
+    if (is_newline(scanner->lookahead) || scanner->lookahead == CHAR_EOF) {
+      if (last_was_border && borders >= 2) {
+        break;
+      }
+      last_was_border = false;
+      continue;
+    }
+    if (indent < table_indent) {
+      break;
+    }
+    bool starts_border = indent == table_indent && scanner->lookahead == '=';
+    bool border = table_line_only(scanner, "=", 0) && starts_border;
+    if (border) {
+      borders++;
+      lexer->mark_end(lexer);
+    }
+    last_was_border = border;
+  }
+
+  lexer->result_symbol = T_TABLE;
+  return true;
+}
+
+/// A grid table (`+----+----+` borders, `|` rows).  The scanner sits after
+/// the leading `+` of the top border.  The table runs to the last full border
+/// of the consecutive `+`/`|` lines at its indentation.  False when the top
+/// border is not a border; nothing is marked.
+static bool parse_grid_table(RSTScanner* scanner)
+{
+  TSLexer* lexer = scanner->lexer;
+  int table_indent = scanner->back(scanner);
+
+  if (!table_line_only(scanner, "+-=", '+')) {
+    return false;
+  }
+  lexer->mark_end(lexer);
+
+  while (table_next_line(scanner)) {
+    int indent = table_line_indent(scanner);
+    if (indent != table_indent) {
+      break;
+    }
+    if (scanner->lookahead == '+') {
+      // A full border may end the table; a partial one (a row spanning
+      // cells) or a malformed row starting with `+` does not.
+      if (table_line_only(scanner, "+-=", '+')) {
+        lexer->mark_end(lexer);
+      }
+    } else if (scanner->lookahead == '|') {
+      while (!is_newline(scanner->lookahead) && scanner->lookahead != CHAR_EOF) {
+        scanner->advance(scanner);
+      }
+    } else {
+      break;
+    }
+  }
+
+  lexer->result_symbol = T_TABLE;
+  return true;
+}
+
+/// A `=` at the start of a body element where no section adornment or
+/// transition can start: a simple table, or else text.
+static bool parse_simple_table_start(RSTScanner* scanner)
+{
+  TSLexer* lexer = scanner->lexer;
+  while (scanner->lookahead == '=') {
+    scanner->advance(scanner);
+  }
+  lexer->mark_end(lexer);
+  bool blanks = false;
+  while (is_space(scanner->lookahead) && !is_newline(scanner->lookahead)) {
+    blanks = true;
+    scanner->advance(scanner);
+  }
+  if (blanks && scanner->lookahead == '=' && parse_simple_table(scanner)) {
+    return true;
+  }
+  return parse_text(scanner, false);
+}
+
+#define CLASSIFIER_LINE_MAX 1024
+
+/// ` : ` after a definition-list term, before a classifier.  The scanner sits
+/// on the blank before the colon.  Only a line followed by a line indented
+/// past the current block (the definition) is a term; on any other line the
+/// colon is ordinary text, so nothing is emitted.
+static bool parse_classifier_mark(RSTScanner* scanner)
+{
+  TSLexer* lexer = scanner->lexer;
+  while (is_space(scanner->lookahead) && !is_newline(scanner->lookahead)) {
+    scanner->advance(scanner);
+  }
+  if (scanner->lookahead != ':') {
+    return false;
+  }
+  scanner->advance(scanner);
+  if (!is_space(scanner->lookahead) || is_newline(scanner->lookahead)) {
+    return false;
+  }
+  while (is_space(scanner->lookahead) && !is_newline(scanner->lookahead)) {
+    scanner->advance(scanner);
+  }
+  if (is_newline(scanner->lookahead) || scanner->lookahead == CHAR_EOF) {
+    return false;
+  }
+  lexer->mark_end(lexer);
+
+  // A term is one short line; giving up on very long lines keeps a line
+  // with many ` : ` linear to scan.
+  int length = 0;
+  while (!is_newline(scanner->lookahead) && scanner->lookahead != CHAR_EOF) {
+    if (++length > CLASSIFIER_LINE_MAX) {
+      return false;
+    }
+    scanner->advance(scanner);
+  }
+  if (scanner->lookahead == CHAR_EOF) {
+    return false;
+  }
+  scanner->advance(scanner);
+  int indent = 0;
+  while (is_space(scanner->lookahead) && !is_newline(scanner->lookahead)) {
+    indent += scanner->lookahead == CHAR_TAB ? TAB_STOP : 1;
+    scanner->advance(scanner);
+  }
+  if (is_newline(scanner->lookahead) || scanner->lookahead == CHAR_EOF || indent <= scanner->back(scanner)) {
+    return false;
+  }
+  lexer->result_symbol = T_CLASSIFIER_MARK;
   return true;
 }

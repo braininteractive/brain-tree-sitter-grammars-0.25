@@ -6,8 +6,9 @@ license = "MIT"
 readme = "README.md"
 keywords = ["incremental", "parsing", "tree-sitter", "r"]
 categories = ["parsing", "text-editors"]
-repository = "https://github.com/r-lib/tree-sitter-r"
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
 authors = [
+    "braininteractive",
     "Kevin Ushey <kevin@posit.co>",
     "Jim Hester <james.f.hester@gmail.com>",
     "Davis Vaughan <davis@posit.co>",

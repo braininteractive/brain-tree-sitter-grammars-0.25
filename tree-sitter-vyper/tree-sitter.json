@@ -19,6 +19,9 @@
     "description": "Vyper grammar for tree-sitter",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "madlabman"
       }
     ],

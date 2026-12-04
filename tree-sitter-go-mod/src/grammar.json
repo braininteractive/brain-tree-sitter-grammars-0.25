@@ -47,6 +47,10 @@
         {
           "type": "SYMBOL",
           "name": "ignore_directive"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "godebug_directive"
         }
       ]
     },
@@ -163,7 +167,7 @@
       "type": "TOKEN",
       "content": {
         "type": "PATTERN",
-        "value": "[^\\s,\\[\\]/][^\\s,\\[\\]]+"
+        "value": "[^\\s,\\[\\]/][^\\s,\\[\\]]*"
       }
     },
     "_string_or_ident": {
@@ -724,6 +728,95 @@
           "value": "\n"
         }
       ]
+    },
+    "godebug_directive": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "godebug"
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "godebug_spec"
+            },
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "("
+                },
+                {
+                  "type": "STRING",
+                  "value": "\n"
+                },
+                {
+                  "type": "REPEAT",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "godebug_spec"
+                  }
+                },
+                {
+                  "type": "STRING",
+                  "value": ")"
+                },
+                {
+                  "type": "STRING",
+                  "value": "\n"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "godebug_spec": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "key",
+          "content": {
+            "type": "SYMBOL",
+            "name": "godebug_key"
+          }
+        },
+        {
+          "type": "IMMEDIATE_TOKEN",
+          "content": {
+            "type": "STRING",
+            "value": "="
+          }
+        },
+        {
+          "type": "FIELD",
+          "name": "value",
+          "content": {
+            "type": "SYMBOL",
+            "name": "godebug_value"
+          }
+        },
+        {
+          "type": "STRING",
+          "value": "\n"
+        }
+      ]
+    },
+    "godebug_key": {
+      "type": "PATTERN",
+      "value": "[^\\s=,()\\[\\]\"'`]+"
+    },
+    "godebug_value": {
+      "type": "IMMEDIATE_TOKEN",
+      "content": {
+        "type": "PATTERN",
+        "value": "[^\\s,\"'`]+"
+      }
     },
     "comment": {
       "type": "SEQ",

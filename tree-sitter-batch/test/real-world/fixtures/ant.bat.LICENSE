@@ -1,0 +1,12 @@
+This is a third-party file included verbatim in tree-sitter-cmd solely as a
+parse-regression test fixture. It is NOT part of the tree-sitter-cmd grammar
+and is NOT covered by this repository's MIT license; it remains under the
+license of its upstream project, shown below.
+
+File:           ant.bat
+Upstream:       Apache Ant
+Source:         https://github.com/apache/ant/blob/75761891317d8127a74a2f49bc438ca57c416a72/src/script/ant.bat
+Git blob:       004d5af6409e27bcec44456a330b5684bc24e114
+SPDX-License-Identifier: Apache-2.0
+Copyright the Apache Software Foundation
+Full license:   https://www.apache.org/licenses/LICENSE-2.0

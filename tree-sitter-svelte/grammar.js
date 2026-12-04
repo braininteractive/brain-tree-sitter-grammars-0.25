@@ -37,6 +37,8 @@ module.exports = grammar(HTML, {
     '#',
     '/',
     ':',
+    // A zero-width `svelte_raw_text`, for `{@debug}` without arguments.
+    $._svelte_raw_text_empty,
   ],
 
   extras: $ => [
@@ -59,6 +61,8 @@ module.exports = grammar(HTML, {
       $.snippet_statement,
 
       $.expression,
+      // A `&` that does not start a character reference (`Tom & Jerry`).
+      alias('&', $.text),
 
       $.html_tag,
       $.const_tag,
@@ -119,6 +123,8 @@ module.exports = grammar(HTML, {
           )),
         ),
         alias($.expression, $.attribute_name),
+        // `{@attach expr}` on an element (Svelte 5.29+).
+        $.attach_tag,
       ),
     ),
 
@@ -285,7 +291,10 @@ module.exports = grammar(HTML, {
     debug_tag: $ => seq(
       '{',
       alias($._debug_tag, $.expression_tag),
-      $._tag_value,
+      choice(
+        $._tag_value,
+        alias($._svelte_raw_text_empty, $.svelte_raw_text),
+      ),
       '}',
     ),
 
@@ -297,11 +306,22 @@ module.exports = grammar(HTML, {
       '}',
     ),
 
+    _attach_tag: _ => tag('@', 'attach'),
+    attach_tag: $ => seq(
+      '{',
+      alias($._attach_tag, $.expression_tag),
+      $._tag_value,
+      '}',
+    ),
+
     attribute_name: _ => /[^<>{}"'/=\s]+/,
 
     attribute_value: _ => /[^<>{}"'=\s]+/,
 
-    text: _ => /[^<>{}&\s]([^<>{}&]*[^<>{}&\s])?/,
+    // Text runs up to the next `<` or `{`; `>` and `}` are text, as the
+    // Svelte compiler reads them, and so is a `&` that does not start a
+    // character reference.
+    text: _ => /([^<{&\s]|&[^#A-Za-z<{&\s])(([^<{&]|&[^#A-Za-z<{&])*([^<{&\s]|&[^#A-Za-z<{&\s]))?/,
   },
 });
 

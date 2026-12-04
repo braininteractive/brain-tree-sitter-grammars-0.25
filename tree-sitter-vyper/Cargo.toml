@@ -2,15 +2,12 @@
 name = "tree-sitter-vyper"
 description = "Vyper grammar for the tree-sitter parsing library"
 version = "0.25.0"
-authors = [
-    "Max Brunsfeld <maxbrunsfeld@gmail.com>",
-    "Douglas Creager <dcreager@dcreager.net>",
-]
+authors = ["braininteractive", "Max Brunsfeld <maxbrunsfeld@gmail.com>", "Douglas Creager <dcreager@dcreager.net>"]
 license = "MIT"
 readme = "bindings/rust/README.md"
 keywords = ["incremental", "parsing", "vyper"]
 categories = ["parsing", "text-editors"]
-repository = "https://github.com/madlabman/tree-sitter-vyper"
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
 edition = "2021"
 
 build = "bindings/rust/build.rs"

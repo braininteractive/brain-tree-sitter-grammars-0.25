@@ -23,10 +23,17 @@ const PREC = {
 module.exports = grammar({
     name: "jsonnet",
     extras: ($) => [/\s/, $.comment],
-    externals: ($) => [$._string_start, $._string_content, $._string_end],
+    externals: ($) => [
+        $._string_start,
+        $._string_content,
+        $._string_end,
+        $._verbatim_string_start,
+    ],
     word: ($) => $._ident,
     inline: ($) => [$.h, $.objinside],
-    conflicts: () => [],
+    // `{ local x = 1, [k]: x, for k in ks }`: after a field and a comma the
+    // object may still turn out to be a comprehension (GLR decides).
+    conflicts: ($) => [[$.member, $.objforloop]],
 
     rules: {
         document: ($) => $._expr,
@@ -67,6 +74,7 @@ module.exports = grammar({
                 $._assert_expr,
                 $.import,
                 $.importstr,
+                $.importbin,
                 $.error,
                 $.in_super,
                 $.parenthesis,
@@ -227,6 +235,9 @@ module.exports = grammar({
         // importstr string
         importstr: ($) => seq("importstr", $.string),
 
+        // importbin string (Jsonnet 0.20)
+        importbin: ($) => seq("importbin", $.string),
+
         // error expr
         error: ($) => prec.right(seq("error", $._expr)),
 
@@ -252,7 +263,7 @@ module.exports = grammar({
             ),
 
         member: ($) =>
-            prec.right(PREC.member, choice($.objlocal, $.assert, $.field)),
+            choice($.objlocal, $.assert, $.field),
 
         field: ($) =>
             choice(
@@ -388,8 +399,15 @@ module.exports = grammar({
                 ),
                 // ||| Quotes
                 seq(
-                    optional("@"),
                     alias($._string_start, $.string_start),
+                    alias($._string_content, $.string_content),
+                    alias($._string_end, $.string_end),
+                ),
+                // Verbatim @'...' / @"...": no escapes, a doubled quote is one
+                // quote (the scanner knows from the token it is asked for).
+                seq(
+                    "@",
+                    alias($._verbatim_string_start, $.string_start),
                     alias($._string_content, $.string_content),
                     alias($._string_end, $.string_end),
                 ),

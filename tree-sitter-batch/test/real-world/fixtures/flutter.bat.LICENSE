@@ -1,0 +1,12 @@
+This is a third-party file included verbatim in tree-sitter-cmd solely as a
+parse-regression test fixture. It is NOT part of the tree-sitter-cmd grammar
+and is NOT covered by this repository's MIT license; it remains under the
+license of its upstream project, shown below.
+
+File:           flutter.bat
+Upstream:       Flutter
+Source:         https://github.com/flutter/flutter/blob/c087fb36be9de04a55cf0a59d1eeb477f2a1dbee/bin/flutter.bat
+Git blob:       246cbb5d3fd0dc80c5fb8fab879cff170d6d4dd7
+SPDX-License-Identifier: BSD-3-Clause
+Copyright (c) the Flutter Authors
+Full license:   https://github.com/flutter/flutter/blob/c087fb36be9de04a55cf0a59d1eeb477f2a1dbee/LICENSE

@@ -1,0 +1,101 @@
+================================================================================
+Whitespace removal: both > and <
+================================================================================
+
+%p
+  %span.icon{ title: "x" }><
+  %label.option<>
+    Text
+  %time{ datetime: now }><= l(now)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (tag
+      (tag_name)
+      (class
+        (class_name))
+      (attributes
+        (ruby_attributes))
+      (nuke_outer_whitespace)
+      (nuke_inner_whitespace))
+    (tag
+      (tag_name)
+      (class
+        (class_name))
+      (nuke_inner_whitespace)
+      (nuke_outer_whitespace)
+      (verbatim_string))
+    (tag
+      (tag_name)
+      (attributes
+        (ruby_attributes))
+      (nuke_outer_whitespace)
+      (nuke_inner_whitespace)
+      (ruby_block_output
+        (ruby_code)))))
+
+================================================================================
+Plain HTML text at the top level
+================================================================================
+
+%table
+  %tr
+    %td
+</td></tr></table>
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (tag
+      (tag_name)
+      (tag
+        (tag_name))))
+  (verbatim_string))
+
+================================================================================
+A line starting with an interpolation is text
+================================================================================
+
+%ol
+  %li
+    #{count + 1}.
+    = item.name
+  %li
+    #{done} / #{total}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (tag
+      (tag_name)
+      (ruby_interpolation
+        (ruby_expression))
+      (verbatim_string)
+      (ruby_block_output
+        (ruby_code)))
+    (tag
+      (tag_name)
+      (ruby_interpolation
+        (ruby_expression))
+      (verbatim_string))))
+
+================================================================================
+Last line without a line break
+================================================================================
+
+- if signed_in?
+  = render "menu"
+--------------------------------------------------------------------------------
+
+(source_file
+  (ruby_block_run
+    (ruby_code)
+    (ruby_block_output
+      (ruby_code))))

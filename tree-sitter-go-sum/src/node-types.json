@@ -29,7 +29,7 @@
     "fields": {},
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "checksum",
@@ -134,6 +134,10 @@
             "named": false
           },
           {
+            "type": "pre_release_tag",
+            "named": true
+          },
+          {
             "type": "rc",
             "named": false
           }
@@ -146,6 +150,10 @@
       "types": [
         {
           "type": "module_version",
+          "named": true
+        },
+        {
+          "type": "pre_release_tag",
           "named": true
         }
       ]
@@ -218,6 +226,10 @@
   {
     "type": "pre",
     "named": false
+  },
+  {
+    "type": "pre_release_tag",
+    "named": true
   },
   {
     "type": "rc",

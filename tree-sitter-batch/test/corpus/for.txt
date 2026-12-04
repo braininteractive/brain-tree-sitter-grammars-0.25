@@ -1,0 +1,842 @@
+====================
+plain for
+====================
+
+for %%i in (*.txt *.log) do echo %%i
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text))
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+====================
+compact for flag
+====================
+
+for/f %%i in (x) do echo %%i
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+====================
+for /l range
+====================
+
+for /l %%n in (1,1,10) do echo %%n
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text))
+      (argument
+        (text))
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+====================
+for /r with path
+====================
+
+for /r C:\src %%f in (*.c) do echo %%f
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      argument: (argument
+        (text)))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+=================================================
+for /r path begins with an outer-loop reference
+=================================================
+
+for /r %%a\sub %%b in (*) do echo %%b
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      argument: (argument
+        (loop_variable)
+        (text)))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+====================
+for /d directories
+====================
+
+for /d %%d in (*) do echo %%d
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+============================
+for /d /r with path
+============================
+
+for /d /r C:\src %%d in (*) do echo %%d
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      (for_flag)
+      argument: (argument
+        (text)))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+============================
+for /r /d without path
+============================
+
+for /r /d %%d in (*) do echo %%d
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+==========================================
+for /r /d rejects a following path
+==========================================
+
+for /r /d C:\src %%d in (*) do echo %%d
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      (for_flag))
+    (ERROR)
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+============================
+for /r path /d
+============================
+
+for /r C:\src /d %%d in (*) do echo %%d
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      argument: (argument
+        (text))
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+====================
+for /f with options
+====================
+
+for /f "tokens=1,2 delims=," %%a in (data.csv) do echo %%a %%b
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      argument: (argument
+        (string)))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable))
+      argument: (argument
+        (loop_variable)))))
+
+=================================
+for /f backquotes remain generic
+=================================
+
+for /f "usebackq" %%L in (`dir /b`) do echo %%L
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      argument: (argument
+        (string)))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text))
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+=================================================
+plain FOR apostrophes and backticks remain generic
+=================================================
+
+for %%a in ('literal') do echo %%a
+for %%b in (`literal`) do echo %%b
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable))))
+  (for_statement
+    (keyword)
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+====================
+for with block body
+====================
+
+for %%g in (a b) do (
+  echo %%g
+)
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text))
+      (argument
+        (text)))
+    (keyword)
+    body: (block
+      (command
+        name: (command_name)
+        argument: (argument
+          (loop_variable))))))
+
+========================
+hash binder declaration
+========================
+
+for %%# in (1 2) do echo %%#
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text))
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+=======================================
+digit and punctuation declarations
+=======================================
+
+for %%0 in (zero) do echo %%0
+for %%@ in (at) do echo %%@
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable))))
+  (for_statement
+    (keyword)
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+=================================
+modified loop variable references
+=================================
+
+for %%A in (file.txt) do echo %%~fA %%~nxA
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable))
+      argument: (argument
+        (loop_variable)))))
+
+========================================
+modified loop variable declaration errors
+:error
+========================================
+
+for %%~fA in (file.txt) do echo %%A
+
+---
+
+(program)
+
+=========================================
+loop references outside a FOR are not declarations
+=========================================
+
+echo %%A %%~fA
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (loop_variable))
+    argument: (argument
+      (loop_variable))))
+
+=====================================
+for /f caret-escaped unquoted options
+=====================================
+
+for /f tokens^=2-5^ delims^=.-_ %%j in (data) do echo %%j
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      argument: (argument
+        (text)
+        (escape_sequence)
+        (text)
+        (escape_sequence)
+        (text)
+        (escape_sequence)
+        (text)))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+================================
+for /l with non-comma separators
+================================
+
+for /l %%A in (1;1=5) do echo %%A
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text))
+      (argument
+        (text))
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+=================================================
+for /f apostrophes remain generic set text
+=================================================
+
+for /f %%a in ('echo hi') do echo %%a
+for /f %%b in ('echo hi) do echo %%b
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text))
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable))))
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text))
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+================================================
+caret-protected FOR /F command parentheses stay generic
+================================================
+
+for /f %%a in ('echo ^(hi^)') do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text))
+      (argument
+        (escape_sequence)
+        (text)
+        (escape_sequence)
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+===================================================
+unescaped FOR /F command parentheses stay structural
+===================================================
+
+for /f %%a in ('echo (hi)') do echo %%a
+
+---
+
+(program
+  (ERROR
+    (keyword)
+    (for_option
+      (for_flag))
+    (loop_variable_declaration)
+    (keyword)
+    (for_set
+      (argument
+        (text))
+      (argument
+        (text)
+        (text))))
+  (command
+    name: (command_name
+      (text))
+    argument: (argument
+      (text))
+    argument: (argument
+      (text))
+    argument: (argument
+      (loop_variable))))
+
+=====================================================
+for /f double quotes keep their ordinary string role
+=====================================================
+
+for /f %%d in ('powershell -command "[DateTime]::UtcNow.ToString('yyyy-MM-dd')"') do echo %%d
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text))
+      (argument
+        (text))
+      (argument
+        (string)
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+=========================================
+multiline for /f apostrophes stay generic
+=========================================
+
+for /f %%a in ('
+  echo hi
+') do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text))
+      (argument
+        (text))
+      (argument
+        (text))
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+=============================================
+unmatched FOR /F backquote stays generic
+=============================================
+
+for /f "usebackq" %%a in (`echo hi) do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      argument: (argument
+        (string)))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text))
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+============================================================
+incomplete FOR /F backquote retains outer parser recovery
+============================================================
+
+for /f "usebackq" %%a in (`echo hi
+
+---
+
+(ERROR
+  (keyword)
+  (for_option
+    (for_flag)
+    argument: (argument
+      (string)))
+  (loop_variable_declaration)
+  (keyword)
+  (for_set
+    (argument
+      (text))
+    (argument
+      (text))))
+
+================================================
+for set with parentheses in a quoted item
+================================================
+
+for %%a in ("file (1).txt") do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (string)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+=================================
+sequence belongs to for body
+=================================
+
+for %%A in (x y) do echo %%A & echo each
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text))
+      (argument
+        (text)))
+    (keyword)
+    body: (seq_list
+      left: (command
+        name: (command_name)
+        argument: (argument
+          (loop_variable)))
+      right: (command
+        name: (command_name)
+        argument: (argument
+          (text))))))
+
+=====================================
+operator precedence inside for body
+=====================================
+
+for %%A in (x) do first | second && third || fourth & fifth
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (seq_list
+      left: (or_list
+        left: (and_list
+          left: (pipeline
+            left: (command
+              name: (command_name))
+            right: (command
+              name: (command_name)))
+          right: (command
+            name: (command_name)))
+        right: (command
+          name: (command_name)))
+      right: (command
+        name: (command_name)))))

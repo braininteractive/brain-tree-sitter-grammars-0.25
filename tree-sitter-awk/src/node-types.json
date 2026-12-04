@@ -1087,6 +1087,10 @@
           "named": true
         },
         {
+          "type": "comment",
+          "named": true
+        },
+        {
           "type": "continue_statement",
           "named": true
         },

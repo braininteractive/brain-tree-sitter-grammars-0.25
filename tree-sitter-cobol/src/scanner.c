@@ -18,8 +18,8 @@ static bool is_white_space(int c) {
     return iswspace(c) || c == ';' || c == ',';
 }
 
-const int number_of_comment_entry_keywords = 9;
-char* any_content_keyword[] = {
+// Read-only keyword table (fork: was a mutable, exported global).
+static const char *const any_content_keyword[] = {
     "author",
     "installlation",
     "date-written",
@@ -30,13 +30,15 @@ char* any_content_keyword[] = {
     "data division",
     "procedure division",
 };
+static const int number_of_comment_entry_keywords =
+    (int)(sizeof(any_content_keyword) / sizeof(any_content_keyword[0]));
 
-static bool start_with_word( TSLexer *lexer, char *words[], int number_of_words) {
+static bool start_with_word( TSLexer *lexer, const char *const words[], int number_of_words) {
     while(lexer->lookahead == ' ' || lexer->lookahead == '\t') {
         lexer->advance(lexer, true);
     }
 
-    char *keyword_pointer[number_of_words];
+    const char *keyword_pointer[number_of_words];
     bool continue_check[number_of_words];
     for(int i=0; i<number_of_words; ++i) {
         keyword_pointer[i] = words[i];
@@ -65,20 +67,22 @@ static bool start_with_word( TSLexer *lexer, char *words[], int number_of_words)
         }
 
         // If the head of the line matches any of specified keywords, return true;
-        char c = lexer->lookahead;
+        int32_t c = lexer->lookahead;
         for(int i=0; i<number_of_words; ++i) {
             if(*(keyword_pointer[i]) == 0 && continue_check[i]) {
                 return true;
             }
         }
 
-        // matching keywords
+        // matching keywords. Only a keyword that still matches is read and
+        // advanced (fork: the pointer of a keyword that had already failed kept
+        // moving and was read past the end of its string literal).
         for(int i=0; i<number_of_words; ++i) {
-            char k = *(keyword_pointer[i]);
             if(continue_check[i]) {
-                continue_check[i] = c == towupper(k) || c == towlower(k);
+                unsigned char k = (unsigned char)*(keyword_pointer[i]);
+                continue_check[i] = c == (int32_t)towupper(k) || c == (int32_t)towlower(k);
+                (keyword_pointer[i])++;
             }
-            (keyword_pointer[i])++;
         }
 
         // next character
@@ -106,7 +110,9 @@ bool tree_sitter_COBOL_external_scanner_scan(void *payload, TSLexer *lexer,
     }
 
     if(valid_symbols[LINE_PREFIX_COMMENT] && lexer->get_column(lexer) <= 5) {
-        while(lexer->get_column(lexer) <= 5) {
+        // fork: stop at end of input (advance() is a no-op there, so a file
+        // ending inside columns 1-6 looped forever).
+        while(lexer->get_column(lexer) <= 5 && !lexer->eof(lexer)) {
             lexer->advance(lexer, true);
         }
         lexer->result_symbol = LINE_PREFIX_COMMENT;

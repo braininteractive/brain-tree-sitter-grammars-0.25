@@ -1,0 +1,46 @@
+/* CSS Functions and Mixins: custom functions with typed parameters. */
+@function --fluid(--min <length>, --max <length>, --ratio type(<number> | <percentage>): 2.5vw) returns <length> {
+  --mid: calc(var(--min) + var(--ratio));
+  result: clamp(var(--min), var(--mid), var(--max));
+
+  @media (width >= 1200px) {
+    result: var(--max);
+  }
+
+  @supports not (width: clamp(1px, 2px, 3px)) {
+    result: var(--min);
+  }
+
+  @container (inline-size < 20em) {
+    result: var(--min);
+  }
+}
+
+@function --transparent(--color <color>, --alpha <number>: 0.8) returns <color> {
+  result: oklch(from var(--color) l c h / var(--alpha));
+}
+
+@function --negate(--value) {
+  result: calc(-1 * var(--value));
+}
+
+@function --pick(--x type(*), --list <length>#, --steps <integer>+) {
+  result: var(--x);
+}
+
+@function --zero() returns type(<length> | auto) {
+  result: 0;
+}
+
+@layer utilities {
+  @function --double(--v <number>) returns <number> {
+    result: calc(var(--v) * 2);
+  }
+}
+
+.card {
+  font-size: --fluid(1rem, 2rem);
+  padding: --fluid(8px, 24px, 3vw) --negate(4px);
+  color: --transparent(rebeccapurple, 50%);
+  margin-inline: calc(--double(var(--gap, 4px)) + --zero());
+}

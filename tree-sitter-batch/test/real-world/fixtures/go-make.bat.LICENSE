@@ -1,0 +1,12 @@
+This is a third-party file included verbatim in tree-sitter-cmd solely as a
+parse-regression test fixture. It is NOT part of the tree-sitter-cmd grammar
+and is NOT covered by this repository's MIT license; it remains under the
+license of its upstream project, shown below.
+
+File:           go-make.bat
+Upstream:       Go
+Source:         https://github.com/golang/go/blob/6abfe7b0deaeb62d9f8d4bf09475efec68db9a1b/src/make.bat
+Git blob:       29105cd8a54d98d3b15afb7747a00a9740f4b5d4
+SPDX-License-Identifier: BSD-3-Clause
+Copyright (c) the Go Authors
+Full license:   https://github.com/golang/go/blob/6abfe7b0deaeb62d9f8d4bf09475efec68db9a1b/LICENSE

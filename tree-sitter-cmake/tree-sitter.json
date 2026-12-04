@@ -19,6 +19,9 @@
     "description": "CMake grammar for tree-sitter",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Uy Ha"
       }
     ],

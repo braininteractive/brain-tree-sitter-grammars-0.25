@@ -63,6 +63,9 @@ module.exports = grammar({
 
     [$.comptime_type_expression, $.expression],
     [$.comptime_type_expression, $.parameter],
+
+    [$.async_expression, $._former_keyword],
+    [$.await_expression, $._former_keyword],
   ],
 
   extras: $ => [
@@ -122,9 +125,20 @@ module.exports = grammar({
       optional('comptime'),
       choice(
         seq(
-          field('name', choice($.identifier, $._reserved_identifier, alias($.builtin_type, $.identifier))),
+          field('name', choice(
+            $.identifier,
+            $._reserved_identifier,
+            alias($.builtin_type, $.identifier),
+            $._former_keyword,
+          )),
           ':',
-          field('type', choice($.primary_type_expression, $.if_type_expression, $.comptime_type_expression)),
+          field('type', choice(
+            $.primary_type_expression,
+            $.if_type_expression,
+            $.comptime_type_expression,
+            // `err: (A.Error || B.Error),`
+            $.parenthesized_expression,
+          )),
         ),
         field('name', choice($.primary_type_expression, $.if_type_expression, $.comptime_type_expression)),
       ),
@@ -217,7 +231,7 @@ module.exports = grammar({
       seq(
         optional(choice('noalias', 'comptime')),
         optional(seq(
-          field('name', choice($.identifier, alias($.builtin_type, $.identifier))),
+          field('name', choice($.identifier, alias($.builtin_type, $.identifier), $._former_keyword)),
           ':',
         )),
         field('type', choice($.type_expression, $.if_type_expression, $.comptime_type_expression)),
@@ -243,7 +257,7 @@ module.exports = grammar({
       'struct',
       optional(seq('(', $.expression, ')')),
       '{',
-      $._container_members,
+      optional($._container_members),
       '}',
     ),
 
@@ -251,7 +265,7 @@ module.exports = grammar({
       optional(choice('extern', 'packed')),
       'opaque',
       '{',
-      $._container_members,
+      optional($._container_members),
       '}',
     ),
 
@@ -260,7 +274,7 @@ module.exports = grammar({
       'enum',
       optional(seq('(', $.expression, ')')),
       '{',
-      $._container_members,
+      optional($._container_members),
       '}',
     ),
 
@@ -276,7 +290,7 @@ module.exports = grammar({
         ')',
       )),
       '{',
-      $._container_members,
+      optional($._container_members),
       '}',
     ),
 
@@ -454,7 +468,11 @@ module.exports = grammar({
       $.expression,
       ')',
     ),
-    asm_clobbers: $ => seq(':', optionalCommaSep(choice($.string, $.multiline_string))),
+    // Zig 0.15 names clobbers with a struct literal: `::: .{ .memory = true }`.
+    asm_clobbers: $ => seq(':', choice(
+      optionalCommaSep(choice($.string, $.multiline_string)),
+      $.anonymous_struct_initializer,
+    )),
 
     if_expression: $ => prec.right(seq(
       $._if_prefix,
@@ -617,6 +635,9 @@ module.exports = grammar({
       $.call_expression,
       prec.right(alias($._function_prototype, $.function_signature)),
       $.identifier,
+      // Zig 0.15+: `.async = async,`; old code's `async f()` still parses as
+      // an async_expression (GLR keeps both readings until one fails).
+      prec.dynamic(1, $._former_keyword),
       $.float,
       $.integer,
       $.boolean,
@@ -686,7 +707,7 @@ module.exports = grammar({
         'volatile',
         'allowzero',
       )),
-      $.type_expression,
+      choice($.type_expression, $.if_type_expression),
     )),
 
     array_type: $ => prec(1, seq(
@@ -765,10 +786,18 @@ module.exports = grammar({
     parenthesized_expression: $ => seq('(', $.expression, ')'),
 
     block_label: $ => prec(-1, seq(
-      choice($.identifier, alias($.builtin_type, $.identifier)),
+      choice($.identifier, alias($.builtin_type, $.identifier), $._primitive_value_name),
       ':',
     )),
-    break_label: $ => seq(':', $.identifier),
+    break_label: $ => seq(':', choice($.identifier, $._primitive_value_name)),
+
+    // A label may be spelled like a primitive value: `true: { break :true x; }`.
+    _primitive_value_name: $ => prec(-1, choice(
+      alias('true', $.identifier),
+      alias('false', $.identifier),
+      alias('null', $.identifier),
+      alias('undefined', $.identifier),
+    )),
 
     arguments: $ => seq('(', optionalCommaSep($.expression), ')'),
 
@@ -851,6 +880,10 @@ module.exports = grammar({
 
     identifier: $ => choice($._identifier, seq('@', $.string)),
     _identifier: _ => /[A-Za-z_][A-Za-z0-9_]*/,
+    // `async` and `await` are plain names since Zig 0.15 (`async: bool`), and
+    // still keywords where an async / await expression may start.
+    _former_keyword: $ => choice(alias('async', $.identifier), alias('await', $.identifier)),
+
     _reserved_identifier: _ => choice(
       'undefined',
       'null',

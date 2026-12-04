@@ -15,8 +15,14 @@ function proto_string($, quote) {
   )
 }
 
+// edition 2024 symbol visibility: `export message M {}`, `local enum E {}`
+function visibility() {
+  return optional(field("visibility", choice("export", "local")))
+}
+
 function proto_message($, body) {
   return seq(
+    visibility(),
     field("keyword", "message"),
     field("name", alias($.identifier, $.message_name)),
     alias(body, $.message_body),
@@ -35,14 +41,26 @@ function proto_message_value($, bodyStart, bodyEnd) {
   return seq(
     bodyStart,
     repeat(seq(
-      field("name", $.identifier),
+      choice(
+        field("name", $.identifier),
+        // text format: `[pkg.ext]: v` and `[type.googleapis.com/pkg.Msg] { ... }`
+        seq(
+          "[",
+          field("name", $.full_ident),
+          optional(seq("/", field("name", $.full_ident))),
+          "]",
+        ),
+      ),
       optional(":"),
       field("value", choice(
         $.constant,
         seq(
           "[",
-          $.constant,
-          repeat(seq(",", $.constant)),
+          optional(seq(
+            $.constant,
+            repeat(seq(",", $.constant)),
+            optional(","),
+          )),
           "]",
         ),
       )),
@@ -70,7 +88,8 @@ const commonSyntax = {
   // import = "import" [ "weak" | "public" ] strLit ";"
   import: $ => seq(
     field("keyword", "import"),
-    optional(field("modifier", choice($.weak, $.public))),
+    // edition 2024: `import option "x.proto";` (options-only dependency)
+    optional(field("modifier", choice($.weak, $.public, "option"))),
     field("path", $.string),
     ";",
   ),
@@ -101,7 +120,7 @@ const commonSyntax = {
   ),
   _option_name_part: $ => field("part", choice(
     $.identifier,
-    seq("(", $.full_ident, ")"),
+    seq("(", optional("."), $.full_ident, ")"),
   )),
 
   // enum = "enum" enumName enumBody
@@ -109,11 +128,12 @@ const commonSyntax = {
   // enumField = ident "=" [ "-" ] intLit [ "[" enumValueOption { ","  enumValueOption } "]" ]";"
   // enumValueOption = optionName "=" constant
   enum: $ => seq(
+    visibility(),
     field("keyword", "enum"),
     field("name", alias($.identifier, $.enum_name)),
     $.enum_body,
   ),
-  enum_body: $ => basic_block($, [$.value]),
+  enum_body: $ => basic_block($, [$.value, $.reserved]),
   value: $ => seq(
     field("name", $.identifier),
     "=",
@@ -150,16 +170,18 @@ const commonSyntax = {
 
   ranges: $ => seq($.range, repeat(seq(",", $.range))),
   range: $ => seq(
+    optional("-"),
     field("start", $.int_lit),
     optional(seq(
       field("keyword", "to"),
+      optional("-"),
       field("end", choice($.int_lit, $.max)),
     )),
   ),
 
   field_names: $ => seq(
-    $.string,
-    repeat(seq(",", $.string)),
+    choice($.string, $.identifier),
+    repeat(seq(",", choice($.string, $.identifier))),
   ),
 
   map_field: $ => seq(
@@ -238,15 +260,20 @@ const commonSyntax = {
   message_or_enum_type: $ => seq(
     optional("."),
     repeat(seq(
-        field("part", $.identifier),
+        field("part", $._type_name_part),
         ".",
     )),
-    field("type", $.identifier),
+    field("type", $._type_name_part),
+  ),
+  // `export` and `local` (edition 2024 keywords) still name packages and types
+  _type_name_part: $ => choice(
+    $.identifier,
+    alias(choice("export", "local"), $.identifier),
   ),
 
   // ident = letter { letter | decimalDigit | "_" }
   identifier: $ => token(seq(
-    letter,
+    choice(letter, "_"),
     optional(repeat(choice(
         letter,
         decimal_digit,
@@ -262,6 +289,7 @@ const commonSyntax = {
   // constant = fullIdent | ( [ "-" | "+" ] intLit ) | ( [ "-" | "+" ] floatLit ) | strLit | boolLit
   constant: $ => choice(
     $.full_ident,
+    seq(choice("-", "+"), $.full_ident),
     seq(
       optional(choice("-", "+")),
       $.int_lit,
@@ -351,16 +379,16 @@ const commonSyntax = {
       "nan",
     ));
   },
-  string: $ => choice(
+  string: $ => repeat1(choice(
     proto_string($, "\""),
     proto_string($, "'"),
-  ),
+  )),
   escape_sequence: $ => token.immediate(seq(
     "\\",
     choice(
       /[^xuU]/,
       /\d{2,3}/,
-      /x[0-9a-fA-F]{2,}/,
+      /x[0-9a-fA-F]{1,2}/,
       /u[0-9a-fA-F]{4}/,
       /U[0-9a-fA-F]{8}/
     )
@@ -384,6 +412,9 @@ const commonSyntax = {
   repeated: $ => "repeated",
 }
 
+// The label rules of proto2, proto3 and editions are semantic checks done by
+// protoc, not syntax: every message construct is accepted in every file
+// (proto2 map and oneof fields carry no label, editions use extensions, ...).
 const proto2Syntax = {
   syntax2: $ => seq(
     field("keyword", "syntax"),
@@ -393,8 +424,6 @@ const proto2Syntax = {
   ),
 
   // message = "message" messageName messageBody
-  // messageBody = "{" { field | enum | message | extend | extensions | group |
-  // 			option | oneof | mapField | reserved | emptyStatement } "}"
   message2: $ => proto_message($, alias($.message_body2, $.message_body)),
   message_body2: $ => basic_block($, [
     $.reserved,
@@ -419,11 +448,12 @@ const proto2Syntax = {
 
   oneof2: $ => proto_oneof($, $.oneof_body2),
   oneof_body2: $ => basic_block($, [
-    alias($.field2, $.field)
+    alias($.field2, $.field),
+    $.oneof_group,
   ]),
 
   field2: $ => seq(
-    field("label", choice($.required, $.optional, $.repeated)),
+    optional(field("label", choice($.required, $.optional, $.repeated))),
     field("type", $.type),
     field("name", $.identifier),
     "=",
@@ -433,7 +463,7 @@ const proto2Syntax = {
   ),
 
   map_field2: $ => seq(
-    field("label", choice($.required, $.optional, $.repeated)),
+    optional(field("label", choice($.required, $.optional, $.repeated))),
     field("keyword", "map"),
     "<",
     field("key_type", $.key_type),
@@ -447,20 +477,33 @@ const proto2Syntax = {
     ";",
   ),
 
-  // group = label "group" groupName "=" fieldNumber messageBody
+  // group = label "group" groupName "=" fieldNumber [ fieldOptions ] messageBody
   group_field: $ => seq(
     field("label", choice($.required, $.optional, $.repeated)),
     field("keyword", "group"),
     field("name", $.identifier),
     "=",
     field("tag", $.int_lit),
+    optional(field("options", $.field_options)),
     alias($.message_body2, $.message_body)
   ),
 
-  // extensions = "extensions" ranges ";"
+  // proto2: a group inside a oneof carries no label
+  // (`group_field.label` stays required, hence a kind of its own)
+  oneof_group: $ => seq(
+    field("keyword", "group"),
+    field("name", $.identifier),
+    "=",
+    field("tag", $.int_lit),
+    optional(field("options", $.field_options)),
+    alias($.message_body2, $.message_body)
+  ),
+
+  // extensions = "extensions" ranges [ "[" options "]" ] ";"
   extensions: $ => seq(
     field("keyword", "extensions"),
     $.ranges,
+    optional($.field_options),
     ";",
   ),
 
@@ -474,44 +517,6 @@ const proto3Syntax = {
     field("keyword", "syntax"),
     "=",
     field("version", choice("\"proto3\"", "'proto3'")),
-    ";",
-  ),
-
-  // message = "message" messageName messageBody
-  // messageBody = "{" { field | enum | message | option | oneof | mapField |
-  // 			reserved | emptyStatement } "}"
-  message3: $ => proto_message($, alias($.message_body3, $.message_body)),
-  message_body3: $ => basic_block($, [
-    $.reserved,
-	alias($.extend3, $.extend),
-    $.enum,
-    alias($.message3, $.message),
-    alias($.oneof3, $.oneof),
-    alias($.field3, $.field),
-    $.map_field,
-  ]),
-
-  // extend = "extend" messageType "{" {field} "}"
-  extend3: $ => seq(
-    field("keyword", "extend"),
-    field("name", $.message_or_enum_type),
-    "{",
-    repeat(choice(alias($.field3, $.field))),
-    "}",
-  ),
-
-  oneof3: $ => proto_oneof($, $.oneof_body3),
-  oneof_body3: $ => basic_block($, [
-    alias($.field3, $.field)
-  ]),
-
-  field3: $ => seq(
-    optional(field("label", choice($.optional, $.repeated))),
-    field("type", $.type),
-    field("name", $.identifier),
-    "=",
-    field("tag", $.int_lit),
-    optional(field("options", $.field_options)),
     ";",
   ),
 }
@@ -533,7 +538,8 @@ const editionSyntax = {
     ";",
   ),
 
-  edition_version: $ => /[0-9]{4}/,
+  // "2023", "2024", and protoc's test editions ("UNSTABLE", "9999_TEST_ONLY")
+  edition_version: $ => /[0-9A-Za-z_]+/,
 }
 
 module.exports = grammar({
@@ -542,60 +548,20 @@ module.exports = grammar({
   extras: $ => [$.comment, /\s/],
 
   rules: {
-    source_file: $ => choice(
-      seq(
-        $.syntax2,
-        optional(repeat(choice(
-          $.import,
-          $.package,
-          $.option,
-		  alias($.extend2, $.extend),
-          $.enum,
-          alias($.message2, $.message),
-          $.service,
-          $.empty_statement,
-        ))),
-      ),
-      seq(
-        $.syntax3,
-        optional(repeat(choice(
-          $.import,
-          $.package,
-		  $.option,
-		  alias($.extend3, $.extend),
-          $.enum,
-          alias($.message3, $.message),
-          $.service,
-          $.empty_statement,
-        )))
-      ),
-      seq(
-        choice($.syntaxEditions),
-        $.edition,
-        optional(repeat(choice(
-          $.import,
-          $.package,
-          $.option,
-          $.enum,
-          alias($.message3, $.message),
-          $.service,
-          $.empty_statement,
-        )))
-      ),
-      seq(
-        choice($.syntaxEditions, $.edition),
-        optional(repeat(choice(
-          $.import,
-          $.package,
-          $.option,
-		  alias($.extend3, $.extend),
-		  $.enum,
-          alias($.message3, $.message),
-          $.service,
-          $.empty_statement,
-        )))
-      )
-    ),
+    source_file: $ => repeat1(choice(
+      $.syntax2,
+      $.syntax3,
+      $.syntaxEditions,
+      $.edition,
+      $.import,
+      $.package,
+      $.option,
+      alias($.extend2, $.extend),
+      $.enum,
+      alias($.message2, $.message),
+      $.service,
+      $.empty_statement,
+    )),
 
     ...commonSyntax,
     ...proto2Syntax,

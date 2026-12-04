@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Forms</title></head>
+<body>
+<form action="/signup" method="post" enctype="multipart/form-data" autocomplete="on" novalidate>
+  <fieldset>
+    <legend>Account</legend>
+    <label>Email <input type="email" name="email" required></label>
+    <label>Password <input type="password" name="password" minlength="12" required></label>
+    <label><input type="checkbox" name="terms" required> I agree</label>
+  </fieldset>
+  <fieldset>
+    <legend>Profile</legend>
+    <label for="color">Favourite colour</label>
+    <input id="color" type="color" name="color" value="#ff6600">
+    <input type="date" name="birthday" min="1900-01-01">
+    <input type="range" name="volume" min="0" max="11" list="marks">
+    <datalist id="marks"><option value="0"><option value="5"><option value="11"></datalist>
+    <input type="file" name="avatar" accept="image/png, image/jpeg" multiple>
+    <input type="hidden" name="csrf" value="abc123">
+    <select name="country" required>
+      <option value="">Choose&hellip;</option>
+      <optgroup label="Europe">
+        <option value="fr">France</option>
+        <option value="de" selected>Germany</option>
+      </optgroup>
+    </select>
+    <textarea name="bio" rows="3" placeholder="Tell us about you"></textarea>
+    <output name="result" for="a b">0</output>
+  </fieldset>
+  <div>
+    <input type="radio" id="r1" name="plan" value="free" checked><label for="r1">Free</label>
+    <input type="radio" id="r2" name="plan" value="pro"><label for="r2">Pro</label>
+  </div>
+  <button type="submit">Sign up</button>
+  <button type="reset">Reset</button>
+  <input type="submit" value="Alt submit" formaction="/alt" formmethod="get">
+</form>
+</body>
+</html>

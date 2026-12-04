@@ -19,6 +19,9 @@
     "description": "Fish tree-sitter grammar",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Krnik"
       }
     ],

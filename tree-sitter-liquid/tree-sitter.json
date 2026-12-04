@@ -21,6 +21,9 @@
     "description": "liquid grammar for tree-sitter",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "derek stride"
       },
       {

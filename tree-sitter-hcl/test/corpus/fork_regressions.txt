@@ -1,0 +1,234 @@
+================================================================================
+Number with an exponent and no fraction
+================================================================================
+
+big = 1e10
+small = 2E-3
+
+--------------------------------------------------------------------------------
+
+(config_file
+  (body
+    (attribute
+      (identifier)
+      (expression
+        (literal_value
+          (numeric_lit))))
+    (attribute
+      (identifier)
+      (expression
+        (literal_value
+          (numeric_lit))))))
+
+================================================================================
+HCL1 nested object inside an object
+================================================================================
+
+proxy = {
+  upstreams = [
+    {
+      name = "api"
+      config {
+        protocol = "http"
+      }
+    }
+  ]
+  limits { max = 3 }
+}
+
+--------------------------------------------------------------------------------
+
+(config_file
+  (body
+    (attribute
+      (identifier)
+      (expression
+        (collection_value
+          (object
+            (object_start)
+            (object_elem
+              (expression
+                (variable_expr
+                  (identifier)))
+              (expression
+                (collection_value
+                  (tuple
+                    (tuple_start)
+                    (expression
+                      (collection_value
+                        (object
+                          (object_start)
+                          (object_elem
+                            (expression
+                              (variable_expr
+                                (identifier)))
+                            (expression
+                              (literal_value
+                                (string_lit
+                                  (quoted_template_start)
+                                  (template_literal)
+                                  (quoted_template_end)))))
+                          (object_elem
+                            (expression
+                              (variable_expr
+                                (identifier)))
+                            (expression
+                              (collection_value
+                                (object
+                                  (object_start)
+                                  (object_elem
+                                    (expression
+                                      (variable_expr
+                                        (identifier)))
+                                    (expression
+                                      (literal_value
+                                        (string_lit
+                                          (quoted_template_start)
+                                          (template_literal)
+                                          (quoted_template_end)))))
+                                  (object_end)))))
+                          (object_end))))
+                    (tuple_end)))))
+            (object_elem
+              (expression
+                (variable_expr
+                  (identifier)))
+              (expression
+                (collection_value
+                  (object
+                    (object_start)
+                    (object_elem
+                      (expression
+                        (variable_expr
+                          (identifier)))
+                      (expression
+                        (literal_value
+                          (numeric_lit))))
+                    (object_end)))))
+            (object_end)))))))
+
+================================================================================
+HCL1 commas between attributes
+================================================================================
+
+cache = {
+  burst = 4
+},
+enabled = true, mode = "fast"
+
+--------------------------------------------------------------------------------
+
+(config_file
+  (body
+    (attribute
+      (identifier)
+      (expression
+        (collection_value
+          (object
+            (object_start)
+            (object_elem
+              (expression
+                (variable_expr
+                  (identifier)))
+              (expression
+                (literal_value
+                  (numeric_lit))))
+            (object_end)))))
+    (attribute
+      (identifier)
+      (expression
+        (literal_value
+          (bool_lit))))
+    (attribute
+      (identifier)
+      (expression
+        (literal_value
+          (string_lit
+            (quoted_template_start)
+            (template_literal)
+            (quoted_template_end)))))))
+
+================================================================================
+HCL1 quoted and dotted attribute names, quoted block types
+================================================================================
+
+client {
+  options {
+    "driver.raw_exec.enable" = "1"
+    driver.allowlist = "docker"
+  }
+  "meta" {
+    "rack" = "r1"
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(config_file
+  (body
+    (block
+      (identifier)
+      (block_start)
+      (body
+        (block
+          (identifier)
+          (block_start)
+          (body
+            (attribute
+              (string_lit
+                (quoted_template_start)
+                (template_literal)
+                (quoted_template_end))
+              (expression
+                (literal_value
+                  (string_lit
+                    (quoted_template_start)
+                    (template_literal)
+                    (quoted_template_end)))))
+            (attribute
+              (identifier)
+              (identifier)
+              (expression
+                (literal_value
+                  (string_lit
+                    (quoted_template_start)
+                    (template_literal)
+                    (quoted_template_end))))))
+          (block_end))
+        (block
+          (string_lit
+            (quoted_template_start)
+            (template_literal)
+            (quoted_template_end))
+          (block_start)
+          (body
+            (attribute
+              (string_lit
+                (quoted_template_start)
+                (template_literal)
+                (quoted_template_end))
+              (expression
+                (literal_value
+                  (string_lit
+                    (quoted_template_start)
+                    (template_literal)
+                    (quoted_template_end))))))
+          (block_end)))
+      (block_end))))
+
+================================================================================
+HCL1 dotted attribute name with a numeric part
+================================================================================
+
+disable_compat_1.9 = true
+
+--------------------------------------------------------------------------------
+
+(config_file
+  (body
+    (attribute
+      (identifier)
+      (identifier)
+      (expression
+        (literal_value
+          (bool_lit))))))

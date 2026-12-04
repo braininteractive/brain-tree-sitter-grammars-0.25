@@ -1,0 +1,407 @@
+================================================================================
+Nested conditionals in interfaces and derived types
+================================================================================
+
+module m
+  interface gen
+#ifndef NO_R8
+     module procedure g_r8
+#ifdef WITH_C8
+     module procedure g_c8
+#endif
+#endif
+  end interface gen
+  type t
+#ifdef WITH_YAML
+    private
+    integer :: a
+#else
+    integer :: b
+#endif
+  end type t
+end module m
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (module
+    (module_statement
+      (name))
+    (interface
+      (interface_statement
+        (name))
+      (preproc_ifdef
+        name: (identifier)
+        (procedure_statement
+          (procedure_kind)
+          declarator: (method_name))
+        (preproc_ifdef
+          name: (identifier)
+          (procedure_statement
+            (procedure_kind)
+            declarator: (method_name))))
+      (end_interface_statement
+        (name)))
+    (derived_type_definition
+      (derived_type_statement
+        (type_name))
+      (preproc_ifdef
+        name: (identifier)
+        (private_statement)
+        (variable_declaration
+          type: (intrinsic_type)
+          declarator: (identifier))
+        alternative: (preproc_else
+          (variable_declaration
+            type: (intrinsic_type)
+            declarator: (identifier))))
+      (end_type_statement
+        (name)))
+    (end_module_statement
+      (name))))
+
+================================================================================
+Preprocessor macro calls as type-bound procedure names
+================================================================================
+
+module m
+  type :: json_core
+  contains
+    generic, public :: get => MAYBEWRAP(get_by_name), get_other
+    procedure, private :: MAYBEWRAP(get_by_name)
+  end type json_core
+end module m
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (module
+    (module_statement
+      (name))
+    (derived_type_definition
+      (derived_type_statement
+        (type_name))
+      (derived_type_procedures
+        (contains_statement)
+        (generic_statement
+          (access_specifier)
+          declarator: (binding_list
+            (binding_name
+              (identifier))
+            (call_expression
+              function: (identifier)
+              arguments: (argument_list
+                (identifier)))
+            (method_name)))
+        (procedure_statement
+          (procedure_kind)
+          (procedure_attribute)
+          declarator: (call_expression
+            function: (identifier)
+            arguments: (argument_list
+              (identifier)))))
+      (end_type_statement
+        (name)))
+    (end_module_statement
+      (name))))
+
+================================================================================
+Declarations with a type given by a preprocessor macro
+================================================================================
+
+subroutine s(x, list, n)
+  Vec :: x
+  _TYPE_, intent(inout) :: list(n)
+  TYPE_(KIND_), parameter :: zero = 0
+  integer :: n
+  list(1) = n
+end subroutine s
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (subroutine
+    (subroutine_statement
+      name: (name)
+      parameters: (parameters
+        (identifier)
+        (identifier)
+        (identifier)))
+    (variable_declaration
+      type: (identifier)
+      declarator: (identifier))
+    (variable_declaration
+      type: (identifier)
+      attribute: (type_qualifier)
+      declarator: (sized_declarator
+        (identifier)
+        (size
+          (identifier))))
+    (variable_declaration
+      type: (call_expression
+        function: (identifier)
+        arguments: (argument_list
+          (identifier)))
+      attribute: (type_qualifier)
+      declarator: (init_declarator
+        left: (identifier)
+        right: (number_literal)))
+    (variable_declaration
+      type: (intrinsic_type)
+      declarator: (identifier))
+    (assignment_statement
+      left: (call_expression
+        (identifier)
+        (argument_list
+          (number_literal)))
+      right: (identifier))
+    (end_subroutine_statement
+      (name))))
+
+================================================================================
+Conditionals holding else-if and else clauses
+================================================================================
+
+subroutine s(mode, n)
+  character(len=*) :: mode
+  integer :: n
+  if (mode == 'SERIAL') then
+    n = 1
+#if defined(WITH_MPI)
+  else if (mode == 'PARALLEL') then
+    n = 2
+#endif
+  else
+    n = 3
+  end if
+  if (n < 1) then
+    n = 0
+#ifndef BOOTSTRAP
+  else
+    n = n + 1
+#else
+  else
+    n = n - 1
+#endif
+  end if
+end subroutine s
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (subroutine
+    (subroutine_statement
+      name: (name)
+      parameters: (parameters
+        (identifier)
+        (identifier)))
+    (variable_declaration
+      type: (intrinsic_type
+        kind: (kind
+          (keyword_argument
+            name: (identifier)
+            value: (assumed_size))))
+      declarator: (identifier))
+    (variable_declaration
+      type: (intrinsic_type)
+      declarator: (identifier))
+    (if_statement
+      (parenthesized_expression
+        (relational_expression
+          left: (identifier)
+          right: (string_literal
+            (string_content))))
+      (assignment_statement
+        left: (identifier)
+        right: (number_literal))
+      (preproc_if
+        condition: (preproc_defined
+          (identifier))
+        (elseif_clause
+          (parenthesized_expression
+            (relational_expression
+              left: (identifier)
+              right: (string_literal
+                (string_content))))
+          (assignment_statement
+            left: (identifier)
+            right: (number_literal))))
+      (else_clause
+        (assignment_statement
+          left: (identifier)
+          right: (number_literal)))
+      (end_if_statement))
+    (if_statement
+      (parenthesized_expression
+        (relational_expression
+          left: (identifier)
+          right: (number_literal)))
+      (assignment_statement
+        left: (identifier)
+        right: (number_literal))
+      (preproc_ifdef
+        name: (identifier)
+        (else_clause
+          (assignment_statement
+            left: (identifier)
+            right: (math_expression
+              left: (identifier)
+              right: (number_literal))))
+        alternative: (preproc_else
+          (else_clause
+            (assignment_statement
+              left: (identifier)
+              right: (math_expression
+                left: (identifier)
+                right: (number_literal))))))
+      (end_if_statement))
+    (end_subroutine_statement
+      (name))))
+
+================================================================================
+Not-equal in a preprocessor condition
+================================================================================
+
+module m
+  interface
+#if (defined(WITH_Q) && (WITH_Q != 0))
+    module procedure q
+#endif
+  end interface
+end module m
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (module
+    (module_statement
+      (name))
+    (interface
+      (interface_statement)
+      (preproc_if
+        condition: (parenthesized_expression
+          (binary_expression
+            left: (preproc_defined
+              (identifier))
+            right: (parenthesized_expression
+              (binary_expression
+                left: (identifier)
+                right: (number_literal)))))
+        (procedure_statement
+          (procedure_kind)
+          declarator: (method_name)))
+      (end_interface_statement))
+    (end_module_statement
+      (name))))
+
+================================================================================
+Conditionals inside continued statements
+================================================================================
+
+subroutine s(a, b, c, d)
+  integer :: a, b, c, d
+  call f(a, &
+#ifdef WITH_B
+         b, &
+#else
+         c, &
+#endif
+         d)
+  call g(a, b &
+#ifdef WITH_C
+         , c)
+#else
+         )
+#endif
+end subroutine s
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (subroutine
+    (subroutine_statement
+      name: (name)
+      parameters: (parameters
+        (identifier)
+        (identifier)
+        (identifier)
+        (identifier)))
+    (variable_declaration
+      type: (intrinsic_type)
+      declarator: (identifier)
+      declarator: (identifier)
+      declarator: (identifier)
+      declarator: (identifier))
+    (subroutine_call
+      subroutine: (identifier)
+      (argument_list
+        (identifier)
+        (identifier)
+        (identifier)))
+    (subroutine_call
+      subroutine: (identifier)
+      (argument_list
+        (identifier)
+        (identifier)
+        (identifier)))
+    (end_subroutine_statement
+      (name))))
+
+================================================================================
+DATA among executable statements and contains as a variable
+================================================================================
+
+subroutine s(k)
+  integer :: k
+  real :: v(3)
+  logical :: contains
+  if (k == 1) then
+    v = 0.0
+  else
+    data v /1.0, 2.0, 3.0/
+  end if
+  contains = .false.
+end subroutine s
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (subroutine
+    (subroutine_statement
+      name: (name)
+      parameters: (parameters
+        (identifier)))
+    (variable_declaration
+      type: (intrinsic_type)
+      declarator: (identifier))
+    (variable_declaration
+      type: (intrinsic_type)
+      declarator: (sized_declarator
+        (identifier)
+        (size
+          (number_literal))))
+    (variable_declaration
+      type: (intrinsic_type)
+      declarator: (identifier))
+    (if_statement
+      (parenthesized_expression
+        (relational_expression
+          left: (identifier)
+          right: (number_literal)))
+      (assignment_statement
+        left: (identifier)
+        right: (number_literal))
+      (else_clause
+        (data_statement
+          (data_set
+            (identifier)
+            (data_value
+              (number_literal)
+              (number_literal)
+              (number_literal)))))
+      (end_if_statement))
+    (assignment_statement
+      left: (identifier)
+      right: (boolean_literal))
+    (end_subroutine_statement
+      (name))))

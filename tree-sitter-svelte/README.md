@@ -14,6 +14,14 @@
 > **Rebase policy:** regen/tests-only diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25-line release.
 > **Upstream PR:** pending (link will be added here once opened).
+> **fork.13 (real-world clean rate):** `>`, `}` and a `&` that starts no character reference are text
+> (`Tom & Jerry`, `a -> b`, `});`); `{@attach expr}` on elements (new kind `attach_tag`, inside
+> `attribute`); `{#each expr, i}` without `as`; `as` only as a whole word (`canvas as x` no longer
+> splits `canv`); `\/` in a regex no longer opens a comment; `{@debug}` without arguments (zero-width
+> `svelte_raw_text`, new external token appended). node-types additive only. Local corpus
+> 3,650 → 3,667/3,667 clean; sveltejs/kit + svelte.dev + shadcn-svelte 3,695 → 3,745/3,746 (the one
+> left is a deliberate syntax-error fixture). 0 regressions against the pre-change `src/`.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-svelte
 

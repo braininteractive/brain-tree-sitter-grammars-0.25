@@ -1,8 +1,10 @@
 #include "tree_sitter/parser.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <wctype.h>
 
-#define TOKEN_COUNT 33
+#define TOKEN_COUNT 34
 
 enum TokenType {
     BLOCK_COMMENT,
@@ -16,6 +18,7 @@ enum TokenType {
     CONJUNCTION_OPERATOR,
     DISJUNCTION_OPERATOR,
     NIL_COALESCING_OPERATOR,
+    DOUBLE_OPTIONAL,
     EQUAL_SIGN,
     EQ_EQ,
     PLUS_THEN_WS,
@@ -42,7 +45,51 @@ enum TokenType {
 
 #define OPERATOR_COUNT 20
 
-const char* OPERATORS[OPERATOR_COUNT] = {
+/// Identifies fixed operators by their position in the shared lookup tables.
+enum OperatorIndex {
+    /// Identifies the arrow operator.
+    OPERATOR_INDEX_ARROW,
+    /// Identifies the dot operator.
+    OPERATOR_INDEX_DOT,
+    /// Identifies the conjunction operator.
+    OPERATOR_INDEX_CONJUNCTION,
+    /// Identifies the disjunction operator.
+    OPERATOR_INDEX_DISJUNCTION,
+    /// Identifies the nil-coalescing operator.
+    OPERATOR_INDEX_NIL_COALESCING,
+    /// Identifies the assignment operator.
+    OPERATOR_INDEX_EQUAL_SIGN,
+    /// Identifies the equality operator.
+    OPERATOR_INDEX_EQUALITY,
+    /// Identifies the whitespace-sensitive plus operator.
+    OPERATOR_INDEX_PLUS_THEN_WHITESPACE,
+    /// Identifies the whitespace-sensitive minus operator.
+    OPERATOR_INDEX_MINUS_THEN_WHITESPACE,
+    /// Identifies the bang operator.
+    OPERATOR_INDEX_BANG,
+    /// Identifies the throws keyword.
+    OPERATOR_INDEX_THROWS,
+    /// Identifies the rethrows keyword.
+    OPERATOR_INDEX_RETHROWS,
+    /// Identifies the default keyword.
+    OPERATOR_INDEX_DEFAULT,
+    /// Identifies the where keyword.
+    OPERATOR_INDEX_WHERE,
+    /// Identifies the else keyword.
+    OPERATOR_INDEX_ELSE,
+    /// Identifies the catch keyword.
+    OPERATOR_INDEX_CATCH,
+    /// Identifies the as keyword.
+    OPERATOR_INDEX_AS,
+    /// Identifies the conditional cast operator.
+    OPERATOR_INDEX_AS_QUESTION,
+    /// Identifies the forced cast operator.
+    OPERATOR_INDEX_AS_BANG,
+    /// Identifies the async keyword.
+    OPERATOR_INDEX_ASYNC
+};
+
+static const char *const OPERATORS[OPERATOR_COUNT] = {
     "->",
     ".",
     "&&",
@@ -72,7 +119,7 @@ enum IllegalTerminatorGroup {
     NON_WHITESPACE
 };
 
-const enum IllegalTerminatorGroup OP_ILLEGAL_TERMINATORS[OPERATOR_COUNT] = {
+static const enum IllegalTerminatorGroup OP_ILLEGAL_TERMINATORS[OPERATOR_COUNT] = {
     OPERATOR_SYMBOLS, // ->
     OPERATOR_OR_DOT,  // .
     OPERATOR_SYMBOLS, // &&
@@ -95,7 +142,7 @@ const enum IllegalTerminatorGroup OP_ILLEGAL_TERMINATORS[OPERATOR_COUNT] = {
     ALPHANUMERIC      // async
 };
 
-const enum TokenType OP_SYMBOLS[OPERATOR_COUNT] = {
+static const enum TokenType OP_SYMBOLS[OPERATOR_COUNT] = {
     ARROW_OPERATOR,
     DOT_OPERATOR,
     CONJUNCTION_OPERATOR,
@@ -118,7 +165,7 @@ const enum TokenType OP_SYMBOLS[OPERATOR_COUNT] = {
     ASYNC_KEYWORD
 };
 
-const uint64_t OP_SYMBOL_SUPPRESSOR[OPERATOR_COUNT] = {
+static const uint64_t OP_SYMBOL_SUPPRESSOR[OPERATOR_COUNT] = {
     0, // ARROW_OPERATOR,
     0, // DOT_OPERATOR,
     0, // CONJUNCTION_OPERATOR,
@@ -128,7 +175,7 @@ const uint64_t OP_SYMBOL_SUPPRESSOR[OPERATOR_COUNT] = {
     0, // EQ_EQ,
     0, // PLUS_THEN_WS,
     0, // MINUS_THEN_WS,
-    1UL << FAKE_TRY_BANG, // BANG,
+    1ULL << FAKE_TRY_BANG, // BANG,
         0, // THROWS_KEYWORD,
         0, // RETHROWS_KEYWORD,
         0, // DEFAULT_KEYWORD,
@@ -143,7 +190,7 @@ const uint64_t OP_SYMBOL_SUPPRESSOR[OPERATOR_COUNT] = {
 
 #define RESERVED_OP_COUNT 31
 
-const char* RESERVED_OPS[RESERVED_OP_COUNT] = {
+static const char *const RESERVED_OPS[RESERVED_OP_COUNT] = {
     "/",
     "=",
     "-",
@@ -181,9 +228,6 @@ static bool is_cross_semi_token(enum TokenType op) {
     switch(op) {
     case ARROW_OPERATOR:
     case DOT_OPERATOR:
-    case CONJUNCTION_OPERATOR:
-    case DISJUNCTION_OPERATOR:
-    case NIL_COALESCING_OPERATOR:
     case EQUAL_SIGN:
     case EQ_EQ:
     case PLUS_THEN_WS:
@@ -206,8 +250,10 @@ static bool is_cross_semi_token(enum TokenType op) {
     }
 }
 
-#define NON_CONSUMING_CROSS_SEMI_CHAR_COUNT 3
-const uint32_t NON_CONSUMING_CROSS_SEMI_CHARS[NON_CONSUMING_CROSS_SEMI_CHAR_COUNT] = { '?', ':', '{' };
+#define NON_CONSUMING_CROSS_SEMI_CHAR_COUNT 8
+static const uint32_t NON_CONSUMING_CROSS_SEMI_CHARS[NON_CONSUMING_CROSS_SEMI_CHAR_COUNT] = {
+    '?', ':', '{', '&', '|', '^', '<', '>'
+};
 
 /**
  * All possible results of having performed some sort of parsing.
@@ -234,7 +280,12 @@ struct ScannerState {
 };
 
 void *tree_sitter_swift_external_scanner_create() {
-    return calloc(1, sizeof(struct ScannerState));
+    void *payload = calloc(1, sizeof(struct ScannerState));
+    if (!payload) {
+        fprintf(stderr, "tree-sitter-swift: out of memory allocating scanner state\n");
+        exit(1);
+    }
+    return payload;
 }
 
 void tree_sitter_swift_external_scanner_destroy(void *payload) {
@@ -281,17 +332,6 @@ static void advance(TSLexer *lexer) {
 
 static bool should_treat_as_wspace(int32_t character) {
     return iswspace(character) || (((int32_t) ';') == character);
-}
-
-static int32_t encountered_op_count(bool *encountered_operator) {
-    int32_t encountered = 0;
-    for (int op_idx = 0; op_idx < OPERATOR_COUNT; op_idx++) {
-        if (encountered_operator[op_idx]) {
-            encountered++;
-        }
-    }
-
-    return encountered;
 }
 
 static bool any_reserved_ops(uint8_t *encountered_reserved_ops) {
@@ -373,33 +413,149 @@ static bool is_legal_custom_operator(
     }
 }
 
+/// Collects valid fixed operators that can begin with the character.
+static uint32_t collect_fixed_operator_candidates(
+    int32_t character,
+    const bool *valid_symbols,
+    uint8_t *candidates
+) {
+    uint32_t count = 0;
+    switch (character) {
+    case '-':
+        if (valid_symbols[ARROW_OPERATOR]) {
+            candidates[count++] = OPERATOR_INDEX_ARROW;
+        }
+        if (valid_symbols[MINUS_THEN_WS]) {
+            candidates[count++] = OPERATOR_INDEX_MINUS_THEN_WHITESPACE;
+        }
+        break;
+    case '.':
+        if (valid_symbols[DOT_OPERATOR]) {
+            candidates[count++] = OPERATOR_INDEX_DOT;
+        }
+        break;
+    case '&':
+        if (valid_symbols[CONJUNCTION_OPERATOR]) {
+            candidates[count++] = OPERATOR_INDEX_CONJUNCTION;
+        }
+        break;
+    case '|':
+        if (valid_symbols[DISJUNCTION_OPERATOR]) {
+            candidates[count++] = OPERATOR_INDEX_DISJUNCTION;
+        }
+        break;
+    case '?':
+        if (
+            valid_symbols[NIL_COALESCING_OPERATOR] ||
+            valid_symbols[DOUBLE_OPTIONAL]
+        ) {
+            candidates[count++] = OPERATOR_INDEX_NIL_COALESCING;
+        }
+        break;
+    case '=':
+        if (valid_symbols[EQUAL_SIGN]) {
+            candidates[count++] = OPERATOR_INDEX_EQUAL_SIGN;
+        }
+        if (valid_symbols[EQ_EQ]) {
+            candidates[count++] = OPERATOR_INDEX_EQUALITY;
+        }
+        break;
+    case '+':
+        if (valid_symbols[PLUS_THEN_WS]) {
+            candidates[count++] = OPERATOR_INDEX_PLUS_THEN_WHITESPACE;
+        }
+        break;
+    case '!':
+        if (valid_symbols[BANG]) {
+            candidates[count++] = OPERATOR_INDEX_BANG;
+        }
+        break;
+    case 't':
+        if (valid_symbols[THROWS_KEYWORD]) {
+            candidates[count++] = OPERATOR_INDEX_THROWS;
+        }
+        break;
+    case 'r':
+        if (valid_symbols[RETHROWS_KEYWORD]) {
+            candidates[count++] = OPERATOR_INDEX_RETHROWS;
+        }
+        break;
+    case 'd':
+        if (valid_symbols[DEFAULT_KEYWORD]) {
+            candidates[count++] = OPERATOR_INDEX_DEFAULT;
+        }
+        break;
+    case 'w':
+        if (valid_symbols[WHERE_KEYWORD]) {
+            candidates[count++] = OPERATOR_INDEX_WHERE;
+        }
+        break;
+    case 'e':
+        if (valid_symbols[ELSE_KEYWORD]) {
+            candidates[count++] = OPERATOR_INDEX_ELSE;
+        }
+        break;
+    case 'c':
+        if (valid_symbols[CATCH_KEYWORD]) {
+            candidates[count++] = OPERATOR_INDEX_CATCH;
+        }
+        break;
+    case 'a':
+        if (valid_symbols[AS_KEYWORD]) {
+            candidates[count++] = OPERATOR_INDEX_AS;
+        }
+        if (valid_symbols[AS_QUEST]) {
+            candidates[count++] = OPERATOR_INDEX_AS_QUESTION;
+        }
+        if (valid_symbols[AS_BANG]) {
+            candidates[count++] = OPERATOR_INDEX_AS_BANG;
+        }
+        if (valid_symbols[ASYNC_KEYWORD]) {
+            candidates[count++] = OPERATOR_INDEX_ASYNC;
+        }
+        break;
+    default:
+        break;
+    }
+    return count;
+}
+
 static bool eat_operators(
     TSLexer *lexer,
     const bool *valid_symbols,
     bool mark_end,
+    bool token_is_immediate,
     const int32_t prior_char,
     enum TokenType *symbol_result
 ) {
-    bool possible_operators[OPERATOR_COUNT];
-    uint8_t reserved_operators[RESERVED_OP_COUNT];
-    for (int op_idx = 0; op_idx < OPERATOR_COUNT; op_idx++) {
-        possible_operators[op_idx] = valid_symbols[OP_SYMBOLS[op_idx]] && (!prior_char || OPERATORS[op_idx][0] == prior_char);
-    }
-    for (int op_idx = 0; op_idx < RESERVED_OP_COUNT; op_idx++) {
-        reserved_operators[op_idx] = !prior_char || RESERVED_OPS[op_idx][0] == prior_char;
+    int32_t first_char = prior_char ? prior_char : lexer->lookahead;
+    bool possible_custom_operator = valid_symbols[CUSTOM_OPERATOR] &&
+                                    is_legal_custom_operator(0, first_char, first_char);
+    uint8_t possible_operators[4];
+    uint32_t possible_operator_count = collect_fixed_operator_candidates(
+                                           first_char,
+                                           valid_symbols,
+                                           possible_operators
+                                       );
+    if (possible_operator_count == 0 && !possible_custom_operator) {
+        return false;
     }
 
-    bool possible_custom_operator = valid_symbols[CUSTOM_OPERATOR];
-    int32_t first_char = prior_char ? prior_char : lexer->lookahead;
+    uint8_t reserved_operators[RESERVED_OP_COUNT];
+    if (possible_custom_operator) {
+        for (int op_idx = 0; op_idx < RESERVED_OP_COUNT; op_idx++) {
+            reserved_operators[op_idx] = RESERVED_OPS[op_idx][0] == first_char;
+        }
+    }
+
     int32_t last_examined_char = first_char;
 
     int32_t str_idx = prior_char ? 1 : 0;
     int32_t full_match = -1;
     while(true) {
-        for (int op_idx = 0; op_idx < OPERATOR_COUNT; op_idx++) {
-            if (!possible_operators[op_idx]) {
-                continue;
-            }
+        uint32_t candidate_idx = 0;
+        while (candidate_idx < possible_operator_count) {
+            int op_idx = possible_operators[candidate_idx];
 
             if (OPERATORS[op_idx][str_idx] == '\0') {
                 // Make sure that the operator is allowed to have the next character as its lookahead.
@@ -445,34 +601,40 @@ static bool eat_operators(
                     }
                 }
 
-                possible_operators[op_idx] = false;
+                possible_operator_count -= 1;
+                possible_operators[candidate_idx] = possible_operators[possible_operator_count];
                 continue;
             }
 
             if (OPERATORS[op_idx][str_idx] != lexer->lookahead) {
-                possible_operators[op_idx] = false;
+                possible_operator_count -= 1;
+                possible_operators[candidate_idx] = possible_operators[possible_operator_count];
                 continue;
             }
+
+            candidate_idx += 1;
         }
 
-        for (int op_idx = 0; op_idx < RESERVED_OP_COUNT; op_idx++) {
-            if (!reserved_operators[op_idx]) {
-                continue;
-            }
+        if (possible_custom_operator) {
+            for (int op_idx = 0; op_idx < RESERVED_OP_COUNT; op_idx++) {
+                if (!reserved_operators[op_idx]) {
+                    continue;
+                }
 
-            if (RESERVED_OPS[op_idx][str_idx] == '\0') {
-                reserved_operators[op_idx] = 0;
-                continue;
-            }
+                if (RESERVED_OPS[op_idx][str_idx] == '\0') {
+                    reserved_operators[op_idx] = 0;
+                    continue;
+                }
 
-            if (RESERVED_OPS[op_idx][str_idx] != lexer->lookahead) {
-                reserved_operators[op_idx] = 0;
-                continue;
-            }
+                if (RESERVED_OPS[op_idx][str_idx] != lexer->lookahead) {
+                    reserved_operators[op_idx] = 0;
+                    continue;
+                }
 
-            if (RESERVED_OPS[op_idx][str_idx + 1] == '\0') {
-                reserved_operators[op_idx] = 2;
-                continue;
+                if (RESERVED_OPS[op_idx][str_idx + 1] == '\0') {
+                    reserved_operators[op_idx] = 2;
+                    continue;
+                }
             }
         }
 
@@ -482,7 +644,7 @@ static bool eat_operators(
                                        lexer->lookahead
                                    );
 
-        uint32_t encountered_ops = encountered_op_count(possible_operators);
+        uint32_t encountered_ops = possible_operator_count;
         if (encountered_ops == 0) {
             if (!possible_custom_operator) {
                 break;
@@ -521,7 +683,19 @@ static bool eat_operators(
                 }
             }
         }
-        *symbol_result = OP_SYMBOLS[full_match];
+        enum TokenType matched_symbol = OP_SYMBOLS[full_match];
+        if (
+            matched_symbol == NIL_COALESCING_OPERATOR &&
+            valid_symbols[DOUBLE_OPTIONAL]
+        ) {
+            if (!token_is_immediate && !valid_symbols[NIL_COALESCING_OPERATOR]) {
+                return false;
+            }
+            matched_symbol = token_is_immediate
+                             ? DOUBLE_OPTIONAL
+                             : NIL_COALESCING_OPERATOR;
+        }
+        *symbol_result = matched_symbol;
         return true;
     }
 
@@ -593,10 +767,45 @@ static enum ParseDirective eat_comment(
     }
 }
 
+/// Looks past `name:` (one identifier, then a single colon) for a `{` on the same line, consuming what it reads.
+static bool labeled_closure_follows(TSLexer *lexer) {
+    if (!(iswalpha(lexer->lookahead) || lexer->lookahead == '_')) {
+        return false;
+    }
+    while (iswalnum(lexer->lookahead) || lexer->lookahead == '_') {
+        advance(lexer);
+    }
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+        advance(lexer);
+    }
+    if (lexer->lookahead != ':') {
+        return false;
+    }
+    advance(lexer);
+    if (lexer->lookahead == ':') {
+        return false;
+    }
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+        advance(lexer);
+    }
+    return lexer->lookahead == '{';
+}
+
+/// Whether a comment (an extra) is the only external token valid here, as in a string literal's text.
+static bool only_comment_is_valid(const bool *valid_symbols) {
+    for (int symbol = 0; symbol < TOKEN_COUNT; symbol++) {
+        if (symbol != BLOCK_COMMENT && valid_symbols[symbol]) {
+            return false;
+        }
+    }
+    return true;
+}
+
 static enum ParseDirective eat_whitespace(
     TSLexer *lexer,
     const bool *valid_symbols,
-    enum TokenType *symbol_result
+    enum TokenType *symbol_result,
+    bool *saw_line_break
 ) {
     enum ParseDirective ws_directive = CONTINUE_PARSING_NOTHING_FOUND;
     bool semi_is_valid = valid_symbols[IMPLICIT_SEMI] && valid_symbols[EXPLICIT_SEMI];
@@ -606,6 +815,8 @@ static enum ParseDirective eat_whitespace(
             if (semi_is_valid) {
                 ws_directive = STOP_PARSING_TOKEN_FOUND;
                 lexer->advance(lexer, false);
+                // The `;` is the token, even after whitespace already marked as its end (`f() ; g()`).
+                lexer->mark_end(lexer);
             }
 
             break;
@@ -614,6 +825,10 @@ static enum ParseDirective eat_whitespace(
         lexer->advance(lexer, true);
 
         lexer->mark_end(lexer);
+
+        if (lookahead == '\n' || lookahead == '\r') {
+            *saw_line_break = true;
+        }
 
         if (ws_directive == CONTINUE_PARSING_NOTHING_FOUND && (lookahead == '\n' || lookahead == '\r')) {
             ws_directive = CONTINUE_PARSING_TOKEN_FOUND;
@@ -671,6 +886,7 @@ static enum ParseDirective eat_whitespace(
                                 lexer,
                                 valid_symbols,
                                 /* mark_end */ false,
+                                /* token_is_immediate */ false,
                                 '\0',
                                 &operator_result
                             );
@@ -695,6 +911,37 @@ static enum ParseDirective eat_whitespace(
     }
 
     if (semi_is_valid && ws_directive != CONTINUE_PARSING_NOTHING_FOUND) {
+        // If the upcoming token is a compiler directive (`#if`/`#elseif`/`#else`/`#endif`) that is
+        // valid in this parse state, prefer emitting the directive over an implicit semicolon. This
+        // matters when a directive is the *first* member of a type body (e.g. a `#if` directly after
+        // a `{`): there both a separator-style semi and the directive are valid, but the semi has no
+        // slot in the grammar, so emitting it produces a spurious error. Suppressing the semi here
+        // lets the directive be scanned instead. In a genuine separator position (e.g. between two
+        // members) the directive tokens are not valid until the semi has been consumed, so this does
+        // not interfere with using a newline as a member/statement separator.
+        bool directive_is_valid = valid_symbols[DIRECTIVE_IF] || valid_symbols[DIRECTIVE_ELSEIF] ||
+            valid_symbols[DIRECTIVE_ELSE] || valid_symbols[DIRECTIVE_ENDIF];
+        if (lookahead == '#' && directive_is_valid) {
+            return CONTINUE_PARSING_NOTHING_FOUND;
+        }
+
+        // A labeled trailing closure on the line after the previous closure (`}` NEWLINE `onError: { e in`): `name:`
+        // followed by `{` never starts a statement (a statement label precedes a loop, `if`, `switch` or `do`). Looked
+        // for only where no keyword that continues a statement across the newline (`else`, `catch`, `as`, ...) may
+        // start: after an identifier, the caller would only have emitted the semicolon, which this then does itself.
+        uint8_t keyword_candidates[4];
+        if (
+            ws_directive == CONTINUE_PARSING_TOKEN_FOUND &&
+            (iswalpha(lookahead) || lookahead == '_') &&
+            collect_fixed_operator_candidates(lookahead, valid_symbols, keyword_candidates) == 0
+        ) {
+            if (labeled_closure_follows(lexer)) {
+                return STOP_PARSING_NOTHING_FOUND;
+            }
+            *symbol_result = IMPLICIT_SEMI;
+            return STOP_PARSING_TOKEN_FOUND;
+        }
+
         *symbol_result = lookahead == ';' ? EXPLICIT_SEMI : IMPLICIT_SEMI;
         return ws_directive;
     }
@@ -703,14 +950,14 @@ static enum ParseDirective eat_whitespace(
 }
 
 #define DIRECTIVE_COUNT 4
-const char* DIRECTIVES[OPERATOR_COUNT] = {
+static const char *const DIRECTIVES[OPERATOR_COUNT] = {
     "if",
     "elseif",
     "else",
     "endif"
 };
 
-const enum TokenType DIRECTIVE_SYMBOLS[DIRECTIVE_COUNT] = {
+static const enum TokenType DIRECTIVE_SYMBOLS[DIRECTIVE_COUNT] = {
     DIRECTIVE_IF,
     DIRECTIVE_ELSEIF,
     DIRECTIVE_ELSE,
@@ -735,6 +982,11 @@ static enum TokenType find_possible_compiler_directive(TSLexer *lexer) {
             if (expected_char == '\0') {
                 full_match = dir_idx;
                 lexer->mark_end(lexer);
+                // The directive has matched in full. Stop considering it: at the
+                // end of input the lookahead is 0 as well, and comparing it with
+                // the terminator would carry the match past the end of the string.
+                possible_directives[dir_idx] = false;
+                continue;
             }
 
             if (expected_char != lexer->lookahead) {
@@ -859,6 +1111,107 @@ static bool eat_raw_str_part(
     return false;
 }
 
+/// Advances past the bracketed group at the lookahead (`(...)` or `[...]`, nesting and string literals included) and
+/// reports whether what follows it on its line continues a statement that the group starts: a member access, an
+/// optional or forced unwrap, an assignment (`=` but not `==`), a subscript or a call. A function type
+/// (`(Int) -> Void`), closure parameters (`(x) in`) or anything else answers no.
+static bool bracket_group_starts_statement(TSLexer *lexer) {
+    int depth = 0;
+    while (!lexer->eof(lexer)) {
+        int32_t c = lexer->lookahead;
+        if (c == '"') {
+            lexer->advance(lexer, false);
+            while (!lexer->eof(lexer) && lexer->lookahead != '"' && lexer->lookahead != '\n') {
+                if (lexer->lookahead == '\\') {
+                    lexer->advance(lexer, false);
+                    if (lexer->eof(lexer)) {
+                        return false;
+                    }
+                }
+                lexer->advance(lexer, false);
+            }
+            if (lexer->lookahead != '"') {
+                return false;
+            }
+            lexer->advance(lexer, false);
+            continue;
+        }
+        if (c == '(' || c == '[' || c == '{') {
+            depth++;
+        } else if (c == ')' || c == ']' || c == '}') {
+            depth--;
+            if (depth == 0) {
+                lexer->advance(lexer, false);
+                break;
+            }
+        }
+        lexer->advance(lexer, false);
+    }
+    if (depth != 0) {
+        return false;
+    }
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+        lexer->advance(lexer, false);
+    }
+    switch (lexer->lookahead) {
+        case '.':
+        case '?':
+        case '!':
+        case '[':
+        case '(':
+            return true;
+        case '=':
+            lexer->advance(lexer, false);
+            return lexer->lookahead != '=';
+        default:
+            return false;
+    }
+}
+
+/// Called with the lexer just past a `/` where an expression may start. Swift reads a regex literal there when the
+/// rest of the line closes one (SE-0354), as the grammar's `_oneline_regex_literal` does: then this reports nothing
+/// and leaves the literal to the grammar. Otherwise the `/` begins a prefix operator applied to what follows it, as in
+/// a case path (`/Action.child`), and this reports that operator. With no operand after it, it is an operator
+/// reference (`qux(/^, /)`): reported as `eat_operators` would, a lone `/` or `/=` being left to the grammar.
+static bool eat_prefix_slash_operator(TSLexer *lexer) {
+    // The operator: the `/` and any operator characters after it.
+    int32_t op_length = 1;
+    int32_t op_last = '/';
+    while (is_legal_custom_operator(op_length, '/', lexer->lookahead)) {
+        if (lexer->lookahead == '/' || lexer->lookahead == '*') {
+            // A `/` or `*` here could start a comment or close a regex: leave those to the grammar.
+            return false;
+        }
+        op_last = lexer->lookahead;
+        advance(lexer);
+        op_length += 1;
+    }
+    lexer->mark_end(lexer);
+
+    int32_t next = lexer->lookahead;
+    bool has_operand = iswalnum(next) || next == '_' || next == '$' || next == '.' || next == '(' ||
+                       next == '[' || next == '\\' || next == '`' || next >= 0x80;
+
+    // Would the line close a regex literal? Its content holds no `/`, and the character before the closing `/` is
+    // not a space or tab (the grammar's `_oneline_regex_literal`).
+    int32_t last = op_last;
+    while (!lexer->eof(lexer) && lexer->lookahead != '\n' && lexer->lookahead != '\r') {
+        if (lexer->lookahead == '/') {
+            if (last != '/' && last != ' ' && last != '\t') {
+                return false;
+            }
+            break;
+        }
+        last = lexer->lookahead;
+        advance(lexer);
+    }
+
+    if (has_operand) {
+        return true;
+    }
+    return op_length > 1 && !(op_length == 2 && op_last == '=');
+}
+
 bool tree_sitter_swift_external_scanner_scan(
     void *payload,
     TSLexer *lexer,
@@ -868,8 +1221,10 @@ bool tree_sitter_swift_external_scanner_scan(
     struct ScannerState *state = (struct ScannerState *)payload;
 
     // Consume any whitespace at the start.
+    bool token_is_immediate = !should_treat_as_wspace(lexer->lookahead);
     enum TokenType ws_result;
-    enum ParseDirective ws_directive = eat_whitespace(lexer, valid_symbols, &ws_result);
+    bool saw_line_break = false;
+    enum ParseDirective ws_directive = eat_whitespace(lexer, valid_symbols, &ws_result, &saw_line_break);
     if (ws_directive == STOP_PARSING_TOKEN_FOUND) {
         lexer->result_symbol = ws_result;
         return true;
@@ -880,6 +1235,55 @@ bool tree_sitter_swift_external_scanner_scan(
     }
 
     bool has_ws_result = (ws_directive == CONTINUE_PARSING_TOKEN_FOUND);
+
+    // A `(` or `[` at the start of a line never opens a call's or subscript's arguments: it begins a new expression.
+    // Where a statement may end here, `eat_whitespace` has already emitted `_implicit_semi`. Where one may not, but an
+    // expression has just ended (an `as` cast could follow it), the newline would otherwise be skipped and the bracket
+    // taken as a call or subscript suffix: inside an `if` condition, a block read as a trailing closure then
+    // subscripts the next line (`if f() { return }` NEWLINE `[1].forEach { ... }`). Ending the expression anyway
+    // fails that reading, and the parser keeps the one in which the line break ended a statement. During error
+    // recovery every symbol is valid, the semi included, so this does not apply.
+    if (
+        saw_line_break &&
+        valid_symbols[AS_KEYWORD] &&
+        !valid_symbols[IMPLICIT_SEMI] &&
+        (lexer->lookahead == '(' || lexer->lookahead == '[')
+    ) {
+        lexer->result_symbol = IMPLICIT_SEMI;
+        return true;
+    }
+
+    // The same after a dotted name read as a type (only a `.` may follow, not an operand such as a raw string): there
+    // the bracket would open a constructor's arguments (`let p = o.q` NEWLINE `(a ?? b).run()` read as
+    // `o.q(a ?? b)`). An attribute's name never gets here: its dots are not `_dot` (see `_attribute_name`), so `.`
+    // is not valid after it, and there a function type, closure parameters or a capture list may follow on the next
+    // line (`@escaping @Sendable` NEWLINE `(Int) -> Void`, `{ @MainActor` NEWLINE `[weak self] (x: Int) in`). The
+    // bracketed group is also looked past first: only one followed by what continues a statement that starts with it
+    // (`.`, `?`, `!`, `=`, a subscript or a call) ends the expression. Past the group nothing may change what this
+    // call returns, so it returns what the code below would have for a `(` or `[`.
+    if (
+        saw_line_break &&
+        valid_symbols[DOT_OPERATOR] &&
+        !valid_symbols[RAW_STR_PART] &&
+        !valid_symbols[IMPLICIT_SEMI] &&
+        (lexer->lookahead == '(' || lexer->lookahead == '[')
+    ) {
+        if (bracket_group_starts_statement(lexer)) {
+            lexer->result_symbol = IMPLICIT_SEMI;
+            return true;
+        }
+        if (has_ws_result) {
+            lexer->result_symbol = ws_result;
+            return true;
+        }
+        return false;
+    }
+
+    // Inside a string literal, at its start or after an interpolation (`"\(dir)/*"`), the only external token the
+    // grammar accepts is a comment, an extra. A `/` right there is the string's text, not the start of a comment.
+    if (token_is_immediate && lexer->lookahead == '/' && only_comment_is_valid(valid_symbols)) {
+        return false;
+    }
 
     // Now consume comments (before custom operators so that those aren't treated as comments)
     enum TokenType comment_result;
@@ -893,13 +1297,43 @@ bool tree_sitter_swift_external_scanner_scan(
     if (comment == STOP_PARSING_END_OF_FILE) {
         return false;
     }
+
+    // A `/` where an expression may start (a raw string literal could start here too): a regex literal or a prefix
+    // operator, see `eat_prefix_slash_operator`.
+    if (
+        !has_ws_result &&
+        valid_symbols[CUSTOM_OPERATOR] &&
+        valid_symbols[RAW_STR_PART] &&
+        (comment == CONTINUE_PARSING_SLASH_CONSUMED || lexer->lookahead == '/')
+    ) {
+        if (comment != CONTINUE_PARSING_SLASH_CONSUMED) {
+            advance(lexer);
+        }
+        if (eat_prefix_slash_operator(lexer)) {
+            lexer->result_symbol = CUSTOM_OPERATOR;
+            return true;
+        }
+        return false;
+    }
+
     // Now consume any operators that might cause our whitespace to be suppressed.
+    int32_t prior_char = comment == CONTINUE_PARSING_SLASH_CONSUMED ? '/' : '\0';
+    // A key path's subscript right after its dot (`\.[id: 0]`): leave that `.` to the grammar's key path rule. The
+    // scanner's `.` would end the key path at the `\` and start a member access with no name.
+    if (!has_ws_result && prior_char == '\0' && lexer->lookahead == '.') {
+        advance(lexer);
+        if (lexer->lookahead == '[') {
+            return false;
+        }
+        prior_char = '.';
+    }
     enum TokenType operator_result;
     bool saw_operator = eat_operators(
                             lexer,
                             valid_symbols,
                             /* mark_end */ !has_ws_result,
-                            comment == CONTINUE_PARSING_SLASH_CONSUMED ? '/' : '\0',
+                            token_is_immediate,
+                            prior_char,
                             &operator_result
                         );
 
@@ -926,4 +1360,3 @@ bool tree_sitter_swift_external_scanner_scan(
 
     return false;
 }
-

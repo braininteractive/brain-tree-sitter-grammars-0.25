@@ -1,0 +1,37 @@
+/* Cascade layers: statements, blocks, anonymous and nested layers. */
+@layer reset, base, components, utilities;
+@layer components.buttons, components.forms;
+
+@layer reset {
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; }
+}
+
+@layer base {
+  html { color-scheme: light dark; font-family: system-ui, sans-serif; }
+  a { color: LinkText; }
+}
+
+@layer components {
+  @layer buttons {
+    .btn { padding: 0.5em 1em; border: 0; }
+  }
+}
+
+@layer components.forms {
+  input { font: inherit; }
+}
+
+@layer {
+  .anonymous-layer { color: red; }
+}
+
+@layer utilities {
+  .sr-only {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}

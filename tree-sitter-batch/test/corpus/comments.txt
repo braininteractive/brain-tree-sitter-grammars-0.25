@@ -1,0 +1,226 @@
+====================
+rem comment
+====================
+
+rem this is a comment
+
+---
+
+(program
+  (rem_comment
+    (keyword)
+    (comment_text)))
+
+====================================
+rem body keeps expansion text opaque
+====================================
+
+rem %PATH% !ERRORLEVEL! %%i
+
+---
+
+(program
+  (rem_comment
+    (keyword)
+    (comment_text)))
+
+================================
+rem with operators stays literal
+================================
+
+rem build & deploy | step
+
+---
+
+(program
+  (rem_comment
+    (keyword)
+    (comment_text)))
+
+=====================================
+redirected rem body stays opaque
+=====================================
+
+>nul rem %PATH% & echo hidden
+
+---
+
+(program
+  (rem_comment
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))
+    (keyword)
+    (comment_text)))
+
+====================
+colon-colon comment
+====================
+
+:: a double-colon comment
+
+---
+
+(program
+  (colon_comment
+    (comment_text)))
+
+=======================
+rem is case insensitive
+=======================
+
+REM upper
+
+---
+
+(program
+  (rem_comment
+    (keyword)
+    (comment_text)))
+
+=========================
+inline rem after operator
+=========================
+
+echo hi & rem trailing
+
+---
+
+(program
+  (seq_list
+    left: (command
+      name: (command_name)
+      argument: (argument
+        (text)))
+    right: (rem_comment
+      (keyword)
+      (comment_text))))
+
+============================
+inline colon comment after operator
+============================
+
+echo hi &:: trailing
+
+---
+
+(program
+  (seq_list
+    left: (command
+      name: (command_name)
+      argument: (argument
+        (text)))
+    right: (colon_comment
+      (comment_text))))
+
+==========================================
+single-colon definitions and inline comment
+==========================================
+
+:# hash comment
+:! bang comment
+: spaced comment
+call :Init &:# inline comment
+
+---
+
+(program
+  (label
+    name: (label_name))
+  (label
+    name: (label_name))
+  (label
+    name: (label_name))
+  (seq_list
+    left: (call_statement
+      (keyword)
+      target: (argument
+        (text)))
+    right: (colon_comment
+      (comment_text))))
+
+=========================================
+PowerShell delimiters retain CMD syntax
+=========================================
+
+<# echo body
+#>out
+
+---
+
+(program
+  (command
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))
+    name: (command_name)
+    argument: (argument
+      (text)))
+  (command
+    name: (command_name)
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))))
+
+=====================================
+short rem bodies stay opaque in blocks
+=====================================
+
+(
+  rem )
+  rem &
+  rem |
+  echo after
+)
+
+---
+
+(program
+  (block
+    (rem_comment
+      (keyword)
+      (comment_text))
+    (rem_comment
+      (keyword)
+      (comment_text))
+    (rem_comment
+      (keyword)
+      (comment_text))
+    (command
+      name: (command_name)
+      argument: (argument
+        (text)))))
+
+========================================
+hyphen continues a rem-like command name
+========================================
+
+rem-foo arg
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (text))))
+
+====================================
+leading redirection on a rem comment
+====================================
+
+>nul rem %X% & echo hidden
+
+---
+
+(program
+  (rem_comment
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))
+    (keyword)
+    (comment_text)))

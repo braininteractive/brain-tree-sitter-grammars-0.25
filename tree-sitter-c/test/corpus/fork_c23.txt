@@ -1,0 +1,862 @@
+================================================================================
+typeof with an expression operand (fork)
+================================================================================
+
+int *p;
+typeof(*p) a;
+typeof(p + 1) b;
+__typeof__(p[0] * 2) c = 0;
+typeof_unqual(*p) d;
+typeof(int) e;
+typeof(T) f;
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (primitive_type)
+    (pointer_declarator
+      (identifier)))
+  (declaration
+    (macro_type_specifier
+      (identifier)
+      (pointer_expression
+        (identifier)))
+    (identifier))
+  (declaration
+    (macro_type_specifier
+      (identifier)
+      (binary_expression
+        (identifier)
+        (number_literal)))
+    (identifier))
+  (declaration
+    (macro_type_specifier
+      (identifier)
+      (binary_expression
+        (subscript_expression
+          (identifier)
+          (number_literal))
+        (number_literal)))
+    (init_declarator
+      (identifier)
+      (number_literal)))
+  (declaration
+    (macro_type_specifier
+      (identifier)
+      (pointer_expression
+        (identifier)))
+    (identifier))
+  (declaration
+    (macro_type_specifier
+      (identifier)
+      (type_descriptor
+        (primitive_type)))
+    (identifier))
+  (declaration
+    (macro_type_specifier
+      (identifier)
+      (type_descriptor
+        (type_identifier)))
+    (identifier)))
+
+================================================================================
+__has_include and __has_embed header arguments (fork)
+================================================================================
+
+#if __has_include(<threads.h>) && __has_include("config.h")
+#include <threads.h>
+#elif __has_embed("data.bin")
+#endif
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (preproc_if
+    (binary_expression
+      (call_expression
+        (identifier)
+        (argument_list
+          (system_lib_string)))
+      (call_expression
+        (identifier)
+        (argument_list
+          (string_literal
+            (string_content)))))
+    (preproc_include
+      (system_lib_string))
+    (preproc_elif
+      (call_expression
+        (identifier)
+        (argument_list
+          (string_literal
+            (string_content)))))))
+
+================================================================================
+C23 attributes after struct, union and enum keywords (fork)
+================================================================================
+
+struct [[nodiscard]] handle { int fd; };
+union [[maybe_unused]] value { int i; float f; };
+enum [[deprecated("use color2")]] color { RED, GREEN };
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (struct_specifier
+    (attribute_declaration
+      (attribute
+        (identifier)))
+    (type_identifier)
+    (field_declaration_list
+      (field_declaration
+        (primitive_type)
+        (field_identifier))))
+  (union_specifier
+    (attribute_declaration
+      (attribute
+        (identifier)))
+    (type_identifier)
+    (field_declaration_list
+      (field_declaration
+        (primitive_type)
+        (field_identifier))
+      (field_declaration
+        (primitive_type)
+        (field_identifier))))
+  (enum_specifier
+    (attribute_declaration
+      (attribute
+        (identifier)
+        (argument_list
+          (string_literal
+            (string_content)))))
+    (type_identifier)
+    (enumerator_list
+      (enumerator
+        (identifier))
+      (enumerator
+        (identifier)))))
+
+================================================================================
+C23 enum underlying types (fork)
+================================================================================
+
+enum color : unsigned char { RED, GREEN, BLUE };
+enum big : long long { HUGE = 1 };
+enum named : my_int_t { NAMED };
+enum : unsigned short { ANONYMOUS };
+enum fwd : int;
+typedef enum status : int { OK = 0 } status_t;
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (enum_specifier
+    (type_identifier)
+    (sized_type_specifier
+      (primitive_type))
+    (enumerator_list
+      (enumerator
+        (identifier))
+      (enumerator
+        (identifier))
+      (enumerator
+        (identifier))))
+  (enum_specifier
+    (type_identifier)
+    (sized_type_specifier)
+    (enumerator_list
+      (enumerator
+        (identifier)
+        (number_literal))))
+  (enum_specifier
+    (type_identifier)
+    (type_identifier)
+    (enumerator_list
+      (enumerator
+        (identifier))))
+  (enum_specifier
+    (sized_type_specifier)
+    (enumerator_list
+      (enumerator
+        (identifier))))
+  (enum_specifier
+    (type_identifier)
+    (primitive_type))
+  (type_definition
+    (enum_specifier
+      (type_identifier)
+      (primitive_type)
+      (enumerator_list
+        (enumerator
+          (identifier)
+          (number_literal))))
+    (type_identifier)))
+
+================================================================================
+C23 attributes on enumerators and pointers (fork)
+================================================================================
+
+enum e { A [[deprecated]] = 1, B [[maybe_unused]] };
+int * [[gnu::nonnull]] const p;
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (enum_specifier
+    (type_identifier)
+    (enumerator_list
+      (enumerator
+        (identifier)
+        (attribute_declaration
+          (attribute
+            (identifier)))
+        (number_literal))
+      (enumerator
+        (identifier)
+        (attribute_declaration
+          (attribute
+            (identifier))))))
+  (declaration
+    (primitive_type)
+    (pointer_declarator
+      (attribute_declaration
+        (attribute
+          (identifier)
+          (identifier)))
+      (type_qualifier)
+      (identifier))))
+
+================================================================================
+C23 labels at the end of a compound statement (fork)
+================================================================================
+
+int f(int n) {
+  if (n) goto out;
+  n++;
+out:
+}
+
+void g(void) {
+  { inner: }
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type)
+          (identifier))))
+    (compound_statement
+      (if_statement
+        (parenthesized_expression
+          (identifier))
+        (goto_statement
+          (statement_identifier)))
+      (expression_statement
+        (update_expression
+          (identifier)))
+      (labeled_statement
+        (statement_identifier))))
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type))))
+    (compound_statement
+      (compound_statement
+        (labeled_statement
+          (statement_identifier))))))
+
+================================================================================
+C23 bit-precise integer types (fork)
+================================================================================
+
+_BitInt(7) a;
+unsigned _BitInt(128) b = 42uwb;
+signed _BitInt(N + 1) c;
+void f(_BitInt(8) x);
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (bit_int_specifier
+      (number_literal))
+    (identifier))
+  (declaration
+    (sized_type_specifier
+      (bit_int_specifier
+        (number_literal)))
+    (init_declarator
+      (identifier)
+      (number_literal)))
+  (declaration
+    (sized_type_specifier
+      (bit_int_specifier
+        (binary_expression
+          (identifier)
+          (number_literal))))
+    (identifier))
+  (declaration
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (bit_int_specifier
+            (number_literal))
+          (identifier))))))
+
+================================================================================
+C23 #embed inside an initializer list (fork)
+================================================================================
+
+static const unsigned char icon[] = {
+#embed "icon.png"
+};
+
+const unsigned char data[] = {
+  0x00,
+#embed <blob.bin> limit(16)
+  , 0xFF
+};
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (storage_class_specifier)
+    (type_qualifier)
+    (sized_type_specifier
+      (primitive_type))
+    (init_declarator
+      (array_declarator
+        (identifier))
+      (initializer_list
+        (preproc_call
+          (preproc_directive)
+          (preproc_arg)))))
+  (declaration
+    (type_qualifier)
+    (sized_type_specifier
+      (primitive_type))
+    (init_declarator
+      (array_declarator
+        (identifier))
+      (initializer_list
+        (number_literal)
+        (preproc_call
+          (preproc_directive)
+          (preproc_arg))
+        (number_literal)))))
+
+================================================================================
+C23 auto type inference (fork)
+================================================================================
+
+void f(void) {
+  auto x = 42;
+  const auto name = "c23";
+  static auto y = 2.0, z = 3;
+  constexpr auto k = 5;
+  auto int legacy = 1;
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type))))
+    (compound_statement
+      (declaration
+        (storage_class_specifier)
+        (init_declarator
+          (identifier)
+          (number_literal)))
+      (declaration
+        (type_qualifier)
+        (storage_class_specifier)
+        (init_declarator
+          (identifier)
+          (string_literal
+            (string_content))))
+      (declaration
+        (storage_class_specifier)
+        (storage_class_specifier)
+        (init_declarator
+          (identifier)
+          (number_literal))
+        (init_declarator
+          (identifier)
+          (number_literal)))
+      (declaration
+        (type_qualifier)
+        (storage_class_specifier)
+        (init_declarator
+          (identifier)
+          (number_literal)))
+      (declaration
+        (storage_class_specifier)
+        (primitive_type)
+        (init_declarator
+          (identifier)
+          (number_literal))))))
+
+================================================================================
+C11 atomic type specifier and storage class spellings (fork)
+================================================================================
+
+_Atomic(int) counter;
+_Atomic int plain;
+static _Atomic(unsigned long) *ptr;
+_Thread_local int tls;
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (atomic_specifier
+      (type_descriptor
+        (primitive_type)))
+    (identifier))
+  (declaration
+    (type_qualifier)
+    (primitive_type)
+    (identifier))
+  (declaration
+    (storage_class_specifier)
+    (atomic_specifier
+      (type_descriptor
+        (sized_type_specifier)))
+    (pointer_declarator
+      (identifier)))
+  (declaration
+    (storage_class_specifier)
+    (primitive_type)
+    (identifier)))
+
+================================================================================
+C99 complex types (fork)
+================================================================================
+
+_Complex double c1;
+double _Complex c2;
+long double _Complex c3;
+float _Imaginary i1;
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (sized_type_specifier
+      (primitive_type))
+    (identifier))
+  (declaration
+    (sized_type_specifier
+      (primitive_type))
+    (identifier))
+  (declaration
+    (sized_type_specifier
+      (primitive_type))
+    (identifier))
+  (declaration
+    (sized_type_specifier
+      (primitive_type))
+    (identifier)))
+
+================================================================================
+C23 storage-class specifiers in compound literals (fork)
+================================================================================
+
+int *p = (static int){1};
+const int *r = (static const int[]){1, 2, 3};
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (primitive_type)
+    (init_declarator
+      (pointer_declarator
+        (identifier))
+      (compound_literal_expression
+        (storage_class_specifier)
+        (type_descriptor
+          (primitive_type))
+        (initializer_list
+          (number_literal)))))
+  (declaration
+    (type_qualifier)
+    (primitive_type)
+    (init_declarator
+      (pointer_declarator
+        (identifier))
+      (compound_literal_expression
+        (storage_class_specifier)
+        (type_descriptor
+          (type_qualifier)
+          (primitive_type)
+          (abstract_array_declarator))
+        (initializer_list
+          (number_literal)
+          (number_literal)
+          (number_literal))))))
+
+================================================================================
+Delimited and named escape sequences (fork)
+================================================================================
+
+const char *s = "\x{41}\u{1F600}\o{101}\N{LATIN SMALL LETTER A}\x41";
+char c = '\x{7f}';
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (type_qualifier)
+    (primitive_type)
+    (init_declarator
+      (pointer_declarator
+        (identifier))
+      (string_literal
+        (escape_sequence)
+        (escape_sequence)
+        (escape_sequence)
+        (escape_sequence)
+        (escape_sequence))))
+  (declaration
+    (primitive_type)
+    (init_declarator
+      (identifier)
+      (char_literal
+        (escape_sequence)))))
+
+================================================================================
+Function-pointer declarators with a typedef return type stay declarators (fork)
+================================================================================
+
+int get_values(const char *s, status_t (*hash)(unsigned char *, const size_t));
+
+void f(void) {
+  status_t (*hash)(int);
+  size_t (*fn)(void);
+  typedef_t (*arr[3])(int);
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (type_qualifier)
+          (primitive_type)
+          (pointer_declarator
+            (identifier)))
+        (parameter_declaration
+          (type_identifier)
+          (function_declarator
+            (parenthesized_declarator
+              (pointer_declarator
+                (identifier)))
+            (parameter_list
+              (parameter_declaration
+                (sized_type_specifier
+                  (primitive_type))
+                (abstract_pointer_declarator))
+              (parameter_declaration
+                (type_qualifier)
+                (primitive_type))))))))
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type))))
+    (compound_statement
+      (expression_statement
+        (call_expression
+          (call_expression
+            (identifier)
+            (argument_list
+              (pointer_expression
+                (identifier))))
+          (argument_list
+            (identifier))))
+      (declaration
+        (primitive_type)
+        (function_declarator
+          (parenthesized_declarator
+            (pointer_declarator
+              (identifier)))
+          (parameter_list
+            (parameter_declaration
+              (primitive_type)))))
+      (expression_statement
+        (call_expression
+          (call_expression
+            (identifier)
+            (argument_list
+              (pointer_expression
+                (subscript_expression
+                  (identifier)
+                  (number_literal)))))
+          (argument_list
+            (identifier)))))))
+
+================================================================================
+typeof always starts a type (fork)
+================================================================================
+
+void f(int *p, long v) {
+  typeof(*p) *q = p;
+  long w = (typeof(v))*p;
+  size_t n = sizeof(typeof(v));
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type)
+          (pointer_declarator
+            (identifier)))
+        (parameter_declaration
+          (sized_type_specifier)
+          (identifier))))
+    (compound_statement
+      (declaration
+        (macro_type_specifier
+          (identifier)
+          (pointer_expression
+            (identifier)))
+        (init_declarator
+          (pointer_declarator
+            (identifier))
+          (identifier)))
+      (declaration
+        (sized_type_specifier)
+        (init_declarator
+          (identifier)
+          (cast_expression
+            (type_descriptor
+              (macro_type_specifier
+                (identifier)
+                (type_descriptor
+                  (type_identifier))))
+            (pointer_expression
+              (identifier)))))
+      (declaration
+        (primitive_type)
+        (init_declarator
+          (identifier)
+          (sizeof_expression
+            (type_descriptor
+              (macro_type_specifier
+                (identifier)
+                (type_descriptor
+                  (type_identifier))))))))))
+
+================================================================================
+Conditional elements in an array initializer (fork)
+================================================================================
+
+entry_t entries[] = {
+  {KIND_A, "alpha", alpha_main},
+#ifndef NO_BETA
+  {KIND_B, "beta", beta_main},
+#endif
+#if defined(WITH_DELTA)
+  {KIND_C, "delta", delta_main},
+#elif WITH_EPS > 1
+  {KIND_C, "eps", eps_main},
+#else
+  {KIND_C, "zeta", NULL},
+#endif
+  {0, NULL, NULL}
+};
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (type_identifier)
+    (init_declarator
+      (array_declarator
+        (identifier))
+      (initializer_list
+        (initializer_list
+          (identifier)
+          (string_literal
+            (string_content))
+          (identifier))
+        (preproc_ifdef
+          (identifier)
+          (initializer_list
+            (identifier)
+            (string_literal
+              (string_content))
+            (identifier)))
+        (preproc_if
+          (preproc_defined
+            (identifier))
+          (initializer_list
+            (identifier)
+            (string_literal
+              (string_content))
+            (identifier))
+          (preproc_elif
+            (binary_expression
+              (identifier)
+              (number_literal))
+            (initializer_list
+              (identifier)
+              (string_literal
+                (string_content))
+              (identifier))
+            (preproc_else
+              (initializer_list
+                (identifier)
+                (string_literal
+                  (string_content))
+                (null)))))
+        (initializer_list
+          (number_literal)
+          (null)
+          (null))))))
+
+================================================================================
+Conditional members in a designated initializer (fork)
+================================================================================
+
+static const struct ops my_ops = {
+  .open = my_open,
+#ifdef CONFIG_DEBUG
+  .debug = &my_debug,
+#ifdef CONFIG_TRACE
+  .trace = my_trace,
+#endif
+#endif
+  .release = my_release,
+#ifdef CONFIG_COMPAT
+  .compat = my_compat
+#endif
+};
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (storage_class_specifier)
+    (type_qualifier)
+    (struct_specifier
+      (type_identifier))
+    (init_declarator
+      (identifier)
+      (initializer_list
+        (initializer_pair
+          (field_designator
+            (field_identifier))
+          (identifier))
+        (preproc_ifdef
+          (identifier)
+          (initializer_pair
+            (field_designator
+              (field_identifier))
+            (pointer_expression
+              (identifier)))
+          (preproc_ifdef
+            (identifier)
+            (initializer_pair
+              (field_designator
+                (field_identifier))
+              (identifier))))
+        (initializer_pair
+          (field_designator
+            (field_identifier))
+          (identifier))
+        (preproc_ifdef
+          (identifier)
+          (initializer_pair
+            (field_designator
+              (field_identifier))
+            (identifier)))))))
+
+================================================================================
+X-macro directives between initializer elements (fork)
+================================================================================
+
+static const struct fn table[] = {
+  { .name = "default", .fn = copy },
+#ifdef HAVE_FAST
+# define FN(f, n) { .name = n, .fn = f },
+# include "fast_fns.def"
+# undef FN
+#endif
+  { .name = NULL },
+};
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (storage_class_specifier)
+    (type_qualifier)
+    (struct_specifier
+      (type_identifier))
+    (init_declarator
+      (array_declarator
+        (identifier))
+      (initializer_list
+        (initializer_list
+          (initializer_pair
+            (field_designator
+              (field_identifier))
+            (string_literal
+              (string_content)))
+          (initializer_pair
+            (field_designator
+              (field_identifier))
+            (identifier)))
+        (preproc_ifdef
+          (identifier)
+          (preproc_function_def
+            (identifier)
+            (preproc_params
+              (identifier)
+              (identifier))
+            (preproc_arg))
+          (preproc_include
+            (string_literal
+              (string_content)))
+          (preproc_call
+            (preproc_directive)
+            (preproc_arg)))
+        (initializer_list
+          (initializer_pair
+            (field_designator
+              (field_identifier))
+            (null)))))))

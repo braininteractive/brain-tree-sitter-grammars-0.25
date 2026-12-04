@@ -1,0 +1,41 @@
+/* Container queries: size, named, style and scroll-state queries. */
+.wrapper {
+  container-type: inline-size;
+  container-name: sidebar;
+}
+
+.card-list { container: cards / inline-size; }
+
+@container (min-width: 400px) {
+  .card { display: grid; grid-template-columns: 1fr 2fr; }
+}
+
+@container sidebar (width > 300px) {
+  .nav { flex-direction: column; }
+}
+
+@container cards (inline-size >= 30em) and (block-size < 50vh) {
+  .card { padding: 2cqi; }
+}
+
+@container style(--theme: dark) {
+  .card { background: #222; color: #eee; }
+}
+
+@container card (min-width: 30em) or style(--compact: true) {
+  .card__body { gap: 0.5rem; }
+}
+
+@container not (width < 10em) {
+  .badge { display: inline-flex; }
+}
+
+@container scroll-state(stuck: top) {
+  .header { box-shadow: 0 1px 4px rgb(0 0 0 / 20%); }
+}
+
+.panel {
+  @container (width > 40em) {
+    font-size: clamp(1rem, 2cqi, 1.5rem);
+  }
+}

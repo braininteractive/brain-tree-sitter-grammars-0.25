@@ -2,6 +2,118 @@
 
 **Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.8`** (adds Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
 
+## fork.13 — first-language forks, new languages, real-code hardening (2026-12-04, tag `v0.25.0-fork.13`)
+
+**Follow the newest release:** the tag `latest` always points at the newest fork tag; pin the fork tag for a fixed version.
+
+What this release brings:
+- **Forks of the main languages** (were consumed from crates.io): YAML, JSON, TypeScript + TSX, JavaScript, HTML, CSS,
+  Python, Ruby, PHP (+ php_only), Rust, Go, C, C++, C#, Java, Bash — package names kept verbatim, ABI 15, loadable by
+  the tree-sitter runtime 0.25 through 0.27.
+- **New languages:** Fortran, Prolog (`tree-sitter-swi-prolog`), MATLAB, Windows Batch (`tree-sitter-cmd`).
+- **Real-code hardening:** every grammar above, and most grammars already in the collection, were measured file by file
+  on a large corpus of real projects and on freshly downloaded public projects, against the crates.io release (or the
+  previous fork) as baseline: **0 regressions**, node kinds and fields only added, never renamed or removed. The few
+  accepted exceptions are listed in `tools/release-accepted-changes.txt`.
+- **Fixes found by sanitizers and hostile inputs:** buffer overruns in the YAML and typst scanners' state
+  serialization (YAML 16-bit rows/indents widened to 32 bits), a COBOL scanner overflow and infinite loop, a properties
+  scanner data race, Liquid's quadratic memory, CMake's uninitialised scanner state, Mustache's out-of-bounds read,
+  quadratic slowdowns in Kotlin, MATLAB, Sass and others.
+- **Symbol hygiene:** every scanner exports only `tree_sitter_<name>*`; no two parsers of the collection share a C symbol.
+- **Licence:** each upgraded grammar is MIT, © 2026 braininteractive, with its upstream notice kept verbatim in LICENSE
+  (Apache-2.0, WTFPL and other upstream licences were left as they are).
+- **Tools:** `tools/node_types_diff.py` (node-type changes between releases), `tools/bar/bar_check.py` (ABI, licence,
+  symbols, hostile inputs under ASan/UBSan, determinism, error locality), `tools/bar/realworld.py` (differential
+  real-code testing), `tools/census.py` (counts-only census of a local corpus), `tools/release.py` (gates, tag, `latest`).
+
+### New in fork.13 (20)
+
+| Dir | Crate | Version | Licence | Upstream @ rev |
+|---|---|---|---|---|
+| tree-sitter-bash | `tree-sitter-bash` | 0.25.1 | MIT | tree-sitter/tree-sitter-bash @ `a06c2e4` |
+| tree-sitter-batch | `tree-sitter-cmd` | 0.1.0 | MIT | – @ `–` |
+| tree-sitter-c | `tree-sitter-c` | 0.25.0 | MIT | tree-sitter/tree-sitter-c @ `b780e47` |
+| tree-sitter-c-sharp | `tree-sitter-c-sharp` | 0.25.0 | MIT | tree-sitter/tree-sitter-c-sharp @ `e3971fc` |
+| tree-sitter-cpp | `tree-sitter-cpp` | 0.25.0 | MIT | tree-sitter/tree-sitter-cpp @ `c009222` |
+| tree-sitter-css | `tree-sitter-css` | 0.25.0 | MIT | tree-sitter/tree-sitter-css @ `dda5cfc` |
+| tree-sitter-fortran | `tree-sitter-fortran` | 0.25.0 | MIT | stadelmanma/tree-sitter-fortran @ `d05165a` |
+| tree-sitter-go | `tree-sitter-go` | 0.25.0 | MIT | tree-sitter/tree-sitter-go @ `2346a3a` |
+| tree-sitter-html | `tree-sitter-html` | 0.25.0 | MIT | tree-sitter/tree-sitter-html @ `73a3947` |
+| tree-sitter-java | `tree-sitter-java` | 0.25.0 | MIT | tree-sitter/tree-sitter-java @ `e10607b` |
+| tree-sitter-javascript | `tree-sitter-javascript` | 0.25.0 | MIT | tree-sitter/tree-sitter-javascript @ `58404d8` |
+| tree-sitter-json | `tree-sitter-json` | 0.25.0 | MIT | tree-sitter/tree-sitter-json @ `254c42a` |
+| tree-sitter-matlab | `tree-sitter-matlab` | 1.3.3 | MIT | acristoffers/tree-sitter-matlab @ `ff2f83d` |
+| tree-sitter-php | `tree-sitter-php` | 0.25.1 | MIT | tree-sitter/tree-sitter-php @ `58d5643` |
+| tree-sitter-prolog | `tree-sitter-swi-prolog` | 0.25.0 | MIT | Looted/tree-sitter-swi-prolog @ `432908b` |
+| tree-sitter-python | `tree-sitter-python` | 0.25.0 | MIT | tree-sitter/tree-sitter-python @ `293fdc0` |
+| tree-sitter-ruby | `tree-sitter-ruby` | 0.25.0 | MIT | tree-sitter/tree-sitter-ruby @ `ad907a6` |
+| tree-sitter-rust | `tree-sitter-rust` | 0.25.0 | MIT | tree-sitter/tree-sitter-rust @ `77a3747` |
+| tree-sitter-typescript | `tree-sitter-typescript` | 0.25.0 | MIT | tree-sitter/tree-sitter-typescript @ `75b3874` |
+| tree-sitter-yaml | `tree-sitter-yaml` | 0.25.0 | MIT | tree-sitter-grammars/tree-sitter-yaml @ `a1c4812` |
+
+### Changed in fork.13 (57)
+
+| Dir | Crate | Version | Licence | Upstream @ rev |
+|---|---|---|---|---|
+| tree-sitter-angular | `tree-sitter-angular` | 0.25.0 | MIT | dlvandenberg/tree-sitter-angular @ `38a8014` |
+| tree-sitter-asciidoc | `tree-sitter-asciidoc`, `tree-sitter-asciidoc-inline` | 0.25.0 | Apache-2.0 | cathaysia/tree-sitter-asciidoc @ `e071011` |
+| tree-sitter-astro | `tree-sitter-astro` | 0.25.0 | MIT | virchau13/tree-sitter-astro @ `213f6e6` |
+| tree-sitter-awk | `tree-sitter-awk` | 0.25.0 | MIT | Beaglefoot/tree-sitter-awk @ `34bbdc7` |
+| tree-sitter-bibtex | `tree-sitter-bibtex` | 0.25.0 | MIT | latex-lsp/tree-sitter-bibtex @ `8d04ed2` |
+| tree-sitter-blade | `tree-sitter-blade` | 0.25.0 | MIT | EmranMR/tree-sitter-blade @ `5dbdcb0` |
+| tree-sitter-cmake | `tree-sitter-cmake` | 0.7.4 | MIT | – @ `–` |
+| tree-sitter-cobol | `tree-sitter-cobol` | 0.25.0 | MIT | yutaro-sakamoto/tree-sitter-cobol @ `e99dbdc` |
+| tree-sitter-commonlisp | `tree-sitter-commonlisp` | 0.25.0 | MIT | theHamsta/tree-sitter-commonlisp @ `4d2a224` |
+| tree-sitter-dart | `tree-sitter-dart` | 0.25.0 | MIT | UserNobody14/tree-sitter-dart @ `be07cf7` |
+| tree-sitter-dockerfile | `tree-sitter-dockerfile` | 0.25.0 | MIT | camdencheek/tree-sitter-dockerfile @ `971acdd` |
+| tree-sitter-dotenv | `tree-sitter-dotenv` | 0.25.0 | MIT | pnx/tree-sitter-dotenv @ `8b1dad8` |
+| tree-sitter-fish | `tree-sitter-fish` | 0.25.0 | MIT | ram02z/tree-sitter-fish @ `f435b0b` |
+| tree-sitter-freemarker | `tree-sitter-freemarker` | 0.25.0 | MIT | debba/tree-sitter-freemarker @ `36bb293` |
+| tree-sitter-git-config | `tree-sitter-git-config` | 0.25.0 | MIT | the-mikedavis/tree-sitter-git-config @ `3a61756` |
+| tree-sitter-gitattributes | `tree-sitter-gitattributes` | 0.25.0 | MIT | ObserverOfTime/tree-sitter-gitattributes @ `1b7af09` |
+| tree-sitter-gitignore | `tree-sitter-ignore` | 0.25.0 | MIT | shunsambongi/tree-sitter-gitignore @ `f4685bf` |
+| tree-sitter-glimmer | `tree-sitter-glimmer` | 0.25.0 | MIT | ember-tooling/tree-sitter-glimmer @ `c67a736` |
+| tree-sitter-go-mod | `tree-sitter-gomod` | 0.25.0 | MIT | camdencheek/tree-sitter-go-mod @ `2e88687` |
+| tree-sitter-go-sum | `tree-sitter-gosum` | 0.25.0 | MIT | amaanq/tree-sitter-go-sum @ `27816eb` |
+| tree-sitter-graphql | `tree-sitter-graphql` | 0.25.0 | MIT | bkegley/tree-sitter-graphql @ `5e66e96` |
+| tree-sitter-groovy | `dekobon-tree-sitter-groovy` | 0.25.0 | MIT | dekobon/tree-sitter-groovy @ `–` |
+| tree-sitter-haml | `tree-sitter-haml` | 0.25.0 | MIT | vitallium/tree-sitter-haml @ `3ea1526` |
+| tree-sitter-hcl | `tree-sitter-hcl` | 1.2.0 | Apache-2.0 | MichaHoffmann/tree-sitter-hcl @ `64ad627` |
+| tree-sitter-ini | `tree-sitter-ini` | 0.25.0 | Apache-2.0 | justinmk/tree-sitter-ini @ `e4018b5` |
+| tree-sitter-jinja2 | `tree-sitter-jinja`, `tree-sitter-jinja-inline` | 0.25.0 | Apache-2.0 | cathaysia/tree-sitter-jinja @ `c213d37` |
+| tree-sitter-jsonnet | `tree-sitter-jsonnet` | 0.25.0 | MIT | sourcegraph/tree-sitter-jsonnet @ `ddd075f` |
+| tree-sitter-just | `tree-sitter-just` | 0.25.0 | MIT | IndianBoy42/tree-sitter-just @ `5685543` |
+| tree-sitter-kotlin | `tree-sitter-kotlin-ng` | 0.25.0 | MIT | tree-sitter-grammars/tree-sitter-kotlin @ `3dea6df` |
+| tree-sitter-latex | `tree-sitter-latex` | 0.25.0 | MIT | latex-lsp/tree-sitter-latex @ `7e0ecdc` |
+| tree-sitter-less | `tree-sitter-less` | 0.25.0 | MIT | jimliang/tree-sitter-less @ `e5ae624` |
+| tree-sitter-liquid | `tree-sitter-liquid` | 0.25.0 | MIT | hankthetank27/tree-sitter-liquid @ `e45dbac` |
+| tree-sitter-make | `tree-sitter-make` | 0.25.0 | MIT | tree-sitter-grammars/tree-sitter-make @ `70613f3` |
+| tree-sitter-mustache | `tree-sitter-mustache` | 0.25.0 | MIT | TheLeoP/tree-sitter-mustache @ `0f1f3cf` |
+| tree-sitter-neon | `tree-sitter-neon` | 0.25.0 | MIT | shubhamdhaboya/tree-sitter-neon @ `20a06e9` |
+| tree-sitter-objc | `tree-sitter-objc` | 0.25.0 | MIT | tree-sitter-grammars/tree-sitter-objc @ `181a81b` |
+| tree-sitter-perl | `ts-parser-perl` | 0.25.0 | MIT | tree-sitter-perl/tree-sitter-perl @ `c3e17b3` |
+| tree-sitter-powershell | `tree-sitter-powershell` | 0.25.0 | MIT | airbus-cert/tree-sitter-powershell @ `e7bd348` |
+| tree-sitter-prisma | `tree-sitter-prisma-io` | 0.25.0 | MIT | victorhqc/tree-sitter-prisma @ `3556b2c` |
+| tree-sitter-properties | `tree-sitter-properties` | 0.25.0 | MIT | tree-sitter-grammars/tree-sitter-properties @ `6310671` |
+| tree-sitter-proto | `tree-sitter-protobuf` | 0.25.0 | MIT | Clement-Jean/tree-sitter-proto @ `5c09ab4` |
+| tree-sitter-pug | `tree-sitter-pug` | 0.25.0 | MIT | zealot128/tree-sitter-pug @ `13e9195` |
+| tree-sitter-r | `tree-sitter-r` | 1.3.0 | MIT | r-lib/tree-sitter-r @ `988774e` |
+| tree-sitter-razor | `tree-sitter-razor` | 0.1.1 | MIT | tris203/tree-sitter-razor @ `900f53d` |
+| tree-sitter-requirements | `tree-sitter-requirements` | 0.25.0 | MIT | ObserverOfTime/tree-sitter-requirements @ `2c3bb29` |
+| tree-sitter-rst | `tree-sitter-rst` | 0.25.0 | MIT | stsewd/tree-sitter-rst @ `a60f107` |
+| tree-sitter-sass | `tree-sitter-sass` | 0.25.0 | MIT | bajrangCoder/tree-sitter-sass @ `fb280c4` |
+| tree-sitter-scss | `tree-sitter-scss` | 0.25.0 | MIT | tree-sitter-grammars/tree-sitter-scss @ `2ef6d42` |
+| tree-sitter-svelte | `tree-sitter-svelte-ng` | 0.25.0 | MIT | tree-sitter-grammars/tree-sitter-svelte @ `ae5199d` |
+| tree-sitter-swift | `tree-sitter-swift` | 0.25.0 | MIT | alex-pinkus/tree-sitter-swift @ `28fe3a8` |
+| tree-sitter-thrift | `tree-sitter-thrift` | 0.25.0 | MIT | duskmoon314/tree-sitter-thrift @ `68fd0d8` |
+| tree-sitter-twig | `tree-sitter-twig` | 0.25.0 | WTFPL | gbprod/tree-sitter-twig @ `0afd9a6` |
+| tree-sitter-typst | `tree-sitter-typst` | 0.25.0 | MIT | uben0/tree-sitter-typst @ `46cf4de` |
+| tree-sitter-vim | `tree-sitter-vim` | 0.25.0 | MIT | tree-sitter-grammars/tree-sitter-vim @ `039c8d0` |
+| tree-sitter-vue | `tree-sitter-vue` | 0.25.0 | MIT | tree-sitter-grammars/tree-sitter-vue @ `ce8011a` |
+| tree-sitter-vyper | `tree-sitter-vyper` | 0.25.0 | MIT | madlabman/tree-sitter-vyper @ `e4d43a8` |
+| tree-sitter-zig | `tree-sitter-zig` | 0.25.0 | MIT | tree-sitter-grammars/tree-sitter-zig @ `6479aa1` |
+
+
 ## Section F — crate-replacement forks (added 2026-07-17, tag `v0.25.0-fork.2`)
 
 Drop-in replacements for weak/stale community crates. Package names kept verbatim from upstream so a consumer only changes the dependency *source*, never the import.
@@ -13,7 +125,6 @@ Drop-in replacements for weak/stale community crates. Package names kept verbati
 | tree-sitter-vue | `tree-sitter-vue` | tree-sitter-grammars/tree-sitter-vue @ `ce8011a` (2026-01-24) | 15 (fixed broken 0.20 Cargo dep — crate could not build on 0.25) | 10/10 upstream, 12-file smoke 0% | `tree-sitter-vue-updated 0.1` |
 | tree-sitter-kotlin | `tree-sitter-kotlin-ng` | tree-sitter-grammars/tree-sitter-kotlin @ `3dea6df` (2025-01-16) | 15 | 22/22 upstream, 12-file smoke 0% | `tree-sitter-kotlin-ng 1.1` (pin). **fork.5: C symbol renamed to `tree_sitter_kotlin_ng`** (grammar name `kotlin_ng`) so it coexists with `tree-sitter-kotlin-sg`'s `tree_sitter_kotlin` in one binary; Rust API unchanged, node kinds unchanged |
 | tree-sitter-toml | `tree-sitter-toml-ng` | tree-sitter-grammars/tree-sitter-toml @ `64b5683` (2024-12-03) | 14→15 | 18/18 upstream, 12-file smoke 0% | `tree-sitter-toml-ng 0.7` (pin) |
-| tree-sitter-sql | `tree-sitter-sequel` | DerekStride/tree-sitter-sql @ `c2e1e08` (2026-03-02) | 15 (pin-style) | 513/513 upstream, 12-file smoke 0% | `tree-sitter-sequel 0.3` (pin) |
 
 Notes: `cmake`, `hcl`, `r` (raw-git-dep families) were already in the monorepo (Section A). The official `tree-sitter-go` crate needs no fork — a consumer resolving both 0.23 and 0.25 simultaneously is a consumer-side pin conflict, not a grammar problem.
 

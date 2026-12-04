@@ -222,6 +222,11 @@ static inline void scan_js_expr_with_delimiter(TSLexer *lexer, enum RawTextEndTy
     // (This ensures parsing empty delimiters correctly.)
     unsigned delimiter_index = 1;
     unsigned curly_count = 0;
+    // Whether a `/` here would start a regular expression literal rather than
+    // divide: true after an operator or an opening bracket (as in JavaScript),
+    // so that quotes or backticks inside a regex (`/`([^`]+)`/g`) are not
+    // taken for strings.
+    bool regex_allowed = true;
 
     enum CommentState { NotInComment, SingleLine, MultiLine };
     enum CommentState in_comment = NotInComment;
@@ -267,6 +272,7 @@ static inline void scan_js_expr_with_delimiter(TSLexer *lexer, enum RawTextEndTy
             if (lexer->lookahead == '"' || lexer->lookahead == '\'' ||
                 lexer->lookahead == '`') {
                 scan_js_string(lexer);
+                regex_allowed = false;
                 continue;
             }
             if (lexer->lookahead == '/') {
@@ -276,8 +282,41 @@ static inline void scan_js_expr_with_delimiter(TSLexer *lexer, enum RawTextEndTy
                     in_comment = SingleLine;
                 } else if (lexer->lookahead == '*') {
                     in_comment = MultiLine;
+                } else if (regex_allowed) {
+                    // A regular expression literal, up to its closing `/`
+                    // (not one inside a `[...]` class); it never spans lines.
+                    bool in_class = false;
+                    while (lexer->lookahead != '\0' && lexer->lookahead != '\n') {
+                        if (lexer->lookahead == '\\') {
+                            lexer->advance(lexer, false);
+                            if (lexer->lookahead != '\0' && lexer->lookahead != '\n') {
+                                lexer->advance(lexer, false);
+                            }
+                            continue;
+                        }
+                        if (in_class) {
+                            if (lexer->lookahead == ']') {
+                                in_class = false;
+                            }
+                        } else if (lexer->lookahead == '[') {
+                            in_class = true;
+                        } else if (lexer->lookahead == '/') {
+                            lexer->advance(lexer, false);
+                            break;
+                        }
+                        lexer->advance(lexer, false);
+                    }
+                    regex_allowed = false;
+                    if (end_type == EndFrontmatter) {
+                        delimiter_index = 0;
+                    }
+                } else {
+                    regex_allowed = true;
                 }
                 continue;
+            }
+            if (!iswspace(lexer->lookahead)) {
+                regex_allowed = strchr("(,=:[!&|?{};+-*%<>~^", (char)lexer->lookahead) != NULL;
             }
         } else if (in_comment == SingleLine) {
             if (lexer->lookahead == '\n') {

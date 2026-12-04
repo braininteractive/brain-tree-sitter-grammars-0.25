@@ -8,6 +8,11 @@
 > under the cargo <5% gate.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25-line release.
+> **fork.13 (real-world clean rate):** local corpus of 168 `.gitconfig`/`.gitmodules` files:
+> **98.81% → 100% clean** (0 regressions against the fork.12 grammar): `name =` with an empty
+> value; the last line may end without a newline (any section, variable or comment); a
+> variable on the section header line (`[core] bare = false`). node-types.json byte-identical.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # `tree-sitter-git-config`
 

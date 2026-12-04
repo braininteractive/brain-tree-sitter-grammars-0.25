@@ -1,0 +1,23 @@
+================================================================================
+Frontmatter: quotes and backticks inside a regex literal
+================================================================================
+
+---
+const s = text.replace(/`([^`]+)`/g, "$1");
+const t = a / b / c;
+const u = x.split(/[/"]/);
+---
+<p>{s}</p>
+
+--------------------------------------------------------------------------------
+
+(document
+  (frontmatter
+    (frontmatter_js_block))
+  (element
+    (start_tag
+      (tag_name))
+    (html_interpolation
+      (permissible_text))
+    (end_tag
+      (tag_name))))

@@ -11,6 +11,12 @@
 > **Rebase policy:** conform/tests-only diff, rebased onto upstream when it moves; retired
 > if upstream ships an equivalent 0.25-line release.
 > **Upstream PR:** pending where noted; n/a for pure pins.
+> **fork.13 (real templates):** clean parses 68.3% → 97.1% of all local `.mustache` files (100% of valid:
+> the 11 others are Handlebars-in-`.mustache`, an error fixture and a raw-lambda test). Scanner: text runs up
+> to the next start delimiter (`}}`, a lone `{`, and `{{` at a line end are text); comments end at the full end
+> delimiter; `{{= | | =}}` with spaces. Grammar: comments inside sections; inheritance blocks `{{$x}}` and
+> parents `{{<x}}` (as sections). `node-types.json` additive only. No licence file: upstream never published one
+> (only its metadata says MIT); left as is.
 
 # tree-sitter-mustache
 

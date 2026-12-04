@@ -25,3 +25,16 @@ Comment}}
   (comment_statement
     (_start_delimiter)
     (_end_delimiter)))
+
+========
+Comment containing a closing brace
+========
+
+{{! a constant like "{query}" }}
+
+---
+
+(template
+  (comment_statement
+    (_start_delimiter)
+    (_end_delimiter)))

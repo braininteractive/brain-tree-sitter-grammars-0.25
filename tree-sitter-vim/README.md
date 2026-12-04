@@ -11,6 +11,19 @@
 > **Rebase policy:** binding-only diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25 binding.
 > **Upstream PR:** pending (link will be added here once opened).
+> **fork.13:** symbol hygiene: the keyword table `keywords` (`src/keywords.h`) was a writable global
+> and is now `static const` (it is only read), so only `tree_sitter_vim` and
+> `tree_sitter_vim_external_scanner_*` are exported. `build.rs` re-runs when `src/keywords.h` changes;
+> `LICENSE` is now in the packaged files. No tree changes: `parser.c`, `grammar.json` and
+> `node-types.json` are byte-identical.
+> **fork.13 (real-world clean rate):** `:py3`/`:python3`/`:pyx`/`:pythonx` (were `:py` + a chunk) and
+> lower case script-heredoc end markers; `:endfunction {ignored}` / `:endfunction!`; `$"..{expr}.."`
+> interpolated strings; `:set opt<`; `\&&` / `\?` line continuations; `augroup a.b`; `autocmd! *`;
+> `-range=-1`; `delcommand -buffer`; `wincmd _`; blob literals; range offsets (`.-2`); `<expr>`
+> mappings whose lhs is `<Plug>Name`; `\\|` in mapping rhs. node-types additive only. neovim runtime
+> + tpope + vim-plug 669 → 694/713; local 20 → 22/23. 0 regressions; 1 changed tree is a mis-parse
+> fixed. Left: Vim9 `def` code, `:execute`-built heredocs, `v:lua.require'm'`, `:insert` text.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 
 [![CI][ci]](https://github.com/tree-sitter-grammars/tree-sitter-vim/actions/workflows/ci.yaml)

@@ -23,6 +23,9 @@
     "description": "Makefile grammar for tree-sitter",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Alexandre Muller"
       },
       {

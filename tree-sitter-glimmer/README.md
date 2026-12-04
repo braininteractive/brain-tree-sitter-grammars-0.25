@@ -51,6 +51,17 @@ This is a fork of [`ember-tooling/tree-sitter-glimmer`](https://github.com/ember
    - Preserved `queries/glimmer/*`, the external `scanner.c`, and the upstream
      `LICENSE.md` / attribution verbatim.
 
+3. **fork.13 (real templates)** — clean parses 77.9% → 99.9% of local `.hbs` files (2 JSX-in-`.js.hbs`
+   generator templates left: `<{{name}}` in text). Scanner keeps a stack of open elements and blocks: an
+   element still open when its block ends, when an outer end tag closes, or at the end of the file gets a
+   zero-width implicit end; an end tag that closes nothing is an `element_node_end` alone (Handlebars
+   templates need not be balanced HTML). Void-element names are read by the scanner. Grammar: `doctype`
+   (new kind); `>` and a non-tag `<` in text; triple-stash; partials `{{> x}}`, partial blocks `{{#> x}}`,
+   inline decorators `{{#*inline}}`, inverse blocks `{{^x}}`; blocks without arguments and with path names;
+   `/`, `../`, `.` in paths; blocks inside attribute values and start tags; unquoted attribute values;
+   escapes in strings. `node-types.json` additive only.
+4. **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE (LICENSE.md is upstream's).
+
 ### Rebase policy
 
 Fork kept intentionally minimal (one surgical grammar rule + packaging) to ease

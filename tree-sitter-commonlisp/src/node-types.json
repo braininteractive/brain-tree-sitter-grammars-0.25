@@ -996,6 +996,10 @@
             "named": true
           },
           {
+            "type": "of-type",
+            "named": false
+          },
+          {
             "type": "package_lit",
             "named": true
           },
@@ -1846,7 +1850,7 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": true,
       "types": [
         {
@@ -1854,7 +1858,15 @@
           "named": true
         },
         {
+          "type": "comment",
+          "named": true
+        },
+        {
           "type": "condition_clause",
+          "named": true
+        },
+        {
+          "type": "dis_expr",
           "named": true
         },
         {
@@ -1874,7 +1886,15 @@
           "named": true
         },
         {
+          "type": "sym_lit",
+          "named": true
+        },
+        {
           "type": "termination_clause",
+          "named": true
+        },
+        {
+          "type": "unquote_splicing_lit",
           "named": true
         },
         {
@@ -4315,7 +4335,15 @@
             "named": true
           },
           {
+            "type": "comment",
+            "named": true
+          },
+          {
             "type": "complex_num_lit",
+            "named": true
+          },
+          {
+            "type": "dis_expr",
             "named": true
           },
           {
@@ -4341,6 +4369,10 @@
           {
             "type": "num_lit",
             "named": true
+          },
+          {
+            "type": "of-type",
+            "named": false
           },
           {
             "type": "package_lit",
@@ -4778,12 +4810,20 @@
     "named": false
   },
   {
+    "type": "named",
+    "named": false
+  },
+  {
     "type": "never",
     "named": false
   },
   {
     "type": "nil_lit",
     "named": true
+  },
+  {
+    "type": "of-type",
+    "named": false
   },
   {
     "type": "on",

@@ -3,12 +3,30 @@
 > **Provenance (fork):** forked from <https://github.com/justinmk/tree-sitter-ini>
 > (commit `e4018b5176132b4f3c5d6e61cea383f42288d0f5`, 2025-12-08).
 > **Changes vs upstream:** pin-style — already ABI 15 + LanguageFn; version aligned to
-> 0.25.0. Note: bare keys without `=`/`:` are not INI (dialect-ambiguous) and error by
-> design; added a synthetic smoke-test corpus (test/corpus_smoke/, 10 files) and
+> 0.25.0 (fork.12: bare keys without `=`/`:` were an error by design; fork.13 accepts them,
+> see below); added a synthetic smoke-test corpus (test/corpus_smoke/, 10 files) and
 > tests/smoke.rs. Upstream corpus: 11/11; smoke corpus: 0.00% error nodes under the
 > cargo <5% gate.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25-line release.
+> **fork.13 (real-world clean rate):** local corpus of 6,107 `.ini`/`.cfg`/`.editorconfig` files:
+> **45.49% → 98.98% clean** (0 regressions against the fork.12 grammar). `.cfg` is shared by
+> other formats: of the 3,137 files that are INI (Python configparser accepts them, or
+> `.editorconfig`), **82.9% → 99.97%** parse cleanly; the other 2,970 (BIRD and HAProxy
+> configs, network-device dumps and JSON test fixtures, Karaf/OSGi Java-properties `.cfg`,
+> GRUB/syslinux, Go `codereview.cfg`, TLA+/NLTK/protobuf-text `.cfg`, deliberately malformed
+> files, UTF-16) are not INI. Changes follow Python's configparser: `:` separates name and value
+> (`key: value`; a `:` followed by a non-blank character stays in the name, as before:
+> `a:b = c`); a name without a separator is a setting without a value (`skip-networking`);
+> lines indented deeper than the setting continue its value, one `setting_value` per line
+> (after `name =` every deeper line; after a value only deeper lines without `=`, so an
+> indented `key = value` stays a setting; blank and comment lines in between are skipped); a
+> comment after a section header (`[paths] ; note`); one level of brackets in a section title
+> (`[[tool]]`, the editorconfig glob `[[!.]*.md]`); `[` inside a name (`extension[] = x`); the
+> last line may end without a newline. New external scanner (`src/scanner.c`: line ends,
+> continuations, zero-width setting start). A value made only of blanks (`key = ` + space) is
+> no longer a `setting_value` (23 clean files change by that). node-types.json: one new token
+> (`:`). Licence: upstream is Apache-2.0, kept unchanged (not relicensed).
 
 tree-sitter-ini
 ==================

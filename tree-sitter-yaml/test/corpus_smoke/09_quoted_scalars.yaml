@@ -1,0 +1,20 @@
+single: 'it''s single-quoted'
+single_multi: 'first line
+  continues here'
+single_empty: ''
+double: "plain double"
+double_empty: ""
+escapes: "tab\tnewline\nreturn\rbackslash\\quote\"slash\/bell\abackspace\bnul\0esc\e"
+more_escapes: "vtab\vformfeed\fspace\ nbsp\_nel\Nls\Lps\P"
+hex: "\x41\x42"
+unicode: "\u00e9\u4e2d and \u00FC"
+unicode32: "\U0001F600"
+line_continuation: "first part \
+  second part"
+double_multi: "line one
+  line two
+
+  paragraph"
+key with spaces: value
+"quoted key": 1
+'single key': 2

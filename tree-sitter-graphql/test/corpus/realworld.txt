@@ -1,0 +1,131 @@
+================================================================================
+Several directives on a field and escaped quotes
+================================================================================
+
+{
+  user(filter: "name==\"A#1\"") @include(if: $a) @skip(if: $b) {
+    name
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (document
+    (definition
+      (executable_definition
+        (operation_definition
+          (selection_set
+            (selection
+              (field
+                (name)
+                (arguments
+                  (argument
+                    (name)
+                    (value
+                      (string_value))))
+                (directive
+                  (name)
+                  (arguments
+                    (argument
+                      (name)
+                      (value
+                        (variable
+                          (name))))))
+                (directive
+                  (name)
+                  (arguments
+                    (argument
+                      (name)
+                      (value
+                        (variable
+                          (name))))))
+                (selection_set
+                  (selection
+                    (field
+                      (name))))))))))))
+
+================================================================================
+Extend schema with directives only
+================================================================================
+
+extend schema @link(url: "https://example.com/v2", import: ["@key"])
+
+extend schema @dir {
+  query: Query
+  mutation: Mutation
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (document
+    (definition
+      (type_system_extension
+        (schema_extension
+          (directives
+            (directive
+              (name)
+              (arguments
+                (argument
+                  (name)
+                  (value
+                    (string_value)))
+                (comma)
+                (argument
+                  (name)
+                  (value
+                    (list_value
+                      (value
+                        (string_value)))))))))))
+    (definition
+      (type_system_extension
+        (schema_extension
+          (directives
+            (directive
+              (name)))
+          (root_operation_type_definition
+            (operation_type)
+            (named_type
+              (name)))
+          (root_operation_type_definition
+            (operation_type)
+            (named_type
+              (name))))))))
+
+================================================================================
+Legacy empty field set
+================================================================================
+
+type NoFields {}
+
+extend type Foo @onType {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (document
+    (definition
+      (type_system_definition
+        (type_definition
+          (object_type_definition
+            (name)))))
+    (definition
+      (type_system_extension
+        (type_extension
+          (object_type_extension
+            (name)
+            (directives
+              (directive
+                (name)))))))))
+
+================================================================================
+Comment-only document
+================================================================================
+
+# nothing here yet
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (comment))

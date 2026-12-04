@@ -1,0 +1,5 @@
+/* `&` after a type or class selector in the same compound selector. */
+.card {
+  div& { margin: 0; }
+  .theme-dark& { color: white; }
+}

@@ -8,6 +8,10 @@
       "required": true,
       "types": [
         {
+          "type": "flag_param",
+          "named": true
+        },
+        {
           "type": "heredoc_block",
           "named": true
         },
@@ -24,6 +28,50 @@
   },
   {
     "type": "arg_instruction",
+    "named": true,
+    "fields": {
+      "default": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "double_quoted_string",
+            "named": true
+          },
+          {
+            "type": "single_quoted_string",
+            "named": true
+          },
+          {
+            "type": "unquoted_string",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "unquoted_string",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "arg_pair",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "arg_pair",
     "named": true,
     "fields": {
       "default": {
@@ -83,6 +131,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "flag_param",
+          "named": true
+        },
         {
           "type": "heredoc_block",
           "named": true
@@ -188,6 +240,16 @@
           }
         ]
       }
+    },
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "line_continuation",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -226,6 +288,11 @@
   },
   {
     "type": "expose_port",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "flag_param",
     "named": true,
     "fields": {}
   },
@@ -478,6 +545,16 @@
           }
         ]
       }
+    },
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "line_continuation",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -639,6 +716,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "flag_param",
+          "named": true
+        },
         {
           "type": "heredoc_block",
           "named": true
@@ -838,7 +919,15 @@
       "required": false,
       "types": [
         {
+          "type": "double_quoted_string",
+          "named": true
+        },
+        {
           "type": "expansion",
+          "named": true
+        },
+        {
+          "type": "single_quoted_string",
           "named": true
         }
       ]
@@ -862,6 +951,10 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "double_quoted_string",
+            "named": true
+          },
           {
             "type": "unquoted_string",
             "named": true

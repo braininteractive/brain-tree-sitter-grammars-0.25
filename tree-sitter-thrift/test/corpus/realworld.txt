@@ -1,0 +1,107 @@
+================================================================================
+Namespace with a generator-specific scope
+================================================================================
+
+namespace demo_plugin example.gen
+namespace my.plugin example
+
+--------------------------------------------------------------------------------
+
+(document
+  (namespace_declaration
+    (namespace_scope)
+    type: (namespace)
+    (namespace
+      (identifier)))
+  (namespace_declaration
+    (namespace_scope)
+    type: (namespace)))
+
+================================================================================
+Annotations on a senum
+================================================================================
+
+senum Colours {
+  "red",
+  "green"
+} (label = "colours")
+
+--------------------------------------------------------------------------------
+
+(document
+  (senum_definition
+    type: (identifier)
+    (string
+      (string_fragment))
+    (string
+      (string_fragment))
+    (annotation_definition
+      (annotation_identifier
+        type: (identifier))
+      (literal
+        (string
+          (string_fragment))))))
+
+================================================================================
+fbthrift empty package, include alias, annotated interaction
+================================================================================
+
+include "other/module.thrift" as other_module
+
+@thrift.AllowLegacyMissingUris
+package;
+
+@cpp.ProcessInEbThreadUnsafe
+interaction Session {
+  void ping();
+}
+
+--------------------------------------------------------------------------------
+
+(document
+  (include_statement
+    (string
+      (string_fragment))
+    (identifier))
+  (package_declaration
+    (fb_annotation_definition
+      (annotation_identifier
+        (identifier)
+        (identifier))))
+  (interaction_definition
+    (fb_annotation_definition
+      (annotation_identifier
+        (identifier)
+        (identifier)))
+    (identifier)
+    (function_definition
+      (type)
+      (identifier)
+      (parameters))))
+
+================================================================================
+Bidirectional stream without final response
+================================================================================
+
+service S {
+  sink<string>, stream<string> echo();
+}
+
+--------------------------------------------------------------------------------
+
+(document
+  (service_definition
+    (identifier)
+    (function_definition
+      (type
+        (container_type
+          (sink
+            (type
+              (primitive)))))
+      (type
+        (container_type
+          (stream
+            (type
+              (primitive)))))
+      (identifier)
+      (parameters))))

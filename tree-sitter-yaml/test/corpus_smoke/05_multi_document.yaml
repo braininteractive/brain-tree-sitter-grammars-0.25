@@ -1,0 +1,20 @@
+%YAML 1.2
+---
+# first document
+title: one
+...
+%YAML 1.2
+---
+title: two
+items: [1, 2]
+---
+- bare
+- sequence
+--- |
+  a document that is a literal block scalar
+--- "a quoted scalar document"
+---
+...
+---
+last: true
+...

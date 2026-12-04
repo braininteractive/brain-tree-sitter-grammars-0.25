@@ -1,0 +1,23 @@
+# Anchors (&name) and aliases (*name)
+defaults: &defaults
+  adapter: postgres
+  host: localhost
+  pool: 5
+
+colors:
+  - &red "#ff0000"
+  - &green "#00ff00"
+  - *red
+
+palette: {primary: *red, secondary: *green}
+
+shared_list: &list [a, b, c]
+copy_of_list: *list
+
+scalar_anchor: &answer 42
+same_answer: *answer
+
+anchored_map: &node
+  ? &key-anchor complex
+  : value
+reuse: *node

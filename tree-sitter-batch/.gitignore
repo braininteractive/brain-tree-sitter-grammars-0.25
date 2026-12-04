@@ -1,0 +1,26 @@
+# Rust / cargo
+/target
+/Cargo.lock
+.toolchain/
+
+# tree-sitter build artifacts
+/build
+*.o
+*.obj
+*.a
+*.lib
+*.so
+*.so.*
+*.dylib
+*.dll
+*.exe
+*.wasm
+/log.html
+
+# tree-sitter generated test/parse artifacts (the parser itself in src/ IS committed)
+/parser.c.bak
+
+# Editor / OS cruft
+.DS_Store
+*.swp
+*~

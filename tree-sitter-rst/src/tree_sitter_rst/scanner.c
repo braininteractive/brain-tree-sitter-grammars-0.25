@@ -19,6 +19,7 @@ static RSTScanner* new_rst_scanner()
 
   scanner->indent_stack = malloc(sizeof(int) * RST_SCANNER_STACK_MAX_CAPACITY);
   scanner->length = 0;
+  scanner->after_dedent = false;
 
   scanner->push = rst_scanner_push;
   scanner->pop = rst_scanner_pop;
@@ -83,21 +84,28 @@ static int rst_scanner_back(const RSTScanner* scanner)
 
 static unsigned rst_scanner_serialize(RSTScanner* scanner, char* buffer)
 {
+  // One flag byte, then the indent stack.
   unsigned bytes = scanner->length * sizeof(int);
-  if (bytes > TREE_SITTER_SERIALIZATION_BUFFER_SIZE) {
-    bytes = TREE_SITTER_SERIALIZATION_BUFFER_SIZE;
+  if (bytes > TREE_SITTER_SERIALIZATION_BUFFER_SIZE - 1) {
+    bytes = (TREE_SITTER_SERIALIZATION_BUFFER_SIZE - 1) / sizeof(int) * sizeof(int);
   }
-  memcpy(buffer, scanner->indent_stack, bytes);
-  return bytes;
+  buffer[0] = scanner->after_dedent ? 1 : 0;
+  memcpy(buffer + 1, scanner->indent_stack, bytes);
+  return bytes + 1;
 }
 
 static void rst_scanner_deserialize(RSTScanner* scanner, const char* buffer, unsigned length)
 {
+  scanner->after_dedent = false;
+  scanner->length = 0;
   if (buffer != NULL && length > 0) {
-    memcpy(scanner->indent_stack, buffer, length);
-    scanner->length = length / sizeof(int);
-  } else {
-    scanner->length = 0;
+    scanner->after_dedent = buffer[0] != 0;
+    unsigned bytes = length - 1;
+    if (bytes > RST_SCANNER_STACK_MAX_CAPACITY * sizeof(int)) {
+      bytes = RST_SCANNER_STACK_MAX_CAPACITY * sizeof(int);
+    }
+    memcpy(scanner->indent_stack, buffer + 1, bytes);
+    scanner->length = bytes / sizeof(int);
   }
 }
 
@@ -106,6 +114,13 @@ static bool rst_scanner_scan(RSTScanner* scanner)
   TSLexer* lexer = scanner->lexer;
   const bool* valid_symbols = scanner->valid_symbols;
   int32_t current = lexer->lookahead;
+
+  // Set again by parse_indent when it emits a dedent.
+  bool after_dedent = scanner->after_dedent;
+  scanner->after_dedent = false;
+  if (after_dedent && is_space(current)) {
+    scanner->after_dedent = true;
+  }
 
   // If all valid symbols are true, tree-sitter is in correction mode,
   // we fallback to parse the content as a text node.
@@ -116,6 +131,11 @@ static bool rst_scanner_scan(RSTScanner* scanner)
       return parse_text(scanner, true);
     }
     return false;
+  }
+
+  if (current == '=' && valid_symbols[T_TABLE] && !valid_symbols[T_OVERLINE]
+      && !valid_symbols[T_UNDERLINE] && !valid_symbols[T_TRANSITION]) {
+    return parse_simple_table_start(scanner);
   }
 
   if (is_adornment_char(current)
@@ -222,6 +242,10 @@ static bool rst_scanner_scan(RSTScanner* scanner)
 
   if (!is_space(current) && valid_symbols[T_TEXT]) {
     return parse_text(scanner, true);
+  }
+
+  if (is_space(current) && !is_newline(current) && valid_symbols[T_CLASSIFIER_MARK]) {
+    return parse_classifier_mark(scanner);
   }
 
   if (is_space(current)) {

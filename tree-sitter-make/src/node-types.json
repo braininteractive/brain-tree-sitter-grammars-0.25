@@ -112,6 +112,18 @@
         "required": true,
         "types": [
           {
+            "type": "automatic_variable",
+            "named": true
+          },
+          {
+            "type": "substitution_reference",
+            "named": true
+          },
+          {
+            "type": "variable_reference",
+            "named": true
+          },
+          {
             "type": "word",
             "named": true
           }
@@ -240,6 +252,10 @@
             "named": true
           },
           {
+            "type": "automatic_variable",
+            "named": true
+          },
+          {
             "type": "conditional",
             "named": true
           },
@@ -284,6 +300,10 @@
             "named": true
           },
           {
+            "type": "substitution_reference",
+            "named": true
+          },
+          {
             "type": "undefine_directive",
             "named": true
           },
@@ -293,6 +313,10 @@
           },
           {
             "type": "variable_assignment",
+            "named": true
+          },
+          {
+            "type": "variable_reference",
             "named": true
           },
           {
@@ -325,6 +349,30 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "automatic_variable",
+            "named": true
+          },
+          {
+            "type": "concatenation",
+            "named": true
+          },
+          {
+            "type": "function_call",
+            "named": true
+          },
+          {
+            "type": "shell_function",
+            "named": true
+          },
+          {
+            "type": "substitution_reference",
+            "named": true
+          },
+          {
+            "type": "variable_reference",
+            "named": true
+          },
           {
             "type": "word",
             "named": true
@@ -390,6 +438,10 @@
             "named": true
           },
           {
+            "type": "automatic_variable",
+            "named": true
+          },
+          {
             "type": "conditional",
             "named": true
           },
@@ -434,6 +486,10 @@
             "named": true
           },
           {
+            "type": "substitution_reference",
+            "named": true
+          },
+          {
             "type": "undefine_directive",
             "named": true
           },
@@ -443,6 +499,10 @@
           },
           {
             "type": "variable_assignment",
+            "named": true
+          },
+          {
+            "type": "variable_reference",
             "named": true
           },
           {
@@ -496,6 +556,10 @@
             "named": true
           },
           {
+            "type": "automatic_variable",
+            "named": true
+          },
+          {
             "type": "conditional",
             "named": true
           },
@@ -540,6 +604,10 @@
             "named": true
           },
           {
+            "type": "substitution_reference",
+            "named": true
+          },
+          {
             "type": "undefine_directive",
             "named": true
           },
@@ -549,6 +617,10 @@
           },
           {
             "type": "variable_assignment",
+            "named": true
+          },
+          {
+            "type": "variable_reference",
             "named": true
           },
           {
@@ -1116,6 +1188,10 @@
           "named": true
         },
         {
+          "type": "automatic_variable",
+          "named": true
+        },
+        {
           "type": "conditional",
           "named": true
         },
@@ -1156,6 +1232,10 @@
           "named": true
         },
         {
+          "type": "substitution_reference",
+          "named": true
+        },
+        {
           "type": "undefine_directive",
           "named": true
         },
@@ -1165,6 +1245,10 @@
         },
         {
           "type": "variable_assignment",
+          "named": true
+        },
+        {
+          "type": "variable_reference",
           "named": true
         },
         {
@@ -1352,11 +1436,6 @@
         }
       ]
     }
-  },
-  {
-    "type": "raw_text",
-    "named": true,
-    "fields": {}
   },
   {
     "type": "recipe",
@@ -1717,6 +1796,38 @@
         "required": true,
         "types": [
           {
+            "type": "%",
+            "named": false
+          },
+          {
+            "type": "*",
+            "named": false
+          },
+          {
+            "type": "+",
+            "named": false
+          },
+          {
+            "type": "/",
+            "named": false
+          },
+          {
+            "type": "<",
+            "named": false
+          },
+          {
+            "type": "?",
+            "named": false
+          },
+          {
+            "type": "@",
+            "named": false
+          },
+          {
+            "type": "^",
+            "named": false
+          },
+          {
             "type": "archive",
             "named": true
           },
@@ -1879,6 +1990,30 @@
         "required": true,
         "types": [
           {
+            "type": "automatic_variable",
+            "named": true
+          },
+          {
+            "type": "concatenation",
+            "named": true
+          },
+          {
+            "type": "function_call",
+            "named": true
+          },
+          {
+            "type": "shell_function",
+            "named": true
+          },
+          {
+            "type": "substitution_reference",
+            "named": true
+          },
+          {
+            "type": "variable_reference",
+            "named": true
+          },
+          {
             "type": "word",
             "named": true
           }
@@ -1937,7 +2072,7 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": true,
       "types": [
         {
@@ -2301,6 +2436,10 @@
   {
     "type": "private",
     "named": false
+  },
+  {
+    "type": "raw_text",
+    "named": true
   },
   {
     "type": "realpath",

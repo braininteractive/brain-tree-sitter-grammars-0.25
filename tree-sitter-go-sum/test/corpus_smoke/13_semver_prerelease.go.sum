@@ -1,0 +1,10 @@
+example.com/alpha v1.2.0-RC2 h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.com/alpha v1.2.0-RC2/go.mod h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.com/beta v0.4.1-beta h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.com/beta v0.4.1-beta/go.mod h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.com/fork v2.0.1-vendor-3/go.mod h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.com/gen v1.0.0-20240102030405-0123456789ab.2 h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.com/legacy v9.0.0-x-rc1.0.20240102030405-0123456789ab+incompatible/go.mod h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.com/preview v1.2.0-preview3 h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.org/~someone/tool v0.1.0 h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=
+example.org/~someone/tool v0.1.0/go.mod h1:QWJjZGVmZ2hpamtsbW5vcHFyc3R1dnd4eXo0NTY3ODk=

@@ -1,0 +1,18 @@
+{{! Java source generated from a model }}
+package {{package}};
+
+public final class {{className}} {
+  {{#fields}}
+  {{! one field per entry }}
+  private final {{type}} {{name}};
+  {{/fields}}
+
+  public static int[] defaults() { return new int[]{1, 2}; }
+  public void run() { if (ready) { go(); }}
+}
+{{<base-layout}}
+  {{$title}}{{className}} docs{{/title}}
+  {{$body}}<p>{{{description}}}</p>{{/body}}
+{{/base-layout}}
+{{= | | =}}
+|#items| - |name| |/items|

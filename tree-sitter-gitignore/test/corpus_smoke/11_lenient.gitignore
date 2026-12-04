@@ -1,0 +1,8 @@
+# generated clients
+//generated/client
+out//cache//
+My  Documents
+*.tmp    # still part of the pattern
+!
+dist 
+/build

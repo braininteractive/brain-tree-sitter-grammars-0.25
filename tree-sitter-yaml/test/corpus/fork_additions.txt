@@ -1,0 +1,170 @@
+================================================================================
+Flow value indicator before a flow collection (fork)
+================================================================================
+
+- {tags:[a, b], opts:{x: 1}}
+
+--------------------------------------------------------------------------------
+
+(stream
+  (document
+    (block_node
+      (block_sequence
+        (block_sequence_item
+          (flow_node
+            (flow_mapping
+              (flow_pair
+                key: (flow_node
+                  (plain_scalar
+                    (string_scalar)))
+                value: (flow_node
+                  (flow_sequence
+                    (flow_node
+                      (plain_scalar
+                        (string_scalar)))
+                    (flow_node
+                      (plain_scalar
+                        (string_scalar))))))
+              (flow_pair
+                key: (flow_node
+                  (plain_scalar
+                    (string_scalar)))
+                value: (flow_node
+                  (flow_mapping
+                    (flow_pair
+                      key: (flow_node
+                        (plain_scalar
+                          (string_scalar)))
+                      value: (flow_node
+                        (plain_scalar
+                          (integer_scalar))))))))))))))
+
+================================================================================
+A stray directive is a local error (fork)
+================================================================================
+
+a: 1
+%YAML 1.2
+b: [2, 3]
+
+--------------------------------------------------------------------------------
+
+(stream
+  (document
+    (block_node
+      (block_mapping
+        (block_mapping_pair
+          key: (flow_node
+            (plain_scalar
+              (string_scalar)))
+          value: (flow_node
+            (plain_scalar
+              (integer_scalar))))
+        (ERROR)
+        (block_mapping_pair
+          key: (flow_node
+            (plain_scalar
+              (string_scalar)))
+          value: (flow_node
+            (flow_sequence
+              (flow_node
+                (plain_scalar
+                  (integer_scalar)))
+              (flow_node
+                (plain_scalar
+                  (integer_scalar))))))))))
+
+================================================================================
+Byte order mark at the start of a document (fork)
+================================================================================
+
+# schema: x
+﻿name: a
+list:
+  - b
+
+--------------------------------------------------------------------------------
+
+(stream
+  (comment)
+  (document
+    (block_node
+      (block_mapping
+        (block_mapping_pair
+          key: (flow_node
+            (plain_scalar
+              (string_scalar)))
+          value: (flow_node
+            (plain_scalar
+              (string_scalar))))
+        (block_mapping_pair
+          key: (flow_node
+            (plain_scalar
+              (string_scalar)))
+          value: (block_node
+            (block_sequence
+              (block_sequence_item
+                (flow_node
+                  (plain_scalar
+                    (string_scalar)))))))))))
+
+================================================================================
+Nested block collections with LF line endings (fork)
+================================================================================
+
+root:
+  key: value
+  list:
+    - a
+    - b
+  text: |
+    line one
+    line two
+end: 1
+
+--------------------------------------------------------------------------------
+
+(stream
+  (document
+    (block_node
+      (block_mapping
+        (block_mapping_pair
+          (flow_node
+            (plain_scalar
+              (string_scalar)))
+          (block_node
+            (block_mapping
+              (block_mapping_pair
+                (flow_node
+                  (plain_scalar
+                    (string_scalar)))
+                (flow_node
+                  (plain_scalar
+                    (string_scalar))))
+              (block_mapping_pair
+                (flow_node
+                  (plain_scalar
+                    (string_scalar)))
+                (block_node
+                  (block_sequence
+                    (block_sequence_item
+                      (flow_node
+                        (plain_scalar
+                          (string_scalar))))
+                    (block_sequence_item
+                      (flow_node
+                        (plain_scalar
+                          (string_scalar)))))))
+              (block_mapping_pair
+                (flow_node
+                  (plain_scalar
+                    (string_scalar)))
+                (block_node
+                  (block_scalar))))))
+        (block_mapping_pair
+          (flow_node
+            (plain_scalar
+              (string_scalar)))
+          (flow_node
+            (plain_scalar
+              (integer_scalar))))))))

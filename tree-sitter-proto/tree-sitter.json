@@ -1,5 +1,40 @@
 {
-  "grammars": [{"name": "  option_name: $ => seq(", "camelcase": "  option_name: $ => seq(", "scope": "source.  option_name: $ => seq(", "path": ".", "file-types": []}],
-  "metadata": {"version": "0.25.0", "license": "MIT"},
-  "bindings": {"rust": true}
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "proto",
+      "camelcase": "Proto",
+      "scope": "source.proto",
+      "path": ".",
+      "file-types": [
+        "proto"
+      ]
+    }
+  ],
+  "metadata": {
+    "version": "0.25.0",
+    "license": "MIT",
+    "description": "Protocol Buffers grammar for tree-sitter",
+    "authors": [
+      {
+        "name": "braininteractive"
+      },
+      {
+        "name": "Clément Jean"
+      }
+    ],
+    "links": {
+      "repository": "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
+    }
+  },
+  "bindings": {
+    "c": false,
+    "go": false,
+    "java": false,
+    "node": false,
+    "python": false,
+    "rust": true,
+    "swift": false,
+    "zig": false
+  }
 }

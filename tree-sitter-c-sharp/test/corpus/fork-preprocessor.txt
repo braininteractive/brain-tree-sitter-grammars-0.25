@@ -1,0 +1,853 @@
+================================================================================
+Conditional modifier: the first branch is read, the rest is inactive
+================================================================================
+
+namespace Shapes
+{
+#if PUBLIC_API
+    public
+#else
+    internal
+#endif
+    sealed class Circle
+    {
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (namespace_declaration
+    name: (identifier)
+    body: (declaration_list
+      (preproc_if_directive
+        condition: (identifier))
+      (class_declaration
+        (modifier)
+        (preproc_inactive_branch)
+        (modifier)
+        name: (identifier)
+        body: (declaration_list)))))
+
+================================================================================
+Two method headers sharing one body
+================================================================================
+
+class Store
+{
+#if NULLABLE
+    public bool TryGet(string key, [NotNullWhen(true)] out string? value)
+#else
+    public bool TryGet(string key, out string value)
+#endif
+    {
+        value = key;
+        return true;
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (preproc_if_directive
+        condition: (identifier))
+      (method_declaration
+        (modifier)
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (predefined_type)
+            name: (identifier))
+          (parameter
+            (attribute_list
+              (attribute
+                name: (identifier)
+                (attribute_argument_list
+                  (attribute_argument
+                    (boolean_literal)))))
+            (modifier)
+            type: (nullable_type
+              type: (predefined_type))
+            name: (identifier)))
+        (preproc_inactive_branch)
+        body: (block
+          (expression_statement
+            (assignment_expression
+              left: (identifier)
+              right: (identifier)))
+          (return_statement
+            (boolean_literal)))))))
+
+================================================================================
+Statement header that differs per branch
+================================================================================
+
+class Copier
+{
+    async Task CopyAsync(Stream stream)
+    {
+#if MODERN
+        await using (stream.ConfigureAwait(false))
+#else
+        using (stream)
+#endif
+        {
+            await stream.FlushAsync();
+        }
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        (modifier)
+        returns: (identifier)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (identifier)
+            name: (identifier)))
+        body: (block
+          (preproc_if_directive
+            condition: (identifier))
+          (using_statement
+            (invocation_expression
+              function: (member_access_expression
+                expression: (identifier)
+                name: (identifier))
+              arguments: (argument_list
+                (argument
+                  (boolean_literal))))
+            (preproc_inactive_branch)
+            body: (block
+              (expression_statement
+                (await_expression
+                  (invocation_expression
+                    function: (member_access_expression
+                      expression: (identifier)
+                      name: (identifier))
+                    arguments: (argument_list)))))))))))
+
+================================================================================
+Half an expression in each branch, with elif and nesting
+================================================================================
+
+class Banner
+{
+    string Text() {
+        var text = "start " +
+#if WIDE
+            "wide " +
+#elif NARROW
+            "narrow " +
+#if TINY
+            "tiny " +
+#endif
+#else
+            "plain " +
+#endif
+            "end";
+        return text;
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list)
+        body: (block
+          (local_declaration_statement
+            (variable_declaration
+              type: (implicit_type)
+              (variable_declarator
+                name: (identifier)
+                (binary_expression
+                  left: (binary_expression
+                    left: (string_literal
+                      (string_literal_content))
+                    (preproc_if_directive
+                      condition: (identifier))
+                    right: (string_literal
+                      (string_literal_content)))
+                  (preproc_inactive_branch)
+                  right: (string_literal
+                    (string_literal_content))))))
+          (return_statement
+            (identifier)))))))
+
+================================================================================
+Conditional arms of a switch expression and labels of a switch section
+================================================================================
+
+class Kinds
+{
+    string Name(int kind) => kind switch
+    {
+        0 => "zero",
+#if EXTENDED
+        1 => "one",
+#endif
+        _ => "many",
+    };
+
+    int Size(object o)
+    {
+        switch (o)
+        {
+            case int i:
+                return i;
+#if EXTENDED
+            case long l:
+                return (int)l;
+#endif
+            default:
+                return 0;
+        }
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (predefined_type)
+            name: (identifier)))
+        body: (arrow_expression_clause
+          (switch_expression
+            (identifier)
+            (switch_expression_arm
+              (constant_pattern
+                (integer_literal))
+              (string_literal
+                (string_literal_content)))
+            (preproc_if_directive
+              condition: (identifier))
+            (switch_expression_arm
+              (constant_pattern
+                (integer_literal))
+              (string_literal
+                (string_literal_content)))
+            (preproc_endif_directive)
+            (switch_expression_arm
+              (discard)
+              (string_literal
+                (string_literal_content))))))
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (predefined_type)
+            name: (identifier)))
+        body: (block
+          (switch_statement
+            value: (identifier)
+            body: (switch_body
+              (switch_section
+                (declaration_pattern
+                  type: (predefined_type)
+                  name: (identifier))
+                (return_statement
+                  (identifier)))
+              (preproc_if_directive
+                condition: (identifier))
+              (switch_section
+                (declaration_pattern
+                  type: (predefined_type)
+                  name: (identifier))
+                (return_statement
+                  (cast_expression
+                    type: (predefined_type)
+                    value: (identifier))))
+              (preproc_endif_directive)
+              (switch_section
+                (return_statement
+                  (integer_literal))))))))))
+
+================================================================================
+Conditional catch clause and accessor
+================================================================================
+
+class Guarded
+{
+    int size;
+
+    public int Size
+    {
+        get { return size; }
+#if MUTABLE
+        set { size = value; }
+#endif
+    }
+
+    void Run()
+    {
+        try
+        {
+            Work();
+        }
+        catch (IOException e)
+        {
+            Log(e);
+        }
+#if LEGACY
+        catch
+        {
+            Log(null);
+        }
+#endif
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (field_declaration
+        (variable_declaration
+          type: (predefined_type)
+          (variable_declarator
+            name: (identifier))))
+      (property_declaration
+        (modifier)
+        type: (predefined_type)
+        name: (identifier)
+        accessors: (accessor_list
+          (accessor_declaration
+            body: (block
+              (return_statement
+                (identifier))))
+          (preproc_if_directive
+            condition: (identifier))
+          (accessor_declaration
+            body: (block
+              (expression_statement
+                (assignment_expression
+                  left: (identifier)
+                  right: (identifier)))))
+          (preproc_endif_directive)))
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list)
+        body: (block
+          (try_statement
+            body: (block
+              (expression_statement
+                (invocation_expression
+                  function: (identifier)
+                  arguments: (argument_list))))
+            (catch_clause
+              (catch_declaration
+                type: (identifier)
+                name: (identifier))
+              body: (block
+                (expression_statement
+                  (invocation_expression
+                    function: (identifier)
+                    arguments: (argument_list
+                      (argument
+                        (identifier)))))))
+            (preproc_if_directive
+              condition: (identifier))
+            (catch_clause
+              body: (block
+                (expression_statement
+                  (invocation_expression
+                    function: (identifier)
+                    arguments: (argument_list
+                      (argument
+                        (null_literal))))))))
+          (preproc_endif_directive))))))
+
+================================================================================
+Expression-bodied member, return, field and local whose branches end the statement
+================================================================================
+
+class Platform
+{
+    static readonly string Name =
+#if WINDOWS
+        "windows";
+#else
+        "unix";
+#endif
+
+    int Cores =>
+#if SINGLE
+        1;
+#else
+        Environment.ProcessorCount;
+#endif
+
+    string Separator() =>
+#if WINDOWS
+        "\\";
+#else
+        "/";
+#endif
+
+    int Width()
+    {
+        int columns =
+#if WIDE
+            120;
+#else
+            80;
+#endif
+        return
+#if WIDE
+            columns * 2;
+#else
+            columns;
+#endif
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (field_declaration
+        (modifier)
+        (modifier)
+        (variable_declaration
+          type: (predefined_type)
+          (variable_declarator
+            name: (identifier)
+            (preproc_if
+              condition: (identifier)
+              (string_literal
+                (string_literal_content))
+              alternative: (preproc_else
+                (string_literal
+                  (string_literal_content)))))))
+      (property_declaration
+        type: (predefined_type)
+        name: (identifier)
+        value: (arrow_expression_clause
+          (preproc_if
+            condition: (identifier)
+            (integer_literal)
+            alternative: (preproc_else
+              (member_access_expression
+                expression: (identifier)
+                name: (identifier))))))
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list)
+        body: (arrow_expression_clause
+          (preproc_if
+            condition: (identifier)
+            (string_literal
+              (escape_sequence))
+            alternative: (preproc_else
+              (string_literal
+                (string_literal_content))))))
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list)
+        body: (block
+          (local_declaration_statement
+            (variable_declaration
+              type: (predefined_type)
+              (variable_declarator
+                name: (identifier)
+                (preproc_if
+                  condition: (identifier)
+                  (integer_literal)
+                  alternative: (preproc_else
+                    (integer_literal))))))
+          (return_statement
+            (preproc_if
+              condition: (identifier)
+              (binary_expression
+                left: (identifier)
+                right: (integer_literal))
+              alternative: (preproc_else
+                (identifier)))))))))
+
+================================================================================
+Directive text inside a string is not a directive
+================================================================================
+
+class Writer
+{
+    void Emit(StringBuilder builder)
+    {
+        builder.AppendLine("#if GENERATED");
+        builder.AppendLine("#endif");
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (identifier)
+            name: (identifier)))
+        body: (block
+          (expression_statement
+            (invocation_expression
+              function: (member_access_expression
+                expression: (identifier)
+                name: (identifier))
+              arguments: (argument_list
+                (argument
+                  (string_literal
+                    (string_literal_content))))))
+          (expression_statement
+            (invocation_expression
+              function: (member_access_expression
+                expression: (identifier)
+                name: (identifier))
+              arguments: (argument_list
+                (argument
+                  (string_literal
+                    (string_literal_content)))))))))))
+
+================================================================================
+Directive on the last line without a newline
+================================================================================
+
+class Quiet
+{
+}
+#pragma warning restore CS1591
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list))
+  (preproc_pragma
+    (identifier)))
+
+================================================================================
+Nested conditional blocks among switch-expression arms
+================================================================================
+
+class Widths
+{
+    int Pick(int width) => width switch
+    {
+#if WIDE
+        256 => 4,
+#if WIDER
+        512 => 8,
+#else
+        512 => 6,
+#endif
+#endif
+        64 => 1,
+        _ => 0,
+    };
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (predefined_type)
+            name: (identifier)))
+        body: (arrow_expression_clause
+          (switch_expression
+            (identifier)
+            (preproc_if_directive
+              condition: (identifier))
+            (switch_expression_arm
+              (constant_pattern
+                (integer_literal))
+              (integer_literal))
+            (preproc_if_directive
+              condition: (identifier))
+            (switch_expression_arm
+              (constant_pattern
+                (integer_literal))
+              (integer_literal))
+            (preproc_inactive_branch)
+            (preproc_endif_directive)
+            (switch_expression_arm
+              (constant_pattern
+                (integer_literal))
+              (integer_literal))
+            (switch_expression_arm
+              (discard)
+              (integer_literal))))))))
+
+================================================================================
+Conditional blocks of whole arguments
+================================================================================
+
+class Paths
+{
+    string Output() => Path.Combine("bin",
+#if DEBUG
+        "Debug",
+#else
+        "Release",
+#endif
+        "net8.0");
+
+    Options Make() => new Options(
+#if TRACE
+        log: Console.WriteLine
+#endif
+    );
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list)
+        body: (arrow_expression_clause
+          (invocation_expression
+            function: (member_access_expression
+              expression: (identifier)
+              name: (identifier))
+            arguments: (argument_list
+              (argument
+                (string_literal
+                  (string_literal_content)))
+              (preproc_if
+                condition: (identifier)
+                (argument
+                  (string_literal
+                    (string_literal_content)))
+                alternative: (preproc_else
+                  (argument
+                    (string_literal
+                      (string_literal_content)))))
+              (argument
+                (string_literal
+                  (string_literal_content)))))))
+      (method_declaration
+        returns: (identifier)
+        name: (identifier)
+        parameters: (parameter_list)
+        body: (arrow_expression_clause
+          (object_creation_expression
+            type: (identifier)
+            arguments: (argument_list
+              (preproc_if
+                condition: (identifier)
+                (argument
+                  name: (identifier)
+                  (member_access_expression
+                    expression: (identifier)
+                    name: (identifier)))))))))))
+
+================================================================================
+Conditional enum members with their commas at the end of the list
+================================================================================
+
+enum Code
+{
+    Text = 1,
+    Bytes = 2,
+#if MODERN
+    Date = 3,
+    Time = 4,
+#endif
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (enum_declaration
+    name: (identifier)
+    body: (enum_member_declaration_list
+      (enum_member_declaration
+        name: (identifier)
+        value: (integer_literal))
+      (enum_member_declaration
+        name: (identifier)
+        value: (integer_literal))
+      (preproc_if
+        condition: (identifier)
+        (enum_member_declaration
+          name: (identifier)
+          value: (integer_literal))
+        (enum_member_declaration
+          name: (identifier)
+          value: (integer_literal))))))
+
+================================================================================
+Conditional if statement whose else follows the block
+================================================================================
+
+class Cleanup
+{
+    void Dispose(object value)
+    {
+#if LEGACY
+        if (value is IOldDisposable old)
+        {
+            old.Close();
+        }
+#else
+        if (value is IAsyncDisposable async)
+        {
+            async.DisposeAsync();
+        }
+#endif
+        else if (value is IDisposable disposable)
+        {
+            disposable.Dispose();
+        }
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (predefined_type)
+            name: (identifier)))
+        body: (block
+          (preproc_if_directive
+            condition: (identifier))
+          (if_statement
+            condition: (is_pattern_expression
+              expression: (identifier)
+              pattern: (declaration_pattern
+                type: (identifier)
+                name: (identifier)))
+            consequence: (block
+              (expression_statement
+                (invocation_expression
+                  function: (member_access_expression
+                    expression: (identifier)
+                    name: (identifier))
+                  arguments: (argument_list))))
+            (preproc_inactive_branch)
+            alternative: (if_statement
+              condition: (is_pattern_expression
+                expression: (identifier)
+                pattern: (declaration_pattern
+                  type: (identifier)
+                  name: (identifier)))
+              consequence: (block
+                (expression_statement
+                  (invocation_expression
+                    function: (member_access_expression
+                      expression: (identifier)
+                      name: (identifier))
+                    arguments: (argument_list)))))))))))
+
+================================================================================
+Conditional blocks of whole attribute arguments
+================================================================================
+
+class Cases
+{
+    [InlineData(
+        "name",
+#if X86
+        "x86 id",
+        "x86 hash"
+#else
+        "id",
+        "hash"
+#endif
+    )]
+    void Check(string name, string id, string hash) { }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        (attribute_list
+          (attribute
+            name: (identifier)
+            (attribute_argument_list
+              (attribute_argument
+                (string_literal
+                  (string_literal_content)))
+              (preproc_if
+                condition: (identifier)
+                (attribute_argument
+                  (string_literal
+                    (string_literal_content)))
+                (attribute_argument
+                  (string_literal
+                    (string_literal_content)))
+                alternative: (preproc_else
+                  (attribute_argument
+                    (string_literal
+                      (string_literal_content)))
+                  (attribute_argument
+                    (string_literal
+                      (string_literal_content))))))))
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (predefined_type)
+            name: (identifier))
+          (parameter
+            type: (predefined_type)
+            name: (identifier))
+          (parameter
+            type: (predefined_type)
+            name: (identifier)))
+        body: (block)))))

@@ -39,3 +39,16 @@ module (
 	(module_directive
 		(module_path)
 		(comment)))
+
+==================
+Module directive one-character path
+==================
+
+module _ // placeholder module of a tool-only go.mod
+
+---
+
+(source_file
+	(module_directive
+		(module_path))
+	(comment))

@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+message Scalars {
+  double d = 1;
+  float f = 2;
+  int32 i32 = 3;
+  uint64 u64 = 4;
+  sint32 s32 = 5;
+  fixed64 f64 = 6;
+  bool b = 7;
+  bytes raw = 8;
+}

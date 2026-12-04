@@ -1,0 +1,30 @@
+================================================================================
+Line starting with = inside a string is not POD
+================================================================================
+
+print "
+=head1 not pod
+";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (expression_statement
+    (ambiguous_function_call_expression
+      (function)
+      (interpolated_string_literal
+        (string_content)))))
+
+================================================================================
+At sign before an escaped delimiter in a pattern
+================================================================================
+
+m/[@\/]/;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (expression_statement
+    (match_regexp
+      (regexp_content
+        (escaped_delimiter)))))

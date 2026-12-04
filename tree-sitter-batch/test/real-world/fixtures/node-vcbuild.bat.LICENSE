@@ -1,0 +1,12 @@
+This is a third-party file included verbatim in tree-sitter-cmd solely as a
+parse-regression test fixture. It is NOT part of the tree-sitter-cmd grammar
+and is NOT covered by this repository's MIT license; it remains under the
+license of its upstream project, shown below.
+
+File:           node-vcbuild.bat
+Upstream:       Node.js
+Source:         https://github.com/nodejs/node/blob/614050b657e9757c1097aa85f92f2cb51149dc0d/vcbuild.bat
+Git blob:       28494815df1d64105da5bdbf44bb01856792bf4b
+SPDX-License-Identifier: MIT
+Copyright Node.js contributors
+Full license:   https://github.com/nodejs/node/blob/614050b657e9757c1097aa85f92f2cb51149dc0d/LICENSE

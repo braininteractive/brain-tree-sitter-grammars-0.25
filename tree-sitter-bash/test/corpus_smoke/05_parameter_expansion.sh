@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+v="Hello World"
+unset missing
+echo "${missing:-default}" "${missing-default}"
+echo "${assigned:=assigned value}"
+echo "${v:+alternate}" "${v+set}"
+: "${REQUIRED:?REQUIRED must be set}"
+echo "${#v}"
+echo "${v:6}" "${v:0:5}" "${v: -5}" "${v: -5:3}"
+path="/usr/local/lib/libfoo.so.1"
+echo "${path#*/}" "${path##*/}" "${path%/*}" "${path%%.*}"
+echo "${v/World/There}" "${v//o/0}" "${v/#Hello/Bye}" "${v/%World/Earth}"
+echo "${v^}" "${v^^}" "${v,}" "${v,,}"
+echo "${v^^[lo]}"
+echo "${v@Q}" "${v@E}" "${v@P}" "${v@A}" "${v@a}"
+echo "${v@U}" "${v@u}" "${v@L}"
+declare -A map=([k]=v)
+echo "${map[@]@K}" "${map[@]@k}"
+ref=v
+echo "${!ref}"
+echo "${!BASH*}" "${!BASH@}"
+arr=(a b c d e)
+echo "${#arr[@]}" "${arr[@]:1:2}" "${arr[*]: -2}"
+echo "${arr[@]/%/.txt}" "${arr[@]^^}"
+echo "${!arr[@]}" "${!arr[*]}"
+nested="${missing:-${v:-${HOME}}}"
+echo "${nested}"
+echo "${v/World/"quoted repl"}"
+echo "${10}" "${#}" "${@}" "${*}" "$#" "$?" "$$" "$!" "$-" "$_" "$0"
+echo "${PIPESTATUS[0]}" "${FUNCNAME[0]:-main}" "${BASH_SOURCE[0]}"

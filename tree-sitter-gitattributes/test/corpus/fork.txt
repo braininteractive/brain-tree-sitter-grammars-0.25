@@ -1,0 +1,45 @@
+==========================
+Pattern without attributes
+==========================
+
+**/generated.proto
+/docs/
+"* text=auto"
+
+
+---
+
+(file
+  (pattern
+    (wildcard)
+    (dir_sep))
+  (pattern
+    (dir_sep)
+    (trailing_slash))
+  (quoted_pattern))
+
+===========================
+Last line without a newline
+===========================
+
+*.sh text eol=lf
+*.bat text eol=crlf
+---
+
+(file
+  (pattern
+    (wildcard))
+  (attribute
+    (builtin_attr))
+  (attribute
+    (builtin_attr)
+    (attr_set)
+    (string_value))
+  (pattern
+    (wildcard))
+  (attribute
+    (builtin_attr))
+  (attribute
+    (builtin_attr)
+    (attr_set)
+    (string_value)))

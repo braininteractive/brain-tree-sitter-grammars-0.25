@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="alternate" type="application/rss+xml" href="/feed.xml">
+<title>Void elements</title>
+</head>
+<body>
+<p>Line one<br>Line two<br>
+Line three</p>
+<hr>
+<p>Long<wbr>word<wbr>break</p>
+<img src="a.png" alt="A">
+<input type="text" name="q">
+<input type="checkbox" checked>
+<map name="m">
+  <area shape="rect" coords="0,0,10,10" href="/a" alt="A">
+</map>
+<table>
+  <colgroup><col><col span="2"></colgroup>
+  <tr><td>1</td><td>2</td><td>3</td></tr>
+</table>
+<embed src="movie.swf" type="application/x-shockwave-flash">
+<video controls src="v.mp4">
+  <track kind="captions" src="v.vtt" srclang="en" label="English">
+</video>
+<!-- Self-closing syntax on void elements is allowed too -->
+<br />
+<img src="b.png" alt="B" />
+<meta name="x" content="y"/>
+</body>
+</html>

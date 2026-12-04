@@ -1,0 +1,6 @@
+# Pre-existing corpus/highlight failures tolerated by tools/release.py: <grammar dir prefix>\t<test name substring>\t<reason>
+tree-sitter-fortran	(CST)	upstream `:cst` test attribute needs tree-sitter CLI 0.26; passes there
+tree-sitter-nix	basic.nix	upstream highlight-query drift, documented since fork.7
+tree-sitter-fish	operator.fish	upstream highlight test, fails with the upstream parser too
+tree-sitter-cobol	comment	"slow parse rate" warning on a 289-byte input, not a parse failure
+tree-sitter-typst		94 documented deviations in the imported reference tests (see README)

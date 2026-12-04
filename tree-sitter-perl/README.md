@@ -12,6 +12,11 @@
 > **Rebase policy:** conform/tests-only diff, rebased onto upstream when it moves; retired
 > if upstream ships an equivalent 0.25-line release.
 > **Upstream PR:** pending where noted; n/a for pure pins.
+> **fork.13:** a line starting with `=` inside a string body is string text, not POD
+> (`print "\n=head1 …"`); `@` before an escape in a pattern no longer swallows the backslash
+> (`m/[@\/]/`). Local corpus 92.6% → 92.8% of files clean (most remaining files are
+> non-Perl `.t`/`.pl`: cram tests, shell tests, file templates). node-types additive.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-perl
 

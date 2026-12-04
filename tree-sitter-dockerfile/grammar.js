@@ -1,17 +1,91 @@
+// One token of a shell fragment (see shell_fragment).
+const shellFragmentPart = ($) =>
+  choice(
+    // A shell fragment is broken into the same tokens as other
+    // constructs because the lexer prefers the longer tokens
+    // when it has a choice. The example below shows the tokenization
+    // of the --mount parameter.
+    //
+    //   RUN --mount=foo=bar,baz=42 ls --all
+    //       ^^     ^   ^   ^   ^
+    //         ^^^^^ ^^^ ^^^ ^^^ ^^
+    //       |--------param-------|
+    //                              |--shell_command--|
+    //
+    seq($.heredoc_marker, /[ \t]*/),
+    /[,=-]/,
+    /[^\\\[\n#\s,=-][^\\\n<`]*/,
+    /\\[^\n,=-]/,
+    /\\[,=-]/,
+    /<[^<]/,
+  );
+
+// A token of a shell fragment after its first one: it may also start with
+// `[` (`grep -o "\K[0-9]+"`), which only the first token of a command may not.
+const shellFragmentTailPart = ($) => choice(shellFragmentPart($), /\[[^\\\n<`]*/);
+
+// An unquoted piece of the value of a legacy `ENV key value`.
+const spacedValuePart = ($) => choice(/[^\s"'\\\$]+/, "\\ ", /\\[^\s]/, $.expansion);
+
+// The value of a `key=value` pair (ENV, LABEL, ARG).
+const pairValue = ($) =>
+  choice(
+    $.double_quoted_string,
+    $.single_quoted_string,
+    $.unquoted_string,
+    // a word made of quoted and unquoted parts: `$PATH:"/opt/bin"`
+    alias($._concatenated_value, $.unquoted_string)
+  );
+
+// `NAME` or `NAME=default` of an ARG instruction.
+const argDeclaration = ($) => [
+  field("name", alias(/[a-zA-Z0-9_]+/, $.unquoted_string)),
+  optional(
+    seq(
+      token.immediate("="),
+      // `ARG NAME=` sets an empty default
+      optional(
+        field("default", pairValue($))
+      )
+    )
+  ),
+];
+
 module.exports = grammar({
   name: "dockerfile",
 
-  extras: ($) => [/\s+/, $.line_continuation, $.comment],
+  extras: ($) => [
+    /\s+/,
+    $.line_continuation,
+    $.comment,
+    $._continued_newline,
+    $._parser_directives,
+  ],
   externals: ($) => [
     $.heredoc_marker,
     $.heredoc_line,
     $.heredoc_end,
     $.heredoc_nl,
     $.error_sentinel,
+    $._eof,
+    $._shell_bracket,
+    $.comment,
+    $._continued_newline,
+    // empty token at the start of the file: the scanner reads the parser
+    // directives (`# escape=``) there
+    $._parser_directives,
+    // continuations also come from the scanner when the escape character is
+    // a backtick, or at the end of the file
+    $.line_continuation,
+    $.required_line_continuation,
+    // a bare `--` ending the options of an instruction
+    $._end_of_options,
+    $._single_quote_backslash,
   ],
 
   rules: {
-    source_file: ($) => repeat(seq($._instruction, "\n")),
+    // The last instruction may end at the end of the file instead of a "\n".
+    source_file: ($) => repeat(seq($._instruction, choice("\n", $._eof))),
 
     _instruction: ($) =>
       choice(
@@ -50,7 +124,8 @@ module.exports = grammar({
         repeat(
           choice(
             $.param,
-            $.mount_param
+            $.mount_param,
+            $.flag_param
           )
         ),
         choice($.json_string_array, $.shell_command),
@@ -64,7 +139,10 @@ module.exports = grammar({
       ),
 
     label_instruction: ($) =>
-      seq(alias(/[lL][aA][bB][eE][lL]/, "LABEL"), repeat1($.label_pair)),
+      seq(
+        alias(/[lL][aA][bB][eE][lL]/, "LABEL"),
+        choice(repeat1($.label_pair), alias($._spaced_label_pair, $.label_pair))
+      ),
 
     expose_instruction: ($) =>
       seq(
@@ -81,22 +159,26 @@ module.exports = grammar({
     add_instruction: ($) =>
       seq(
         alias(/[aA][dD][dD]/, "ADD"),
-        repeat($.param),
+        repeat(choice($.param, $.flag_param)),
         repeat1(
           seq(alias($.path_with_heredoc, $.path), $._non_newline_whitespace)
         ),
         alias($.path_with_heredoc, $.path),
+        // trailing blanks
+        optional($._non_newline_whitespace),
         repeat($.heredoc_block)
       ),
 
     copy_instruction: ($) =>
       seq(
         alias(/[cC][oO][pP][yY]/, "COPY"),
-        repeat($.param),
+        repeat(choice($.param, $.flag_param)),
         repeat1(
           seq(alias($.path_with_heredoc, $.path), $._non_newline_whitespace)
         ),
         alias($.path_with_heredoc, $.path),
+        // trailing blanks
+        optional($._non_newline_whitespace),
         repeat($.heredoc_block)
       ),
 
@@ -111,14 +193,23 @@ module.exports = grammar({
         alias(/[vV][oO][lL][uU][mM][eE]/, "VOLUME"),
         choice(
           $.json_string_array,
-          seq($.path, repeat(seq($._non_newline_whitespace, $.path)))
+          seq(
+            choice($.path, alias($._bracket_path, $.path)),
+            repeat(seq($._non_newline_whitespace, $.path)),
+            // trailing blanks
+            optional($._non_newline_whitespace)
+          )
         )
       ),
 
     user_instruction: ($) =>
       seq(
         alias(/[uU][sS][eE][rR]/, "USER"),
-        field("user", alias($._user_name_or_group, $.unquoted_string)),
+        field("user", choice(
+          alias($._user_name_or_group, $.unquoted_string),
+          // `USER "$UID"`
+          $.double_quoted_string
+        )),
         optional(
           seq(
             token.immediate(":"),
@@ -150,19 +241,13 @@ module.exports = grammar({
     arg_instruction: ($) =>
       seq(
         alias(/[aA][rR][gG]/, "ARG"),
-        field("name", alias(/[a-zA-Z0-9_]+/, $.unquoted_string)),
-        optional(
-          seq(
-            token.immediate("="),
-            field("default",
-                  choice(
-                    $.double_quoted_string,
-                    $.single_quoted_string,
-                    $.unquoted_string
-                  ))
-          )
-        )
+        ...argDeclaration($),
+        // `ARG A B=2` declares several arguments: the first one is held in
+        // the `name` / `default` fields above, each further one in an arg_pair.
+        repeat($.arg_pair)
       ),
+
+    arg_pair: ($) => seq(...argDeclaration($)),
 
     onbuild_instruction: ($) =>
       seq(alias(/[oO][nN][bB][uU][iI][lL][dD]/, "ONBUILD"), $._instruction),
@@ -225,6 +310,14 @@ module.exports = grammar({
         repeat(choice(token.immediate(/[^\s\$]+/), $._immediate_expansion))
       ),
 
+    // A path starting with `[` where the arguments are not a JSON array
+    // (`VOLUME [ /data ]`); the scanner tells the two apart.
+    _bracket_path: ($) =>
+      seq(
+        $._shell_bracket,
+        repeat(choice(token.immediate(/[^\s\$]+/), $._immediate_expansion))
+      ),
+
     path_with_heredoc: ($) =>
       choice(
         $.heredoc_marker,
@@ -263,25 +356,39 @@ module.exports = grammar({
         field("name", $._env_key),
         token.immediate("="),
         optional(
-          field("value",
-                choice(
-                  $.double_quoted_string,
-                  $.single_quoted_string,
-                  $.unquoted_string
-                ))
+          field("value", pairValue($))
         )
       ),
 
     _spaced_env_pair: ($) =>
       seq(
         field("name", $._env_key),
-        token.immediate(/\s+/),
+        // (a continuation right after the key also separates it: `ENV KEY \`)
+        choice(token.immediate(/\s+/), $.line_continuation),
         field("value",
               choice(
                 $.double_quoted_string,
                 $.single_quoted_string,
-                $.unquoted_string
+                alias($._spaced_value, $.unquoted_string)
               ))
+      ),
+
+    // Value of the legacy `ENV key value` / `LABEL key value` form: the rest
+    // of the instruction, so it may hold spaces and line continuations, e.g.
+    //
+    //   ENV BUILD_DEPS \
+    //       autoconf \
+    //       make
+    //
+    // Its pieces are not immediate tokens, so whitespace and continuations
+    // between them are skipped like everywhere else.
+    _spaced_value: ($) =>
+      seq(
+        spacedValuePart($),
+        // quoted parts after the first one (`LABEL author A. Name "a@b.c"`)
+        repeat(
+          choice(spacedValuePart($), $.double_quoted_string, $.single_quoted_string)
+        )
       ),
 
     _env_key: ($) =>
@@ -297,11 +404,25 @@ module.exports = grammar({
           $.single_quoted_string
         )),
         token.immediate("="),
+        field("value", pairValue($))
+      ),
+
+    // Legacy `LABEL key value` form: one pair, the value is the rest of the
+    // instruction.
+    _spaced_label_pair: ($) =>
+      seq(
+        field("key", choice(
+          alias(/[-a-zA-Z0-9\._]+/, $.unquoted_string),
+          $.double_quoted_string,
+          $.single_quoted_string
+        )),
+        // (a continuation right after the key also separates it: `ENV KEY \`)
+        choice(token.immediate(/\s+/), $.line_continuation),
         field("value",
               choice(
                 $.double_quoted_string,
                 $.single_quoted_string,
-                $.unquoted_string
+                alias($._spaced_value, $.unquoted_string)
               ))
       ),
 
@@ -341,6 +462,17 @@ module.exports = grammar({
         field("value", token.immediate(/[^\s]+/))
       ),
 
+    // An option without a value, e.g. `COPY --link` or `COPY --parents`.
+    flag_param: ($) =>
+      choice(
+        seq(
+          "--",
+          field("name", token.immediate(/[a-z][-a-z]*/))
+        ),
+        // `COPY -- src dst`
+        alias($._end_of_options, "--")
+      ),
+
     // Specific parsing of the --mount option e.g.
     //
     //   --mount=type=cache,target=/root/.cache/go-build
@@ -362,49 +494,56 @@ module.exports = grammar({
 
     mount_param_param: () => seq(
       token.immediate(/[^\s=,]+/),
-      token.immediate("="),
-      token.immediate(/[^\s=,]+/)
+      // options such as `readonly` or `required` have no value
+      optional(seq(
+        token.immediate("="),
+        token.immediate(/[^\s=,]+/)
+      ))
     ),
 
     image_alias: ($) => seq(
-      choice(/[-a-zA-Z0-9_]+/, $.expansion),
-      repeat(choice(token.immediate(/[-a-zA-Z0-9_]+/), $._immediate_expansion))
+      choice(/[-a-zA-Z0-9_.]+/, $.expansion),
+      repeat(choice(token.immediate(/[-a-zA-Z0-9_.]+/), $._immediate_expansion))
     ),
 
     shell_command: ($) =>
       seq(
-        $.shell_fragment,
+        choice(
+          $.shell_fragment,
+          alias($._bracket_shell_fragment_start, $.shell_fragment)
+        ),
         repeat(
           seq(
             alias($.required_line_continuation, $.line_continuation),
-            $.shell_fragment
+            choice(
+              $.shell_fragment,
+              alias($._bracket_shell_fragment, $.shell_fragment)
+            )
           )
-        )
+        ),
+        // a continuation on the last line of the file
+        optional(alias($.required_line_continuation, $.line_continuation))
       ),
 
-    shell_fragment: ($) => repeat1(
-      choice(
-        // A shell fragment is broken into the same tokens as other
-        // constructs because the lexer prefers the longer tokens
-        // when it has a choice. The example below shows the tokenization
-        // of the --mount parameter.
-        //
-        //   RUN --mount=foo=bar,baz=42 ls --all
-        //       ^^     ^   ^   ^   ^
-        //         ^^^^^ ^^^ ^^^ ^^^ ^^
-        //       |--------param-------|
-        //                              |--shell_command--|
-        //
-        seq($.heredoc_marker, /[ \t]*/),
-        /[,=-]/,
-        /[^\\\[\n#\s,=-][^\\\n<]*/,
-        /\\[^\n,=-]/,
-        /<[^<]/,
-      )
-    ),
+    // A shell command may start with `[` (e.g. `[ -f x ] || exit 1`). On its
+    // first line the scanner tells it from a JSON array (`_shell_bracket`);
+    // a continued line is never a JSON array.
+    _bracket_shell_fragment_start: ($) =>
+      seq(
+        $._shell_bracket,
+        optional(token.immediate(/[^\\\n<`]+/)),
+        repeat(shellFragmentTailPart($))
+      ),
 
-    line_continuation: () => /\\[ \t]*\n/,
-    required_line_continuation: () => "\\\n",
+    _bracket_shell_fragment: ($) =>
+      seq(/\[[^\\\n<`]*/, repeat(shellFragmentTailPart($))),
+
+    shell_fragment: ($) =>
+      seq(shellFragmentPart($), repeat(shellFragmentTailPart($))),
+
+    line_continuation: () => /\\[ \t]*\r?\n/,
+    // beats line_continuation, which matches the same text
+    required_line_continuation: () => token(prec(1, /\\\r?\n/)),
 
     json_string_array: ($) =>
       seq(
@@ -441,7 +580,9 @@ module.exports = grammar({
             token.immediate(/[^"\n\\\$]+/),
             alias($.double_quoted_escape_sequence, $.escape_sequence),
             "\\",
-            $._immediate_expansion
+            $._immediate_expansion,
+            // a `$` that starts no expansion (`"$(date)"`, `"$$"`)
+            token.immediate(/\$[^a-zA-Z_{"\n\\]/)
           )
         ),
         '"'
@@ -456,18 +597,78 @@ module.exports = grammar({
             token.immediate(/[^'\n\\]+/),
             alias($.single_quoted_escape_sequence, $.escape_sequence),
             "\\",
+            // a `\` before the closing quote, as Docker reads `'a\'b''`
+            // (the scanner picks it when `\'` cannot be an escape)
+            alias($._single_quote_backslash, "\\"),
           )
         ),
         "'"
       ),
 
-    unquoted_string: ($) =>
-      repeat1(
-        choice(
-          token.immediate(/[^\s\n\"'\\\$]+/),
-          token.immediate("\\ "),
-          $._immediate_expansion
+    unquoted_string: ($) => repeat1($._unquoted_part),
+
+    // A word holding at least one quoted part and at least two parts, e.g.
+    // `$PATH:"/opt/bin"`, `"$PREFIX"gcc` or `['a']`.
+    _concatenated_value: ($) =>
+      choice(
+        seq(
+          repeat1($._unquoted_part),
+          $._immediate_quoted_part,
+          repeat(choice($._unquoted_part, $._immediate_quoted_part))
+        ),
+        seq(
+          choice($.double_quoted_string, $.single_quoted_string),
+          repeat1(choice($._unquoted_part, $._immediate_quoted_part))
         )
+      ),
+
+    _unquoted_part: ($) =>
+      choice(
+        token.immediate(/[^\s\n\"'\\\$]+/),
+        token.immediate("\\ "),
+        // other escaped characters (`C:\\dir`, `a\\"b`)
+        token.immediate(/\\[^\s]/),
+        $._immediate_expansion,
+        // a `$` that starts no expansion (`$(cmd)`)
+        token.immediate(/\$[^a-zA-Z_{\s"'\\]/)
+      ),
+
+    _immediate_quoted_part: ($) =>
+      choice(
+        alias($._immediate_double_quoted_string, $.double_quoted_string),
+        alias($._immediate_single_quoted_string, $.single_quoted_string)
+      ),
+
+    _immediate_double_quoted_string: ($) =>
+      seq(
+        token.immediate('"'),
+        repeat(
+          choice(
+            token.immediate(/[^"\n\\\$]+/),
+            alias($.double_quoted_escape_sequence, $.escape_sequence),
+            "\\",
+            $._immediate_expansion,
+            // a `$` that starts no expansion (`"$(date)"`, `"$$"`)
+            token.immediate(/\$[^a-zA-Z_{"\n\\]/)
+          )
+        ),
+        '"'
+      ),
+
+    _immediate_single_quoted_string: ($) =>
+      seq(
+        token.immediate("'"),
+        repeat(
+          choice(
+            token.immediate(/[^'\n\\]+/),
+            alias($.single_quoted_escape_sequence, $.escape_sequence),
+            "\\",
+            // a `\` before the closing quote, as Docker reads `'a\'b''`
+            // (the scanner picks it when `\'` cannot be an escape)
+            alias($._single_quote_backslash, "\\"),
+          )
+        ),
+        "'"
       ),
 
     double_quoted_escape_sequence: () => token.immediate(

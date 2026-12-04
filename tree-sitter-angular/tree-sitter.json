@@ -20,6 +20,9 @@
     "description": "Tree-sitter grammar for the Angular framework",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Dennis van den Berg"
       }
     ],

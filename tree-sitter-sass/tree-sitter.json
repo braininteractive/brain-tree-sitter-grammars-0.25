@@ -21,6 +21,9 @@
     "description": "Sass (indented syntax) grammar for tree-sitter",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Raunak"
       }
     ],

@@ -160,6 +160,10 @@
         {
           "type": "paragraph",
           "named": true
+        },
+        {
+          "type": "table",
+          "named": true
         }
       ]
     }
@@ -210,6 +214,10 @@
         },
         {
           "type": "paragraph",
+          "named": true
+        },
+        {
+          "type": "table",
           "named": true
         }
       ]
@@ -316,6 +324,10 @@
         {
           "type": "paragraph",
           "named": true
+        },
+        {
+          "type": "table",
+          "named": true
         }
       ]
     }
@@ -408,6 +420,10 @@
           "named": true
         },
         {
+          "type": "table",
+          "named": true
+        },
+        {
           "type": "transition",
           "named": true
         }
@@ -482,6 +498,10 @@
         },
         {
           "type": "paragraph",
+          "named": true
+        },
+        {
+          "type": "table",
           "named": true
         }
       ]
@@ -853,6 +873,10 @@
   },
   {
     "type": "substitution_reference",
+    "named": true
+  },
+  {
+    "type": "table",
     "named": true
   },
   {

@@ -1,0 +1,205 @@
+====================
+goto label
+====================
+
+goto end
+
+---
+
+(program
+  (goto_statement
+    (keyword)
+    target: (label_reference
+      name: (label_name))))
+
+====================
+goto eof
+====================
+
+goto :eof
+
+---
+
+(program
+  (goto_statement
+    (keyword)
+    target: (label_reference
+      name: (label_name))))
+
+====================
+call label with args
+====================
+
+call :subroutine arg1 arg2
+
+---
+
+(program
+  (call_statement
+    (keyword)
+    target: (argument
+      (text))
+    argument: (argument
+      (text))
+    argument: (argument
+      (text))))
+
+====================
+call batch file
+====================
+
+call other.bat %*
+
+---
+
+(program
+  (call_statement
+    (keyword)
+    target: (argument
+      (text))
+    argument: (argument
+      (all_arguments))))
+
+================================
+goto with colon glued to keyword
+================================
+
+goto:eof
+
+---
+
+(program
+  (goto_statement
+    (keyword)
+    target: (label_reference
+      name: (label_name))))
+
+================================
+call with colon glued to keyword
+================================
+
+call:sub arg1 arg2
+
+---
+
+(program
+  (call_statement
+    (keyword)
+    target: (argument
+      (text))
+    argument: (argument
+      (text))
+    argument: (argument
+      (text))))
+
+=================================================
+goto preserves redirections in source order
+=================================================
+
+>pre.txt goto >mid.txt :done ignored >post.txt
+
+---
+
+(program
+  (goto_statement
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))
+    (keyword)
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))
+    target: (label_reference
+      name: (label_name))
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))))
+
+=========================================
+bare goto and call retain recovery state
+=========================================
+
+goto
+call
+echo tail
+
+---
+
+(program
+  (ERROR
+    (keyword))
+  (ERROR
+    (keyword))
+  (command
+    name: (command_name)
+    argument: (argument
+      (text))))
+
+=================================================
+redirection-only goto and call have missing targets
+=================================================
+
+goto >log
+call <input
+echo tail
+
+---
+
+(program
+  (goto_statement
+    (keyword)
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))
+    target: (label_reference
+      (MISSING ":")))
+  (call_statement
+    (keyword)
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))
+    target: (argument
+      (MISSING text)))
+  (command
+    name: (command_name)
+    argument: (argument
+      (text))))
+
+=================================================
+call preserves redirections in source order
+=================================================
+
+>pre.txt call >mid.txt :sub first >arg.txt second >post.txt
+
+---
+
+(program
+  (call_statement
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))
+    (keyword)
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))
+    target: (argument
+      (text))
+    argument: (argument
+      (text))
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))
+    argument: (argument
+      (text))
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))))

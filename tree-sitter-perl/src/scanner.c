@@ -1183,7 +1183,10 @@ bool tree_sitter_perl_external_scanner_scan(void *payload, TSLexer *lexer,
     }
   }
 
-  if (valid_symbols[TOKEN_POD]) {
+  /* A line starting with `=` inside a string body is string text, not POD. */
+  bool in_string_body = !is_ERROR && (valid_symbols[TOKEN_Q_STRING_CONTENT] ||
+                                      valid_symbols[TOKEN_QQ_STRING_CONTENT]);
+  if (valid_symbols[TOKEN_POD] && !in_string_body) {
     int column = lexer->get_column(lexer);
     if (column == 0 && c == '=') {
       DEBUG("POD started...\n", 0);

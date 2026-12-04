@@ -1,0 +1,751 @@
+========================================
+Mixin definitions with semicolons, defaults and guards
+========================================
+
+.box(@w; @h: @w) {
+  width: @w;
+  height: @h;
+}
+.tone(@c; @more...) when (iscolor(@c)) and (@c = blue), (default()) {
+  color: @c;
+}
+.fade (@from; @to) {
+  background: @from;
+}
+.build-cells() {
+  float: left;
+}
+.flat(@n) when not (@n > 0) {
+  width: 0;
+}
+
+---
+
+(stylesheet
+  (mixin_definition
+    (class_name)
+    (parameters
+      (parameter
+        (variable))
+      (parameter
+        (variable)
+        (variable)))
+    (block
+      (declaration
+        (property_name)
+        (variable))
+      (declaration
+        (property_name)
+        (variable))))
+  (mixin_definition
+    (class_name)
+    (parameters
+      (parameter
+        (variable))
+      (rest_parameter
+        (variable)))
+    (when_condition
+      (call_expression
+        (function_name)
+        (arguments
+          (variable)))
+      (binary_expression
+        (variable)
+        (plain_value))
+      (call_expression
+        (function_name)
+        (arguments)))
+    (block
+      (declaration
+        (property_name)
+        (variable))))
+  (mixin_definition
+    (class_name)
+    (parameters
+      (parameter
+        (variable))
+      (parameter
+        (variable)))
+    (block
+      (declaration
+        (property_name)
+        (variable))))
+  (mixin_definition
+    (class_name)
+    (parameters)
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (mixin_definition
+    (class_name)
+    (parameters
+      (parameter
+        (variable)))
+    (when_condition
+      (binary_expression
+        (variable)
+        (integer_value)))
+    (block
+      (declaration
+        (property_name)
+        (integer_value)))))
+
+========================================
+Mixin calls
+========================================
+
+.build-cells();
+.a {
+  .box(11px; 21px);
+  .row-tone(ok; @tone-ok-bg; @tone-ok-fg);
+  .sweep(@first: #444; @last: #222);
+  .flat() !important;
+  #paint > .down(@first: teal; @last: darken(teal, 9%));
+  #paint .bands(@tone: rgba(10, 20, 30, .07); @turn: 45deg);
+  #ns.mixin();
+  .meter-lined .meter-fill;
+  #edit-panel;
+  .skin({
+    display: block;
+  });
+  .corner(5px)
+}
+
+---
+
+(stylesheet
+  (mixin_statement
+    (function_name
+      (class_name))
+    (arguments))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (mixin_statement
+        (function_name
+          (class_name))
+        (arguments
+          (integer_value
+            (unit))
+          (integer_value
+            (unit))))
+      (mixin_statement
+        (function_name
+          (class_name))
+        (arguments
+          (plain_value)
+          (variable)
+          (variable)))
+      (mixin_statement
+        (function_name
+          (class_name))
+        (arguments
+          (variable)
+          (color_value)
+          (variable)
+          (color_value)))
+      (mixin_statement
+        (function_name
+          (class_name))
+        (arguments)
+        (important))
+      (mixin_statement
+        (function_name
+          (id_name)
+          (class_name))
+        (arguments
+          (variable)
+          (plain_value)
+          (variable)
+          (call_expression
+            (function_name)
+            (arguments
+              (plain_value)
+              (integer_value
+                (unit))))))
+      (mixin_statement
+        (function_name
+          (id_name)
+          (class_name))
+        (arguments
+          (variable)
+          (call_expression
+            (function_name)
+            (arguments
+              (integer_value)
+              (integer_value)
+              (integer_value)
+              (float_value)))
+          (variable)
+          (integer_value
+            (unit))))
+      (mixin_statement
+        (function_name
+          (id_name)
+          (class_name))
+        (arguments))
+      (mixin_statement
+        (function_name
+          (class_name)
+          (class_name)))
+      (mixin_statement
+        (function_name
+          (id_name)))
+      (mixin_statement
+        (function_name
+          (class_name))
+        (arguments
+          (block
+            (declaration
+              (property_name)
+              (plain_value)))))
+      (mixin_statement
+        (function_name
+          (class_name))
+        (arguments
+          (integer_value
+            (unit)))))))
+
+========================================
+Detached rulesets and maps
+========================================
+
+@chunk: {
+  background: red;
+};
+@opts: {
+  flag-a: true;
+}
+.call {
+  @chunk();
+}
+
+---
+
+(stylesheet
+  (declaration
+    (property_name)
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (declaration
+    (property_name)
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (mixin_statement
+        (function_name)
+        (arguments)))))
+
+========================================
+Escapes and format
+========================================
+
+.a {
+  font: ~"1/1" b;
+  filter: ~"alpha(opacity=@{fade-ie})";
+  width: ~'calc(100% - 15px)';
+  filter: e(%("progid:DXImageTransform.Microsoft.Alpha(Opacity=60)"));
+  border-left: 2px dotted ~"\9";
+  margin-left: 3px \9;
+  padding: 0 ! important;
+  *zoom: 1;
+  content: "\\";
+}
+@keyframes ~"@{ns}-pulse" {
+  0% { opacity: 0; }
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (string_value)
+        (plain_value))
+      (declaration
+        (property_name)
+        (string_value))
+      (declaration
+        (property_name)
+        (string_value))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (call_expression
+              (function_name)
+              (arguments
+                (string_value))))))
+      (declaration
+        (property_name)
+        (integer_value
+          (unit))
+        (plain_value)
+        (string_value))
+      (declaration
+        (property_name)
+        (integer_value
+          (unit))
+        (plain_value))
+      (declaration
+        (property_name)
+        (integer_value)
+        (important))
+      (declaration
+        (property_name)
+        (integer_value))
+      (declaration
+        (property_name)
+        (string_value))))
+  (keyframes_statement
+    (keyframes_name)
+    (keyframe_block_list
+      (keyframe_block
+        (integer_value
+          (unit))
+        (block
+          (declaration
+            (property_name)
+            (integer_value)))))))
+
+========================================
+Guards on rule sets
+========================================
+
+input when (@size = big) {
+  width: 100%;
+}
+.a {
+  & when (@active = true) {
+    color: red;
+  }
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (when_condition
+      (binary_expression
+        (variable)
+        (plain_value)))
+    (block
+      (declaration
+        (property_name)
+        (integer_value
+          (unit)))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (rule_set
+        (selectors
+          (nesting_selector))
+        (when_condition
+          (binary_expression
+            (variable)
+            (plain_value)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value)))))))
+
+========================================
+Parent and combinator selectors
+========================================
+
+.a {
+  a& {
+    color: red;
+  }
+  li&.open {
+    display: list-item;
+  }
+  &-@{tone} {
+    color: @tone;
+  }
+  &-1 {
+    margin: 1px;
+  }
+  > li {
+    float: left;
+  }
+  + .b, ~ .c {
+    margin: 0;
+  }
+  &:extend(.popup-list > li > a:focus);
+  &:has(input:disabled) {
+    opacity: .4;
+  }
+}
+.ico, .sym, {
+  display: inline;
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (rule_set
+        (selectors
+          (tag_name)
+          (nesting_selector))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (rule_set
+        (selectors
+          (class_selector
+            (tag_name)
+            (nesting_selector)
+            (class_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (rule_set
+        (selectors
+          (class_selector
+            (nesting_selector)
+            (class_name
+              (identifier)
+              (interpolation
+                (plain_value)))))
+        (block
+          (declaration
+            (property_name)
+            (variable))))
+      (rule_set
+        (selectors
+          (class_selector
+            (nesting_selector)
+            (class_name
+              (identifier)
+              (identifier))))
+        (block
+          (declaration
+            (property_name)
+            (integer_value
+              (unit)))))
+      (rule_set
+        (selectors
+          (child_selector
+            (tag_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (rule_set
+        (selectors
+          (adjacent_sibling_selector
+            (class_selector
+              (class_name)))
+          (sibling_selector
+            (class_selector
+              (class_name))))
+        (block
+          (declaration
+            (property_name)
+            (integer_value))))
+      (extend_statement
+        (nesting_selector)
+        (arguments
+          (pseudo_class_selector
+            (child_selector
+              (child_selector
+                (class_selector
+                  (class_name))
+                (tag_name))
+              (tag_name))
+            (class_name))))
+      (rule_set
+        (selectors
+          (pseudo_class_selector
+            (nesting_selector)
+            (class_name)
+            (arguments
+              (pseudo_class_selector
+                (tag_name)
+                (class_name)))))
+        (block
+          (declaration
+            (property_name)
+            (float_value))))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name))
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value)))))
+
+========================================
+Operations and interpolation
+========================================
+
+.a {
+  margin-top: (-@gap-size / 3 / 2);
+  margin-left: (-(@gap-size / 3));
+  margin: -@pad 0;
+  src: url('@{glyph-dir}@{glyph-file}.ttf');
+  background: url(@{dir}/back.png);
+  font: url(@{root}.woff2);
+}
+.@{ns}-3x {
+  font-size: 2em;
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (parenthesized_value
+          (unary_expression
+            (binary_expression
+              (binary_expression
+                (variable)
+                (integer_value))
+              (integer_value)))))
+      (declaration
+        (property_name)
+        (parenthesized_value
+          (unary_expression
+            (parenthesized_value
+              (binary_expression
+                (variable)
+                (integer_value))))))
+      (declaration
+        (property_name)
+        (unary_expression
+          (variable))
+        (integer_value))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (string_value))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (interpolation
+              (plain_value))
+            (plain_value))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (interpolation
+              (plain_value))
+            (plain_value))))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (interpolation
+            (plain_value))
+          (identifier)
+          (identifier))))
+    (block
+      (declaration
+        (property_name)
+        (integer_value
+          (unit))))))
+
+========================================
+Media and at-rules
+========================================
+
+@media @handheld {
+  a { color: red; }
+}
+@media min-width(@bp-small) {
+  a { color: blue; }
+}
+@-moz-document url-prefix() {
+  a { color: green; }
+}
+@container panel (width >= 420px) {
+  a { color: red; }
+}
+@import (reference) "base.less";
+.last { a: b; }
+.x()
+
+---
+
+(stylesheet
+  (media_statement
+    (variable)
+    (block
+      (rule_set
+        (selectors
+          (tag_name))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))))
+  (media_statement
+    (call_expression
+      (function_name)
+      (arguments
+        (variable)))
+    (block
+      (rule_set
+        (selectors
+          (tag_name))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))))
+  (at_rule
+    (at_keyword)
+    (call_expression
+      (function_name)
+      (arguments))
+    (block
+      (rule_set
+        (selectors
+          (tag_name))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))))
+  (container_statement
+    (container_name)
+    (feature_query
+      (feature_name)
+      (integer_value
+        (unit)))
+    (block
+      (rule_set
+        (selectors
+          (tag_name))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))))
+  (import_statement
+    (parenthesized_value
+      (plain_value))
+    (string_value))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (mixin_statement
+    (function_name
+      (class_name))
+    (arguments)))
+
+========================================
+Page pseudo-classes, each over a mixin call, digit map keys
+========================================
+
+@page :right {
+  margin: 12mm 18mm;
+}
+@sizes: {
+  0: 0.4em;
+  2xs: 0.6em;
+  24-pack: 1em;
+  xs: 0.7em;
+}
+each(.glyph-map(), {
+  .g-@{key} {
+    content: @value;
+  }
+});
+
+---
+
+(stylesheet
+  (at_rule
+    (at_keyword)
+    (pseudo_class_selector
+      (class_name))
+    (block
+      (declaration
+        (property_name)
+        (integer_value
+          (unit))
+        (integer_value
+          (unit)))))
+  (declaration
+    (property_name)
+    (block
+      (declaration
+        (property_name)
+        (float_value
+          (unit)))
+      (declaration
+        (property_name
+          (unit))
+        (float_value
+          (unit)))
+      (declaration
+        (property_name)
+        (integer_value
+          (unit)))
+      (declaration
+        (property_name)
+        (float_value
+          (unit)))))
+  (each_statement
+    (call_expression
+      (function_name
+        (class_name))
+      (arguments))
+    (block
+      (rule_set
+        (selectors
+          (class_selector
+            (class_name
+              (identifier)
+              (interpolation
+                (plain_value)))))
+        (block
+          (declaration
+            (property_name)
+            (variable)))))))

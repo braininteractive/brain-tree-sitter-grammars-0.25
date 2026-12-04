@@ -2,9 +2,10 @@
 name = "tree-sitter-graphql"
 description = "graphql grammar for the tree-sitter parsing library"
 version = "0.25.0"
+authors = ["braininteractive"]
 keywords = ["incremental", "parsing", "graphql"]
 categories = ["parsing", "text-editors"]
-repository = "https://github.com/bkegley/tree-sitter-graphql"
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
 edition = "2021"
 license = "MIT"
 

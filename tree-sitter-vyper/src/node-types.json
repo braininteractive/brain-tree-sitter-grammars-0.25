@@ -12,6 +12,10 @@
         "named": true
       },
       {
+        "type": "error_definition",
+        "named": true
+      },
+      {
         "type": "event_definition",
         "named": true
       },
@@ -230,6 +234,10 @@
         "named": true
       },
       {
+        "type": "extcall",
+        "named": true
+      },
+      {
         "type": "false",
         "named": true
       },
@@ -271,6 +279,10 @@
       },
       {
         "type": "set_comprehension",
+        "named": true
+      },
+      {
+        "type": "staticcall",
         "named": true
       },
       {
@@ -1118,6 +1130,32 @@
     }
   },
   {
+    "type": "error_definition",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "block",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "event_definition",
     "named": true,
     "fields": {
@@ -1176,6 +1214,21 @@
         },
         {
           "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "extcall",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "primary_expression",
           "named": true
         }
       ]
@@ -1263,6 +1316,16 @@
           },
           {
             "type": "expression_list",
+            "named": true
+          }
+        ]
+      },
+      "type": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type",
             "named": true
           }
         ]
@@ -1827,6 +1890,32 @@
     }
   },
   {
+    "type": "named_expression",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "value": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "expression",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "not_operator",
     "named": true,
     "fields": {
@@ -2087,6 +2176,21 @@
     }
   },
   {
+    "type": "staticcall",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "primary_expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "string",
     "named": true,
     "fields": {},
@@ -2141,6 +2245,10 @@
         "types": [
           {
             "type": "expression",
+            "named": true
+          },
+          {
+            "type": "named_expression",
             "named": true
           },
           {
@@ -2456,6 +2564,10 @@
     "named": false
   },
   {
+    "type": ":=",
+    "named": false
+  },
+  {
     "type": ";",
     "named": false
   },
@@ -2585,6 +2697,10 @@
     "named": false
   },
   {
+    "type": "error",
+    "named": false
+  },
+  {
     "type": "escape_sequence",
     "named": true
   },
@@ -2593,8 +2709,16 @@
     "named": false
   },
   {
+    "type": "extcall",
+    "named": false
+  },
+  {
     "type": "false",
     "named": true
+  },
+  {
+    "type": "flag",
+    "named": false
   },
   {
     "type": "float",
@@ -2666,6 +2790,10 @@
   },
   {
     "type": "return",
+    "named": false
+  },
+  {
+    "type": "staticcall",
     "named": false
   },
   {

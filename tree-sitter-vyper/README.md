@@ -9,16 +9,18 @@ tree-sitter-vyper
 > `tree-sitter.json` was added because the 0.25 CLI requires it for ABI 15);
 > `bindings/rust/build.rs` now compiles the external scanner,
 > which upstream left commented out, so the Rust crate links; added a synthetic
-> smoke-test corpus (`test/corpus_smoke/`) and `tests/smoke.rs`. No grammar-rule
-> changes.
+> smoke-test corpus (`test/corpus_smoke/`) and `tests/smoke.rs`. Grammar changes:
+> see fork.13.
 > **Scanner port (2026-07-17):** upstream's C++ scanner (`scanner.cc`) has been
 > ported to C (`src/scanner.c`) — a faithful translation of the Python-style
 > INDENT/DEDENT + string-delimiter logic. tree-sitter CLI 0.22+ (which cannot
 > compile C++ scanners) now loads this grammar: `tree-sitter test` runs 74/74
 > parses at 100%. The former "CLI cannot load" limitation is resolved.
-> **Rebase policy:** binding-only diff, rebased onto upstream when it moves; retired if
+> **Rebase policy:** grammar diff since fork.13, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25 binding.
 > **Upstream PR:** pending (link will be added here once opened).
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
+> **fork.13 (real-world clean rate):** grammar and scanner fixes for Vyper 0.4 / 0.5 (node-types additive: new kinds `extcall`, `staticcall`, `named_expression`, `error_definition`; `for_statement.type`): typed loop variables (`for i: uint256 in ...`), `extcall` / `staticcall`, `flag` declarations, `initializes: lib[dep := dep]`, `event X():`, `error X:` declarations, `x".."` hex bytes; `flag`, `error`, `extcall`, `staticcall` stay usable as names. Clean files: local corpus 214 → 356 of 356; yearn v3 + stableswap-ng + crvUSD + tricrypto-ng 93 → 143 of 143; vyperlang/vyper + curve-contract + snekmate 103 → 175 of 190 (the 15 left are Vyper 0.1 contracts: `contract X:`, `log.X(...)`).
 
 [![build](https://github.com/madlabman/tree-sitter-vyper/actions/workflows/ci.yml/badge.svg)](https://github.com/madlabman/tree-sitter-vyper/actions/workflows/ci.yml)
 

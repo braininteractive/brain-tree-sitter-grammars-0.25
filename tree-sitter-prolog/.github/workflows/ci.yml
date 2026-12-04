@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{github.workflow}}-${{github.ref}}
+  cancel-in-progress: true
+
+jobs:
+  release-check:
+    name: Check versions and changelog
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+      - name: Check that the manifests and CHANGELOG.md agree
+        run: scripts/release-check.sh
+
+  changeset:
+    name: Check for a changeset
+    # The Version packages pull request consumes the changesets, so it has none.
+    if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Set up NodeJS
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      # A user-visible change adds a changeset (npx changeset); any other
+      # change adds an empty one (npx changeset --empty).
+      - name: Check that the pull request adds a changeset
+        run: npx changeset status --since=origin/${{ github.base_ref }}
+
+  test:
+    name: Test parser
+    # ubuntu-latest moved to Ubuntu 26.04, which has no libxml2.so.2; the Swift
+    # toolchain that parser-test-action installs is built for 24.04 and needs it.
+    # Keep the matrix name (and so the check name) and run on 24.04.
+    runs-on: ${{matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os}}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+      - name: Set up tree-sitter
+        uses: tree-sitter/setup-action/cli@v2
+      - name: Run tests
+        uses: tree-sitter/parser-test-action@v3
+        with:
+          generate: true
+          test-rust: true
+          test-node: true
+          test-python: true
+          test-go: true
+          # The Swift toolchain the action installs cannot build against the
+          # macOS runner's Xcode SDK; Swift bindings are tested on Linux and Windows.
+          test-swift: ${{runner.os != 'macOS'}}
+
+  coverage:
+    name: Unit tests and coverage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+      - name: Set up NodeJS
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      # Builds the native binding the tests load.
+      - name: Install dependencies
+        run: npm ci
+      - name: Build Wasm parser
+        run: npx tree-sitter build --wasm
+      - name: Install bashcov
+        run: sudo gem install bashcov --no-document
+      # Fails below 100% of the project's own code: see test/coverage.sh.
+      - name: Run the unit tests with coverage
+        run: npm run coverage
+
+  corpus:
+    name: Parse SWI-Prolog's own library
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+      - name: Set up tree-sitter
+        uses: tree-sitter/setup-action/cli@v2
+      - name: Set up NodeJS
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Build Wasm parser
+        run: tree-sitter build --wasm
+      - name: Fetch SWI-Prolog sources
+        run: git clone https://github.com/SWI-Prolog/swipl-devel examples/swipl-devel --depth=1 --filter=blob:none
+      - name: Check parse rate
+        run: node scripts/check-corpus.mjs --min 0.995 examples/swipl-devel/boot examples/swipl-devel/library

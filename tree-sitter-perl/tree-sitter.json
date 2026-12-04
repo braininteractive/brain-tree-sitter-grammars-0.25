@@ -22,6 +22,9 @@
     "description": "A tree-sitter parser, for Perl!",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "veesh"
       }
     ],

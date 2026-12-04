@@ -6,6 +6,7 @@
   "exclude"
   "retract"
   "module"
+  "godebug"
 ] @keyword
 
 "=>" @operator
@@ -16,3 +17,7 @@
 (version)
 (go_version)
 ] @string
+
+(godebug_spec
+  key: (godebug_key) @property
+  value: (godebug_value) @string)

@@ -498,7 +498,15 @@
           "named": true
         },
         {
+          "type": "block_title",
+          "named": true
+        },
+        {
           "type": "document_attr",
+          "named": true
+        },
+        {
+          "type": "element_attr",
           "named": true
         },
         {
@@ -981,6 +989,10 @@
         {
           "type": "role",
           "named": true
+        },
+        {
+          "type": "value",
+          "named": true
         }
       ]
     }
@@ -1287,6 +1299,10 @@
         },
         {
           "type": "table_cell",
+          "named": true
+        },
+        {
+          "type": "table_cell_content",
           "named": true
         }
       ]

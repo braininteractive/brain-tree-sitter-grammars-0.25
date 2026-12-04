@@ -6,10 +6,19 @@
 > (ABI 14 -> 15); upstream already uses the `tree-sitter-language` `LanguageFn`
 > binding and ships a `tree-sitter.json`. Cargo package version set to `0.25.0`;
 > added a synthetic smoke-test corpus (`test/corpus_smoke/`) and `tests/smoke.rs`.
-> No grammar-rule changes.
+> No grammar-rule changes until fork.13 (see below).
 > **Rebase policy:** regeneration-only diff, rebased onto upstream when it moves;
 > retired if upstream regenerates at ABI 15.
 > **Upstream PR:** pending (link will be added here once opened).
+> **fork.13 (real-world clean rate):** local corpus of 3,562 `go.sum` files: **86.30% → 99.83%
+> clean** (0 regressions against the fork.12 grammar; the 6 remaining files are invalid — a
+> test fixture with lines missing their hash). Any SemVer pre-release now parses, through the
+> new token `pre_release_tag` (`-RC1`, `-preview8`, `-vault-5`, `-beta`,
+> `-ce-rc1.0.<time>-<hash>`, `-<time>-<hash>.4`); `~` in module paths (`git.sr.ht/~user/x`); an
+> empty go.sum (161 files). Versions that parsed before keep their trees. node-types.json: new
+> kind `pre_release_tag` (in the `pre_release` field); the root's children are no longer
+> required (empty file).
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 [![CI][ci]](https://github.com/tree-sitter-grammars/tree-sitter-go-sum/actions)
 [![discord][discord]](https://discord.gg/w7nTvsVJhm)

@@ -16,6 +16,9 @@
     "description": "A tree-sitter grammar for go.mod files",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Camden Cheek",
         "email": "camden@ccheek.com"
       }

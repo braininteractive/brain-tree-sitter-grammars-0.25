@@ -1,0 +1,145 @@
+================================================================================
+Format directives: bare *, parameters before any directive, unknown letters
+================================================================================
+
+(format t "~:*~A ~2*~@*~2:* ~4,,,'-A ~V,,,V<~>~%" 1 2)
+(defun f () "Old ~UNBOUND-SLOT note" 1)
+
+--------------------------------------------------------------------------------
+
+(source
+  (list_lit
+    value: (sym_lit)
+    value: (sym_lit)
+    value: (str_lit
+      (format_specifier
+        (format_modifiers)
+        (format_directive_type))
+      (format_specifier
+        (format_directive_type))
+      (format_specifier
+        (format_directive_type
+          numberOfArgs: (num_lit)))
+      (format_specifier
+        (format_modifiers)
+        (format_directive_type))
+      (format_specifier
+        (format_modifiers
+          (num_lit))
+        (format_directive_type))
+      (format_specifier
+        (format_directive_type
+          (num_lit)
+          (char_lit)))
+      (format_specifier
+        (format_prefix_parameters)
+        (format_directive_type))
+      (format_specifier
+        (format_directive_type))
+      (format_specifier
+        (format_directive_type)))
+    value: (num_lit)
+    value: (num_lit))
+  (list_lit
+    (defun
+      (defun_header
+        keyword: (defun_keyword)
+        function_name: (sym_lit)
+        lambda_list: (list_lit))
+      value: (str_lit
+        (format_specifier
+          (format_directive_type)))
+      value: (num_lit))))
+
+================================================================================
+Loop: of-type, being the external-symbols, named, keyword clauses, splices
+================================================================================
+
+(loop for i of-type fixnum from 0 below 10
+      for s being the external-symbols of :cl
+      with acc of-type fixnum = 0
+      summing i into total of-type fixnum
+      finally (return total))
+(loop named outer :for k :being :the :hash-keys :of h collect k)
+(loop ,@clauses)
+
+--------------------------------------------------------------------------------
+
+(source
+  (list_lit
+    (loop_macro
+      (loop_clause
+        (for_clause
+          variable: (sym_lit)
+          type: (sym_lit)
+          (for_clause_word)
+          (num_lit)
+          (for_clause_word)
+          (num_lit)))
+      (loop_clause
+        (for_clause
+          variable: (sym_lit)
+          (for_clause_word)
+          (kwd_lit
+            (kwd_symbol))))
+      (loop_clause
+        (with_clause
+          (sym_lit)
+          type: (sym_lit)
+          (num_lit)))
+      (loop_clause
+        (accumulation_clause
+          (accumulation_verb)
+          (sym_lit)
+          (sym_lit)
+          (sym_lit)))
+      (loop_clause
+        (termination_clause
+          (list_lit
+            value: (sym_lit)
+            value: (sym_lit))))))
+  (list_lit
+    (loop_macro
+      (loop_clause
+        (sym_lit))
+      (loop_clause
+        (for_clause
+          variable: (sym_lit)
+          (for_clause_word)
+          (sym_lit)))
+      (loop_clause
+        (accumulation_clause
+          (accumulation_verb)
+          (sym_lit)))))
+  (list_lit
+    (loop_macro
+      (loop_clause
+        (unquote_splicing_lit
+          value: (sym_lit))))))
+
+================================================================================
+Block comment closed by ||#, brackets in symbols, defun as a symbol
+================================================================================
+
+#||
+A (note) here: text
+||#
+(sb-impl::whitespace[2]p c)
+(case x ((defun) 1))
+
+--------------------------------------------------------------------------------
+
+(source
+  (block_comment)
+  (list_lit
+    value: (package_lit
+      package: (sym_lit)
+      symbol: (sym_lit))
+    value: (sym_lit))
+  (list_lit
+    value: (sym_lit)
+    value: (sym_lit)
+    value: (list_lit
+      value: (list_lit
+        value: (sym_lit))
+      value: (num_lit))))

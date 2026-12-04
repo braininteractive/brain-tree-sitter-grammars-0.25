@@ -1,0 +1,267 @@
+================================================================================
+Attribute values that are JavaScript expressions
+================================================================================
+
+a(href='/u/' + id, class=active ? 'on' : 'off', data-x={a: [1, 2]}) Link
+input(type="checkbox" value="" checked=state.get('ok'))
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (attributes
+      (attribute
+        (attribute_name)
+        (javascript))
+      (attribute
+        (attribute_name)
+        (javascript))
+      (attribute
+        (attribute_name)
+        (javascript)))
+    (content))
+  (tag
+    (tag_name)
+    (attributes
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value)))
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value))
+      (attribute
+        (attribute_name)
+        (javascript)))))
+
+================================================================================
+Unescaped attribute, spaced equals, spread and quoted attribute names
+================================================================================
+
+div(title!=raw  class  =  'x' ...rest "data-y"="1")
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (attributes
+      (attribute
+        (attribute_name)
+        (javascript))
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value)))
+      (attribute
+        (attribute_name))
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))))
+
+================================================================================
+Classes after attributes and &attributes
+================================================================================
+
+a.btn(href='#').big&attributes(extra) Go
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (class)
+    (attributes
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (class)
+    (attributes
+      (javascript))
+    (content)))
+
+================================================================================
+Mixin calls with blocks, text and attributes
+================================================================================
+
+mixin card(title, size=1, ...rest)
+  .card
+    block
++card('Hello', 2)(class='wide')
+  p body
++card.small(id='c') inline text
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (mixin_definition
+    (keyword)
+    (mixin_name)
+    (mixin_attributes
+      (attribute_name)
+      (attribute_name)
+      (javascript)
+      (attribute_name))
+    (children
+      (tag
+        (class)
+        (children
+          (block_definition
+            (keyword))))))
+  (mixin_use
+    (mixin_name)
+    (attribute
+      (quoted_attribute_value
+        (attribute_value)))
+    (attribute
+      (javascript))
+    (attributes
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (children
+      (tag
+        (tag_name)
+        (content))))
+  (mixin_use
+    (mixin_name)
+    (class)
+    (attributes
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (content)))
+
+================================================================================
+Tag interpolation and escaped interpolation
+================================================================================
+
+p Say #[strong= name] to #[a(href='#') them] and \#[not a tag]
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (content)
+    (tag
+      (tag_name)
+      (buffered_code
+        (javascript)))
+    (content)
+    (tag
+      (tag_name)
+      (attributes
+        (attribute
+          (attribute_name)
+          (quoted_attribute_value
+            (attribute_value))))
+      (content))
+    (content)))
+
+================================================================================
+Literal HTML lines and doctype values
+================================================================================
+
+doctype 5
+<div class="raw">
+  p inside
+</div>
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (doctype
+    (doctype_name))
+  (pipe
+    (content)
+    (children
+      (tag
+        (tag_name)
+        (content))))
+  (pipe
+    (content)))
+
+================================================================================
+Code blocks, empty conditional blocks and each/of
+================================================================================
+
+- if (ok)
+  p yes
+-
+  var a = 1
+
+    + 2
+if false
+else
+  p no
+each [k, v] of entries
+  li= k
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (unbuffered_code
+    (javascript)
+    (tag
+      (tag_name)
+      (content)))
+  (unbuffered_code
+    (javascript))
+  (conditional
+    (keyword)
+    (javascript))
+  (conditional
+    (keyword)
+    (children
+      (tag
+        (tag_name)
+        (content))))
+  (each
+    (keyword)
+    (iteration_variable
+      (javascript))
+    (keyword)
+    (iteration_iterator
+      (javascript))
+    (children
+      (tag
+        (tag_name)
+        (buffered_code
+          (javascript))))))
+
+================================================================================
+Case with comments, object and string labels, inline pipe
+================================================================================
+
+case value
+  //- first branch
+  when 'a:b': | colon
+  when {x: 1}
+    p obj
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (case
+    (keyword)
+    (javascript)
+    (comment)
+    (when
+      (keyword)
+      (javascript)
+      (children
+        (pipe
+          (content))))
+    (when
+      (keyword)
+      (javascript)
+      (children
+        (tag
+          (tag_name)
+          (content))))))

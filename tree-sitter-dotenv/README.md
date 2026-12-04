@@ -10,6 +10,16 @@
 > 7/7 (+2 :cst-gated); smoke corpus: 0.00% error nodes under the cargo <5% gate.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25-line release.
+> **fork.13:** real-file coverage. Unquoted values may join text and variables
+> (`hello-${NAME}`, `$HOME/bin`, as `string` with `string_content` / `variable` children);
+> `${maven.property}` placeholders accept dots and dashes; a backslash escapes the next
+> character in unquoted and double-quoted values (`\$NAME`, `"say \"hi\""`); a `$` that starts
+> no variable is text (`cost$`, `"$5"`, scanner token); a key without `=` (`KEY`, `export KEY`)
+> is an `assignment` with no value. `node-types.json` unchanged. Real-world corpus: 441/484 →
+> 484/484 files clean (91.1% → 100%); new corpus file `test/corpus/fork_additions.txt`. The two
+> `:cst` cases of `test/corpus/export.txt` (a CLI 0.26 format) are rewritten as ordinary 0.25
+> cases with the same inputs, so the corpus passes 15/15.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-dotenv
 

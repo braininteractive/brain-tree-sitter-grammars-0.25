@@ -350,8 +350,17 @@
             {
               "type": "REPEAT",
               "content": {
-                "type": "SYMBOL",
-                "name": "enumeral"
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "SYMBOL",
+                    "name": "enumeral"
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "block_attribute_declaration"
+                  }
+                ]
               }
             },
             {
@@ -1437,8 +1446,15 @@
       ]
     },
     "number": {
-      "type": "PATTERN",
-      "value": "\\d+"
+      "type": "TOKEN",
+      "content": {
+        "type": "PREC",
+        "value": 1,
+        "content": {
+          "type": "PATTERN",
+          "value": "-?\\d+(\\.\\d+)?([eE][+-]?\\d+)?"
+        }
+      }
     },
     "array": {
       "type": "SEQ",

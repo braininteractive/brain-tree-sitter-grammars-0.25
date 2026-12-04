@@ -1,0 +1,838 @@
+================================================================================
+Macro arguments that are keyword-led types (fork)
+================================================================================
+
+void f(void) {
+  struct item *it = container_of(node, struct item, list);
+  unsigned long v = va_arg(ap, unsigned long);
+  int n = va_arg(ap, int);
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type))))
+    (compound_statement
+      (declaration
+        (struct_specifier
+          (type_identifier))
+        (init_declarator
+          (pointer_declarator
+            (identifier))
+          (call_expression
+            (identifier)
+            (argument_list
+              (identifier)
+              (type_descriptor
+                (struct_specifier
+                  (type_identifier)))
+              (identifier)))))
+      (declaration
+        (sized_type_specifier)
+        (init_declarator
+          (identifier)
+          (call_expression
+            (identifier)
+            (argument_list
+              (identifier)
+              (type_descriptor
+                (sized_type_specifier))))))
+      (declaration
+        (primitive_type)
+        (init_declarator
+          (identifier)
+          (call_expression
+            (identifier)
+            (argument_list
+              (identifier)
+              (identifier))))))))
+
+================================================================================
+Iteration macros used as statement heads (fork)
+================================================================================
+
+void walk(struct list_head *head) {
+  struct item *pos;
+  list_for_each_entry(pos, head, list) {
+    pos->seen = 1;
+  }
+  for_each_cpu(cpu, mask)
+    if (cpu > 0) kick(cpu);
+  f(x)(y);
+}
+
+TEST(suite, name) {
+  ASSERT_EQ(1, 1);
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (struct_specifier
+            (type_identifier))
+          (pointer_declarator
+            (identifier)))))
+    (compound_statement
+      (declaration
+        (struct_specifier
+          (type_identifier))
+        (pointer_declarator
+          (identifier)))
+      (expression_statement
+        (call_expression
+          (identifier)
+          (argument_list
+            (identifier)
+            (identifier)
+            (identifier))))
+      (compound_statement
+        (expression_statement
+          (assignment_expression
+            (field_expression
+              (identifier)
+              (field_identifier))
+            (number_literal))))
+      (expression_statement
+        (call_expression
+          (identifier)
+          (argument_list
+            (identifier)
+            (identifier))))
+      (if_statement
+        (parenthesized_expression
+          (binary_expression
+            (identifier)
+            (number_literal)))
+        (expression_statement
+          (call_expression
+            (identifier)
+            (argument_list
+              (identifier)))))
+      (expression_statement
+        (call_expression
+          (call_expression
+            (identifier)
+            (argument_list
+              (identifier)))
+          (argument_list
+            (identifier))))))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier)
+        (identifier))))
+  (compound_statement
+    (expression_statement
+      (call_expression
+        (identifier)
+        (argument_list
+          (number_literal)
+          (number_literal))))))
+
+================================================================================
+Annotation macros in declarations (fork)
+================================================================================
+
+void __iomem *base;
+static int __init setup(void) { return 0; }
+static __always_inline int fast(int x) { return x; }
+asmlinkage long sys_nop(void);
+int sysctl_value __read_mostly;
+static int limit __read_mostly = 4;
+typedef __u32 __bitwise le32_t;
+
+struct dev {
+  void __iomem *regs;
+  u8 buf[16] __aligned(8);
+} __packed;
+
+long ioctl(void __user *arg) {
+  struct entry __rcu *e;
+  void __user *p = (void __user *)arg;
+  return 0;
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (primitive_type)
+    (macro_declarator
+      (macro_modifier
+        (identifier))
+      (pointer_declarator
+        (identifier))))
+  (function_definition
+    (storage_class_specifier)
+    (primitive_type)
+    (macro_declarator
+      (macro_modifier
+        (identifier))
+      (function_declarator
+        (identifier)
+        (parameter_list
+          (parameter_declaration
+            (primitive_type)))))
+    (compound_statement
+      (return_statement
+        (number_literal))))
+  (function_definition
+    (storage_class_specifier)
+    (macro_modifier
+      (identifier))
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type)
+          (identifier))))
+    (compound_statement
+      (return_statement
+        (identifier))))
+  (declaration
+    (sized_type_specifier
+      (type_identifier))
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type)))))
+  (declaration
+    (primitive_type)
+    (identifier)
+    (macro_modifier
+      (identifier)))
+  (declaration
+    (storage_class_specifier)
+    (primitive_type)
+    (init_declarator
+      (identifier)
+      (macro_modifier
+        (identifier))
+      (number_literal)))
+  (type_definition
+    (type_identifier)
+    (macro_declarator
+      (macro_modifier
+        (identifier))
+      (type_identifier)))
+  (declaration
+    (struct_specifier
+      (type_identifier)
+      (field_declaration_list
+        (field_declaration
+          (primitive_type)
+          (macro_declarator
+            (macro_modifier
+              (identifier))
+            (pointer_declarator
+              (field_identifier))))
+        (field_declaration
+          (type_identifier)
+          (array_declarator
+            (field_identifier)
+            (number_literal))
+          (macro_modifier
+            (identifier)
+            (argument_list
+              (number_literal))))))
+    (identifier))
+  (function_definition
+    (sized_type_specifier)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type)
+          (macro_declarator
+            (macro_modifier
+              (identifier))
+            (pointer_declarator
+              (identifier))))))
+    (compound_statement
+      (declaration
+        (struct_specifier
+          (type_identifier))
+        (macro_declarator
+          (macro_modifier
+            (identifier))
+          (pointer_declarator
+            (identifier))))
+      (declaration
+        (primitive_type)
+        (init_declarator
+          (macro_declarator
+            (macro_modifier
+              (identifier))
+            (pointer_declarator
+              (identifier)))
+          (cast_expression
+            (type_descriptor
+              (primitive_type)
+              (macro_declarator
+                (macro_modifier
+                  (identifier))
+                (abstract_pointer_declarator)))
+            (identifier))))
+      (return_statement
+        (number_literal)))))
+
+================================================================================
+Declarations without annotation macros keep their shape (fork)
+================================================================================
+
+int g(int x);
+foo_t bar;
+struct s { unsigned c_t (*d)[2]; };
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type)
+          (identifier)))))
+  (declaration
+    (type_identifier)
+    (identifier))
+  (struct_specifier
+    (type_identifier)
+    (field_declaration_list
+      (field_declaration
+        (sized_type_specifier
+          (type_identifier))
+        (array_declarator
+          (parenthesized_declarator
+            (pointer_declarator
+              (field_identifier)))
+          (number_literal))))))
+
+================================================================================
+Macro invocation lines without a semicolon (fork)
+================================================================================
+
+__SC_COMP(__NR_setup, sys_setup, compat_sys_setup)
+__SC_COMP(__NR_destroy, sys_destroy, compat_sys_destroy)
+EXPORT_SYMBOL(setup)
+
+struct {
+  __uint(type, MAP_TYPE_HASH);
+  __type(key, u32);
+} counters SEC(".maps");
+
+void f(void) {
+  DEFINE_WAIT(wait)
+  int ready = 0;
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier)
+        (identifier)
+        (identifier))))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier)
+        (identifier)
+        (identifier))))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier))))
+  (declaration
+    (struct_specifier
+      (field_declaration_list
+        (expression_statement
+          (call_expression
+            (identifier)
+            (argument_list
+              (identifier)
+              (identifier))))
+        (expression_statement
+          (call_expression
+            (identifier)
+            (argument_list
+              (identifier)
+              (identifier))))))
+    (identifier)
+    (macro_modifier
+      (identifier)
+      (argument_list
+        (string_literal
+          (string_content)))))
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type))))
+    (compound_statement
+      (declaration
+        (macro_type_specifier
+          (identifier)
+          (type_descriptor
+            (type_identifier)))
+        (init_declarator
+          (identifier)
+          (macro_modifier
+            (identifier))
+          (number_literal))))))
+
+================================================================================
+Storage class before a defining macro (fork)
+================================================================================
+
+static DEFINE_MUTEX(table_lock);
+static const DECLARE_SCALE(volume_scale, -4650, 150, 0);
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (storage_class_specifier)
+    (type_identifier)
+    (parenthesized_declarator
+      (identifier)))
+  (declaration
+    (storage_class_specifier)
+    (type_qualifier)
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier)
+        (number_literal)
+        (number_literal)
+        (number_literal)))))
+
+================================================================================
+extern C guard split across conditionals (fork)
+================================================================================
+
+#ifndef API_H
+#define API_H
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+int api_version(void);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (preproc_ifdef
+    (identifier)
+    (preproc_def
+      (identifier))
+    (preproc_ifdef
+      (identifier)
+      (string_literal
+        (string_content)))
+    (declaration
+      (primitive_type)
+      (function_declarator
+        (identifier)
+        (parameter_list
+          (parameter_declaration
+            (primitive_type)))))
+    (preproc_ifdef
+      (identifier))))
+
+================================================================================
+GNU named variadic macro parameters and case ranges (fork)
+================================================================================
+
+#define debug(fmt, args...) printf(fmt, ##args)
+
+int kind(int c) {
+  switch (c) {
+  case '0' ... '9':
+    return 1;
+  default:
+    return 0;
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (preproc_function_def
+    (identifier)
+    (preproc_params
+      (identifier)
+      (identifier))
+    (preproc_arg))
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type)
+          (identifier))))
+    (compound_statement
+      (switch_statement
+        (parenthesized_expression
+          (identifier))
+        (compound_statement
+          (case_statement
+            (char_literal
+              (character))
+            (char_literal
+              (character))
+            (return_statement
+              (number_literal)))
+          (case_statement
+            (return_statement
+              (number_literal))))))))
+
+================================================================================
+Macros that supply their own comma in initializers (fork)
+================================================================================
+
+static Type type = {
+  HEAD_INIT(NULL, 0)
+  "module.Type",
+  sizeof(Object),
+};
+
+static const struct ops pm = {
+  SLEEP_OPS(do_suspend, do_resume)
+  RUNTIME_OPS(do_idle, NULL)
+};
+
+static struct device *devices[] __initdata = { &first, &second };
+int values[] = { f(1) - 1, g(2) (3) };
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (storage_class_specifier)
+    (type_identifier)
+    (init_declarator
+      (identifier)
+      (initializer_list
+        (call_expression
+          (identifier)
+          (argument_list
+            (null)
+            (number_literal)))
+        (string_literal
+          (string_content))
+        (sizeof_expression
+          (parenthesized_expression
+            (identifier))))))
+  (declaration
+    (storage_class_specifier)
+    (type_qualifier)
+    (struct_specifier
+      (type_identifier))
+    (init_declarator
+      (identifier)
+      (initializer_list
+        (call_expression
+          (identifier)
+          (argument_list
+            (identifier)
+            (identifier)))
+        (call_expression
+          (identifier)
+          (argument_list
+            (identifier)
+            (null))))))
+  (declaration
+    (storage_class_specifier)
+    (struct_specifier
+      (type_identifier))
+    (init_declarator
+      (pointer_declarator
+        (array_declarator
+          (identifier)))
+      (macro_modifier
+        (identifier))
+      (initializer_list
+        (pointer_expression
+          (identifier))
+        (pointer_expression
+          (identifier)))))
+  (declaration
+    (primitive_type)
+    (init_declarator
+      (array_declarator
+        (identifier))
+      (initializer_list
+        (binary_expression
+          (call_expression
+            (identifier)
+            (argument_list
+              (number_literal)))
+          (number_literal))
+        (call_expression
+          (call_expression
+            (identifier)
+            (argument_list
+              (number_literal)))
+          (argument_list
+            (number_literal)))))))
+
+================================================================================
+X-macro lines in an enumerator list (fork)
+================================================================================
+
+enum op {
+  OP_NONE,
+  FOR_EACH_OP(DEFINE_ENUM)
+  OP_LAST
+};
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (enum_specifier
+    (type_identifier)
+    (enumerator_list
+      (enumerator
+        (identifier))
+      (call_expression
+        (identifier)
+        (argument_list
+          (identifier)))
+      (enumerator
+        (identifier)))))
+
+================================================================================
+Unnamed bit-fields and annotation-macro casts (fork)
+================================================================================
+
+struct regs {
+  unsigned int :4;
+  u32 :32;
+  int mode : 3;
+};
+
+u16 load(void) { return le16_to_cpu((__force __le16)raw) + (int)other; }
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (struct_specifier
+    (type_identifier)
+    (field_declaration_list
+      (field_declaration
+        (sized_type_specifier
+          (primitive_type))
+        (bitfield_clause
+          (number_literal)))
+      (field_declaration
+        (type_identifier)
+        (bitfield_clause
+          (number_literal)))
+      (field_declaration
+        (primitive_type)
+        (field_identifier)
+        (bitfield_clause
+          (number_literal)))))
+  (function_definition
+    (type_identifier)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type))))
+    (compound_statement
+      (return_statement
+        (binary_expression
+          (call_expression
+            (identifier)
+            (argument_list
+              (cast_expression
+                (type_descriptor
+                  (macro_modifier
+                    (identifier))
+                  (type_identifier))
+                (identifier))))
+          (cast_expression
+            (type_descriptor
+              (primitive_type))
+            (identifier)))))))
+
+================================================================================
+Whole-line upper-case macros (fork)
+================================================================================
+
+BEGIN_DECLS
+
+DECLARE_ASN1_FUNCTIONS(RSA_PARAMS)
+STACK_OF_INTERNAL(SSL_CIPHER, const SSL_CIPHER, SSL_CIPHER)
+
+struct shift {
+	FIELD_LIST(uint8_t)
+	FIELD_LIST_V2(uint8_t)
+};
+
+int f(int x)
+{
+	CHECK_ARG(x)
+	x = 1;
+	return x;
+}
+
+DWORD
+WINAPI
+get_value(void)
+{
+	return 0;
+}
+
+EXPORT_SYMBOL(f);
+
+END_DECLS
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (expression_statement
+    (identifier))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier))))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list)))
+  (struct_specifier
+    (type_identifier)
+    (field_declaration_list
+      (expression_statement
+        (call_expression
+          (identifier)
+          (argument_list
+            (identifier))))
+      (expression_statement
+        (call_expression
+          (identifier)
+          (argument_list
+            (identifier))))))
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type)
+          (identifier))))
+    (compound_statement
+      (expression_statement
+        (call_expression
+          (identifier)
+          (argument_list
+            (identifier))))
+      (expression_statement
+        (assignment_expression
+          (identifier)
+          (number_literal)))
+      (return_statement
+        (identifier))))
+  (function_definition
+    (type_identifier)
+    (macro_declarator
+      (macro_modifier
+        (identifier))
+      (function_declarator
+        (identifier)
+        (parameter_list
+          (parameter_declaration
+            (primitive_type)))))
+    (compound_statement
+      (return_statement
+        (number_literal))))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier))))
+  (expression_statement
+    (identifier)))
+
+================================================================================
+Macro statements whose arguments are not expressions (fork)
+================================================================================
+
+DECLARE_STACK(void *, items);
+INIT_GLOBAL(const char *, trace_name, NULL);
+DEFINE_PER_CPU(int, counter);
+
+void f(void)
+{
+	CHECK_TYPE(foo_t bar);
+	EXPORT_SYMBOL(f);
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list)))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list)))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier)
+        (identifier))))
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type))))
+    (compound_statement
+      (expression_statement
+        (call_expression
+          (identifier)
+          (argument_list)))
+      (expression_statement
+        (call_expression
+          (identifier)
+          (argument_list
+            (identifier)))))))

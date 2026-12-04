@@ -1,3 +1,45 @@
+# tree-sitter-groovy (fork)
+
+> **Provenance (fork):** forked from <https://github.com/dekobon/tree-sitter-groovy>
+> (release 0.2.2, 2026-06-04), published upstream as `dekobon-tree-sitter-groovy`; the crate
+> name is kept. Covers `.groovy`, `.gradle`, `.gvy`, `.gy` and `Jenkinsfile`.
+> **Changes vs upstream:** crate version `0.25.0` (fork line); fork.3: named arguments in
+> parenthesis-free commands (`sh script: 'ls', returnStdout: true`, see CHANGELOG
+> `[Unreleased]`); fork.13: the real-code fixes below.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE. (Upstream is
+> dual-licensed Apache-2.0 OR MIT; this fork takes it under the MIT option. `LICENSE-APACHE` and
+> `LICENSE-MIT` are upstream's files, kept as shipped.)
+> **Rebase policy:** grammar diff since fork.13, rebased onto upstream when it moves; retired if
+> upstream ships equivalent fixes.
+> **Upstream PR:** n/a before fork.13; the fork.13 fixes are upstream candidates.
+> **fork.13 (real code):** `grammar.js` and `src/scanner.c` (node-types additive only — new kinds
+> `array_creation_expression`, `array_initializer`, `dimensions_expr`, `diamond`,
+> `lambda_expression`, `synchronized_statement`, `tuple_expression`; new optional fields
+> `object_creation_expression.body`, `for_in_statement.type`, `variable_declarator.type`,
+> `closure_parameter.default`, `instanceof_expression.name`, `method_declaration.default`; wider
+> `command_chain` receivers/arguments). Now parsed: declarations with modifiers or annotations and
+> no type (`final x = 1`, `static final A = 1`, `@Library('lib') _`), `def Type name`, array and
+> generic declarations without initializer, annotations and modifiers in any order; `final` /
+> annotated parameters, `catch (e)`; commands with several arguments and dotted receivers
+> (`assertEquals a, b`, `System.setProperty k, v`, `jar.manifest.attributes 'K': 'v'`) and as
+> values (`def r = getService 'x', T`, `env.X = sh script: 'ls', returnStdout: true`); trailing
+> closures (`stage('x') { … }`, `xs.collect { … }.sum()`); Java lambdas; anonymous classes and
+> `{{ }}` initializers; diamond; array creation; for-each with `:`; nested types, typeless
+> `static m()` methods, interface `default` methods, annotation-type defaults, `def <T> T m()`;
+> `trait … implements`, enum modifiers/annotated constants and constants without `;`;
+> `synchronized`; `(a, b) = …`; `.class`; `record` / `pipeline` / `var` / `trait` as names;
+> Unicode identifiers; `\` line continuation; `@Grab` on imports. Newline rules (zero-width
+> scanner markers): `def x` NEWLINE `x = 1`, `f()` NEWLINE `[1, 2].each { }`, `return` NEWLINE
+> `next()` and `continue` NEWLINE `count++` are two statements. Scanner: `//` and `/*` inside
+> GStrings are text; `/` is division only where an operator can follow, so `(/=/)`, `(/ {a}/)` and
+> multi-line operand slashy strings parse; `\$` after a quote in `"""…"""`; `<` opens type
+> arguments only before a type-shaped `<…>` (`val<min ? a : b` is a comparison).
+> Local corpus of 6,415 `.groovy`/`.gradle`/`Jenkinsfile` files: 5,202 → 6,365 clean (81.1% →
+> 99.2%; 100% of the 6,365 valid files — the other 50 are Qute / Velocity templates). Downloaded
+> (unseen) repos: spock + jenkins-infra/pipeline-library + Gradle docs snippets, 88.1% → 99.7%;
+> nextflow + grails-core + job-dsl-plugin, 57.8% → 99.4% (99.9% of valid). 0 regressions.
+> Synthetic cases: `test/corpus/fork-realworld.txt` (24), `test/stress/real_code_shapes.groovy`.
+
 # tree-sitter-groovy
 
 [![CI](https://github.com/dekobon/tree-sitter-groovy/actions/workflows/ci.yml/badge.svg)](https://github.com/dekobon/tree-sitter-groovy/actions/workflows/ci.yml)

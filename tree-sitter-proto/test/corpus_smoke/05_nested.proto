@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+message Outer {
+  message Inner {
+    bool flag = 1;
+  }
+  Inner inner = 1;
+  repeated Inner history = 2;
+  map<string, Inner> by_name = 3;
+}

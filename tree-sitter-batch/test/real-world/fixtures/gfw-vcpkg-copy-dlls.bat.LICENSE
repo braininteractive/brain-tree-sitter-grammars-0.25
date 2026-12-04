@@ -1,0 +1,12 @@
+This is a third-party file included verbatim in tree-sitter-cmd solely as a
+parse-regression test fixture. It is NOT part of the tree-sitter-cmd grammar
+and is NOT covered by this repository's MIT license; it remains under the
+license of its upstream project, shown below.
+
+File:           gfw-vcpkg-copy-dlls.bat
+Upstream:       Git for Windows (git)
+Source:         https://github.com/git-for-windows/git/blob/f661476ee4698cf7bfa734b91330048a54d7ee11/compat/vcbuild/vcpkg_copy_dlls.bat
+Git blob:       8bea0cbf83b6cf259846428d5faaf4c4c664f37b
+SPDX-License-Identifier: GPL-2.0-only
+Copyright (c) the Git contributors
+Full license:   https://github.com/git-for-windows/git/blob/f661476ee4698cf7bfa734b91330048a54d7ee11/COPYING

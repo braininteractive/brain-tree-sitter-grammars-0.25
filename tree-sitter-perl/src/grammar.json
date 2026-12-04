@@ -8744,7 +8744,7 @@
               "members": [
                 {
                   "type": "PATTERN",
-                  "value": "[^A-Za-z0-9_\\$'+:-]"
+                  "value": "[^A-Za-z0-9_\\$'+:\\\\-]"
                 },
                 {
                   "type": "SYMBOL",
@@ -8753,6 +8753,14 @@
                 {
                   "type": "SYMBOL",
                   "name": "_quotelike_end"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "escape_sequence"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "escaped_delimiter"
                 }
               ]
             }

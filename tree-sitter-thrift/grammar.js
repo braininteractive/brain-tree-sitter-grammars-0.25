@@ -260,7 +260,12 @@ module.exports = grammar({
       $.package_declaration,
     ),
 
-    include_statement: $ => seq(choice('include', 'cpp_include'), $.string),
+    // fbthrift: `include "other/module.thrift" as other_module`
+    include_statement: $ => seq(
+      choice('include', 'cpp_include'),
+      $.string,
+      optional(seq('as', $.identifier)),
+    ),
 
     namespace_declaration: $ => seq(
       'namespace',
@@ -270,13 +275,30 @@ module.exports = grammar({
       optional(';'),
     ),
 
-    package_declaration: $ => seq(
-      repeat($.fb_annotation_definition),
-      'package',
-      $.string,
+    // fbthrift: `@thrift.AllowLegacyMissingUris package;` names no package
+    // (it carries file-level annotations).
+    package_declaration: $ => choice(
+      seq(
+        repeat($.fb_annotation_definition),
+        'package',
+        $.string,
+        optional(';'),
+      ),
+      seq(
+        repeat1($.fb_annotation_definition),
+        'package',
+        optional(';'),
+      ),
     ),
 
-    namespace_scope: _ => choice('*', ...namespace_languages, ...namespace_languages_ext),
+    // The Thrift compiler takes any (dotted) identifier as the scope and only
+    // warns when it names no known generator (e.g. a plugin's own scope).
+    namespace_scope: _ => choice(
+      '*',
+      ...namespace_languages,
+      ...namespace_languages_ext,
+      /[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+|[A-Za-z_][A-Za-z0-9_]*/,
+    ),
 
     namespace_uri: $ => seq('(', 'uri', '=', $.string, ')'),
 
@@ -337,6 +359,7 @@ module.exports = grammar({
       '{',
       repeat(seq($.string, optional($.list_separator))),
       '}',
+      optional($.annotation_definition),
     ),
 
     struct_definition: $ => seq(
@@ -386,6 +409,7 @@ module.exports = grammar({
 
     // Facebook-specific
     interaction_definition: $ => seq(
+      repeat($.fb_annotation_definition),
       'interaction',
       $._type_identifier,
       '{',
@@ -496,16 +520,20 @@ module.exports = grammar({
       '>',
       optional($.annotation_definition),
     )),
+    // The final response is optional: `sink<string>, stream<string> f();`
+    // (fbthrift bidirectional streams).
     sink: $ => prec.right(seq(
       'sink',
       '<',
       $.type,
       optional($.annotation_definition),
       optional($.throws),
-      ',',
-      $.type,
-      optional($.annotation_definition),
-      optional($.throws),
+      optional(seq(
+        ',',
+        $.type,
+        optional($.annotation_definition),
+        optional($.throws),
+      )),
       '>',
     )),
     stream: $ => prec.right(seq(

@@ -1,0 +1,538 @@
+===========================
+string equality single line
+===========================
+
+if "%x%"=="yes" echo matched
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (string
+          (variable)))
+      operator: (comparison_operator)
+      right: (argument
+        (string)))
+    consequence: (command
+      name: (command_name)
+      argument: (argument
+        (text)))))
+
+=====================================
+literal parentheses inside if operand
+=====================================
+
+if exist file(1).txt echo found
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (unary_condition
+      kind: (condition_keyword)
+      argument: (argument
+        (text)
+        (text)
+        (text)
+        (text)
+        (text)))
+    consequence: (command
+      name: (command_name)
+      argument: (argument
+        (text)))))
+
+=========================================
+adjacent expansion and path stay one operand
+=========================================
+
+if exist %ROOT%\file echo found
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (unary_condition
+      kind: (condition_keyword)
+      argument: (argument
+        (variable)
+        (text)))
+    consequence: (command
+      name: (command_name)
+      argument: (argument
+        (text)))))
+
+====================
+compact if flag
+====================
+
+if/i "a"=="A" echo yes
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    (if_flag)
+    condition: (comparison
+      left: (argument
+        (string))
+      operator: (comparison_operator)
+      right: (argument
+        (string)))
+    consequence: (command
+      name: (command_name)
+      argument: (argument
+        (text)))))
+
+================================
+case-insensitive with else block
+================================
+
+if /i "%a%"=="b" (echo eq) else (echo ne)
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    (if_flag)
+    condition: (comparison
+      left: (argument
+        (string
+          (variable)))
+      operator: (comparison_operator)
+      right: (argument
+        (string)))
+    consequence: (block
+      (command
+        name: (command_name)
+        argument: (argument
+          (text))))
+    (keyword)
+    alternative: (block
+      (command
+        name: (command_name)
+        argument: (argument
+          (text))))))
+
+====================
+not exist
+====================
+
+if not exist "file.txt" echo missing
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    (not)
+    condition: (unary_condition
+      kind: (condition_keyword)
+      argument: (argument
+        (string)))
+    consequence: (command
+      name: (command_name)
+      argument: (argument
+        (text)))))
+
+====================
+defined
+====================
+
+if defined VAR echo set
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (unary_condition
+      kind: (condition_keyword)
+      argument: (argument
+        (text)))
+    consequence: (command
+      name: (command_name)
+      argument: (argument
+        (text)))))
+
+====================
+errorlevel
+====================
+
+if errorlevel 1 goto error
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (unary_condition
+      kind: (condition_keyword)
+      argument: (argument
+        (text)))
+    consequence: (goto_statement
+      (keyword)
+      target: (label_reference
+        name: (label_name)))))
+
+========================
+numeric comparison block
+========================
+
+if %n% GEQ 10 (
+  echo big
+) else (
+  echo small
+)
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (variable))
+      operator: (comparison_operator)
+      right: (argument
+        (text)))
+    consequence: (block
+      (command
+        name: (command_name)
+        argument: (argument
+          (text))))
+    (keyword)
+    alternative: (block
+      (command
+        name: (command_name)
+        argument: (argument
+          (text))))))
+
+====================
+nested if
+====================
+
+if exist a if exist b echo both
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (unary_condition
+      kind: (condition_keyword)
+      argument: (argument
+        (text)))
+    consequence: (if_statement
+      (keyword)
+      condition: (unary_condition
+        kind: (condition_keyword)
+        argument: (argument
+          (text)))
+      consequence: (command
+        name: (command_name)
+        argument: (argument
+          (text))))))
+
+======================
+caret-escaped operands
+======================
+
+if ^%V:~0,1% NEQ ^" echo x
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (escape_sequence)
+        (variable))
+      operator: (comparison_operator)
+      right: (argument
+        (escape_sequence)))
+    consequence: (command
+      name: (command_name)
+      argument: (argument
+        (text)))))
+
+=======================================
+sequence belongs to the consequence
+=======================================
+
+if 1==2 echo no & echo also-no
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (text))
+      operator: (comparison_operator)
+      right: (argument
+        (text)))
+    consequence: (seq_list
+      left: (command
+        name: (command_name)
+        argument: (argument
+          (text)))
+      right: (command
+        name: (command_name)
+        argument: (argument
+          (text))))))
+
+===========================================
+pipeline consequence terminates at else
+===========================================
+
+if 1==1 echo j1|(echo j2) else echo j3
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (text))
+      operator: (comparison_operator)
+      right: (argument
+        (text)))
+    consequence: (pipeline
+      left: (command
+        name: (command_name)
+        argument: (argument
+          (text)))
+      right: (block
+        (command
+          name: (command_name)
+          argument: (argument
+            (text)))))
+    (keyword)
+    alternative: (command
+      name: (command_name)
+      argument: (argument
+        (text)))))
+
+===================================
+sequence belongs to alternative
+===================================
+
+if 1==0 (echo no) else echo yes & echo still-yes
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (text))
+      operator: (comparison_operator)
+      right: (argument
+        (text)))
+    consequence: (block
+      (command
+        name: (command_name)
+        argument: (argument
+          (text))))
+    (keyword)
+    alternative: (seq_list
+      left: (command
+        name: (command_name)
+        argument: (argument
+          (text)))
+      right: (command
+        name: (command_name)
+        argument: (argument
+          (text))))))
+
+=================================================
+attached equals signs start the IF right operand
+=================================================
+
+if b===b echo attached
+if b====%value% echo expanded
+if a===b=c echo retained
+if b== =b echo separated
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (text))
+      operator: (comparison_operator)
+      right: (argument
+        (text)
+        (text)))
+    consequence: (command
+      name: (command_name)
+      argument: (argument
+        (text))))
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (text))
+      operator: (comparison_operator)
+      right: (argument
+        (text)
+        (variable)))
+    consequence: (command
+      name: (command_name)
+      argument: (argument
+        (text))))
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (text))
+      operator: (comparison_operator)
+      right: (argument
+        (text)
+        (text)
+        (text)))
+    consequence: (command
+      name: (command_name)
+      argument: (argument
+        (text))))
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (text))
+      operator: (comparison_operator)
+      right: (argument
+        (text)))
+    consequence: (command
+      name: (command_name)
+      argument: (argument
+        (text)))))
+
+============================================================
+attached RHS retains equals after any initial fragment
+============================================================
+
+if a==b=c echo yes
+if a=="b"=c echo yes
+if a==%B%=c echo yes
+
+---
+
+(program (if_statement (keyword) condition: (comparison left: (argument (text)) operator: (comparison_operator) right: (argument (text) (text))) consequence: (command name: (command_name) argument: (argument (text)))) (if_statement (keyword) condition: (comparison left: (argument (text)) operator: (comparison_operator) right: (argument (string) (text))) consequence: (command name: (command_name) argument: (argument (text)))) (if_statement (keyword) condition: (comparison left: (argument (text)) operator: (comparison_operator) right: (argument (variable) (text))) consequence: (command name: (command_name) argument: (argument (text)))))
+
+============================================================
+attached RHS cannot manufacture a missing command
+============================================================
+
+if a==b=c
+
+---
+
+(program (if_statement (keyword) condition: (comparison left: (argument (text)) operator: (comparison_operator) right: (argument (text) (text))) consequence: (MISSING "command")))
+
+==================================================
+ELSE remains text in an ECHO argument tail
+==================================================
+
+if x==x echo someone else here
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (text))
+      operator: (comparison_operator)
+      right: (argument
+        (text)))
+    consequence: (command
+      name: (command_name)
+      argument: (argument
+        (text))
+      argument: (argument
+        (text))
+      argument: (argument
+        (text)))))
+
+==================================================
+ELSE remains a SET value
+==================================================
+
+if x==x set x=else
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (text))
+      operator: (comparison_operator)
+      right: (argument
+        (text)))
+    consequence: (set_statement
+      (keyword)
+      (set_assignment
+        name: (variable_name)
+        value: (argument
+          (text))))))
+
+============================================================
+external body starts remain after the IF operand boundary
+============================================================
+
+if exist x rem note
+if 1==1 !CMD! arg
+if exist x 123 arg
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (unary_condition
+      kind: (condition_keyword)
+      argument: (argument
+        (text)))
+    consequence: (rem_comment
+      (keyword)
+      (comment_text)))
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (text))
+      operator: (comparison_operator)
+      right: (argument
+        (text)))
+    consequence: (command
+      name: (command_name
+        (delayed_variable))
+      argument: (argument
+        (text))))
+  (if_statement
+    (keyword)
+    condition: (unary_condition
+      kind: (condition_keyword)
+      argument: (argument
+        (text)))
+    consequence: (command
+      name: (command_name)
+      argument: (argument
+        (text)))))

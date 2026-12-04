@@ -41,7 +41,7 @@
           },
           {
             "type": "SYMBOL",
-            "name": "ruby_interpolation"
+            "name": "_interpolated_text"
           },
           {
             "type": "SYMBOL",
@@ -50,6 +50,15 @@
           {
             "type": "SYMBOL",
             "name": "escaped_text"
+          },
+          {
+            "type": "ALIAS",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_top_level_text"
+            },
+            "named": true,
+            "value": "verbatim_string"
           }
         ]
       }
@@ -207,6 +216,58 @@
                   },
                   "named": true,
                   "value": "nuke_inner_whitespace"
+                },
+                {
+                  "type": "SEQ",
+                  "members": [
+                    {
+                      "type": "ALIAS",
+                      "content": {
+                        "type": "STRING",
+                        "value": ">"
+                      },
+                      "named": true,
+                      "value": "nuke_outer_whitespace"
+                    },
+                    {
+                      "type": "ALIAS",
+                      "content": {
+                        "type": "IMMEDIATE_TOKEN",
+                        "content": {
+                          "type": "STRING",
+                          "value": "<"
+                        }
+                      },
+                      "named": true,
+                      "value": "nuke_inner_whitespace"
+                    }
+                  ]
+                },
+                {
+                  "type": "SEQ",
+                  "members": [
+                    {
+                      "type": "ALIAS",
+                      "content": {
+                        "type": "STRING",
+                        "value": "<"
+                      },
+                      "named": true,
+                      "value": "nuke_inner_whitespace"
+                    },
+                    {
+                      "type": "ALIAS",
+                      "content": {
+                        "type": "IMMEDIATE_TOKEN",
+                        "content": {
+                          "type": "STRING",
+                          "value": ">"
+                        }
+                      },
+                      "named": true,
+                      "value": "nuke_outer_whitespace"
+                    }
+                  ]
                 }
               ]
             },
@@ -350,7 +411,7 @@
         },
         {
           "type": "SYMBOL",
-          "name": "ruby_interpolation"
+          "name": "_interpolated_text"
         },
         {
           "type": "SYMBOL",
@@ -838,6 +899,17 @@
         }
       }
     },
+    "_top_level_text": {
+      "type": "TOKEN",
+      "content": {
+        "type": "PREC",
+        "value": -1,
+        "content": {
+          "type": "PATTERN",
+          "value": "[^ \\t\\r\\n][^\\n]*"
+        }
+      }
+    },
     "escaped_text": {
       "type": "SEQ",
       "members": [
@@ -1097,6 +1169,39 @@
         {
           "type": "SYMBOL",
           "name": "ruby_expression"
+        }
+      ]
+    },
+    "_interpolated_text": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "ruby_interpolation"
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "ALIAS",
+              "content": {
+                "type": "IMMEDIATE_TOKEN",
+                "content": {
+                  "type": "PREC",
+                  "value": 2,
+                  "content": {
+                    "type": "PATTERN",
+                    "value": "[^\\n]+"
+                  }
+                }
+              },
+              "named": true,
+              "value": "verbatim_string"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
         }
       ]
     },

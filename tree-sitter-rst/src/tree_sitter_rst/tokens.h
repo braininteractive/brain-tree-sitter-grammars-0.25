@@ -63,6 +63,9 @@ enum TokenType {
   T_EMPTY_COMMENT,
 
   T_INVALID_TOKEN,
+
+  T_TABLE,
+  T_CLASSIFIER_MARK,
 };
 
 #endif /* TREE_SITTER_RST_TOKENS_H_ */

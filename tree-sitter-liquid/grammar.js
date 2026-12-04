@@ -28,6 +28,20 @@ module.exports = grammar({
     $.error_sentinel,
   ],
 
+  // fork: the keywords that close an `else` / `elsif` / `when` block may not
+  // name a custom tag. Without this, `{% endif %}` (or `else`, `elsif`, `when`,
+  // `endunless`, `endfor`, `endcase`) was also read as a custom tag inside the
+  // block it closes; that alternative parse never failed before the end of the
+  // input, so parse versions piled up and memory and time grew quadratically
+  // with the number of such blocks. (Liquid itself rejects these words as tag
+  // names.) The first set is the global one: it reserves nothing.
+  reserved: {
+    global: (_) => [],
+    tag_name: (_) => [
+      'else', 'elsif', 'when', 'endif', 'endunless', 'endfor', 'endcase',
+    ],
+  },
+
   precedences: (_) => [
     [
       'unary_not',
@@ -164,6 +178,10 @@ module.exports = grammar({
           ['>', 'binary_relation'],
           ['and', 'clause_connective'],
           ['or', 'clause_connective'],
+          // `||` / `&&`: not Liquid operators, but Ruby Liquid's default (lax)
+          // parser accepts them, and templates written for it use them.
+          ['||', 'clause_connective'],
+          ['&&', 'clause_connective'],
           ['contains', 'contains'],
         ].map(([operator, precedence]) =>
           prec.left(
@@ -198,7 +216,7 @@ module.exports = grammar({
     layout_statement: ($) => seq('layout', choice($.string, 'none')),
 
     custom_unpaired_statement: ($) =>
-      seq(alias($.identifier, 'custom_keyword'), repeat($._expression)),
+      seq(reserved('tag_name', alias($.identifier, 'custom_keyword')), repeat($._expression)),
 
     assignment_statement: ($) =>
       seq(
@@ -238,13 +256,15 @@ module.exports = grammar({
         repeat($._include_param),
       ),
 
+    // `name=value`; Jekyll also allows spaces around `=` (`paths = list`)
     _include_param: ($) =>
-      seq($.identifier, token.immediate('='), $._expression),
+      seq($.identifier, '=', $._expression),
 
     render_statement: ($) =>
       seq(
         'render',
-        field('file', $.string),
+        // a file name, or a variable (`{% render block %}` renders an app block)
+        field('file', choice($.string, $.identifier)),
         optional(
           choice(
             field('arguments', seq(',', $.argument_list)),
@@ -270,7 +290,37 @@ module.exports = grammar({
         field('receiver', choice($.access, $.identifier)),
         choice(
           seq('.', field('property', $.identifier)),
-          seq('[', field('property', choice($.number, $.string)), ']'),
+          seq(
+            '[',
+            field('property', choice($.number, $.string, $.identifier, $.access)),
+            ']',
+          ),
+        ),
+      ),
+
+    // the parameters of `for` (`limit: 4 offset: continue`, `reversed`):
+    // separated by spaces or commas
+    _for_parameters: ($) =>
+      prec.left(
+        seq(
+          $._for_parameter,
+          repeat(seq(optional(','), $._for_parameter)),
+        ),
+      ),
+    _for_parameter: ($) =>
+      choice(
+        $._literal,
+        $.identifier,
+        $.access,
+        alias($._for_argument, $.argument),
+      ),
+    _for_argument: ($) =>
+      seq(
+        field('key', $.identifier),
+        ':',
+        field(
+          'value',
+          choice($._literal, $.identifier, $.access, alias('continue', $.identifier)),
         ),
       ),
 
@@ -359,7 +409,12 @@ module.exports = grammar({
         1,
         seq(
           field('iterator', choice($.identifier, $.access, $.range)),
-          optional(field('modifier', choice($.argument_list, $.identifier))),
+          optional(
+            field(
+              'modifier',
+              choice(alias($._for_parameters, $.argument_list), $.identifier),
+            ),
+          ),
         ),
       ),
 

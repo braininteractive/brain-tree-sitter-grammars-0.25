@@ -131,6 +131,76 @@
               }
             ]
           }
+        },
+        {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "key",
+              "content": {
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "SYMBOL",
+                    "name": "identifier"
+                  },
+                  {
+                    "type": "ALIAS",
+                    "content": {
+                      "type": "STRING",
+                      "value": "export"
+                    },
+                    "named": true,
+                    "value": "identifier"
+                  }
+                ]
+              }
+            },
+            {
+              "type": "SYMBOL",
+              "name": "_end_of_assignment"
+            }
+          ]
+        },
+        {
+          "type": "PREC",
+          "value": 1,
+          "content": {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "STRING",
+                "value": "export"
+              },
+              {
+                "type": "FIELD",
+                "name": "key",
+                "content": {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "identifier"
+                    },
+                    {
+                      "type": "ALIAS",
+                      "content": {
+                        "type": "STRING",
+                        "value": "export"
+                      },
+                      "named": true,
+                      "value": "identifier"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_end_of_assignment"
+              }
+            ]
+          }
         }
       ]
     },
@@ -164,8 +234,13 @@
                   "value": "{"
                 },
                 {
-                  "type": "SYMBOL",
-                  "name": "identifier"
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "PATTERN",
+                    "value": "[A-Za-z_][A-Za-z0-9_.\\-]*"
+                  },
+                  "named": true,
+                  "value": "identifier"
                 },
                 {
                   "type": "STRING",
@@ -199,6 +274,15 @@
         {
           "type": "SYMBOL",
           "name": "value"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_lone_dollar"
+          },
+          "named": true,
+          "value": "value"
         }
       ]
     },
@@ -216,6 +300,53 @@
         {
           "type": "SYMBOL",
           "name": "_unquoted_string"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "_unquoted_interpolation"
+        }
+      ]
+    },
+    "_unquoted_interpolation": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_unquoted_part"
+        },
+        {
+          "type": "REPEAT1",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_unquoted_part"
+          }
+        }
+      ]
+    },
+    "_unquoted_part": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "value"
+          },
+          "named": true,
+          "value": "string_content"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "variable"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_lone_dollar"
+          },
+          "named": true,
+          "value": "string_content"
         }
       ]
     },
@@ -277,7 +408,7 @@
                     "type": "ALIAS",
                     "content": {
                       "type": "PATTERN",
-                      "value": "[^\"\\$]+"
+                      "value": "([^\"\\\\$]|\\\\(.|\\r?\\n))+"
                     },
                     "named": true,
                     "value": "string_content"
@@ -285,6 +416,15 @@
                   {
                     "type": "SYMBOL",
                     "name": "variable"
+                  },
+                  {
+                    "type": "ALIAS",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "_lone_dollar"
+                    },
+                    "named": true,
+                    "value": "string_content"
                   }
                 ]
               }
@@ -368,7 +508,7 @@
     },
     "value": {
       "type": "PATTERN",
-      "value": "[^\\#\\s\\\"\\'\\$]+"
+      "value": "([^#\\s\"'$\\\\]|\\\\[^\\r\\n]?)+"
     }
   },
   "extras": [
@@ -383,6 +523,10 @@
     {
       "type": "SYMBOL",
       "name": "_end_of_assignment"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_lone_dollar"
     }
   ],
   "inline": [],

@@ -122,7 +122,6 @@ Nested sections
       (tag_name)
       (end_delimiter))))
 
-
 ========
 Inverted section
 ========
@@ -138,6 +137,86 @@ Inverted section
       (tag_name)
       (end_delimiter))
     (inverted_section_end
+      (start_delimiter)
+      (tag_name)
+      (end_delimiter))))
+
+========
+Comment inside a section
+========
+
+{{#items}}{{! note }}{{name}}{{/items}}
+{{^items}}{{! none }}empty{{/items}}
+
+---
+
+(template
+  (section
+    (section_begin
+      (start_delimiter)
+      (tag_name)
+      (end_delimiter))
+    (comment_statement
+      (_start_delimiter)
+      (_end_delimiter))
+    (interpolation_statement
+      (start_delimiter)
+      (identifier)
+      (end_delimiter))
+    (section_end
+      (start_delimiter)
+      (tag_name)
+      (end_delimiter)))
+  (inverted_section
+    (inverted_section_begin
+      (start_delimiter)
+      (tag_name)
+      (end_delimiter))
+    (comment_statement
+      (_start_delimiter)
+      (_end_delimiter))
+    (text)
+    (inverted_section_end
+      (start_delimiter)
+      (tag_name)
+      (end_delimiter))))
+
+========
+Template inheritance blocks and parents
+========
+
+{{<layout}}{{$title}}Home{{/title}}{{/layout}}
+{{$body}}default{{/body}}
+
+---
+
+(template
+  (section
+    (section_begin
+      (start_delimiter)
+      (tag_name)
+      (end_delimiter))
+    (section
+      (section_begin
+        (start_delimiter)
+        (tag_name)
+        (end_delimiter))
+      (text)
+      (section_end
+        (start_delimiter)
+        (tag_name)
+        (end_delimiter)))
+    (section_end
+      (start_delimiter)
+      (tag_name)
+      (end_delimiter)))
+  (section
+    (section_begin
+      (start_delimiter)
+      (tag_name)
+      (end_delimiter))
+    (text)
+    (section_end
       (start_delimiter)
       (tag_name)
       (end_delimiter))))

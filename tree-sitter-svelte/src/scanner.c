@@ -20,6 +20,7 @@ enum TokenType {
     HASH,
     SLASH,
     COLON,
+    SVELTE_RAW_TEXT_EMPTY,
 };
 
 typedef struct {
@@ -430,6 +431,9 @@ static bool scan_svelte_raw_text(TSLexer *lexer, const bool *valid_symbols) {
     lexer->result_symbol = valid_symbols[SVELTE_RAW_TEXT_EACH] ? SVELTE_RAW_TEXT_EACH : SVELTE_RAW_TEXT;
 
     uint8_t brace_level = 0;
+    // Whether the last character consumed can be part of an identifier: the
+    // `as` of an `{#each}` block is a keyword only when it starts a word.
+    bool after_word = false;
 
     // We're searching for a balanced `}`, but along the way we have to
     // consider characters that might put us into contexts for which braces
@@ -441,6 +445,7 @@ static bool scan_svelte_raw_text(TSLexer *lexer, const bool *valid_symbols) {
             case '/':
                 advance(lexer);
                 advanced_once = true;
+                after_word = false;
                 if (lexer->lookahead == '*') {
                     scan_javascript_block_comment(lexer);
                 } else if (lexer->lookahead == '/') {
@@ -448,9 +453,14 @@ static bool scan_svelte_raw_text(TSLexer *lexer, const bool *valid_symbols) {
                 }
                 break;
             case '\\':
-                // Escape mode. Advance again.
+                // Escape mode: the escaped character is consumed too, so that
+                // `\/` in a regular expression does not start a comment.
                 advance(lexer);
+                if (!lexer->eof(lexer)) {
+                    advance(lexer);
+                }
                 advanced_once = true;
+                after_word = false;
                 break;
             case '"':
             case '\'':
@@ -458,34 +468,44 @@ static bool scan_svelte_raw_text(TSLexer *lexer, const bool *valid_symbols) {
                 // closing delimiter.
                 scan_javascript_quoted_string(lexer, lexer->lookahead);
                 advanced_once = true;
+                after_word = false;
                 break;
             case '`':
                 // A template string is starting. Advance past the end of the
                 // closing delimiter.
                 scan_javascript_template_string(lexer);
                 advanced_once = true;
+                after_word = false;
                 break;
             case '}':
                 if (brace_level == 0) {
                     lexer->mark_end(lexer);
+                    // `{#each expression, index}` and `{#each expression}`
+                    // (Svelte 5): no `as` was found.
+                    if (lexer->result_symbol == SVELTE_RAW_TEXT_EACH && valid_symbols[SVELTE_RAW_TEXT]) {
+                        lexer->result_symbol = SVELTE_RAW_TEXT;
+                    }
                     return advanced_once;
                 }
                 advance(lexer);
                 brace_level--;
                 advanced_once = true;
+                after_word = false;
                 break;
 
             case '{':
                 advance(lexer);
                 brace_level++;
                 advanced_once = true;
+                after_word = false;
                 break;
 
             case 'a':
-                if (lexer->result_symbol == SVELTE_RAW_TEXT_EACH) {
+                if (lexer->result_symbol == SVELTE_RAW_TEXT_EACH && !after_word && brace_level == 0) {
                     lexer->mark_end(lexer);
                     advance(lexer);
                     advanced_once = true;
+                    after_word = true;
                     if (lexer->lookahead == 's') {
                         advance(lexer);
                         if (iswspace(lexer->lookahead)) {
@@ -495,10 +515,13 @@ static bool scan_svelte_raw_text(TSLexer *lexer, const bool *valid_symbols) {
                 } else {
                     advance(lexer);
                     advanced_once = true;
+                    after_word = true;
                 }
                 break;
 
             default:
+                after_word = iswalnum(lexer->lookahead) || lexer->lookahead == '_' || lexer->lookahead == '$' ||
+                             lexer->lookahead == '.';
                 advance(lexer);
                 advanced_once = true;
                 break;
@@ -627,6 +650,13 @@ static bool scan_self_closing_tag_delimiter(Scanner *scanner, TSLexer *lexer) {
 static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
     if (valid_symbols[RAW_TEXT] && !valid_symbols[START_TAG_NAME] && !valid_symbols[END_TAG_NAME]) {
         return scan_raw_text(scanner, lexer);
+    }
+
+    // `{@debug}`: an empty argument list, as a zero-width `svelte_raw_text`.
+    if (valid_symbols[SVELTE_RAW_TEXT_EMPTY] && !valid_symbols[START_TAG_NAME] && lexer->lookahead == '}') {
+        lexer->mark_end(lexer);
+        lexer->result_symbol = SVELTE_RAW_TEXT_EMPTY;
+        return true;
     }
 
     if (valid_symbols[SVELTE_RAW_TEXT_SNIPPET_ARGUMENTS]) {

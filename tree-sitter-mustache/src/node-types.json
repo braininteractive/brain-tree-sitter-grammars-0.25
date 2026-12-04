@@ -90,6 +90,10 @@
           "named": true
         },
         {
+          "type": "comment_statement",
+          "named": true
+        },
+        {
           "type": "interpolation_statement",
           "named": true
         },
@@ -226,6 +230,10 @@
       "types": [
         {
           "type": "ampersand_statement",
+          "named": true
+        },
+        {
+          "type": "comment_statement",
           "named": true
         },
         {
@@ -420,6 +428,10 @@
     "named": false
   },
   {
+    "type": "$",
+    "named": false
+  },
+  {
     "type": "&",
     "named": false
   },
@@ -429,6 +441,10 @@
   },
   {
     "type": "/",
+    "named": false
+  },
+  {
+    "type": "<",
     "named": false
   },
   {

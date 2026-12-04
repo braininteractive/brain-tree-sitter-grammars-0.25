@@ -7,6 +7,10 @@
 > synthetic smoke-test corpus (test/corpus_smoke/, 10 files) and tests/smoke.rs.
 > Upstream corpus: 117/117; smoke corpus: 0.00% error nodes under the cargo <5% gate.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves.
+> **fork.13 (real-world clean rate):** `/` inside a bracket expression of a regex (`/[^/]+$/`); comments
+> after `else`. node-types additive only (`comment` in `else_clause`). Local 23 → 25/25; onetrueawk
+> 34 → 35/35. 0 regressions.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 tree-sitter-awk
 ================

@@ -1,0 +1,20 @@
+{
+  "quote": "she said \"hello\"",
+  "backslash": "C:\\Program Files\\App",
+  "solidus": "<\/script>",
+  "backspace": "a\bb",
+  "formfeed": "page\fbreak",
+  "newline": "line one\nline two",
+  "carriage": "dos\r\nline",
+  "tab": "col1\tcol2",
+  "unicode_bmp": "caf\u00e9 \u00FC\u4E2D\u6587",
+  "unicode_control": "\u0000\u001f\u007F",
+  "surrogate_pair": "\uD83D\uDE00 grinning face",
+  "surrogate_pair_lower": "\ud834\udd1e musical symbol",
+  "all_in_one": "\"\\\/\b\f\n\r\t\u0041",
+  "escape_at_start": "\nleading",
+  "escape_at_end": "trailing\n",
+  "only_escapes": "\t\t\t",
+  "raw_utf8": "naïve façade — 日本語 — emoji 🎉",
+  "empty": ""
+}

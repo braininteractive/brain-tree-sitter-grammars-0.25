@@ -25,6 +25,9 @@
     "description": "Thrift grammar for tree-sitter",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Amaan Qureshi",
         "email": "amaanq12@gmail.com"
       },

@@ -1,0 +1,19 @@
+base: &base
+  name: base
+  timeout: 30
+  retries: 3
+
+extra: &extra
+  verbose: true
+
+service_a:
+  <<: *base
+  name: service-a
+
+service_b:
+  <<: [*base, *extra]
+  timeout: 60
+
+service_c:
+  << : *base
+  inline: {<<: *extra, quiet: false}

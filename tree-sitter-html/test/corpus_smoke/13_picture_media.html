@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Media</title></head>
+<body>
+<picture>
+  <source srcset="hero.avif" type="image/avif">
+  <source srcset="hero.webp" type="image/webp">
+  <source media="(min-width: 800px)" srcset="hero-wide.jpg 1x, hero-wide@2x.jpg 2x">
+  <img src="hero.jpg" alt="Hero image" width="1200" height="600" fetchpriority="high">
+</picture>
+<video controls preload="metadata" width="640" poster="poster.jpg">
+  <source src="clip.webm" type="video/webm">
+  <source src="clip.mp4" type="video/mp4">
+  <track default kind="subtitles" src="clip.en.vtt" srclang="en" label="English">
+  <p>Your browser does not support video. <a href="clip.mp4">Download</a>.</p>
+</video>
+<audio controls loop>
+  <source src="sound.ogg" type="audio/ogg">
+  <source src="sound.mp3" type="audio/mpeg">
+</audio>
+<canvas id="c" width="300" height="150">Canvas fallback</canvas>
+<figure>
+  <img src="map.png" usemap="#m" alt="Map">
+  <map name="m"><area shape="circle" coords="50,50,25" href="/center" alt="Center"></map>
+  <figcaption>Image map</figcaption>
+</figure>
+</body>
+</html>

@@ -6,7 +6,8 @@ license = "MIT"
 readme = "README.md"
 keywords = ["incremental", "parsing", "tree-sitter", "freemarker", "ftl"]
 categories = ["parser-implementations", "parsing", "text-editors"]
-repository = "https://github.com/debba/tree-sitter-freemarker"
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
+authors = ["braininteractive", "debba"]
 edition = "2021"
 autoexamples = false
 

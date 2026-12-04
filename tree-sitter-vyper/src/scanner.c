@@ -230,7 +230,9 @@ bool tree_sitter_vyper_external_scanner_scan(void *payload, TSLexer *lexer,
         delimiter |= Format;
       } else if (lexer->lookahead == 'r' || lexer->lookahead == 'R') {
         delimiter |= Raw;
-      } else if (lexer->lookahead == 'b' || lexer->lookahead == 'B') {
+      } else if (lexer->lookahead == 'b' || lexer->lookahead == 'B' ||
+                 // Vyper 0.4.1 hex bytes literal: x"deadbeef"
+                 lexer->lookahead == 'x' || lexer->lookahead == 'X') {
         delimiter |= Bytes;
       } else if (lexer->lookahead != 'u' && lexer->lookahead != 'U') {
         break;

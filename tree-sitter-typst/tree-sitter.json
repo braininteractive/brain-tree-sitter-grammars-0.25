@@ -3,6 +3,11 @@
   "metadata": {
     "version": "0.10.0",
     "license": "MIT",
+    "authors": [
+      {
+        "name": "braininteractive"
+      }
+    ],
     "description": "",
     "links": {
       "repository": "https://github.com/tree-sitter/tree-sitter-test"

@@ -12,10 +12,12 @@
 > and intermittently mis-parsed strings — state moved into a heap-allocated
 > `Scanner` struct returned by `..._create`);
 > added a synthetic smoke-test corpus (`test/corpus_smoke/`) and `tests/smoke.rs`.
-> No grammar-rule changes.
-> **Rebase policy:** binding-only diff, rebased onto upstream when it moves; retired if
+> Grammar changes: see fork.13.
+> **Rebase policy:** grammar diff since fork.13, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25 binding.
 > **Upstream PR:** pending (link will be added here once opened).
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
+> **fork.13 (real-world clean rate):** grammar and scanner fixes (node-types additive: new kind `importbin`): object comprehensions with a comma before `for` or object locals around the field (GLR); `importbin`; verbatim strings `@'..'` / `@".."` (no escapes, doubled quotes) through a new external token; strings spanning lines. Clean files: local corpus 2846 → 2882 of 2893 (all valid files; the 11 left are 7 empty files and 4 with syntax errors); grafonnet + kubernetes-mixin + node_exporter + loki 1484 → 1484 of 1484; google/jsonnet + grafana/jsonnet-libs + kube-prometheus 1513 → 1528 of 1542 (the 14 left are `error.parse.*` tests).
 
 tree-sitter grammar for JSONNET
 

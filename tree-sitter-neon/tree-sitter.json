@@ -5,7 +5,9 @@
       "name": "neon",
       "camelcase": "Neon",
       "scope": "source.neon",
-      "file-types": ["neon"],
+      "file-types": [
+        "neon"
+      ],
       "injection-regex": "^neon$"
     }
   ],
@@ -13,7 +15,15 @@
     "version": "0.0.1",
     "license": "MIT",
     "description": "NEON (Nette Object Notation) grammar for tree-sitter",
-    "authors": [{ "name": "Shubham Dhaboya", "email": "shubham.dhaboya99@gmail.com" }]
+    "authors": [
+      {
+        "name": "braininteractive"
+      },
+      {
+        "name": "Shubham Dhaboya",
+        "email": "shubham.dhaboya99@gmail.com"
+      }
+    ]
   },
   "bindings": {
     "c": true,

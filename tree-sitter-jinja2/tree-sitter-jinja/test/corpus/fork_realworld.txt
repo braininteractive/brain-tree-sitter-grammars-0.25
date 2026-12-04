@@ -1,0 +1,708 @@
+==================
+operator after subscript and call
+==================
+
+{{ items[0] + 1 }}
+{{ hostvars[host]['name'] | default('x') }}
+{% if config['a'] and config['b'] != [''] %}{% endif %}
+{{ d.items() | list }}
+
+---
+
+(source
+  (content)
+  (render_expression
+    (expression
+      (expression
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (identifier)))))
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (literal
+                  (number_literal
+                    (dec_literal))))))))
+      (binary_operator)
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (literal
+                (number_literal
+                  (dec_literal)))))))))
+  (content)
+  (render_expression
+    (expression
+      (expression
+        (expression
+          (expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (identifier)))))
+          (expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (identifier))))))
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (literal
+                  (string_literal)))))))
+      (binary_operator)
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (function_call
+                (identifier)
+                (arg
+                  (expression
+                    (binary_expression
+                      (unary_expression
+                        (primary_expression
+                          (literal
+                            (string_literal))))))))))))))
+  (content)
+  (if_block
+    (if_statement
+      (expression
+        (expression
+          (expression
+            (expression
+              (binary_expression
+                (unary_expression
+                  (primary_expression
+                    (identifier)))))
+            (expression
+              (binary_expression
+                (unary_expression
+                  (primary_expression
+                    (literal
+                      (string_literal)))))))
+          (binary_operator)
+          (expression
+            (expression
+              (binary_expression
+                (unary_expression
+                  (primary_expression
+                    (identifier)))))
+            (expression
+              (binary_expression
+                (unary_expression
+                  (primary_expression
+                    (literal
+                      (string_literal))))))))
+        (binary_operator)
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (literal
+                  (list_literal
+                    (expression
+                      (binary_expression
+                        (unary_expression
+                          (primary_expression
+                            (literal
+                              (string_literal))))))))))))))
+    (endif_statement))
+  (content)
+  (render_expression
+    (expression
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier)))))
+      (expression
+        (binary_expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (function_call
+                  (identifier)))))
+          (binary_operator)
+          (unary_expression
+            (primary_expression
+              (identifier)))))))
+  (content))
+
+==================
+slices
+==================
+
+{{ items[:3] }}{{ text[1:-1] }}{{ seq[::2] }}
+
+---
+
+(source
+  (content)
+  (render_expression
+    (expression
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier)))))
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (literal
+                (number_literal
+                  (dec_literal)))))))))
+  (render_expression
+    (expression
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier)))))
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (literal
+                (number_literal
+                  (dec_literal)))))))
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (literal
+                (number_literal
+                  (dec_literal)))))))))
+  (render_expression
+    (expression
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier)))))
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (literal
+                (number_literal
+                  (dec_literal)))))))))
+  (content))
+
+==================
+conditional expression inside parentheses and arguments
+==================
+
+{% set name = ('a' if cli == 'adhoc' else 'b-%s' % cli) -%}
+{{ f(x if y else z) }}
+
+---
+
+(source
+  (content)
+  (statement
+    (set_statement
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier)))))
+      (binary_operator)
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (literal
+                (tuple_literal
+                  (expression
+                    (expression
+                      (binary_expression
+                        (unary_expression
+                          (primary_expression
+                            (literal
+                              (string_literal))))))
+                    (ternary_expression
+                      (expression
+                        (binary_expression
+                          (binary_expression
+                            (unary_expression
+                              (primary_expression
+                                (identifier))))
+                          (binary_operator)
+                          (unary_expression
+                            (primary_expression
+                              (literal
+                                (string_literal))))))
+                      (expression
+                        (binary_expression
+                          (binary_expression
+                            (unary_expression
+                              (primary_expression
+                                (literal
+                                  (string_literal)))))
+                          (binary_operator)
+                          (unary_expression
+                            (primary_expression
+                              (identifier)))))))))))))))
+  (content)
+  (render_expression
+    (expression
+      (binary_expression
+        (unary_expression
+          (primary_expression
+            (function_call
+              (identifier)
+              (arg
+                (expression
+                  (expression
+                    (binary_expression
+                      (unary_expression
+                        (primary_expression
+                          (identifier)))))
+                  (ternary_expression
+                    (expression
+                      (binary_expression
+                        (unary_expression
+                          (primary_expression
+                            (identifier)))))
+                    (expression
+                      (binary_expression
+                        (unary_expression
+                          (primary_expression
+                            (identifier))))))))))))))
+  (content))
+
+==================
+named endblock and scoped block
+==================
+
+{% block item scoped required %}{% endblock item %}
+
+---
+
+(source
+  (content)
+  (block_block
+    (block_statement
+      (identifier))
+    (endblock_statement
+      (identifier)))
+  (content))
+
+==================
+star arguments and trailing comma
+==================
+
+{{ render(*args, **kwargs) }}
+{{ mapstack(
+     matchers=["a.yaml"],
+     log_prefix="map: ",
+   ) }}
+
+---
+
+(source
+  (content)
+  (render_expression
+    (expression
+      (binary_expression
+        (unary_expression
+          (primary_expression
+            (function_call
+              (identifier)
+              (arg
+                (expression
+                  (binary_expression
+                    (unary_expression
+                      (primary_expression
+                        (identifier))))))
+              (arg
+                (expression
+                  (binary_expression
+                    (unary_expression
+                      (primary_expression
+                        (identifier))))))))))))
+  (content)
+  (render_expression
+    (expression
+      (binary_expression
+        (unary_expression
+          (primary_expression
+            (function_call
+              (identifier)
+              (arg
+                (identifier)
+                (binary_operator)
+                (expression
+                  (binary_expression
+                    (unary_expression
+                      (primary_expression
+                        (literal
+                          (list_literal
+                            (expression
+                              (binary_expression
+                                (unary_expression
+                                  (primary_expression
+                                    (literal
+                                      (string_literal)))))))))))))
+              (arg
+                (identifier)
+                (binary_operator)
+                (expression
+                  (binary_expression
+                    (unary_expression
+                      (primary_expression
+                        (literal
+                          (string_literal)))))))))))))
+  (content))
+
+==================
+tuple assignment, comma-separated with, float exponent
+==================
+
+{% set a, b = 1, 2.5e3 %}
+{% with x = 1, y = 2 %}{{ x }}{% endwith %}
+
+---
+
+(source
+  (content)
+  (statement
+    (set_statement
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier)))))
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier)))))
+      (binary_operator)
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (literal
+                (number_literal
+                  (dec_literal)))))))
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (literal
+                (float_literal
+                  (dec_literal)
+                  (dec_literal)
+                  (dec_literal)))))))))
+  (content)
+  (with_block
+    (with_statement
+      (assignment_expression
+        (identifier)
+        (binary_operator)
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (literal
+                  (number_literal
+                    (dec_literal))))))))
+      (assignment_expression
+        (identifier)
+        (binary_operator)
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (literal
+                  (number_literal
+                    (dec_literal)))))))))
+    (render_expression
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier))))))
+    (endwith_statement))
+  (content))
+
+==================
+call with a dotted macro and several caller arguments
+==================
+
+{% call(user, index) macros.render_row(row) -%}{{ user }}{%- endcall %}
+
+---
+
+(source
+  (content)
+  (call_block
+    (call_statement
+      (identifier)
+      (identifier)
+      (function_call
+        (identifier)
+        (identifier)
+        (arg
+          (expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (identifier))))))))
+    (render_expression
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier))))))
+    (endcall_statement))
+  (content))
+
+==================
+bare underscore name and numeric attributes
+==================
+
+{% set _ = items.append(item.0.name) %}{{ _('Hello') }}
+
+---
+
+(source
+  (content)
+  (statement
+    (set_statement
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier)))))
+      (binary_operator)
+      (expression
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (identifier)))))
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (function_call
+                  (identifier)
+                  (arg
+                    (expression
+                      (expression
+                        (expression
+                          (binary_expression
+                            (unary_expression
+                              (primary_expression
+                                (identifier)))))
+                        (expression
+                          (binary_expression
+                            (unary_expression
+                              (primary_expression
+                                (literal
+                                  (number_literal
+                                    (dec_literal))))))))
+                      (expression
+                        (binary_expression
+                          (unary_expression
+                            (primary_expression
+                              (identifier)))))))))))))))
+  (render_expression
+    (expression
+      (binary_expression
+        (unary_expression
+          (primary_expression
+            (inline_trans
+              (expression
+                (binary_expression
+                  (unary_expression
+                    (primary_expression
+                      (literal
+                        (string_literal))))))))))))
+  (content))
+
+==================
+string escapes, is not in, implicit tuple in for
+==================
+
+{{ "%-30s \\" | format(path) }}
+{% if key is not in ['default', ''] %}{% endif %}
+{% for scope in "kube", "system" %}{{ scope }}{% endfor %}
+
+---
+
+(source
+  (content)
+  (render_expression
+    (expression
+      (binary_expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (literal
+                (string_literal)))))
+        (binary_operator)
+        (unary_expression
+          (primary_expression
+            (function_call
+              (identifier)
+              (arg
+                (expression
+                  (binary_expression
+                    (unary_expression
+                      (primary_expression
+                        (identifier))))))))))))
+  (content)
+  (if_block
+    (if_statement
+      (expression
+        (binary_expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (identifier))))
+          (binary_operator)
+          (binary_operator)
+          (binary_operator)
+          (unary_expression
+            (primary_expression
+              (literal
+                (list_literal
+                  (expression
+                    (binary_expression
+                      (unary_expression
+                        (primary_expression
+                          (literal
+                            (string_literal))))))
+                  (expression
+                    (binary_expression
+                      (unary_expression
+                        (primary_expression
+                          (literal
+                            (string_literal)))))))))))))
+    (endif_statement))
+  (content)
+  (for_block
+    (for_statement
+      (in_expression
+        (identifier)
+        (binary_operator)
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (literal
+                  (string_literal))))))
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (literal
+                  (string_literal))))))))
+    (render_expression
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier))))))
+    (endfor_statement))
+  (content))
+
+==================
+expressions as include and import sources
+==================
+
+{%- from tplroot ~ "/macros.jinja" import render with context %}
+{%- include tplroot ~ "/post.jinja" ignore missing %}
+
+---
+
+(source
+  (content)
+  (statement
+    (import_statement
+      (import_from
+        (expression
+          (binary_expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (identifier))))
+            (binary_operator)
+            (unary_expression
+              (primary_expression
+                (literal
+                  (string_literal)))))))
+      (identifier)
+      (import_attribute
+        (attribute_context))))
+  (content)
+  (statement
+    (include_statement
+      (expression
+        (binary_expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (identifier))))
+          (binary_operator)
+          (unary_expression
+            (primary_expression
+              (literal
+                (string_literal))))))
+      (include_attribute
+        (attribute_ignore))))
+  (content))
+
+==================
+SaltStack import and load tags
+==================
+
+{% import_yaml "defaults.yaml" as defaults %}
+{% load_yaml as values %}
+key: {{ defaults.key }}
+{% endload %}
+
+---
+
+(source
+  (content)
+  (statement
+    (import_statement
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (literal
+                (string_literal))))))
+      (import_as
+        (identifier))))
+  (content)
+  (set_block
+    (set_block_statement
+      (identifier))
+    (content)
+    (render_expression
+      (expression
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (identifier)))))
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (identifier)))))))
+    (content)
+    (endset_statement))
+  (content))

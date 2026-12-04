@@ -4,7 +4,8 @@ description = "typst grammar for the tree-sitter parsing library"
 version = "0.25.0"
 keywords = ["incremental", "parsing", "typst"]
 categories = ["parsing", "text-editors"]
-repository = "https://github.com/uben0/tree-sitter-typst"
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
+authors = ["braininteractive"]
 edition = "2021"
 license = "MIT"
 

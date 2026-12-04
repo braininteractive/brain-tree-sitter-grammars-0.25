@@ -1,0 +1,45 @@
+literal_clip: |
+  line one
+  line two
+
+literal_strip: |-
+  no trailing newline
+literal_keep: |+
+  keeps trailing newlines
+
+
+folded_clip: >
+  folded text joins
+  these lines into one.
+
+  A blank line makes a paragraph.
+folded_strip: >-
+  stripped
+  folded
+folded_keep: >+
+  kept
+
+explicit_indent: |2
+    two extra spaces preserved
+  base line
+indent_and_chomp: >2-
+   leading space kept
+  next
+chomp_then_indent: |-4
+      four-indented content
+comment_after_header: | # comment on the header line
+  content
+nested:
+  script: |
+    #!/bin/sh
+    echo "not a comment: # inside literal"
+    exit 0
+  description: >
+    Folded inside a nested mapping,
+    still part of the same scalar.
+list_of_blocks:
+  - |
+    first item block
+  - >-
+    second item
+    folded

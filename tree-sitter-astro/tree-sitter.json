@@ -5,7 +5,9 @@
       "camelcase": "Astro",
       "scope": "source.astro",
       "path": ".",
-      "file-types": ["astro"],
+      "file-types": [
+        "astro"
+      ],
       "injection-regex": "astro"
     }
   ],
@@ -15,7 +17,12 @@
     "description": "Astro grammar for tree-sitter",
     "links": {
       "repository": "https://github.com/virchau13/tree-sitter-astro"
-    }
+    },
+    "authors": [
+      {
+        "name": "braininteractive"
+      }
+    ]
   },
   "bindings": {
     "rust": true

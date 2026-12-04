@@ -37,6 +37,9 @@ fn main() {
 
     c_config.compile("tree-sitter-vue");
 
+    // The query consts below exist only when their file does: re-run when queries/ changes.
+    println!("cargo:rerun-if-changed=queries");
+
     println!("cargo:rustc-check-cfg=cfg(with_highlights_query)");
     if !"queries/highlights.scm".is_empty() && std::path::Path::new("queries/highlights.scm").exists() {
         println!("cargo:rustc-cfg=with_highlights_query");

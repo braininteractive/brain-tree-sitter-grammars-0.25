@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Tables</title></head>
+<body>
+<table>
+  <caption>Quarterly results</caption>
+  <colgroup>
+    <col>
+    <col span="2" class="numbers">
+  </colgroup>
+  <thead>
+    <tr>
+      <th scope="col">Quarter</th>
+      <th scope="col">Revenue</th>
+      <th scope="col">Profit</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><th scope="row">Q1</th><td>100</td><td>10</td></tr>
+    <tr><th scope="row">Q2</th><td>120</td><td>14</td></tr>
+    <tr><td colspan="3" rowspan="1">Notes &ndash; preliminary</td></tr>
+  </tbody>
+  <tfoot>
+    <tr><th scope="row">Total</th><td>220</td><td>24</td></tr>
+  </tfoot>
+</table>
+<table>
+  <tr><td>Compact<td>rows<td>without
+  <tr><td>end<td>tags<td>at all
+</table>
+</body>
+</html>

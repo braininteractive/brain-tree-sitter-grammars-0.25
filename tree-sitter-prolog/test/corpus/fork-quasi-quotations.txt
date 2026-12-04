@@ -1,0 +1,59 @@
+================================================================================
+Quasi-quotations
+================================================================================
+
+page(Name) --> html({|html(Name)||<p>Hello Name | world</p>|}).
+script(Id) :- X = {|javascript(Id)||
+    function show(x) { return x || Id; }
+|}, w(X).
+pair(A, B) :- A = {|string||first|}, B = {|string||second|}.
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (variable)))
+    neck: (operator)
+    body: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (quasi_quotation)))
+    (end))
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (variable)))
+    neck: (operator)
+    body: (binary_operation
+      left: (binary_operation
+        left: (variable)
+        operator: (operator)
+        right: (quasi_quotation))
+      operator: (operator)
+      right: (compound_term
+        functor: (atom)
+        arguments: (arguments
+          (variable))))
+    (end))
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (variable)
+        (variable)))
+    neck: (operator)
+    body: (binary_operation
+      left: (binary_operation
+        left: (variable)
+        operator: (operator)
+        right: (quasi_quotation))
+      operator: (operator)
+      right: (binary_operation
+        left: (variable)
+        operator: (operator)
+        right: (quasi_quotation)))
+    (end)))

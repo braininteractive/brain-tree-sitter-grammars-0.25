@@ -577,6 +577,10 @@
         {
           "type": "SYMBOL",
           "name": "enum_definition"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "error_definition"
         }
       ]
     },
@@ -712,6 +716,36 @@
             "type": "SYMBOL",
             "name": "_left_hand_side"
           }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": ":"
+                },
+                {
+                  "type": "FIELD",
+                  "name": "type",
+                  "content": {
+                    "type": "ALIAS",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "primary_expression"
+                    },
+                    "named": true,
+                    "value": "type"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
         },
         {
           "type": "STRING",
@@ -933,6 +967,56 @@
           }
         },
         {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "("
+                },
+                {
+                  "type": "STRING",
+                  "value": ")"
+                }
+              ]
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "STRING",
+          "value": ":"
+        },
+        {
+          "type": "FIELD",
+          "name": "body",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_suite"
+          }
+        }
+      ]
+    },
+    "error_definition": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "error"
+        },
+        {
+          "type": "FIELD",
+          "name": "name",
+          "content": {
+            "type": "SYMBOL",
+            "name": "identifier"
+          }
+        },
+        {
           "type": "STRING",
           "value": ":"
         },
@@ -1094,8 +1178,17 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "STRING",
-          "value": "enum"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "STRING",
+              "value": "enum"
+            },
+            {
+              "type": "STRING",
+              "value": "flag"
+            }
+          ]
         },
         {
           "type": "FIELD",
@@ -1989,8 +2082,50 @@
         {
           "type": "SYMBOL",
           "name": "ellipsis"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "extcall"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "staticcall"
         }
       ]
+    },
+    "extcall": {
+      "type": "PREC",
+      "value": 20,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "STRING",
+            "value": "extcall"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "primary_expression"
+          }
+        ]
+      }
+    },
+    "staticcall": {
+      "type": "PREC",
+      "value": 20,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "STRING",
+            "value": "staticcall"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "primary_expression"
+          }
+        ]
+      }
     },
     "not_operator": {
       "type": "PREC",
@@ -3041,6 +3176,10 @@
                     {
                       "type": "SYMBOL",
                       "name": "slice"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "named_expression"
                     }
                   ]
                 }
@@ -3067,6 +3206,10 @@
                           {
                             "type": "SYMBOL",
                             "name": "slice"
+                          },
+                          {
+                            "type": "SYMBOL",
+                            "name": "named_expression"
                           }
                         ]
                       }
@@ -3160,6 +3303,31 @@
     "ellipsis": {
       "type": "STRING",
       "value": "..."
+    },
+    "named_expression": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "name",
+          "content": {
+            "type": "SYMBOL",
+            "name": "identifier"
+          }
+        },
+        {
+          "type": "STRING",
+          "value": ":="
+        },
+        {
+          "type": "FIELD",
+          "name": "value",
+          "content": {
+            "type": "SYMBOL",
+            "name": "expression"
+          }
+        }
+      ]
     },
     "call": {
       "type": "PREC",
@@ -4369,6 +4537,22 @@
             {
               "type": "STRING",
               "value": "print"
+            },
+            {
+              "type": "STRING",
+              "value": "flag"
+            },
+            {
+              "type": "STRING",
+              "value": "error"
+            },
+            {
+              "type": "STRING",
+              "value": "extcall"
+            },
+            {
+              "type": "STRING",
+              "value": "staticcall"
             }
           ]
         },

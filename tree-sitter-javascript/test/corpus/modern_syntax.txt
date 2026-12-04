@@ -1,0 +1,603 @@
+========================================
+Re-exports with import attributes
+========================================
+
+export { config } from "./config.json" with { type: "json" };
+export * from "./data.json" with { type: "json" };
+export * as styles from "./styles.css" with { type: "css" };
+
+---
+
+(program
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier)))
+    source: (string
+      (string_fragment))
+    (import_attribute
+      (object
+        (pair
+          key: (property_identifier)
+          value: (string
+            (string_fragment))))))
+  (export_statement
+    source: (string
+      (string_fragment))
+    (import_attribute
+      (object
+        (pair
+          key: (property_identifier)
+          value: (string
+            (string_fragment))))))
+  (export_statement
+    (namespace_export
+      (identifier))
+    source: (string
+      (string_fragment))
+    (import_attribute
+      (object
+        (pair
+          key: (property_identifier)
+          value: (string
+            (string_fragment)))))))
+
+========================================
+Parenthesized decorator expressions
+========================================
+
+@(decorators[0]) class A {}
+class B {
+  @(registry.get("log")) method() {}
+}
+
+---
+
+(program
+  (class_declaration
+    decorator: (decorator
+      (parenthesized_expression
+        (subscript_expression
+          object: (identifier)
+          index: (number))))
+    name: (identifier)
+    body: (class_body))
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      member: (method_definition
+        decorator: (decorator
+          (parenthesized_expression
+            (call_expression
+              function: (member_expression
+                object: (identifier)
+                property: (property_identifier))
+              arguments: (arguments
+                (string
+                  (string_fragment))))))
+        name: (property_identifier)
+        parameters: (formal_parameters)
+        body: (statement_block)))))
+
+========================================
+Auto-accessor class fields
+========================================
+
+class A {
+  accessor count = 0;
+  static accessor #instances;
+  @observable accessor name = "a";
+  @tracked static accessor ["computed"] = 1;
+}
+
+---
+
+(program
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      member: (field_definition
+        property: (property_identifier)
+        value: (number))
+      member: (field_definition
+        property: (private_property_identifier))
+      member: (field_definition
+        decorator: (decorator
+          (identifier))
+        property: (property_identifier)
+        value: (string
+          (string_fragment)))
+      member: (field_definition
+        decorator: (decorator
+          (identifier))
+        property: (computed_property_name
+          (string
+            (string_fragment)))
+        value: (number)))))
+
+====================================================
+The accessor keyword as a member and identifier name
+====================================================
+
+class A {
+  accessor = 1;
+  accessor() {}
+  get accessor() { return 1; }
+  accessor
+  next = 2;
+}
+const accessor = { accessor };
+
+---
+
+(program
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      member: (field_definition
+        property: (property_identifier)
+        value: (number))
+      member: (method_definition
+        name: (property_identifier)
+        parameters: (formal_parameters)
+        body: (statement_block))
+      member: (method_definition
+        name: (property_identifier)
+        parameters: (formal_parameters)
+        body: (statement_block
+          (return_statement
+            (number))))
+      member: (field_definition
+        property: (property_identifier))
+      member: (field_definition
+        property: (property_identifier)
+        value: (number))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (object
+        (shorthand_property_identifier)))))
+
+========================================
+Deferred namespace imports
+========================================
+
+import defer * as heavy from "./heavy.js";
+import defer * as data from "./data.json" with { type: "json" };
+
+---
+
+(program
+  (import_statement
+    (import_clause
+      (namespace_import
+        (identifier)))
+    source: (string
+      (string_fragment)))
+  (import_statement
+    (import_clause
+      (namespace_import
+        (identifier)))
+    source: (string
+      (string_fragment))
+    (import_attribute
+      (object
+        (pair
+          key: (property_identifier)
+          value: (string
+            (string_fragment)))))))
+
+=============================================
+The defer keyword as an imported binding name
+=============================================
+
+import defer from "./defer.js";
+import defer, { later } from "./defer.js";
+
+---
+
+(program
+  (import_statement
+    (import_clause
+      (identifier))
+    source: (string
+      (string_fragment)))
+  (import_statement
+    (import_clause
+      (identifier)
+      (named_imports
+        (import_specifier
+          name: (identifier))))
+    source: (string
+      (string_fragment))))
+
+========================================
+JSX text with bare ampersands
+========================================
+
+<p>Tom & Jerry && friends, R&D, AT&T &amp; Q&A &copy 2025 &#169;</p>;
+
+---
+
+(program
+  (expression_statement
+    (jsx_element
+      open_tag: (jsx_opening_element
+        name: (identifier))
+      (jsx_text)
+      (html_character_reference)
+      (jsx_text)
+      (html_character_reference)
+      close_tag: (jsx_closing_element
+        name: (identifier)))))
+
+==========================================
+JSX attribute strings with bare ampersands
+==========================================
+
+<a title="R&D" alt='Q&A' label="x &amp; y" data-x="a & b" data-y="ends with &" data-z='&' />;
+
+---
+
+(program
+  (expression_statement
+    (jsx_self_closing_element
+      name: (identifier)
+      attribute: (jsx_attribute
+        (property_identifier)
+        (string
+          (string_fragment)
+          (string_fragment)))
+      attribute: (jsx_attribute
+        (property_identifier)
+        (string
+          (string_fragment)
+          (string_fragment)))
+      attribute: (jsx_attribute
+        (property_identifier)
+        (string
+          (string_fragment)
+          (html_character_reference)
+          (string_fragment)))
+      attribute: (jsx_attribute
+        (property_identifier)
+        (string
+          (string_fragment)))
+      attribute: (jsx_attribute
+        (property_identifier)
+        (string
+          (string_fragment)
+          (string_fragment)))
+      attribute: (jsx_attribute
+        (property_identifier)
+        (string
+          (string_fragment))))))
+
+=============================================================
+Reserved words as JSX member names and decorator member names
+=============================================================
+
+const a = <Icons.default size={1} />;
+@ns.default class A {}
+
+---
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (jsx_self_closing_element
+        name: (member_expression
+          object: (identifier)
+          property: (property_identifier))
+        attribute: (jsx_attribute
+          (property_identifier)
+          (jsx_expression
+            (number))))))
+  (class_declaration
+    decorator: (decorator
+      (member_expression
+        object: (identifier)
+        property: (property_identifier)))
+    name: (identifier)
+    body: (class_body)))
+
+========================================
+Reserved words as JSX attribute names
+========================================
+
+<Fade in style={{ opacity: 1 }}>
+  <label for="name" class="field" default>{text}</label>
+  <svg:use xlink:href="#icon" if:else="x" />
+</Fade>;
+
+---
+
+(program
+  (expression_statement
+    (jsx_element
+      open_tag: (jsx_opening_element
+        name: (identifier)
+        attribute: (jsx_attribute
+          (property_identifier))
+        attribute: (jsx_attribute
+          (property_identifier)
+          (jsx_expression
+            (object
+              (pair
+                key: (property_identifier)
+                value: (number))))))
+      (jsx_element
+        open_tag: (jsx_opening_element
+          name: (identifier)
+          attribute: (jsx_attribute
+            (property_identifier)
+            (string
+              (string_fragment)))
+          attribute: (jsx_attribute
+            (property_identifier)
+            (string
+              (string_fragment)))
+          attribute: (jsx_attribute
+            (property_identifier)))
+        (jsx_expression
+          (identifier))
+        close_tag: (jsx_closing_element
+          name: (identifier)))
+      (jsx_self_closing_element
+        name: (jsx_namespace_name
+          (identifier)
+          (identifier))
+        attribute: (jsx_attribute
+          (jsx_namespace_name
+            (identifier)
+            (identifier))
+          (string
+            (string_fragment)))
+        attribute: (jsx_attribute
+          (jsx_namespace_name
+            (identifier)
+            (identifier))
+          (string
+            (string_fragment))))
+      close_tag: (jsx_closing_element
+        name: (identifier)))))
+
+========================================
+Reserved words as exported names
+========================================
+
+export { create, remove as delete, read };
+export { nullValue as null, fnType as function, isType as instanceof };
+export { superRef as super };
+export * as if from "./conditions.js";
+export { if, class as klass } from "./keywords.js";
+
+---
+
+(program
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier))
+      (export_specifier
+        name: (identifier)
+        alias: (identifier))
+      (export_specifier
+        name: (identifier))))
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier)
+        alias: (identifier))
+      (export_specifier
+        name: (identifier)
+        alias: (identifier))
+      (export_specifier
+        name: (identifier)
+        alias: (identifier))))
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier)
+        alias: (identifier))))
+  (export_statement
+    (namespace_export
+      (identifier))
+    source: (string
+      (string_fragment)))
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier))
+      (export_specifier
+        name: (identifier)
+        alias: (identifier)))
+    source: (string
+      (string_fragment))))
+
+========================================
+Reserved words as imported names
+========================================
+
+import { thisExpression, super as superNode, new as create } from "./builders.js";
+
+---
+
+(program
+  (import_statement
+    (import_clause
+      (named_imports
+        (import_specifier
+          name: (identifier))
+        (import_specifier
+          name: (identifier)
+          alias: (identifier))
+        (import_specifier
+          name: (identifier)
+          alias: (identifier))))
+    source: (string
+      (string_fragment))))
+
+=======================================================
+Automatic semicolon before identifiers starting with in
+=======================================================
+
+input = read()
+in_len = 0
+index = 1
+
+---
+
+(program
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (call_expression
+        function: (identifier)
+        arguments: (arguments))))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (number)))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (number))))
+
+=====================================================
+A module specifier on the line after an export clause
+=====================================================
+
+export { Timeline }
+from "./timeline"
+
+---
+
+(program
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier)))
+    source: (string
+      (string_fragment))))
+
+===========================================
+The using keyword as an ordinary identifier
+===========================================
+
+using("module", function (dep) {});
+using.call(null);
+using = 5;
+using[0] = 1;
+using resource = open();
+
+---
+
+(program
+  (expression_statement
+    (call_expression
+      function: (identifier)
+      arguments: (arguments
+        (string
+          (string_fragment))
+        (function_expression
+          parameters: (formal_parameters
+            (identifier))
+          body: (statement_block)))))
+  (expression_statement
+    (call_expression
+      function: (member_expression
+        object: (identifier)
+        property: (property_identifier))
+      arguments: (arguments
+        (null))))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (number)))
+  (expression_statement
+    (assignment_expression
+      left: (subscript_expression
+        object: (identifier)
+        index: (number))
+      right: (number)))
+  (using_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (call_expression
+        function: (identifier)
+        arguments: (arguments)))))
+
+=========================================================
+Import assertions (earlier spelling of import attributes)
+=========================================================
+
+import config from "./config.json" assert { type: "json" };
+export { schema } from "./schema.json" assert { type: "json" };
+
+---
+
+(program
+  (import_statement
+    (import_clause
+      (identifier))
+    source: (string
+      (string_fragment))
+    (import_attribute
+      (object
+        (pair
+          key: (property_identifier)
+          value: (string
+            (string_fragment))))))
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier)))
+    source: (string
+      (string_fragment))
+    (import_attribute
+      (object
+        (pair
+          key: (property_identifier)
+          value: (string
+            (string_fragment)))))))
+
+========================================
+Malformed escapes in tagged templates
+========================================
+
+const path = String.raw`C:\users\xavier`;
+const tagged = tag`\xg ${1} \u{} \u00g`;
+
+---
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (call_expression
+        function: (member_expression
+          object: (identifier)
+          property: (property_identifier))
+        arguments: (template_string
+          (string_fragment)
+          (escape_sequence)
+          (string_fragment)
+          (escape_sequence)
+          (string_fragment)))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (call_expression
+        function: (identifier)
+        arguments: (template_string
+          (escape_sequence)
+          (string_fragment)
+          (template_substitution
+            (number))
+          (string_fragment)
+          (escape_sequence)
+          (string_fragment)
+          (escape_sequence)
+          (string_fragment))))))

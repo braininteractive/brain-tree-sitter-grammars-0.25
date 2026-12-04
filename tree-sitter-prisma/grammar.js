@@ -126,9 +126,10 @@ module.exports = grammar({
       '}'
     ),
 
+    // Enums take block attributes too: `@@map("role")`, `@@schema("auth")`.
     enum_block: $ => seq(
       '{',
-      optional(repeat($.enumeral)),
+      optional(repeat(choice($.enumeral, $.block_attribute_declaration))),
       '}'
     ),
 
@@ -286,7 +287,8 @@ module.exports = grammar({
 
     enumeral: ($) => seq($.identifier, optional(repeat($.attribute))),
 
-    number: $ => /\d+/,
+    // Decimal and negative literals: `@default(0.0)`, `@default(-1)`, `1e-3`.
+    number: $ => token(prec(1, /-?\d+(\.\d+)?([eE][+-]?\d+)?/)),
 
     array: $ => seq(
       '[',

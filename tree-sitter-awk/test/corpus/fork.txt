@@ -1,0 +1,31 @@
+================================================================================
+Slash in a bracket expression; comment after else
+================================================================================
+
+BEGIN {
+	if (match(fn, /\/[^/]+$/) == 0)
+		print "a"
+	else	# a comment
+		print "b"
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (rule
+    (pattern)
+    (block
+      (if_statement
+        condition: (binary_exp
+          left: (func_call
+            (args
+              (identifier)
+              (regex
+                pattern: (regex_pattern))))
+          right: (number))
+        (print_statement
+          (string))
+        (else_clause
+          (comment)
+          (print_statement
+            (string)))))))

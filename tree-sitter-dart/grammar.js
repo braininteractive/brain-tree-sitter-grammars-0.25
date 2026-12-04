@@ -186,6 +186,7 @@ module.exports = grammar({
         [$._type_not_void],
         [$._type_not_void_not_function],
         [$.super_formal_parameter, $.unconditional_assignable_selector],
+        [$.await_expression, $._primary],
     ],
 
     word: $ => $.identifier,
@@ -1173,6 +1174,10 @@ module.exports = grammar({
             // appear as an ordinary identifier (e.g. `Function.apply(...)`,
             // referring to the `Function` class).
             alias($._function_builtin_identifier, $.identifier),
+            // Outside async functions `await` is an ordinary identifier
+            // (`final await = ...; '${await}'`). Lowest dynamic precedence
+            // so an await expression always wins when both parse.
+            prec.dynamic(-1, alias('await', $.identifier)),
             $.function_expression,
             $.new_expression,
             $.const_object_expression,
@@ -1806,8 +1811,10 @@ module.exports = grammar({
         enum_declaration: $ => seq(
             optional($._metadata),
             'enum',
+            optional($.const_builtin),
             field('name', $.identifier),
             optional($.type_parameters),
+            optional(field('primary_constructor', $.primary_constructor)),
             optional($.mixins),
             optional($.interfaces),
             field('body', $.enum_body),
@@ -1863,8 +1870,11 @@ module.exports = grammar({
             seq(
                 optional($._metadata),
                 choice($._class_modifiers, $._mixin_class_modifiers),
+                // Dart 3.13 primary constructors: `class const Point(...)`.
+                optional($.const_builtin),
                 field('name', $.identifier),
                 optional(field('type_parameters', $.type_parameters)),
+                optional(field('primary_constructor', $.primary_constructor)),
                 optional(field('superclass', $.superclass)),
                 optional(field('interfaces', $.interfaces)),
                 field('body', $.class_body)
@@ -1874,6 +1884,23 @@ module.exports = grammar({
                 $._class_modifiers,
                 $.mixin_application_class
             )
+        ),
+
+        // Dart 3.13 primary constructor in a class / enum header:
+        // `class C.named(final int x, {required this.y})`. The `const`
+        // keyword (before the class name) and the class name / type
+        // parameters stay direct children of the declaration so the
+        // existing `name` / `type_parameters` fields are unchanged.
+        primary_constructor: $ => seq(
+            optional(seq('.', field('name', $._identifier_or_new))),
+            field('parameters', $.formal_parameter_list),
+        ),
+
+        // Body part of a primary constructor, declared in the class body:
+        // `this : assert(x > 0);` or `this { ... }`.
+        primary_constructor_body_signature: $ => seq(
+            $.this,
+            optional($.initializers),
         ),
 
         extension_declaration: $ => choice(
@@ -1904,8 +1931,12 @@ module.exports = grammar({
             optional(seq('.', choice($.identifier, $._new_builtin))),
             '(',
             optional($._metadata),
+            // Dart 3.13 (primary constructors): the representation is a
+            // declaring parameter, so `final` and a trailing comma are allowed.
+            optional($.final_builtin),
             field('type', $._type),
             field('name', $.identifier),
+            optional(','),
             ')'
         ),
 
@@ -1985,7 +2016,14 @@ module.exports = grammar({
             repeat(seq(',', $._type))
         ),
 
-        class_body: $ => seq(
+        class_body: $ => choice(
+            // Dart 3.13: a class, mixin or extension type body may be `;`
+            // (same meaning as `{}`).
+            $._semicolon,
+            $._class_body_braces,
+        ),
+
+        _class_body_braces: $ => seq(
             '{',
             repeat(
                 choice(
@@ -2113,6 +2151,7 @@ module.exports = grammar({
         ),
         method_signature: $ => choice(
             seq($.constructor_signature, optional($.initializers)),
+            $.primary_constructor_body_signature,
             $.factory_constructor_signature,
 
             seq(
@@ -2127,6 +2166,7 @@ module.exports = grammar({
         ),
 
         declaration: $ => choice(
+            $.primary_constructor_body_signature,
             seq($.constant_constructor_signature, optional(choice($.redirection, $.initializers))),
             seq($.constructor_signature, optional(choice($.redirection, $.initializers))),
             seq($._external,
@@ -2395,16 +2435,18 @@ module.exports = grammar({
         //      // ))
         //  ),
 
+        // `factory C.name(...)`; Dart 3.13 also allows `factory name(...)`
+        // and the unnamed `factory(...)`.
         factory_constructor_signature: $ => seq(
             $._factory,
-            sep1($.identifier, '.'),
+            optional(sep1($.identifier, '.')),
             $.formal_parameter_list,
         ),
 
         redirecting_factory_constructor_signature: $ => seq(
             optional($.const_builtin),
             $._factory,
-            sep1($.identifier, '.'),
+            optional(sep1($.identifier, '.')),
             $.formal_parameter_list,
             '=',
             $._type_not_void,
@@ -2421,18 +2463,33 @@ module.exports = grammar({
             $.arguments
         ),
 
-        constructor_signature: $ => seq(
-            field('name', seq($.identifier, optional(
-                seq(
-                    '.',
-                    $._identifier_or_new
-                )
-            ))),
-            field('parameters', $.formal_parameter_list)
+        constructor_signature: $ => choice(
+            seq(
+                field('name', seq($.identifier, optional(
+                    seq(
+                        '.',
+                        $._identifier_or_new
+                    )
+                ))),
+                field('parameters', $.formal_parameter_list)
+            ),
+            // Dart 3.13 abbreviated constructor heads: `new name(...)`
+            // and `new(...)` (the unnamed constructor; `new` is the name).
+            seq(
+                choice(
+                    seq($._new_builtin, field('name', $.identifier)),
+                    field('name', $._new_builtin),
+                ),
+                field('parameters', $.formal_parameter_list)
+            ),
         ),
         constant_constructor_signature: $ => seq(
             $.const_builtin,
-            seq($.identifier, optional(seq('.', $._identifier_or_new))),
+            choice(
+                seq($.identifier, optional(seq('.', $._identifier_or_new))),
+                // Dart 3.13: `const new name(...)`, `const new(...)`.
+                seq($._new_builtin, optional($.identifier)),
+            ),
             $.formal_parameter_list
         ),
 

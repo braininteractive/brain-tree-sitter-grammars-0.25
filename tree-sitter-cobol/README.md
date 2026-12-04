@@ -23,6 +23,18 @@
 >   upstream's `tree-sitter-COBOL` casing made cargo warn). The C symbol stays
 >   `tree_sitter_COBOL` (baked into the generated parser and external scanner;
 >   kept verbatim to stay rebasable on upstream).
+> **fork.13:** scanner hardening (`src/scanner.c`). The comment-entry keyword matcher kept
+> advancing, and reading, the pointer of a keyword that had already stopped matching, past the end
+> of its string literal (out-of-bounds read; AddressSanitizer global-buffer-overflow on
+> `DATE-WRITTEN.`-style paragraphs and on NUL / invalid UTF-8 input): only keywords that still match
+> are read now, and the whole code point is compared (not its low byte). A file ending inside
+> columns 1-6 no longer makes the scanner loop forever (end of input is checked). The keyword table
+> is `static const` (`any_content_keyword` and `number_of_comment_entry_keywords` were exported,
+> writable globals); the scanner keeps no state. Regression tests in `tests/hardening.rs`. No tree
+> changes: `parser.c`, `grammar.json` and `node-types.json` are byte-identical, and every file of
+> `test/` (NIST COBOL-85 suite, OCESQL samples, corpus inputs, smoke set) parses to the same tree.
+> Upstream corpus: 79/80, unchanged (the `comment` case already failed before this round).
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 COBOL85 grammar of [tree-sitter](https://github.com/tree-sitter/tree-sitter)
 

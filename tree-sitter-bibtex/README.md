@@ -8,6 +8,10 @@
 > (test/corpus_smoke/, 10 files) and tests/smoke.rs. Upstream corpus: smoke-only; smoke
 > corpus: 0.00% error nodes under the cargo <5% gate.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves.
+> **fork.13:** the entry key is read by a new external scanner (`src/scanner.c`) that skips the
+> blanks before it (`@book{ key,` used to give an empty key and an error); empty keys still parse.
+> node-types unchanged. Synthetic `test/corpus/keys.txt`. Local corpus 28 → 31 of 31 clean.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-bibtex
 

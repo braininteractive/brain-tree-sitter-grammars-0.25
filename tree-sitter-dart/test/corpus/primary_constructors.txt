@@ -1,0 +1,417 @@
+======================================
+Primary constructor in a class header
+======================================
+class const Point(final int x, final int y) extends Shape {
+  void show() {}
+}
+
+---
+
+(program
+  (class_definition
+    (const_builtin)
+    (identifier)
+    (primary_constructor
+      (formal_parameter_list
+        (formal_parameter
+          (final_builtin)
+          (type_identifier)
+          (identifier))
+        (formal_parameter
+          (final_builtin)
+          (type_identifier)
+          (identifier))))
+    (superclass
+      (type_identifier))
+    (class_body
+      (method_signature
+        (function_signature
+          (void_type)
+          (identifier)
+          (formal_parameter_list)))
+      (function_body
+        (block)))))
+
+======================================
+Named primary constructor with optional declaring parameters
+======================================
+abstract class Pair<T>._create(this.first, [var int count = 0]) implements Comparable<T> {}
+
+---
+
+(program
+  (class_definition
+    (abstract)
+    (identifier)
+    (type_parameters
+      (type_parameter
+        (type_identifier)))
+    (primary_constructor
+      (identifier)
+      (formal_parameter_list
+        (formal_parameter
+          (constructor_param
+            (this)
+            (identifier)))
+        (optional_formal_parameters
+          (formal_parameter
+            (inferred_type)
+            (type_identifier)
+            (identifier))
+          (decimal_integer_literal))))
+    (interfaces
+      (type_identifier)
+      (type_arguments
+        (type_identifier)))
+    (class_body)))
+
+======================================
+Primary constructor with named parameters and super parameters
+======================================
+class Panel({super.key, required final String title, final bool? open}) extends Widget;
+
+---
+
+(program
+  (class_definition
+    (identifier)
+    (primary_constructor
+      (formal_parameter_list
+        (optional_formal_parameters
+          (formal_parameter
+            (super_formal_parameter
+              (super)
+              (identifier)))
+          (formal_parameter
+            (final_builtin)
+            (type_identifier)
+            (identifier))
+          (formal_parameter
+            (final_builtin)
+            (type_identifier)
+            (nullable_type)
+            (identifier)))))
+    (superclass
+      (type_identifier))
+    (class_body)))
+
+======================================
+Primary constructor body part
+======================================
+class Range(final int start, final int end) {
+  this : assert(start <= end);
+}
+
+class Counter(final int initial) {
+  this {
+    reset();
+  }
+}
+
+---
+
+(program
+  (class_definition
+    (identifier)
+    (primary_constructor
+      (formal_parameter_list
+        (formal_parameter
+          (final_builtin)
+          (type_identifier)
+          (identifier))
+        (formal_parameter
+          (final_builtin)
+          (type_identifier)
+          (identifier))))
+    (class_body
+      (declaration
+        (primary_constructor_body_signature
+          (this)
+          (initializers
+            (initializer_list_entry
+              (assertion
+                (assert_builtin)
+                (assertion_arguments
+                  (relational_expression
+                    (identifier)
+                    (relational_operator)
+                    (identifier))))))))))
+  (class_definition
+    (identifier)
+    (primary_constructor
+      (formal_parameter_list
+        (formal_parameter
+          (final_builtin)
+          (type_identifier)
+          (identifier))))
+    (class_body
+      (method_signature
+        (primary_constructor_body_signature
+          (this)))
+      (function_body
+        (block
+          (expression_statement
+            (identifier)
+            (selector
+              (argument_part
+                (arguments)))))))))
+
+======================================
+Empty declaration bodies
+======================================
+class Marker;
+class Event extends Base;
+mixin Tagged on Base;
+extension type const Meters(double value) implements double;
+
+---
+
+(program
+  (class_definition
+    (identifier)
+    (class_body))
+  (class_definition
+    (identifier)
+    (superclass
+      (type_identifier))
+    (class_body))
+  (mixin_declaration
+    (mixin)
+    (identifier)
+    (type_identifier)
+    (class_body))
+  (extension_type_declaration
+    (const_builtin)
+    (identifier)
+    (representation_declaration
+      (type_identifier)
+      (identifier))
+    (interfaces
+      (type_identifier))
+    (class_body)))
+
+======================================
+Abbreviated constructor heads
+======================================
+class Temperature {
+  const new(this.value);
+  const new zero() : value = 0;
+  new parse(String text) : value = double.parse(text);
+  new() : this.zero();
+  factory() => Temperature.zero();
+  factory fromKelvin(double k) = Temperature;
+  const factory boiling() = Temperature;
+  final double value;
+}
+
+---
+
+(program
+  (class_definition
+    (identifier)
+    (class_body
+      (declaration
+        (constant_constructor_signature
+          (const_builtin)
+          (formal_parameter_list
+            (formal_parameter
+              (constructor_param
+                (this)
+                (identifier))))))
+      (declaration
+        (constant_constructor_signature
+          (const_builtin)
+          (identifier)
+          (formal_parameter_list))
+        (initializers
+          (initializer_list_entry
+            (field_initializer
+              (identifier)
+              (decimal_integer_literal)))))
+      (declaration
+        (constructor_signature
+          (identifier)
+          (formal_parameter_list
+            (formal_parameter
+              (type_identifier)
+              (identifier))))
+        (initializers
+          (initializer_list_entry
+            (field_initializer
+              (identifier)
+              (identifier)
+              (selector
+                (unconditional_assignable_selector
+                  (identifier)))
+              (selector
+                (argument_part
+                  (arguments
+                    (argument
+                      (identifier)))))))))
+      (declaration
+        (constructor_signature
+          (formal_parameter_list))
+        (redirection
+          (this)
+          (identifier)
+          (arguments)))
+      (method_signature
+        (factory_constructor_signature
+          (formal_parameter_list)))
+      (function_body
+        (identifier)
+        (selector
+          (unconditional_assignable_selector
+            (identifier)))
+        (selector
+          (argument_part
+            (arguments))))
+      (declaration
+        (redirecting_factory_constructor_signature
+          (identifier)
+          (formal_parameter_list
+            (formal_parameter
+              (type_identifier)
+              (identifier)))
+          (type_identifier)))
+      (declaration
+        (redirecting_factory_constructor_signature
+          (const_builtin)
+          (identifier)
+          (formal_parameter_list)
+          (type_identifier)))
+      (declaration
+        (final_builtin)
+        (type_identifier)
+        (initialized_identifier_list
+          (initialized_identifier
+            (identifier)))))))
+
+======================================
+Enum with a primary constructor
+======================================
+enum const Planet(final double mass) {
+  mercury(3.3),
+  venus(4.9);
+}
+
+---
+
+(program
+  (enum_declaration
+    (const_builtin)
+    (identifier)
+    (primary_constructor
+      (formal_parameter_list
+        (formal_parameter
+          (final_builtin)
+          (type_identifier)
+          (identifier))))
+    (enum_body
+      (enum_constant
+        (identifier)
+        (argument_part
+          (arguments
+            (argument
+              (decimal_floating_point_literal)))))
+      (enum_constant
+        (identifier)
+        (argument_part
+          (arguments
+            (argument
+              (decimal_floating_point_literal))))))))
+
+======================================
+await as an identifier outside async functions
+======================================
+String describe(bool async) {
+  final await = async ? 'await ' : '';
+  return '${await}run()';
+}
+
+Future<void> run() async {
+  print(await load());
+}
+
+---
+
+(program
+  (function_signature
+    (type_identifier)
+    (identifier)
+    (formal_parameter_list
+      (formal_parameter
+        (type_identifier)
+        (identifier))))
+  (function_body
+    (block
+      (local_variable_declaration
+        (initialized_variable_definition
+          (final_builtin)
+          (identifier)
+          (conditional_expression
+            (identifier)
+            (string_literal)
+            (string_literal))))
+      (return_statement
+        (string_literal
+          (template_substitution
+            (identifier))))))
+  (function_signature
+    (type_identifier)
+    (type_arguments
+      (void_type))
+    (identifier)
+    (formal_parameter_list))
+  (function_body
+    (block
+      (expression_statement
+        (identifier)
+        (selector
+          (argument_part
+            (arguments
+              (argument
+                (unary_expression
+                  (await_expression
+                    (identifier)
+                    (selector
+                      (argument_part
+                        (arguments)))))))))))))
+
+======================================
+Extension type representation as a declaring parameter
+======================================
+extension type Stack<T extends Object>(
+  List<T> _items,
+) implements Iterable<T> {}
+
+extension type const Wrapper(final int raw);
+
+---
+
+(program
+  (extension_type_declaration
+    (identifier)
+    (type_parameters
+      (type_parameter
+        (type_identifier)
+        (type_bound
+          (type_identifier))))
+    (representation_declaration
+      (type_identifier)
+      (type_arguments
+        (type_identifier))
+      (identifier))
+    (interfaces
+      (type_identifier)
+      (type_arguments
+        (type_identifier)))
+    (class_body))
+  (extension_type_declaration
+    (const_builtin)
+    (identifier)
+    (representation_declaration
+      (final_builtin)
+      (type_identifier)
+      (identifier))
+    (class_body)))

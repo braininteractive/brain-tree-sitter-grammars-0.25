@@ -310,7 +310,15 @@
     "named": true
   },
   {
+    "type": "dependency_groups",
+    "named": false
+  },
+  {
     "type": "extra",
+    "named": false
+  },
+  {
+    "type": "extras",
     "named": false
   },
   {
@@ -334,12 +342,28 @@
     "named": true
   },
   {
+    "type": "os.name",
+    "named": false
+  },
+  {
     "type": "os_name",
     "named": false
   },
   {
     "type": "package",
     "named": true
+  },
+  {
+    "type": "platform.machine",
+    "named": false
+  },
+  {
+    "type": "platform.python_implementation",
+    "named": false
+  },
+  {
+    "type": "platform.version",
+    "named": false
   },
   {
     "type": "platform_machine",
@@ -366,7 +390,15 @@
     "named": false
   },
   {
+    "type": "python_implementation",
+    "named": false
+  },
+  {
     "type": "python_version",
+    "named": false
+  },
+  {
+    "type": "sys.platform",
     "named": false
   },
   {

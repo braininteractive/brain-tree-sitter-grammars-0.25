@@ -1,5 +1,25 @@
 {
-  "grammars": [{"name": "awk", "camelcase": "Awk", "scope": "source.awk", "path": ".", "file-types": ["awk"]}],
-  "metadata": {"version": "0.25.0", "license": "MIT"},
-  "bindings": {"rust": true}
+  "grammars": [
+    {
+      "name": "awk",
+      "camelcase": "Awk",
+      "scope": "source.awk",
+      "path": ".",
+      "file-types": [
+        "awk"
+      ]
+    }
+  ],
+  "metadata": {
+    "version": "0.25.0",
+    "license": "MIT",
+    "authors": [
+      {
+        "name": "braininteractive"
+      }
+    ]
+  },
+  "bindings": {
+    "rust": true
+  }
 }

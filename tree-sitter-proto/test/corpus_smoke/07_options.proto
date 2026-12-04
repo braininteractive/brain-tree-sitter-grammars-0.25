@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+import "google/protobuf/descriptor.proto";
+
+option java_package = "com.example.demo";
+option go_package = "example.com/demo;demo";
+option optimize_for = SPEED;
+
+message M {
+  string f = 1 [deprecated = true, json_name = "field"];
+}

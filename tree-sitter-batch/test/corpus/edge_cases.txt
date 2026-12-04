@@ -1,0 +1,446 @@
+===================================
+setlocal is a command not set+local
+===================================
+
+setlocal EnableDelayedExpansion
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (text))))
+
+====================
+endlocal
+====================
+
+endlocal & exit /b
+
+---
+
+(program
+  (seq_list
+    left: (command
+      name: (command_name))
+    right: (command
+      name: (command_name)
+      argument: (argument
+        (text)))))
+
+====================
+quiet prefix on rem
+====================
+
+@rem suppressed comment
+
+---
+
+(program
+  (quiet_statement
+    quiet: (quiet)
+    body: (rem_comment
+      (keyword)
+      (comment_text))))
+
+====================
+quiet prefix on if
+====================
+
+@if exist x echo y
+
+---
+
+(program
+  (quiet_statement
+    quiet: (quiet)
+    body: (if_statement
+      (keyword)
+      condition: (unary_condition
+        kind: (condition_keyword)
+        argument: (argument
+          (text)))
+      consequence: (command
+        name: (command_name)
+        argument: (argument
+          (text))))))
+
+=========================
+if parenthesized operands
+=========================
+
+if (%1) == () goto done
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (text)
+        (parameter)
+        (text))
+      operator: (comparison_operator)
+      right: (argument
+        (text)
+        (text)))
+    consequence: (goto_statement
+      (keyword)
+      target: (label_reference
+        name: (label_name)))))
+
+=============================================
+compact parenthesized comparison before CALL
+=============================================
+
+if (a)==(b) call :sub arg
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (text)
+        (text)
+        (text))
+      operator: (comparison_operator)
+      right: (argument
+        (text)
+        (text)
+        (text)))
+    consequence: (call_statement
+      (keyword)
+      target: (argument
+        (text))
+      argument: (argument
+        (text)))))
+
+=================================
+double-colon comment inside block
+=================================
+
+(
+  echo a
+  :: a note
+  echo b
+)
+
+---
+
+(program
+  (block
+    (command
+      name: (command_name)
+      argument: (argument
+        (text)))
+    (colon_comment
+      (comment_text))
+    (command
+      name: (command_name)
+      argument: (argument
+        (text)))))
+
+=======================
+set with input redirect
+=======================
+
+set /p VAR=<"data.txt" 2>nul
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      name: (variable_name))
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (string)))
+    redirect: (redirect_file
+      source: (file_descriptor)
+      operator: (redirect_operator)
+      target: (argument
+        (text)))))
+
+===========================
+keyword as command argument
+===========================
+
+echo if for set rem
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (text))
+    argument: (argument
+      (text))
+    argument: (argument
+      (text))
+    argument: (argument
+      (text))))
+
+==========================
+literal parens in argument
+==========================
+
+echo (see readme.txt)
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (text)
+      (text))
+    argument: (argument
+      (text)
+      (text))))
+
+================================
+echo-dot with parenthesised text
+================================
+
+echo.version(s) of the tool
+
+---
+
+(program
+  (command
+    name: (command_name
+      (text)
+      (text)
+      (text))
+    argument: (argument
+      (text))
+    argument: (argument
+      (text))
+    argument: (argument
+      (text))))
+
+====================================
+blank-line echo idiom inside a block
+====================================
+
+(echo()
+
+---
+
+(program
+  (block
+    (command
+      name: (command_name)
+      argument: (argument
+        (text)))))
+
+===========================================
+empty parens outside command-block position
+===========================================
+
+echo ()
+for %%i in () do echo %%i
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (text)
+      (text)))
+  (for_statement
+    (keyword)
+    variable: (loop_variable_declaration)
+    (keyword)
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+============================================
+open paren joins an argument inside a block
+============================================
+
+(
+  echo prefix(suffix
+)
+
+---
+
+(program
+  (block
+    (command
+      name: (command_name)
+      argument: (argument
+        (text)
+        (text)
+        (text)))))
+
+======================
+stacked quiet prefixes
+======================
+
+@@echo off
+
+---
+
+(program
+  (quiet_statement
+    quiet: (quiet)
+    body: (quiet_statement
+      quiet: (quiet)
+      body: (command
+        name: (command_name)
+        argument: (argument
+          (text))))))
+
+================================
+set name containing an expansion
+================================
+
+set err%%i=0
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_assignment
+      name: (variable_name
+        (text)
+        (loop_variable))
+      value: (argument
+        (text)))))
+
+======================
+set /p with empty name
+======================
+
+set /p=Press any key... 
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      prompt: (argument
+        (text)
+        (text)
+        (text)
+        (text)
+        (text)
+        (text)))))
+
+===========================
+call with input redirection
+===========================
+
+call :sub <"%TEMP%\in.txt"
+
+---
+
+(program
+  (call_statement
+    (keyword)
+    target: (argument
+      (text))
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (string
+          (variable))))))
+
+===============================
+quoted set with embedded quotes
+===============================
+
+set "exe=call "%exe%.bat""
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name)
+      value: (argument
+        (text)
+        (text)
+        (variable)
+        (text)
+        (text)))))
+
+========================================
+quiet prefixes wrap their statement scope
+========================================
+
+if exist x @(echo yes) else @@echo no
+for %%i in (x) do @echo %%i
+@echo left && @@echo right
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (unary_condition
+      kind: (condition_keyword)
+      argument: (argument
+        (text)))
+    consequence: (quiet_statement
+      quiet: (quiet)
+      body: (block
+        (command
+          name: (command_name)
+          argument: (argument
+            (text)))))
+    (keyword)
+    alternative: (quiet_statement
+      quiet: (quiet)
+      body: (quiet_statement
+        quiet: (quiet)
+        body: (command
+          name: (command_name)
+          argument: (argument
+            (text))))))
+  (for_statement
+    (keyword)
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (quiet_statement
+      quiet: (quiet)
+      body: (command
+        name: (command_name)
+        argument: (argument
+          (loop_variable)))))
+  (quiet_statement
+    quiet: (quiet)
+    body: (and_list
+      left: (command
+        name: (command_name)
+        argument: (argument
+          (text)))
+      right: (quiet_statement
+        quiet: (quiet)
+        body: (quiet_statement
+          quiet: (quiet)
+          body: (command
+            name: (command_name)
+            argument: (argument
+              (text))))))))

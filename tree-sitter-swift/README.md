@@ -1,7 +1,9 @@
 # tree-sitter-swift (fork)
 
 > **Provenance (fork):** forked from <https://github.com/alex-pinkus/tree-sitter-swift>
-> (commit `28fe3a8a85586aa297524fe6164140b9521dcaff`, 2026-07-04) — the canonical,
+> (commit `28fe3a8a85586aa297524fe6164140b9521dcaff`, 2026-07-04; `grammar.js`, `src/scanner.c`,
+> `test/corpus/` and `queries/highlights.scm` rebased in fork.13 onto upstream commit
+> `91a4e36948b46231caf264b4ece62d8d66622a43`, 2026-11-22) — the canonical,
 > actively-maintained Swift grammar (crates.io `tree-sitter-swift`, ~4M downloads).
 > The old "upstream stuck on 0.21" assessment is stale: upstream is current.
 > **Changes vs upstream:** upstream does not commit `parser.c` (generates at release);
@@ -13,12 +15,49 @@
 > corpus (`test/corpus_smoke/`, 12 files: structs/classes/enums, optionals + guard,
 > protocols/generics, closures, async/await + actors, throws/catch, extensions, pattern
 > matching, property wrappers, result builders, raw/multiline strings) and
-> `tests/smoke.rs`. External C scanner kept verbatim. Rust binding was already modern
-> `LanguageFn`. No grammar-rule changes. Package name `tree-sitter-swift` kept verbatim.
-> Upstream corpus: 250/250; smoke corpus: 0.00% error nodes.
+> `tests/smoke.rs`. Rust binding was already modern `LanguageFn`. Until fork.12 the scanner was
+> kept verbatim and no grammar rule was changed; fork.13 changes both (below). Package name
+> `tree-sitter-swift` kept verbatim.
 > **Rebase policy:** regen/tests diff, rebased onto upstream when it moves; retired if
 > upstream commits generated sources or ships an equivalent 0.25-line release.
 > **Upstream PR:** n/a (upstream deliberately excludes generated sources).
+> **fork.13:** symbol hygiene: the scanner's operator and directive tables (`OPERATORS`,
+> `RESERVED_OPS`, `DIRECTIVES`, `OP_SYMBOLS`, `OP_ILLEGAL_TERMINATORS`, `OP_SYMBOL_SUPPRESSOR`,
+> `DIRECTIVE_SYMBOLS`, `NON_CONSUMING_CROSS_SEMI_CHARS`) are now `static const`. The three string
+> tables were writable globals; nothing writes them, so the scanner keeps no state outside
+> serialization. Only `tree_sitter_swift` and `tree_sitter_swift_external_scanner_*` are exported.
+> **fork.13 (real-world Swift):** rebased onto upstream `91a4e36` (its 47 commits since the fork:
+> Swift 6 `sending`/`isolated`/`copy`, value generics and `InlineArray<3, T>`, `unsafe` expressions,
+> the empty tuple `()`, several patterns per `catch`, Swift's operator precedence, generic arguments
+> read before comparisons, compiler-directive and switch-case fixes). Four upstream changes that
+> would break `node-types.json` are kept additive: `()` is a new `empty_tuple_expression` (so
+> `tuple_expression.value` stays required); a `catch` clause's second and later patterns are unnamed
+> `pattern` children (so `error` stays single); a value generic argument takes `type_arguments.name`;
+> `super_expression` and `inheritance_modifier` keep their `super`/`final` tokens. Then, from real code:
+> `$` inside identifiers (`_$observationRegistrar`); `-> sending R` in function types; `#error`/
+> `#warning` in type bodies and spread over lines; `_runtime(...)`, `hasFeature(...)`,
+> `canImport(X, _version:)` conditions; `#if` between attributes (SE-0367) and before a switch's first
+> case; `fallthrough` inside `#if`; local `nonisolated(unsafe) var`; `typealias ... where`; a `where`
+> clause continued after `,` on the next line (no trailing comma, as in Swift); implicit-member
+> expression patterns (`case .min ..< 0:`); `for try await x in try s`; attributed `#Preview`;
+> freestanding macros in type bodies; a prefix `/` operator (case paths) next to `/regex/` literals;
+> `prefix`/`postfix`/`infix`/`final` as identifiers; `__owned`/`__shared`/`__consuming`; `unsafe`,
+> `await` and `consume` before a condition (`if unsafe i == n {`, `switch consume self {`);
+> `try #require(x)` in a condition; `associatedtype A: P, Q`; `\.[id: x]`; `case c(_: T)`; a labeled
+> trailing closure on the next line and with a keyword label (`} is: {`); `a ; b`; `/*` inside a
+> string after an interpolation; `borrow`/`mutate`/`unsafeAddress`/`unsafeMutableAddress` and `init`
+> accessors, `borrowing get`; bodiless `@_silgen_name` functions; `@_specialize(where ...)`,
+> `@_lifetime(...)`; `(() -> Void).self`. `node-types.json` is additive only (new kinds
+> `empty_tuple_expression`, `unsafe_expression`; new child types and tokens, nothing removed).
+> Corpus: upstream 322/322 plus `test/corpus/fork_fixes.txt` 32/32; smoke 19 files, 0 errors.
+> Clean files, before → after (0 regressions, ASan clean): local corpus (2,455 files) 96.74% →
+> 99.88% (99.96% of valid files); swift-nio + Alamofire + swift-composable-architecture (1,454)
+> 85.97% → 99.11% (99.86% of valid; 11 tutorial snippets are not valid Swift); vapor + Kingfisher +
+> swift-collections (1,212) 64.03% → 99.92%; RxSwift + swift-async-algorithms + Nuke + SnapKit
+> (1,564) 90.54% → 100%; SwiftLint + Nimble + swift-snapshot-testing (961; 99.48% before the fixes
+> it prompted) 96.36% → 99.90% (100% of valid). Known gaps (`test/corpus_gaps/`):
+> `case (a + 1)...b:`, `\.!`, module selectors `M::T`, a block comment followed by code on its line.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 ![Parse rate badge](https://byob.yarr.is/alex-pinkus/tree-sitter-swift/parse_rate)
 [![Crates.io badge](https://byob.yarr.is/alex-pinkus/tree-sitter-swift/crates_io_version)](https://crates.io/crates/tree-sitter-swift)

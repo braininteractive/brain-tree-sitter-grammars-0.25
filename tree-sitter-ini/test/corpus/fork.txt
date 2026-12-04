@@ -1,0 +1,195 @@
+================================================================================
+colon separator
+================================================================================
+
+[server]
+host: example.org
+port : 8080
+urn:name = kept whole, as before
+
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (section_name
+      (text))
+    (setting
+      (setting_name)
+      (setting_value))
+    (setting
+      (setting_name)
+      (setting_value))
+    (setting
+      (setting_name)
+      (setting_value))))
+
+================================================================================
+setting without a value
+================================================================================
+
+[client]
+quick
+skip-networking
+port = 3306
+
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (section_name
+      (text))
+    (setting
+      (setting_name))
+    (setting
+      (setting_name))
+    (setting
+      (setting_name)
+      (setting_value))))
+
+================================================================================
+multi-line values
+================================================================================
+
+[options]
+install_requires =
+    alpha>=1.0
+    # optional extras below
+
+    beta
+entry =
+    tool = pkg.cli:main
+disable = first,
+    second,
+    third
+    nested = setting
+
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (section_name
+      (text))
+    (setting
+      (setting_name)
+      (setting_value)
+      (comment
+        (text))
+      (setting_value))
+    (setting
+      (setting_name)
+      (setting_value))
+    (setting
+      (setting_name)
+      (setting_value)
+      (setting_value)
+      (setting_value))
+    (setting
+      (setting_name)
+      (setting_value))))
+
+================================================================================
+indented settings at the same level
+================================================================================
+
+[section]
+    one = 1
+    two = 2
+
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (section_name
+      (text))
+    (setting
+      (setting_name)
+      (setting_value))
+    (setting
+      (setting_name)
+      (setting_value))))
+
+================================================================================
+comment after a section header
+================================================================================
+
+[paths] ; where things live
+root = /srv
+
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (section_name
+      (text))
+    (comment
+      (text))
+    (setting
+      (setting_name)
+      (setting_value))))
+
+================================================================================
+brackets inside a section title
+================================================================================
+
+[[tool]]
+name = x
+
+[[!.]*.md]
+indent_size = 2
+
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (section_name
+      (text))
+    (setting
+      (setting_name)
+      (setting_value)))
+  (section
+    (section_name
+      (text))
+    (setting
+      (setting_name)
+      (setting_value))))
+
+================================================================================
+last line without a newline
+================================================================================
+
+[a]
+key = value
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (section_name
+      (text))
+    (setting
+      (setting_name)
+      (setting_value))))
+
+================================================================================
+comment as the last line without a newline
+================================================================================
+
+[a]
+key = value
+# done
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (section_name
+      (text))
+    (setting
+      (setting_name)
+      (setting_value)))
+  (comment
+    (text)))

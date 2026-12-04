@@ -1,0 +1,350 @@
+===
+Doctype, byte-order mark, void elements
+===
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <link rel="stylesheet" href="site.css" />
+</head>
+<body>
+    <img src="logo.png" alt=logo><br>
+    <input type="hidden" name="id"></input>
+</body>
+</html>
+---
+
+(compilation_unit
+  (doctype)
+  (element
+    (element
+      (element)
+      (element))
+    (element
+      (element)
+      (element)
+      (element))))
+
+===
+Script and style text with Razor transitions
+===
+<script>
+    if (a < b && c) { start(@Model.Count); }
+    var html = '<div>' + '</div>';
+</script>
+<style>
+    @@media print { .a { color: red; } }
+</style>
+---
+
+(compilation_unit
+  (element
+    (razor_implicit_expression
+      (member_access_expression
+        (identifier)
+        (identifier))))
+  (element))
+
+===
+Implicit expressions end at whitespace and operators
+===
+<p>@count items, @price% off, @name.</p>
+<p>@user?.Name and @args?["key"] at @DateTime.Now.Year</p>
+---
+
+(compilation_unit
+  (element
+    (razor_implicit_expression
+      (identifier))
+    (razor_implicit_expression
+      (identifier))
+    (razor_implicit_expression
+      (identifier)))
+  (element
+    (razor_implicit_expression
+      (conditional_access_expression
+        (identifier)
+        (member_binding_expression
+          (identifier))))
+    (razor_implicit_expression
+      (conditional_access_expression
+        (identifier)
+        (element_binding_expression
+          (argument
+            (string_literal
+              (string_literal_content))))))
+    (razor_implicit_expression
+      (member_access_expression
+        (member_access_expression
+          (identifier)
+          (identifier))
+        (identifier)))))
+
+===
+Implicit expressions in attribute values
+===
+<a href="@Url.Action("Index")" title="@Localizer["Home"]" class="nav @css">Home</a>
+<input max="@int.MaxValue" value="@await GetValueAsync()" data-x='@x'>
+---
+
+(compilation_unit
+  (element
+    (razor_implicit_expression
+      (invocation_expression
+        (member_access_expression
+          (identifier)
+          (identifier))
+        (argument_list
+          (argument
+            (string_literal
+              (string_literal_content))))))
+    (razor_implicit_expression
+      (element_access_expression
+        (identifier)
+        (bracketed_argument_list
+          (argument
+            (string_literal
+              (string_literal_content))))))
+    (razor_implicit_expression
+      (identifier)))
+  (element
+    (razor_implicit_expression
+      (member_access_expression
+        (predefined_type)
+        (identifier)))
+    (razor_implicit_expression
+      (await_expression
+        (invocation_expression
+          (identifier)
+          (argument_list))))
+    (razor_implicit_expression
+      (identifier))))
+
+===
+Explicit expressions and directives among attributes
+===
+<label for="@Model.Name" @(Model.Required ? "data-required" : "")>Name</label>
+<div @RenderAttributes(row)></div>
+<button @onclick="@(() => Save())" @onclick:preventDefault @bind-Value=@value @ref=button>Save</button>
+---
+
+(compilation_unit
+  (element
+    (razor_implicit_expression
+      (identifier))
+    (razor_explicit_expression
+      (parenthesized_expression
+        (conditional_expression
+          (member_access_expression
+            (identifier)
+            (identifier))
+          (string_literal
+            (string_literal_content))
+          (string_literal)))))
+  (element
+    (razor_implicit_expression
+      (invocation_expression
+        (identifier)
+        (argument_list
+          (argument
+            (identifier))))))
+  (element
+    (razor_html_attribute
+      (razor_attribute_name)
+      (razor_attribute_value
+        (razor_explicit_expression
+          (parenthesized_expression
+            (lambda_expression
+              (parameter_list)
+              (invocation_expression
+                (identifier)
+                (argument_list)))))))
+    (razor_html_attribute
+      (razor_attribute_name
+        (razor_attribute_modifier)))
+    (razor_html_attribute
+      (razor_attribute_name)
+      (identifier))
+    (razor_html_attribute
+      (razor_attribute_name)
+      (identifier))))
+
+===
+Directives after markup, with semicolons and tuples
+===
+@page
+@namespace Shop
+@using System.Linq;
+@model (string Title, int Count)
+<p>Text</p>
+@inject ILogger<Index> Logger;
+@rendermode RenderMode.InteractiveServer
+---
+
+(compilation_unit
+  (razor_page_directive)
+  (razor_namespace_directive
+    (identifier))
+  (razor_using_directive
+    (qualified_name
+      (identifier)
+      (identifier)))
+  (razor_model_directive
+    (tuple_type
+      (tuple_element
+        (predefined_type)
+        (identifier))
+      (tuple_element
+        (predefined_type)
+        (identifier))))
+  (element)
+  (razor_inject_directive
+    (variable_declaration
+      (generic_name
+        (identifier)
+        (type_argument_list
+          (identifier)))
+      (variable_declarator
+        (identifier))))
+  (razor_rendermode_directive
+    (qualified_name
+      (identifier)
+      (identifier))))
+
+===
+Razor comments inside elements and blocks
+===
+<ul>
+    @* see https://example.com/docs *@
+    <li>One</li>
+</ul>
+@if (show)
+{
+    @* hidden *@
+    <p>Shown</p>
+}
+---
+
+(compilation_unit
+  (element
+    (razor_comment
+      (comment))
+    (element))
+  (razor_if
+    (razor_condition
+      (identifier))
+    (razor_comment)
+    (element)))
+
+===
+Code blocks and sections holding markup
+===
+<div class="row">
+    @{
+        var total = items.Count;
+    }
+    <span>@total</span>
+</div>
+@section Scripts
+{
+    Loaded at @DateTime.Now
+    @{ var x = 1; }
+}
+---
+
+(compilation_unit
+  (element
+    (razor_block
+      (field_declaration
+        (variable_declaration
+          (implicit_type)
+          (variable_declarator
+            (identifier)
+            (member_access_expression
+              (identifier)
+              (identifier))))))
+    (element
+      (razor_implicit_expression
+        (identifier))))
+  (razor_section
+    (identifier)
+    (razor_implicit_expression
+      (member_access_expression
+        (identifier)
+        (identifier)))
+    (razor_block
+      (field_declaration
+        (variable_declaration
+          (implicit_type)
+          (variable_declarator
+            (identifier)
+            (integer_literal)))))))
+
+===
+Templated delegates and verbatim identifiers in C#
+===
+@code {
+#nullable enable
+    private RenderFragment Item => @<li>@Name</li>;
+    private object Attrs = new { @class = "x" };
+}
+---
+
+(compilation_unit
+  (razor_block
+    (preproc_nullable)
+    (property_declaration
+      (modifier)
+      (identifier)
+      (identifier)
+      (arrow_expression_clause
+        (razor_template
+          (element
+            (razor_implicit_expression
+              (identifier))))))
+    (local_declaration_statement
+      (modifier)
+      (variable_declaration
+        (predefined_type)
+        (variable_declarator
+          (identifier)
+          (anonymous_object_creation_expression
+            (identifier)
+            (string_literal
+              (string_literal_content))))))))
+
+===
+Switch with fall-through labels and a single-statement @if in code
+===
+@{
+    @if (compact) css += " compact";
+}
+@switch (kind)
+{
+    case Kind.A:
+    case Kind.B:
+        <p>A or B</p>
+        break;
+    default:
+        break;
+}
+---
+
+(compilation_unit
+  (razor_block
+    (razor_if
+      (razor_condition
+        (identifier))
+      (expression_statement
+        (assignment_expression
+          (identifier)
+          (string_literal
+            (string_literal_content))))))
+  (razor_switch
+    (razor_condition
+      (identifier))
+    (razor_switch_case
+      (razor_case_condition))
+    (razor_switch_case
+      (razor_case_condition)
+      (element))))

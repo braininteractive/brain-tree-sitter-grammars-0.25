@@ -9,6 +9,17 @@
 > corpus (test/corpus_smoke/, 10 files) and tests/smoke.rs. Upstream corpus: 2840/2934
 > (documented); smoke corpus: 0.00% error nodes under the cargo <5% gate.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves.
+> **fork.13:** scanner hardening (`src/scanner.c`). The scanner state (indentation and container
+> stacks) had no size limit: with deep nesting (100k `[`) or random bytes it was serialized past the
+> end of the runtime's 1024-byte buffer, and the runtime then aborted. A level that would not fit
+> in the serialized state is now not opened (the scanner returns no token there and the parser
+> recovers). Also: `vec_u32_pop` read one element past the top of the stack; the stacks grow
+> geometrically; the column of a `/` is only asked for when a term marker is possible
+> (`get_column` rescans the line, so a long line with many `/` was quadratic: 50k `</a>` took over
+> 60 s, now 0.2 s). Regression tests in `tests/hardening.rs`. No tree changes: generated files are
+> byte-identical and all 2934 upstream corpus inputs and the smoke set parse to the same trees.
+> Upstream corpus: 2840/2934, unchanged.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # A Typst grammar for Tree-Sitter
 

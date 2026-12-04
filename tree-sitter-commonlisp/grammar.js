@@ -24,11 +24,12 @@ const PREC = {
     META_LIT: 6,
 }
 
+// `[` and `]` are constituent characters in Common Lisp (`whitespace[2]p`).
 const SYMBOL_HEAD =
-    /[^:\f\n\r\t ()\[\]{}"^;`\\,#'\u000B\u001C\u001D\u001E\u001F\u2028\u2029\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2008\u2009\u200a\u205f\u3000]/;
+    /[^:\f\n\r\t (){}"^;`\\,#'\u000B\u001C\u001D\u001E\u001F\u2028\u2029\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2008\u2009\u200a\u205f\u3000]/;
 
 const SYMBOL_WITHOUT_SLASH =
-    /[^:\f\n\r\t ()\[\]{}"^;/`\\,#'\u000B\u001C\u001D\u001E\u001F\u2028\u2029\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2008\u2009\u200a\u205f\u3000]/;
+    /[^:\f\n\r\t (){}"^;/`\\,#'\u000B\u001C\u001D\u001E\u001F\u2028\u2029\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2008\u2009\u200a\u205f\u3000]/;
 
 const SYMBOL_BODY =
     choice(SYMBOL_HEAD,
@@ -137,7 +138,8 @@ module.exports = grammar(clojure, {
 
 
     rules: {
-        block_comment: _ => token(seq('#|', repeat(choice(/[^|]/, /\|[^#]/)), '|#')),
+        // `|` runs before the closing `|#` are allowed (`#|| ... ||#`).
+        block_comment: _ => token(seq('#|', repeat(choice(/[^|]/, /\|+[^|#]/)), /\|+#/)),
 
         fancy_literal: _ => token(seq('|', repeat(/[^|]/), '|')),
 
@@ -190,6 +192,15 @@ module.exports = grammar(clojure, {
             /[<>]/,
             ';',
             seq(field('numberOfArgs', $._format_token), '*'),
+            // `~*`, `~:*`, `~@*` (the count is optional)
+            '*',
+            // Parameters before any directive: `~4,,,'-A`, `~V,,,V<`, `~2[`
+            seq(repeat1(choice($._format_token, ',')),
+                optional(seq(choice('v', 'V', '#'), repeat(choice($._format_token, ',', 'v', 'V', '#')))),
+                /[aAcCpPiIwW_<>(){}\[\];^?]/),
+            // A `~` before a letter that is no directive (`~UNBOUND-SLOT` in a
+            // docstring) is kept as a specifier rather than an error.
+            /[hHjJkKlLmMnNqQuUyYzZ]/,
             seq('/', choice(alias($._package_lit_without_slash, $.package_lit), $._sym_lit_without_slash), '/'),
             '?',
             "Newline",
@@ -220,7 +231,7 @@ module.exports = grammar(clojure, {
             'across',
             'being',
             'using',
-            /being (the|each) (hash-key[s]?|hash-value[s]?|present-symbol[s]?) (in|of)/,
+            /being\s+:?(the|each|an?)\s+:?(hash-keys?|hash-values?|present-symbols?|external-symbols?|symbols?)\s+:?(in|of)/,
             'below',
             'above',
             'from',
@@ -238,14 +249,16 @@ module.exports = grammar(clojure, {
         _for_part: $ => seq(repeat($._gap), $.for_clause_word, repeat($._gap), $._form),
 
         accumulation_verb: _ => loopSymbol(/(maximize|minimize|(collect|append|nconc|count)(ing)?|sum(ming)?|maximizing|minimizing)/),
-        for_clause: $ => choice(seq(choice(loopSymbol('for'), loopSymbol('and'), loopSymbol('as')), repeat($._gap), field('variable', $._form), optional(field('type', seq(repeat($._gap), $._form))),
+        for_clause: $ => choice(seq(choice(loopSymbol('for'), loopSymbol('and'), loopSymbol('as')), repeat($._gap), field('variable', $._form), optional(field('type', seq(repeat($._gap), optional(seq('of-type', repeat($._gap))), $._form))),
             repeat1($._for_part)), loopSymbol('and')),
-        with_clause: $ => seq(loopSymbol('with'), repeat($._gap), choice($._form, seq($._form, repeat($._gap), field('type', $._form))), repeat($._gap), optSeq(loopSymbol("="), repeat($._gap)), optSeq($._form, repeat($._gap))),
+        with_clause: $ => seq(loopSymbol('with'), repeat($._gap), choice($._form, seq($._form, repeat($._gap), field('type', seq(optional(seq('of-type', repeat($._gap))), $._form)))), repeat($._gap), optSeq(loopSymbol("="), repeat($._gap)), optSeq($._form, repeat($._gap))),
         do_clause: $ => prec.left(seq(loopSymbol('do'), repeat1(prec.left(seq(repeat($._gap), $._form, repeat($._gap)))))),
         while_clause: $ => prec.left(seq(choice(loopSymbol('while'), loopSymbol('until')), repeat($._gap), $._form)),
         repeat_clause: $ => prec.left(seq(loopSymbol('repeat'), repeat($._gap), $._form)),
         condition_clause: $ => prec.left(choice(seq(choice(loopSymbol('when'), loopSymbol('if'), loopSymbol('unless'), loopSymbol('always'), loopSymbol('thereis'), loopSymbol('never')), repeat($._gap), $._form), loopSymbol("else"))),
-        accumulation_clause: $ => seq($.accumulation_verb, repeat($._gap), $._form, optional(seq(repeat($._gap), loopSymbol('into'), repeat($._gap), $._form))),
+        accumulation_clause: $ => seq($.accumulation_verb, repeat($._gap), $._form, optional(seq(repeat($._gap), loopSymbol('into'), repeat($._gap), $._form,
+            // `sum x into total of-type fixnum`
+            optional(seq(repeat($._gap), 'of-type', repeat($._gap), $._form))))),
         termination_clause: $ => prec.left(seq(choice(loopSymbol('finally'), loopSymbol('return'), loopSymbol('initially')), repeat($._gap), $._form)),
 
 
@@ -261,6 +274,10 @@ module.exports = grammar(clojure, {
                 $.with_clause,
                 $.termination_clause,
                 $.while_clause,
+                // `named NAME`
+                seq(loopSymbol('named'), repeat($._gap), $.sym_lit),
+                // a loop built by a macro: `(loop ,@clauses)`
+                $.unquote_splicing_lit,
             )),
 
         loop_macro: $ =>
@@ -309,7 +326,10 @@ module.exports = grammar(clojure, {
             choice(prec(PREC.SPECIAL, $.defun),
                 prec(PREC.SPECIAL, $.loop_macro),
                 seq(field('open', "("),
-                    repeat(choice(field('value', $._form), $._gap)),
+                    repeat(choice(field('value', $._form), $._gap,
+                        // `defun` & co. as a plain symbol in a list that is no
+                        // definition (`(case x ((defun) ...)))`).
+                        prec.dynamic(-1, field('value', alias($.defun_keyword, $.sym_lit))))),
                     field('close', ")"))),
 
         package_lit: $ => prec(PREC.PACKAGE_LIT, choice(seq(

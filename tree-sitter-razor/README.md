@@ -44,17 +44,50 @@
 >   (66 files fixed), files with any error/missing node **652 → 588**, with
 >   **0 newly-broken files** (verified by set-diffing the before/after error lists).
 >
-> ### Known limitation (not addressed — out of scope, would risk regressions)
+> ### fork.13 — real-world fixes
 >
-> A separate, **pre-existing** upstream issue remains: a Razor *implicit*
-> expression (`@identifier`) is parsed by the inherited C# expression grammar,
-> which greedily consumes a following `<` as a relational operator. So
-> `@currentCount` immediately followed by `<button …>`, or an attribute value
-> like `value="<xref:@Link>"`, still errors. This is independent of the
-> top-level-text fix (it errors even without any leading text) and lives in the
-> shared C# expression rule; constraining it cleanly without introducing broad
-> grammar ambiguity/regressions across the passing corpus was not achievable as a
-> surgical change, so it is intentionally left untouched.
+> Fixes in `grammar.js` and `src/scanner.c`, with `test/corpus/fork_realworld.txt`
+> (10 synthetic cases). The limitation fork.1 left (implicit expressions parsed as
+> any C# expression) is fixed:
+>
+> - **Implicit expressions** are what Razor reads: a name, then `.name`, `(...)`,
+>   `[...]`, `?.name`, `?[...]` touching what precedes them (the `.` and `?` are
+>   scanner tokens taken only before a name or a bracket), `await` and generic calls
+>   (`@Method<int>()`). Whitespace and operators end them: `@count items`, `@price%`,
+>   `@name <br>`, `@name.` and `Hello @name?` are an expression then text. In an
+>   attribute value a `.` joins only on the way to a call or subscript
+>   (`href="@Url.Action("x")"`), so `src="@item.Url"` keeps `.Url` as text, as the
+>   upstream corpus expects. `@(name)` stays an implicit expression in parentheses
+>   (as upstream parses it).
+> - **HTML**: `<!DOCTYPE>` (new kind `doctype`), a leading byte-order mark, void
+>   elements (`<br>`, `<img ...>`, `<input ...></input>`), `<script>` / `<style>` text
+>   with Razor transitions (`@@media`), single-quoted and unquoted attribute values,
+>   wider attribute and tag names (`asp-route-id`, `x-on:click.prevent`,
+>   `<Grid.Column>`, `<A_B>`), `id = "x"`, `&` entities, `(`, `"`, `>`, `<` and `@`+digit
+>   in text (`redoc@2.5.4`), `//` in attribute values (scanner-lexed).
+> - **Razor**: directives after markup and code (`@inject`, `@using X;`); `@page`
+>   without a route; `@model (string A, int B)`; `@namespace X`; `@rendermode
+>   RenderMode.InteractiveServer` / `@(...)`; `@addTagHelper A.B.C, Asm`; razor comments
+>   inside elements and blocks (`razor_comment` is no longer an extra — as one it broke
+>   any element holding it — and `//` inside a comment no longer swallows `*@`);
+>   `@{ }` inside elements and sections; markup text in `@section`; `@@` before a
+>   transition; `#pragma` / `#nullable` / `#region` in `@code { }`; `@if (x) stmt;` in code;
+>   switch labels that fall through; explicit expressions, `@if`, `@Render(x)` and
+>   `@(...)` tuples among attributes; `@bind-Value`, `@rendermode=`, `:event` / `:format`
+>   / `:get` / `:set` / `:after`; unquoted and single-quoted directive attribute values
+>   (`@onclick=Toggle`, `@ref=@x`, `@onclick='() => Go()'`, `@onclick="@(() => Go())"`);
+>   templated delegates in C# (`RenderFragment f = @<li>@x</li>;`, new kind
+>   `razor_template`, a `non_lvalue_expression`); C# verbatim identifiers
+>   (`new { @class = "x" }`, `in @Model`).
+> - **node-types**: additive except one item — `razor_page_directive`'s child is no
+>   longer required (`@page` alone). New kinds `doctype`, `razor_template`; `.cshtml`
+>   added to `tree-sitter.json` file types.
+>
+> **Real code (fork.13):** a local corpus of 578 `.razor`/`.cshtml` files: 256 → 577 clean
+> (44.3% → 99.83%), 0 regressions; the last file uses `@code` as a variable name in an MVC
+> view. Unbiased check: dotnet/aspnetcore (Components, MVC, project templates), MudBlazor
+> and eShop (3,534 files) 68.1% → 99.09% (99.63% of the valid files, 19 UTF-16 files
+> excluded); nopCommerce, Radzen Blazor and Orchard Core (4,560 files) 54.4% → 99.76%.
 >
 > ### Packaging changes
 >
@@ -63,14 +96,16 @@
 > - `tree-sitter` is a **dev-dependency only**.
 > - Added `test/corpus_smoke/` (12 real-shaped `.razor` pages, all 0 errors) and
 >   `tests/smoke.rs` (per-file error ratio < 5% + expected node kinds present).
-> - No other grammar rules were rewritten (minimal diff vs upstream).
+> - Grammar rules: see fork.13 above.
 >
 > ### Maintenance & support
 >
 > Provided **as-is**, with **no support** and **no SLA**. The fork authors are
 > **not responsible for maintenance**. **PRs welcome**, but response is not
-> guaranteed. Rebase policy: re-apply the single top-level-text change onto
-> upstream as needed.
+> guaranteed. Rebase policy: grammar diff since fork.13, rebased onto upstream
+> when it moves; retired if upstream ships equivalent fixes.
+>
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 <!-- ────────────────────────────────────────────────────────────────── -->
 

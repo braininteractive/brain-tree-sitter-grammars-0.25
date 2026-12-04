@@ -159,6 +159,7 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
   array_clear(&scanner->tags);
   array_clear(&scanner->start_delimiter);
   array_clear(&scanner->end_delimiter);
+  array_clear(&scanner->old_end_delimiter);
 
   if (length <= 0) {
     return;
@@ -179,7 +180,15 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
     unsigned iter = 0;
     for (iter = 0; iter < serialized_tag_count; iter++) {
       Tag tag = tag_new();
+      if (size >= length) {
+        tag_free(&tag);
+        break;
+      }
       uint16_t name_length = (uint8_t)buffer[size++];
+      if (size + name_length > length) {
+        tag_free(&tag);
+        break;
+      }
       array_reserve(&tag.tag_name, name_length);
       tag.tag_name.size = name_length;
       memcpy(tag.tag_name.contents, &buffer[size], name_length);
@@ -193,7 +202,14 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
     }
   }
 
+  // (serialize stops early when the buffer is full: read only what it wrote)
+  if (size >= length) {
+    return;
+  }
   uint16_t start_delimiter_length = (uint8_t)buffer[size++];
+  if (size + start_delimiter_length > length) {
+    return;
+  }
   if (start_delimiter_length > 0) {
     array_reserve(&scanner->start_delimiter, start_delimiter_length);
     scanner->start_delimiter.size = start_delimiter_length;
@@ -202,7 +218,14 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
     size += start_delimiter_length;
   }
 
+  // (serialize stops early when the buffer is full: read only what it wrote)
+  if (size >= length) {
+    return;
+  }
   uint16_t end_delimiter_length = (uint8_t)buffer[size++];
+  if (size + end_delimiter_length > length) {
+    return;
+  }
   if (end_delimiter_length > 0) {
     array_reserve(&scanner->end_delimiter, end_delimiter_length);
     scanner->end_delimiter.size = end_delimiter_length;
@@ -211,7 +234,14 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
     size += end_delimiter_length;
   }
 
+  // (serialize stops early when the buffer is full: read only what it wrote)
+  if (size >= length) {
+    return;
+  }
   uint16_t old_end_delimiter_length = (uint8_t)buffer[size++];
+  if (size + old_end_delimiter_length > length) {
+    return;
+  }
   if (old_end_delimiter_length > 0) {
     array_reserve(&scanner->old_end_delimiter, old_end_delimiter_length);
     scanner->old_end_delimiter.size = old_end_delimiter_length;
@@ -290,11 +320,30 @@ static bool scan_end_delimiter(Scanner *scanner, TSLexer *lexer) {
   return true;
 }
 
+// Comment (and partial) content runs up to the full end delimiter: a lone
+// `}` inside a comment is content.
 static bool scan_comment_content(Scanner *scanner, TSLexer *lexer) {
+  unsigned end_delimiter_max = scanner->end_delimiter.size == 0
+                                   ? DEFAULT_SIZE
+                                   : scanner->end_delimiter.size;
   int first = get_delimiter(scanner->end_delimiter, 0, DEFAULT_END_DELIMITER);
-  while (lexer->lookahead != first) {
+  for (;;) {
     if (lexer->eof(lexer))
       return false;
+    if (lexer->lookahead == first) {
+      lexer->mark_end(lexer);
+      unsigned i = 0;
+      while (i < end_delimiter_max &&
+             lexer->lookahead ==
+                 get_delimiter(scanner->end_delimiter, i, DEFAULT_END_DELIMITER)) {
+        lexer->advance(lexer, false);
+        i++;
+      }
+      if (i == end_delimiter_max) {
+        break;
+      }
+      continue;
+    }
     lexer->advance(lexer, false);
   }
   lexer->result_symbol = COMMENT_CONTENT;
@@ -340,8 +389,10 @@ static bool scan_start_delimiter_content(Scanner *scanner, TSLexer *lexer) {
 
 static bool scan_end_delimiter_content(Scanner *scanner, TSLexer *lexer) {
   String content = array_new();
-  while (lexer->lookahead != '=') {
-    if (iswspace(lexer->lookahead) || lexer->eof(lexer)) {
+  // The new end delimiter runs up to `=`, or to the whitespace before it
+  // (`{{= | | =}}`).
+  while (lexer->lookahead != '=' && !iswspace(lexer->lookahead)) {
+    if (lexer->eof(lexer)) {
       array_delete(&content);
       return false;
     }
@@ -377,57 +428,79 @@ static bool scan_old_end_delimiter(Scanner *scanner, TSLexer *lexer) {
   return true;
 }
 
-static bool scan_text(Scanner *scanner, TSLexer *lexer) {
-  // don't increase the size of the token on advance
+// Text runs up to the next start delimiter or the end of the file. A partial
+// start delimiter (a lone `{`) and the end delimiter (`}}`) are plain text,
+// as the specification has it. `matched` characters of a start delimiter have
+// already been consumed by the caller (they are text).
+static bool scan_text(Scanner *scanner, TSLexer *lexer, unsigned matched) {
+  unsigned start_delimiter_max = scanner->start_delimiter.size == 0
+                                     ? DEFAULT_SIZE
+                                     : scanner->start_delimiter.size;
+  unsigned size = matched;
   lexer->mark_end(lexer);
-  int start_delimiter_max = scanner->start_delimiter.size == 0
-                                ? DEFAULT_SIZE
-                                : scanner->start_delimiter.size;
-  int end_delimiter_max = scanner->end_delimiter.size == 0
-                              ? DEFAULT_SIZE
-                              : scanner->end_delimiter.size;
-  int current_size = 0;
-  int start_i = 0;
-  int end_i = 0;
-  while (true) {
-    int ith_start = get_delimiter(scanner->start_delimiter, start_i,
-                                  DEFAULT_START_DELIMITER);
-    int ith_end =
-        get_delimiter(scanner->end_delimiter, end_i, DEFAULT_END_DELIMITER);
-
-    if (lexer->lookahead == ith_start) {
-      start_i++;
-      lexer->advance(lexer, false);
-    } else if (lexer->lookahead == ith_end) {
-      end_i++;
-      lexer->advance(lexer, false);
-    } else {
-      lexer->advance(lexer, false);
-      int limit = start_i > 0 ? start_i : end_i;
-      for (int i = 0; i < limit + 1; i++) {
-        lexer->mark_end(lexer);
-        current_size++;
+  while (!lexer->eof(lexer)) {
+    int first = get_delimiter(scanner->start_delimiter, 0,
+                              DEFAULT_START_DELIMITER);
+    if (lexer->lookahead == first) {
+      lexer->mark_end(lexer);
+      unsigned i = 0;
+      while (i < start_delimiter_max &&
+             lexer->lookahead ==
+                 get_delimiter(scanner->start_delimiter, i,
+                               DEFAULT_START_DELIMITER)) {
+        lexer->advance(lexer, false);
+        i++;
       }
-      start_i = 0;
-      end_i = 0;
+      if (i == start_delimiter_max) {
+        break;  // a tag starts: the text ends before it
+      }
+      size += i;
+      lexer->mark_end(lexer);
+      continue;
     }
-    if (start_i == start_delimiter_max && current_size > 0)
-      break;
-    else if (start_i == start_delimiter_max && current_size == 0)
-      return false;
-
-    if (end_i == end_delimiter_max && current_size > 0)
-      break;
-    else if (start_i == end_delimiter_max && current_size == 0)
-      return false;
-
-    if (lexer->eof(lexer) && current_size > 0)
-      break;
-    else if (lexer->eof(lexer) && current_size == 0)
-      return false;
+    lexer->advance(lexer, false);
+    size++;
+    lexer->mark_end(lexer);
+  }
+  if (size == 0) {
+    return false;
   }
   lexer->result_symbol = TEXT;
   return true;
+}
+
+// At a first character of the start delimiter: the delimiter, or text that
+// begins with a partial delimiter (`{ `).
+static bool scan_start_delimiter_or_text(Scanner *scanner, TSLexer *lexer,
+                                         const bool *valid_symbols) {
+  unsigned start_delimiter_max = scanner->start_delimiter.size == 0
+                                     ? DEFAULT_SIZE
+                                     : scanner->start_delimiter.size;
+  unsigned i = 0;
+  while (i < start_delimiter_max &&
+         lexer->lookahead ==
+             get_delimiter(scanner->start_delimiter, i,
+                           DEFAULT_START_DELIMITER)) {
+    lexer->advance(lexer, false);
+    i++;
+  }
+  // A start delimiter at the end of a line opens no tag (`new Map() {{`
+  // followed by a line break, as jmustache reads it): it is text.
+  if (i == start_delimiter_max && valid_symbols[TEXT] &&
+      (lexer->lookahead == '\n' || lexer->lookahead == '\r')) {
+    return scan_text(scanner, lexer, i);
+  }
+  if (i == start_delimiter_max) {
+    if (!valid_symbols[START_DELIMITER]) {
+      return false;
+    }
+    lexer->result_symbol = START_DELIMITER;
+    return true;
+  }
+  if (!valid_symbols[TEXT]) {
+    return false;
+  }
+  return scan_text(scanner, lexer, i);
 }
 
 static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
@@ -441,13 +514,21 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
   int first_end =
       get_delimiter(scanner->end_delimiter, 0, DEFAULT_END_DELIMITER);
 
+  bool error_recovery = valid_symbols[START_DELIMITER] &&
+                        valid_symbols[END_DELIMITER] && valid_symbols[TEXT];
+  if (!error_recovery && lexer->lookahead == first_start &&
+      (valid_symbols[START_DELIMITER] || valid_symbols[TEXT])) {
+    return scan_start_delimiter_or_text(scanner, lexer, valid_symbols);
+  }
   if (valid_symbols[START_DELIMITER] && lexer->lookahead == first_start) {
     return scan_start_delimiter(scanner, lexer);
   }
   if (valid_symbols[END_DELIMITER] && lexer->lookahead == first_end) {
     return scan_end_delimiter(scanner, lexer);
   }
-  if (valid_symbols[COMMENT_CONTENT]) {
+  // (not during error recovery, where a comment would run to the end of the
+  // file at every position)
+  if (valid_symbols[COMMENT_CONTENT] && !error_recovery) {
     return scan_comment_content(scanner, lexer);
   }
   if (valid_symbols[IDENTIFIER_CONTENT] && lexer->lookahead != first_start &&
@@ -455,7 +536,8 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
       lexer->lookahead != '^' && lexer->lookahead != '=' &&
       lexer->lookahead != '/' && lexer->lookahead != '!' &&
       lexer->lookahead != '#' && lexer->lookahead != '.' &&
-      lexer->lookahead != '>') {
+      lexer->lookahead != '>' && lexer->lookahead != '$' &&
+      lexer->lookahead != '<') {
     return scan_identifier_content(scanner, lexer);
   }
   if (valid_symbols[SET_START_DELIMITER_CONTENT]) {
@@ -468,9 +550,9 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
     return scan_old_end_delimiter(scanner, lexer);
   }
 
-  if (valid_symbols[TEXT] && !lexer->eof(lexer) &&
-      lexer->lookahead != first_start && lexer->lookahead != first_end) {
-    return scan_text(scanner, lexer);
+  if (valid_symbols[TEXT] && !error_recovery && !lexer->eof(lexer) &&
+      lexer->lookahead != first_start) {
+    return scan_text(scanner, lexer, 0);
   }
 
   if (valid_symbols[START_TAG_NAME]) {

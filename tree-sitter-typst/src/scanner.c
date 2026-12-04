@@ -165,7 +165,8 @@ static void vec_u32_drop(struct vec_u32 self) {
 static void vec_u32_push(struct vec_u32* self, uint32_t value) {
 	assert(self != NULL, "vec_u32_push");
 	if (self->len + 1 > self->cap) {
-		self->cap = self->len + 8;
+		// fork: grow geometrically (was len + 8: quadratic copying on long inputs)
+		self->cap = self->cap < 8 ? 8 : self->cap * 2;
 		self->vec = realloc(self->vec, sizeof(uint32_t) * self->cap);
 		assert(self->vec != NULL, "vec_u32_push: malloc failed");
 	}
@@ -174,7 +175,8 @@ static void vec_u32_push(struct vec_u32* self, uint32_t value) {
 static uint32_t vec_u32_pop(struct vec_u32* self) {
 	assert(self != NULL, "vec_u32_pop");
 	assert(self->len > 0, "vec_u32_pop: empty vec");
-	return self->vec[self->len--];
+	// fork: was `vec[len--]`, which read one element past the top of the stack
+	return self->vec[--self->len];
 }
 static size_t vec_u32_serialize(struct vec_u32* self, char* buffer) {
 	assert(self != NULL, "vec_u32_serialize");
@@ -233,6 +235,18 @@ static void scanner_dedent(struct scanner* self) {
 		return;
 	}
 	vec_u32_pop(&self->indentation);
+}
+// fork: the whole state must fit in the runtime's serialization buffer
+// (TREE_SITTER_SERIALIZATION_BUFFER_SIZE bytes). A longer state was written past
+// the end of that buffer and then made the runtime abort (100k nested `[`, or
+// random bytes). Opening a level that would not fit is refused instead: the
+// scanner returns no token there and the parser recovers with an ERROR node.
+static bool scanner_has_room(const struct scanner* self, size_t indents, size_t containers) {
+	size_t size = 2 * sizeof(size_t)
+		+ (self->indentation.len + indents) * sizeof(uint32_t)
+		+ (self->containers.len + containers) * sizeof(uint32_t)
+		+ 4;
+	return size <= TREE_SITTER_SERIALIZATION_BUFFER_SIZE;
 }
 static void scanner_indent(struct scanner* self, uint32_t col) {
 	vec_u32_push(&self->indentation, col);
@@ -704,7 +718,10 @@ bool tree_sitter_typst_external_scanner_scan(
 	}
 
 	if (lex_next == '/') {
-		uint32_t column = lexer->get_column(lexer);
+		// fork: the column is only used for a term marker, so only ask for it then:
+		// get_column() rescans the line from its start, and calling it for every `/`
+		// made a long line with many slashes quadratic.
+		uint32_t column = (valid_symbols[TOKEN_TERM] && self->line_start) ? lexer->get_column(lexer) : 0;
 
 		// COMMENT
 		if (parse_comment(self, lexer)) {
@@ -808,32 +825,38 @@ bool tree_sitter_typst_external_scanner_scan(
 	}
 
 	if (valid_symbols[TOKEN_SECTION]) {
+		if (!scanner_has_room(self, 0, 1)) return false;
 		scanner_container_push(self, CONTAINER_SECTION + self->heading_level);
 		lex_accept(TOKEN_SECTION);
 	}
 	if (valid_symbols[TOKEN_BARRIER]) {
+		if (!scanner_has_room(self, 0, 1)) return false;
 		scanner_container_push(self, CONTAINER_BARRIER);
 		lex_accept(TOKEN_BARRIER);
 	}
 	if (valid_symbols[TOKEN_CONTENT] && lex_next == '[') {
+		if (!scanner_has_room(self, 1, 1)) return false;
 		lexer->advance(lexer, false);
 		scanner_indent(self, 0);
 		scanner_container_push(self, CONTAINER_CONTENT);
 		lex_accept(TOKEN_CONTENT);
 	}
 	if (valid_symbols[TOKEN_STRONG] && lex_next == '*') {
+		if (!scanner_has_room(self, 1, 1)) return false;
 		lexer->advance(lexer, false);
 		scanner_indent(self, 0);
 		scanner_container_push(self, CONTAINER_STRONG);
 		lex_accept(TOKEN_STRONG);
 	}
 	if (valid_symbols[TOKEN_EMPH] && lex_next == '_') {
+		if (!scanner_has_room(self, 1, 1)) return false;
 		lexer->advance(lexer, false);
 		scanner_indent(self, 0);
 		scanner_container_push(self, CONTAINER_EMPH);
 		lex_accept(TOKEN_EMPH);
 	}
 	if (valid_symbols[TOKEN_BRACKET] && lex_next == '[') {
+		if (!scanner_has_room(self, 0, 1)) return false;
 		lex_advance();
 		scanner_container_push(self, CONTAINER_BRACKET);
 		lex_accept(TOKEN_BRACKET);
@@ -1076,6 +1099,7 @@ bool tree_sitter_typst_external_scanner_scan(
 		// this is an indent
 		if (column > indentation) {
 			if (valid_symbols[TOKEN_INDENT]) {
+				if (!scanner_has_room(self, 1, 0)) return false;
 				scanner_indent(self, column);
 				lexer->result_symbol = TOKEN_INDENT;
 				return true;

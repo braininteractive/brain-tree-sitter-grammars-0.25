@@ -18,6 +18,9 @@
     "description": "COBOL grammar for tree-sitter",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Yutaro Sakamoto"
       }
     ],

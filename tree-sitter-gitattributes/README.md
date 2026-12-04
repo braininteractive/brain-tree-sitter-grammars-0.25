@@ -7,6 +7,12 @@
 > Upstream corpus: 11/11; smoke corpus: 0.00% error nodes under the cargo <5% gate.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25-line release.
+> **fork.13 (real-world clean rate):** local corpus of 1,306 `.gitattributes` files:
+> **89.97% → 100% clean** (0 regressions against the fork.12 grammar): a pattern without
+> attributes is valid (`/docs/`, `"* text=auto"` quoted as a whole); the last line may end
+> without a newline (it no longer leaves a zero-width `\0` token in the tree: 52 clean files
+> change by that). node-types.json byte-identical.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-gitattributes
 

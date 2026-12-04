@@ -1,0 +1,57 @@
+==============================================
+Bracket comment whose content starts with '#'
+==============================================
+#[==[
+# Section banner #
+]==]
+set(A 1)
+
+---
+
+(source_file
+  (bracket_comment
+    (bracket_comment_open)
+    (bracket_comment_content)
+    (bracket_comment_close))
+  (normal_command
+    (identifier)
+    (argument_list
+      (argument (unquoted_argument))
+      (argument (unquoted_argument)))))
+
+==============================================
+Inline bracket comment starting with '#'
+==============================================
+#[[#note]]
+
+---
+
+(source_file
+  (bracket_comment
+    (bracket_comment_open)
+    (bracket_comment_content)
+    (bracket_comment_close)))
+
+==============================================
+Bracket argument with a bracket before its close
+==============================================
+if(v MATCHES [=[;(1\.[0-9]+)[;\]]=])
+endif()
+
+---
+
+(source_file
+  (if_condition
+    (if_command
+      (if)
+      (argument_list
+        (argument (unquoted_argument))
+        (argument (unquoted_argument))
+        (argument
+          (bracket_argument
+            (bracket_argument_open)
+            (bracket_argument_content)
+            (bracket_argument_close)))))
+    (body)
+    (endif_command
+      (endif))))

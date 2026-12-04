@@ -18,6 +18,9 @@
     "description": "Java properties grammar for tree-sitter",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "ObserverOfTime",
         "email": "chronobserver@disroot.org"
       }

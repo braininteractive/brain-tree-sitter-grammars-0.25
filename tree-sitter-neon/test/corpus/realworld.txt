@@ -1,0 +1,106 @@
+================================================================================
+Hash characters inside quoted strings
+================================================================================
+
+rules:
+    - '#^Value \#1 of item ''x'' is not valid\.$#'
+    -
+        message: "#^Call to method \\$foo\\(\\) on null\\.$#"
+        count: 2 # trailing comment
+    - 'plain'
+
+--------------------------------------------------------------------------------
+
+(document
+  (block_mapping
+    (block_mapping_pair
+      key: (identifier)
+      value: (block_sequence
+        (block_sequence_item
+          value: (string))
+        (block_sequence_item
+          value: (block_mapping
+            (block_mapping_pair
+              key: (identifier)
+              value: (string))
+            (block_mapping_pair
+              key: (identifier)
+              value: (number)))
+          (comment))
+        (block_sequence_item
+          value: (string))))))
+
+================================================================================
+Mixed block, factory references and list-named entities
+================================================================================
+
+services:
+	- Foo\Bar
+	- %rootDir%/tmp (?)
+	named:
+		factory: @Foo\Factory::create()
+		setup:
+			- [@self, init](4)
+			- @lorem::test = null
+	time: ::time()
+	codes: [
+		4xx
+		10.0.0.1
+	]
+	msg: that's fine # comment
+
+--------------------------------------------------------------------------------
+
+(document
+  (block_mapping
+    (block_mapping_pair
+      (identifier)
+      (block_sequence
+        (block_sequence_item
+          (plain_scalar
+            (identifier)))
+        (block_sequence_item
+          (entity
+            (plain_scalar
+              (parameter)
+              (identifier))
+            (plain_scalar
+              (identifier))))
+        (block_mapping_pair
+          (identifier)
+          (block_mapping
+            (block_mapping_pair
+              (identifier)
+              (entity
+                (reference)))
+            (block_mapping_pair
+              (identifier)
+              (block_sequence
+                (block_sequence_item
+                  (entity
+                    (flow_sequence
+                      (reference)
+                      (plain_scalar
+                        (identifier)))
+                    (number)))
+                (block_sequence_item
+                  (block_mapping
+                    (block_mapping_pair
+                      (reference)
+                      (null))))))))
+        (block_mapping_pair
+          (identifier)
+          (entity
+            (identifier)))
+        (block_mapping_pair
+          (identifier)
+          (flow_sequence
+            (plain_scalar
+              (identifier))
+            (plain_scalar
+              (identifier))))
+        (block_mapping_pair
+          (identifier)
+          (plain_scalar
+            (identifier))))
+      (comment))))

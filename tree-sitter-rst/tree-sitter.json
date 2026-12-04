@@ -19,6 +19,9 @@
     "description": "reStructuredText grammar for tree-sitter",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Santos Gallegos",
         "email": "stsewd@proton.me",
         "url": "https://stsewd.dev/"

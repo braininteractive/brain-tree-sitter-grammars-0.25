@@ -20,6 +20,9 @@
     "description": "Dotenv grammar for tree-sitter",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Henrik Hautakoski",
         "email": "henrik.hautakoski@gmail.com"
       }

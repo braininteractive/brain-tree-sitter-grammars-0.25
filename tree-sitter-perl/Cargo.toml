@@ -3,10 +3,11 @@ name = "ts-parser-perl"
 description = "Actively maintained tree-sitter grammar for Perl"
 version = "0.25.0"
 license = "MIT"
+authors = ["braininteractive", "veesh"]
 readme = "README.md"
 keywords = ["incremental", "parsing", "tree-sitter", "perl"]
 categories = ["parsing", "text-editors"]
-repository = "https://github.com/tree-sitter-perl/tree-sitter-perl"
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
 edition = "2021"
 autoexamples = false
 

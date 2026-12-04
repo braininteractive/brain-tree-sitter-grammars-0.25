@@ -2,11 +2,12 @@
 name = "tree-sitter-haml"
 description = "HAML grammar for tree-sitter"
 version = "0.25.0"
+authors = ["braininteractive"]
 license = "MIT"
 readme = "README.md"
 keywords = ["incremental", "parsing", "tree-sitter", "haml"]
 categories = ["parsing", "text-editors"]
-repository = "https://github.com/vitallium/tree-sitter-haml"
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
 edition = "2021"
 autoexamples = false
 

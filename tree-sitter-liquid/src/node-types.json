@@ -8,6 +8,10 @@
         "required": true,
         "types": [
           {
+            "type": "access",
+            "named": true
+          },
+          {
             "type": "identifier",
             "named": true
           },
@@ -416,6 +420,11 @@
   },
   {
     "type": "comment",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "continue_statement",
     "named": true,
     "fields": {}
   },
@@ -1619,6 +1628,10 @@
             "named": false
           },
           {
+            "type": "&&",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -1668,6 +1681,10 @@
           },
           {
             "type": "or",
+            "named": false
+          },
+          {
+            "type": "||",
             "named": false
           }
         ]
@@ -1971,6 +1988,10 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "identifier",
+            "named": true
+          },
           {
             "type": "string",
             "named": true
@@ -2729,6 +2750,10 @@
     "named": false
   },
   {
+    "type": "&&",
+    "named": false
+  },
+  {
     "type": "'",
     "named": false
   },
@@ -2861,8 +2886,8 @@
     "named": false
   },
   {
-    "type": "continue_statement",
-    "named": true
+    "type": "continue",
+    "named": false
   },
   {
     "type": "custom_keyword",
@@ -3118,6 +3143,10 @@
   },
   {
     "type": "|",
+    "named": false
+  },
+  {
+    "type": "||",
     "named": false
   },
   {

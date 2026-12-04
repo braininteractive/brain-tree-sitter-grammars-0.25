@@ -1,0 +1,10 @@
+syntax = "proto3";
+
+message Payment {
+  oneof method {
+    string card_token = 1;
+    string iban = 2;
+    Wallet wallet = 3;
+  }
+}
+message Wallet { string id = 1; }

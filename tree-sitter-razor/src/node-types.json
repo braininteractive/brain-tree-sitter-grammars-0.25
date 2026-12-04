@@ -308,6 +308,10 @@
         "named": true
       },
       {
+        "type": "razor_template",
+        "named": true
+      },
+      {
         "type": "ref_expression",
         "named": true
       },
@@ -1321,7 +1325,39 @@
       "required": true,
       "types": [
         {
+          "type": "boolean_literal",
+          "named": true
+        },
+        {
+          "type": "conditional_access_expression",
+          "named": true
+        },
+        {
+          "type": "element_access_expression",
+          "named": true
+        },
+        {
           "type": "expression",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "invocation_expression",
+          "named": true
+        },
+        {
+          "type": "member_access_expression",
+          "named": true
+        },
+        {
+          "type": "null_literal",
+          "named": true
+        },
+        {
+          "type": "predefined_type",
           "named": true
         }
       ]
@@ -1526,6 +1562,10 @@
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "doctype",
+          "named": true
+        },
         {
           "type": "element",
           "named": true
@@ -1971,6 +2011,10 @@
       "required": false,
       "types": [
         {
+          "type": "doctype",
+          "named": true
+        },
+        {
           "type": "element",
           "named": true
         },
@@ -2122,7 +2166,35 @@
         "required": true,
         "types": [
           {
+            "type": "boolean_literal",
+            "named": true
+          },
+          {
+            "type": "conditional_access_expression",
+            "named": true
+          },
+          {
+            "type": "element_access_expression",
+            "named": true
+          },
+          {
             "type": "expression",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "invocation_expression",
+            "named": true
+          },
+          {
+            "type": "member_access_expression",
+            "named": true
+          },
+          {
+            "type": "null_literal",
             "named": true
           }
         ]
@@ -2645,6 +2717,11 @@
     }
   },
   {
+    "type": "doctype",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "element",
     "named": true,
     "fields": {},
@@ -2652,6 +2729,10 @@
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "doctype",
+          "named": true
+        },
         {
           "type": "element",
           "named": true
@@ -2662,6 +2743,10 @@
         },
         {
           "type": "html_comment",
+          "named": true
+        },
+        {
+          "type": "razor_block",
           "named": true
         },
         {
@@ -2736,7 +2821,39 @@
         "required": true,
         "types": [
           {
+            "type": "boolean_literal",
+            "named": true
+          },
+          {
+            "type": "conditional_access_expression",
+            "named": true
+          },
+          {
+            "type": "element_access_expression",
+            "named": true
+          },
+          {
             "type": "expression",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "invocation_expression",
+            "named": true
+          },
+          {
+            "type": "member_access_expression",
+            "named": true
+          },
+          {
+            "type": "null_literal",
+            "named": true
+          },
+          {
+            "type": "predefined_type",
             "named": true
           }
         ]
@@ -3815,6 +3932,10 @@
             "named": true
           },
           {
+            "type": "boolean_literal",
+            "named": true
+          },
+          {
             "type": "cast_expression",
             "named": true
           },
@@ -3847,7 +3968,15 @@
             "named": true
           },
           {
+            "type": "null_literal",
+            "named": true
+          },
+          {
             "type": "parenthesized_expression",
+            "named": true
+          },
+          {
+            "type": "predefined_type",
             "named": true
           },
           {
@@ -4247,6 +4376,18 @@
             "named": true
           },
           {
+            "type": "boolean_literal",
+            "named": true
+          },
+          {
+            "type": "conditional_access_expression",
+            "named": true
+          },
+          {
+            "type": "element_access_expression",
+            "named": true
+          },
+          {
             "type": "expression",
             "named": true
           },
@@ -4256,6 +4397,18 @@
           },
           {
             "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "invocation_expression",
+            "named": true
+          },
+          {
+            "type": "member_access_expression",
+            "named": true
+          },
+          {
+            "type": "null_literal",
             "named": true
           },
           {
@@ -5718,7 +5871,19 @@
       "required": true,
       "types": [
         {
+          "type": "alias_qualified_name",
+          "named": true
+        },
+        {
+          "type": "generic_name",
+          "named": true
+        },
+        {
           "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "qualified_name",
           "named": true
         },
         {
@@ -5782,6 +5947,10 @@
         {
           "type": "modifier",
           "named": true
+        },
+        {
+          "type": "razor_explicit_expression",
+          "named": true
         }
       ]
     }
@@ -5799,6 +5968,10 @@
           "named": true
         },
         {
+          "type": "doctype",
+          "named": true
+        },
+        {
           "type": "element",
           "named": true
         },
@@ -5808,6 +5981,38 @@
         },
         {
           "type": "html_comment",
+          "named": true
+        },
+        {
+          "type": "preproc_define",
+          "named": true
+        },
+        {
+          "type": "preproc_endregion",
+          "named": true
+        },
+        {
+          "type": "preproc_error",
+          "named": true
+        },
+        {
+          "type": "preproc_nullable",
+          "named": true
+        },
+        {
+          "type": "preproc_pragma",
+          "named": true
+        },
+        {
+          "type": "preproc_region",
+          "named": true
+        },
+        {
+          "type": "preproc_undef",
+          "named": true
+        },
+        {
+          "type": "preproc_warning",
           "named": true
         },
         {
@@ -5894,6 +6099,10 @@
           "named": true
         },
         {
+          "type": "doctype",
+          "named": true
+        },
+        {
           "type": "element",
           "named": true
         },
@@ -5971,7 +6180,6 @@
   {
     "type": "razor_comment",
     "named": true,
-    "extra": true,
     "fields": {}
   },
   {
@@ -5984,6 +6192,10 @@
       "types": [
         {
           "type": "comment",
+          "named": true
+        },
+        {
+          "type": "doctype",
           "named": true
         },
         {
@@ -6097,6 +6309,10 @@
           "named": true
         },
         {
+          "type": "doctype",
+          "named": true
+        },
+        {
           "type": "element",
           "named": true
         },
@@ -6188,6 +6404,10 @@
           "named": true
         },
         {
+          "type": "doctype",
+          "named": true
+        },
+        {
           "type": "element",
           "named": true
         },
@@ -6272,6 +6492,10 @@
       "types": [
         {
           "type": "comment",
+          "named": true
+        },
+        {
+          "type": "doctype",
           "named": true
         },
         {
@@ -6379,6 +6603,10 @@
         {
           "type": "parenthesized_expression",
           "named": true
+        },
+        {
+          "type": "tuple_expression",
+          "named": true
         }
       ]
     }
@@ -6393,6 +6621,10 @@
       "types": [
         {
           "type": "comment",
+          "named": true
+        },
+        {
+          "type": "doctype",
           "named": true
         },
         {
@@ -6480,6 +6712,10 @@
         "types": [
           {
             "type": "comment",
+            "named": true
+          },
+          {
+            "type": "doctype",
             "named": true
           },
           {
@@ -6605,6 +6841,10 @@
             "named": true
           },
           {
+            "type": "doctype",
+            "named": true
+          },
+          {
             "type": "element",
             "named": true
           },
@@ -6727,11 +6967,19 @@
       "required": true,
       "types": [
         {
+          "type": "identifier",
+          "named": true
+        },
+        {
           "type": "razor_attribute_name",
           "named": true
         },
         {
           "type": "razor_attribute_value",
+          "named": true
+        },
+        {
+          "type": "razor_explicit_expression",
           "named": true
         }
       ]
@@ -6747,6 +6995,10 @@
       "types": [
         {
           "type": "comment",
+          "named": true
+        },
+        {
+          "type": "doctype",
           "named": true
         },
         {
@@ -6873,7 +7125,47 @@
       "required": true,
       "types": [
         {
+          "type": "await_expression",
+          "named": true
+        },
+        {
+          "type": "boolean_literal",
+          "named": true
+        },
+        {
+          "type": "conditional_access_expression",
+          "named": true
+        },
+        {
+          "type": "element_access_expression",
+          "named": true
+        },
+        {
           "type": "expression",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "invocation_expression",
+          "named": true
+        },
+        {
+          "type": "member_access_expression",
+          "named": true
+        },
+        {
+          "type": "null_literal",
+          "named": true
+        },
+        {
+          "type": "parenthesized_expression",
+          "named": true
+        },
+        {
+          "type": "predefined_type",
           "named": true
         }
       ]
@@ -6960,6 +7252,10 @@
       "types": [
         {
           "type": "comment",
+          "named": true
+        },
+        {
+          "type": "doctype",
           "named": true
         },
         {
@@ -7064,6 +7360,10 @@
           {
             "type": "qualified_name",
             "named": true
+          },
+          {
+            "type": "tuple_type",
+            "named": true
           }
         ]
       }
@@ -7078,6 +7378,10 @@
       "required": true,
       "types": [
         {
+          "type": "identifier",
+          "named": true
+        },
+        {
           "type": "qualified_name",
           "named": true
         }
@@ -7090,7 +7394,7 @@
     "fields": {},
     "children": {
       "multiple": false,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "string_literal",
@@ -7146,7 +7450,19 @@
       "required": true,
       "types": [
         {
+          "type": "alias_qualified_name",
+          "named": true
+        },
+        {
+          "type": "generic_name",
+          "named": true
+        },
+        {
           "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "qualified_name",
           "named": true
         },
         {
@@ -7174,6 +7490,14 @@
       "required": true,
       "types": [
         {
+          "type": "qualified_name",
+          "named": true
+        },
+        {
+          "type": "razor_explicit_expression",
+          "named": true
+        },
+        {
           "type": "razor_rendermode",
           "named": true
         }
@@ -7193,6 +7517,10 @@
           "named": true
         },
         {
+          "type": "doctype",
+          "named": true
+        },
+        {
           "type": "element",
           "named": true
         },
@@ -7206,6 +7534,10 @@
         },
         {
           "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "razor_block",
           "named": true
         },
         {
@@ -7307,6 +7639,10 @@
           "named": true
         },
         {
+          "type": "doctype",
+          "named": true
+        },
+        {
           "type": "element",
           "named": true
         },
@@ -7395,6 +7731,10 @@
       "types": [
         {
           "type": "comment",
+          "named": true
+        },
+        {
+          "type": "doctype",
           "named": true
         },
         {
@@ -7492,6 +7832,21 @@
     }
   },
   {
+    "type": "razor_template",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "element",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "razor_try",
     "named": true,
     "fields": {},
@@ -7501,6 +7856,10 @@
       "types": [
         {
           "type": "comment",
+          "named": true
+        },
+        {
+          "type": "doctype",
           "named": true
         },
         {
@@ -7650,6 +8009,10 @@
       "types": [
         {
           "type": "comment",
+          "named": true
+        },
+        {
+          "type": "doctype",
           "named": true
         },
         {
@@ -8264,6 +8627,11 @@
         ]
       }
     }
+  },
+  {
+    "type": "text",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "throw_expression",
@@ -9045,11 +9413,31 @@
     "named": false
   },
   {
+    "type": ":after",
+    "named": false
+  },
+  {
     "type": ":culture",
     "named": false
   },
   {
+    "type": ":event",
+    "named": false
+  },
+  {
+    "type": ":format",
+    "named": false
+  },
+  {
+    "type": ":get",
+    "named": false
+  },
+  {
     "type": ":preventDefault",
+    "named": false
+  },
+  {
+    "type": ":set",
     "named": false
   },
   {
@@ -9065,11 +9453,19 @@
     "named": false
   },
   {
+    "type": "<!",
+    "named": false
+  },
+  {
     "type": "<!--",
     "named": false
   },
   {
     "type": "</",
+    "named": false
+  },
+  {
+    "type": "</>",
     "named": false
   },
   {
@@ -9141,11 +9537,27 @@
     "named": false
   },
   {
+    "type": "BR",
+    "named": false
+  },
+  {
     "type": "Cdecl",
     "named": false
   },
   {
     "type": "Fastcall",
+    "named": false
+  },
+  {
+    "type": "HR",
+    "named": false
+  },
+  {
+    "type": "IMG",
+    "named": false
+  },
+  {
+    "type": "INPUT",
     "named": false
   },
   {
@@ -9158,6 +9570,22 @@
   },
   {
     "type": "InteractiveWebAssembly",
+    "named": false
+  },
+  {
+    "type": "LINK",
+    "named": false
+  },
+  {
+    "type": "META",
+    "named": false
+  },
+  {
+    "type": "SCRIPT",
+    "named": false
+  },
+  {
+    "type": "STYLE",
     "named": false
   },
   {
@@ -9217,6 +9645,10 @@
     "named": false
   },
   {
+    "type": "area",
+    "named": false
+  },
+  {
     "type": "as",
     "named": false
   },
@@ -9254,6 +9686,10 @@
   },
   {
     "type": "at_do",
+    "named": false
+  },
+  {
+    "type": "at_explicit",
     "named": false
   },
   {
@@ -9325,6 +9761,10 @@
     "named": false
   },
   {
+    "type": "at_template",
+    "named": false
+  },
+  {
     "type": "at_try",
     "named": false
   },
@@ -9354,6 +9794,10 @@
   },
   {
     "type": "bind",
+    "named": false
+  },
+  {
+    "type": "br",
     "named": false
   },
   {
@@ -9390,6 +9834,10 @@
   },
   {
     "type": "class",
+    "named": false
+  },
+  {
+    "type": "col",
     "named": false
   },
   {
@@ -9430,7 +9878,15 @@
     "named": false
   },
   {
+    "type": "doctype",
+    "named": false
+  },
+  {
     "type": "else",
+    "named": false
+  },
+  {
+    "type": "embed",
     "named": false
   },
   {
@@ -9518,7 +9974,15 @@
     "named": false
   },
   {
+    "type": "hr",
+    "named": false
+  },
+  {
     "type": "if",
+    "named": false
+  },
+  {
+    "type": "img",
     "named": false
   },
   {
@@ -9531,6 +9995,10 @@
   },
   {
     "type": "init",
+    "named": false
+  },
+  {
+    "type": "input",
     "named": false
   },
   {
@@ -9578,11 +10046,19 @@
     "named": false
   },
   {
+    "type": "link",
+    "named": false
+  },
+  {
     "type": "lock",
     "named": false
   },
   {
     "type": "managed",
+    "named": false
+  },
+  {
+    "type": "meta",
     "named": false
   },
   {
@@ -9710,6 +10186,10 @@
     "named": false
   },
   {
+    "type": "rendermode",
+    "named": false
+  },
+  {
     "type": "required",
     "named": false
   },
@@ -9723,6 +10203,10 @@
   },
   {
     "type": "scoped",
+    "named": false
+  },
+  {
+    "type": "script",
     "named": false
   },
   {
@@ -9743,6 +10227,10 @@
   },
   {
     "type": "sizeof",
+    "named": false
+  },
+  {
+    "type": "source",
     "named": false
   },
   {
@@ -9770,6 +10258,10 @@
     "named": false
   },
   {
+    "type": "style",
+    "named": false
+  },
+  {
     "type": "switch",
     "named": false
   },
@@ -9778,15 +10270,15 @@
     "named": true
   },
   {
-    "type": "text",
-    "named": true
-  },
-  {
     "type": "this",
     "named": false
   },
   {
     "type": "throw",
+    "named": false
+  },
+  {
+    "type": "track",
     "named": false
   },
   {
@@ -9847,6 +10339,10 @@
   },
   {
     "type": "warnings",
+    "named": false
+  },
+  {
+    "type": "wbr",
     "named": false
   },
   {

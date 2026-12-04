@@ -1,0 +1,144 @@
+# tree-sitter-c (fork)
+
+> **Provenance (fork):** forked from <https://github.com/tree-sitter/tree-sitter-c>
+> (commit `b780e47fc780ddc8da13afa35a3f4ed5c157823d`, 2026-04-22; upstream crate 0.24.2).
+> Regenerated with tree-sitter CLI 0.25.10 → **ABI 15** (`src/parser.c`, `src/grammar.json`,
+> `src/node-types.json`, `src/tree_sitter/*.h` committed; upstream had generated with CLI 0.26.8).
+> This fork is also the base grammar that `tree-sitter-cpp` in this monorepo is generated against.
+> **Changes vs upstream:**
+> - Grammar fixes (C23, plus C11/C99 spellings), each purely additive to `node-types.json`
+>   (no kind or field renamed or removed), each with a case in `test/corpus/fork_c23.txt`:
+>   - `typeof(expr)` / `__typeof__(expr)` / `typeof_unqual(expr)` (was ERROR for `typeof(*p)`,
+>     `typeof(a + b)`): still a `macro_type_specifier` (`name`: `identifier`), whose **`type`** field
+>     also accepts an `expression`, **only** when the name is `typeof`, `__typeof__`, `__typeof`,
+>     `typeof_unqual`, `__typeof_unqual__` or `__typeof_unqual`; these names are now keywords in
+>     type position, so `typeof(x) *p = q;` is a declaration and `(typeof(x))y` a cast. Any other
+>     `NAME(...)` keeps a `type_descriptor` only, so `status_t (*fn)(int)` stays a function-pointer
+>     declarator, and a bare `typeof(name)` stays a `type_descriptor`, as before.
+>   - `__has_include(<h>)`, `__has_include("h")`, `__has_embed("f")` in `#if`/`#elif`: the preprocessor
+>     `argument_list` also takes `system_lib_string` / `string_literal`.
+>   - `struct [[attr]] S`, `union [[attr]] U`, `enum [[attr]] E`: `attribute_declaration` children.
+>   - Enum underlying types: **`underlying_type`** field also takes `sized_type_specifier` and
+>     `type_identifier` (`enum E : unsigned char`, `: long long`, `: my_int_t`), and is allowed on
+>     anonymous enums (`enum : unsigned short { A }`), forward declarations included.
+>   - Attributes on enumerators (`A [[deprecated]] = 1`) and after `*` in pointer declarators
+>     (`int * [[gnu::nonnull]] p`): `attribute_declaration` children.
+>   - Labels at the end of a compound statement (`done: }`): `labeled_statement`'s statement child is
+>     now optional (relaxation: `children.required` true → false).
+>   - `_BitInt(N)` / `unsigned _BitInt(N)`: new kind **`bit_int_specifier`** (field **`width`**), a
+>     `type_specifier` subtype and a `sized_type_specifier` `type`.
+>   - Directives between the elements of a brace initializer (was ERROR): conditional blocks
+>     `#if`/`#ifdef`/`#ifndef`/`#elif`/`#elifdef`/`#else`/`#endif` around comma-terminated elements
+>     (nested, or holding the last element without its comma); X-macro lines `#define`, `#include`,
+>     `#undef`; and C23 `#embed "file" ...` as an element. Only these: any other directive line is not
+>     taken as an element. `initializer_list` children gain `preproc_if`, `preproc_ifdef`,
+>     `preproc_def`, `preproc_function_def`, `preproc_include`, `preproc_call` (`#embed`, `#undef`);
+>     `preproc_if`/`preproc_ifdef`/`preproc_elif`/`preproc_elifdef`/`preproc_else` children gain
+>     `initializer_pair`, `initializer_list` and `expression`. `preprocIf()` takes an optional
+>     4th argument (`repeated = false`: one element per branch).
+>   - `auto x = 1;`, `const auto y = ...;`, `static auto z = ...;` (type inference): a `declaration` may
+>     have modifiers ending in `auto` (a `storage_class_specifier`) and no type (relaxation: field
+>     **`type`** `required` true → false). `auto int x;` still parses with a type.
+>   - Storage-class specifiers in compound literals (`(static const int[]){1, 2}`; only `static`,
+>     `register`, `thread_local`, `_Thread_local`, as C23 allows): `compound_literal_expression`
+>     gains `storage_class_specifier` children.
+>   - C11 `_Atomic(T)`: new kind **`atomic_specifier`** (field **`type`**: `type_descriptor`), a
+>     `type_specifier` subtype; bare `_Atomic` stays a `type_qualifier`. C11 `_Thread_local` storage
+>     class; C99 `_Complex` / `_Imaginary` in `sized_type_specifier`.
+>   - Delimited and named escapes `\x{41}`, `\u{1F600}`, `\o{101}`, `\N{NAME}` are one
+>     `escape_sequence` (C++23 P2290/P2071 syntax, reached by tree-sitter-cpp through this grammar;
+>     GCC and Clang also accept it in C).
+> - `Cargo.toml`: version 0.25.0, `links = "tree_sitter_c"`, `tree-sitter` dev-dependency 0.25,
+>   licence/authors/repository per the fork licence below, README in `include`. `tree-sitter.json`
+>   metadata version 0.25.0 / licence / authors. Rust binding kept (`LANGUAGE`, `NODE_TYPES`,
+>   `HIGHLIGHT_QUERY`, `TAGS_QUERY`; C23 doc example; query-compile test). `build.rs`: C11
+>   `parser.c` plus the fork's external scanner `src/scanner.c` (whole-line macros, below; also listed in
+>   `binding.gyp`, `Package.swift` and the Go binding); unused `rustc-cfg` query flags dropped.
+> - Added a synthetic smoke corpus (`test/corpus_smoke/`, 13 files) and `tests/smoke.rs`.
+>
+> Exported C symbols: `tree_sitter_c` and the five `tree_sitter_c_external_scanner_*` functions.
+> **Upstream corpus:** 85/85 (+31 fork cases = 116/116); highlight tests pass.
+> **Smoke set:** **C23**, 13 files, 0 ERROR / 0 MISSING nodes: standard attributes (declarations,
+> statements, tags, enumerators, pointers, parameters, members),
+> `constexpr`, `static_assert` without message, `bool`/`true`/`false`/`nullptr`/`nullptr_t`,
+> `typeof`/`typeof_unqual`, `_BitInt(N)` and `wb`/`uwb` literals, `auto` inference, enums with fixed
+> underlying types, digit separators, binary literals, `u8'a'`, empty initialisers `= {}`, labels before
+> declarations and at block end, `alignas`/`alignof`/`thread_local`, `#embed`, `#elifdef`/`#elifndef`,
+> `#warning`, `__has_include`/`__has_c_attribute`, `__VA_OPT__`; C11 atomics/threads/`_Generic`/
+> `_Static_assert`/`_Noreturn`; ordinary C (structs, unions, bit-fields, flexible arrays, function
+> pointers, macros, varargs, designated initialisers, compound literals, every string/char prefix and
+> escape, `//` and `/* */` comments).
+> **Known gaps:** none for the C23 target. Beyond target, parked in `test/corpus_gaps/`: GNU computed
+> goto `goto *p;` / `&&label` (`gnu_computed_goto.c`); comma-less macro rows inside a conditional block of
+> an initializer (`initializer_macro_rows.c`, kept with a MISSING `,`); a conditional that splits an
+> expression or a statement (`conditional_inside_expression.c`, `conditional_splits_statement.c`);
+> constructs only macro expansion makes valid (`macro_expansion_needed.c`). `typeof` has no dedicated
+> node: it is a `macro_type_specifier` whose `name` is `typeof`, as upstream.
+> **fork.13 real-code pass** (50,000 real `.c`/`.h` files, crates.io tree-sitter-c 0.24.1 as baseline):
+> clean files 46.0% → 81.5% of all; of the files that are C (`.c`, and `.h` assigned to C by content and
+> project as in `tools/census.py`) 50.9% → 90.3%; error nodes 0.450% → 0.301%. One file regresses, a C++
+> header (`using size_t = size_t;` inside `namespace`, which the census assigns to C++). Fresh repos:
+> redis/zstd/lua/jq 52.1% → 76.9%, tmux/nginx/raylib 66.8% → 87.0%, libuv/zlib/stb 66.7% → 86.2%.
+> Fixes, all additive to `node-types.json`, synthetic cases in `test/corpus/fork_macros.txt`:
+> - annotation macros: new kinds **`macro_modifier`** (fields `name`, `arguments`) and **`macro_declarator`**
+>   (field `declarator`) for `void __iomem *p`, `static int __init f(void)`, `static __always_inline int f`,
+>   `int x __read_mostly;`, `u8 b[16] __aligned(8);`, `char lic[] SEC("license") = "GPL";`, `(__force u32)x`;
+> - iteration macros: new kind **`macro_statement`** (fields `macro`, `body`), `list_for_each_entry(p, h, m) {...}`,
+>   `TEST(suite, name) {...}`;
+> - macro lines with no `;`: an `expression_statement` without its `;` at file level, in blocks and struct
+>   bodies; `static DEFINE_MUTEX(m);` (a `declaration` whose `declarator` is a `call_expression`); X-macro
+>   calls in enumerator lists; comma-less macro rows in initializers (`PyVarObject_HEAD_INIT(NULL, 0) "x",`);
+> - `#ifdef __cplusplus` / `extern "C" {` / `#endif` and its closer (`preproc_ifdef`/`preproc_if` children
+>   gain `string_literal`);
+> - `container_of(p, struct s, m)`, `va_arg(ap, unsigned long)` (`argument_list` gains `type_descriptor`),
+>   GNU `case 'a' ... 'z':` (field **`end`**), GNU `args...` macro parameters, unnamed bit-fields `int :4;`;
+> - whole-line upper-case macros, decided lexically by the grammar's first external scanner (`src/scanner.c`,
+>   `src/macro_line.h`), so no GLR version is added and no kind is new: where an item, a block item or a
+>   member can start, `NAME` or `NAME( ... )` (`[A-Z][A-Z0-9_]{2,}`, first on its line, balanced
+>   parentheses) alone on its line, with the next line starting something the macro cannot belong to
+>   (`}`, `#`, a statement or access keyword, another macro line, `x = ...`; `struct`/`static`/`typedef`...
+>   only after a macro with arguments or a scope name like `U_CDECL_BEGIN`), is an `expression_statement`
+>   without `;` (`identifier` or `call_expression`); outside struct bodies also `NAME( ... );` whose
+>   arguments plainly cannot be expressions (`DECLARE_STACK(void *, items);`, `CHECK_TYPE(foo_t bar);`).
+>   Arguments that cannot be expressions (`const T`, `void *`, `int x`) are one `argument_list` token
+>   without children. `DWORD` / `WINAPI` / `f(void)` on three lines and annotation lines before a
+>   declaration keep their reading. This step alone: 81.2% → 81.5% (C files 90.0% → 90.3%), 0 regressions
+>   and 160 changed trees against the step before (mostly macro lines that were glued onto the next
+>   declaration or read as a function head); libuv/zlib/stb 85.8% → 86.2%.
+> **Ceiling:** tree-sitter does not expand macros, so the rest of this kernel-heavy sample stays out of
+> reach: macros that only their expansion makes valid (kernel tracepoint headers, macros standing for
+> declarations or statements in unusual places, `__acquires(&x)`-style annotations, `printk(KERN_INFO PFX
+> "...")`), conditionals that split a construct (#if/#else/#endif around half a statement, 1.1% of the
+> sample), Objective-C headers (0.4%). Measured on valid C: 90.3% (sample), 79.9% (redis/zstd/lua/jq),
+> 87.5% (tmux/nginx/raylib), 87.3% (libuv/zlib/stb); synthetic examples of what stays unparsed are in
+> `test/corpus_gaps/`.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
+> **Rebase policy:** grammar fixes + conform/tests diff, rebased onto upstream when it moves; each fix
+> is dropped once upstream lands an equivalent (open upstream PRs #326 and #331 overlap several).
+> **Upstream PR:** pending.
+
+# tree-sitter-c
+
+[![CI][ci]](https://github.com/tree-sitter/tree-sitter-c/actions/workflows/ci.yml)
+[![discord][discord]](https://discord.gg/w7nTvsVJhm)
+[![matrix][matrix]](https://matrix.to/#/#tree-sitter-chat:matrix.org)
+[![crates][crates]](https://crates.io/crates/tree-sitter-c)
+[![npm][npm]](https://www.npmjs.com/package/tree-sitter-c)
+[![pypi][pypi]](https://pypi.org/project/tree-sitter-c)
+
+C grammar for [tree-sitter](https://github.com/tree-sitter/tree-sitter).
+Adapted from [this C99 grammar](http://slps.github.io/zoo/c/iso-9899-tc3.html).
+
+[ci]: https://img.shields.io/github/actions/workflow/status/tree-sitter/tree-sitter-c/ci.yml?logo=github&label=CI
+[discord]: https://img.shields.io/discord/1063097320771698699?logo=discord&label=discord
+[matrix]: https://img.shields.io/matrix/tree-sitter-chat%3Amatrix.org?logo=matrix&label=matrix
+[npm]: https://img.shields.io/npm/v/tree-sitter-c?logo=npm
+[crates]: https://img.shields.io/crates/v/tree-sitter-c?logo=rust
+[pypi]: https://img.shields.io/pypi/v/tree-sitter-c?logo=pypi&logoColor=ffd242
+
+## Maintenance & support
+
+This grammar is a **fork maintained for our own use, provided as-is, with no support and no SLA.**
+We are **not responsible for its ongoing maintenance.** Issues may go unanswered; pull requests
+are welcome but are not guaranteed to be reviewed or merged. The upstream project (see the
+provenance header above) is the canonical source — please prefer contributing fixes there.

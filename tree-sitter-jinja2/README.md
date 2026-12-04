@@ -8,33 +8,48 @@
 > 0.25.10 (ABI 15); added synthetic Flask/Django smoke-test corpora
 > (`tree-sitter-jinja/test/corpus_smoke/`, 12 files;
 > `tree-sitter-jinja_inline/test/corpus_smoke/`, 10 files) and `tests/smoke.rs`
-> in each crate. No grammar-rule changes. Upstream queries
+> in each crate. Grammar changes: see fork.13. Upstream queries
 > (`queries/highlights.scm`, `queries/injections.scm`) preserved verbatim.
 > **Layout:** this is upstream's monorepo layout — two independent crates:
 > `tree-sitter-jinja` (block grammar: `{% ... %}`, `{{ ... }}`, `{# ... #}`)
 > exposing `tree_sitter_jinja::LANGUAGE`, and `tree-sitter-jinja-inline`
 > (line-statement grammar: `# for ...`) exposing
 > `tree_sitter_jinja_inline::LANGUAGE`.
-> **Rebase policy:** binding-only diff, rebased onto upstream when it moves;
-> retired if upstream ships an equivalent 0.25 binding.
-> **Upstream PR:** pending (link will be added here once opened).
+> **Rebase policy:** grammar diff since fork.13, rebased onto upstream when it moves;
+> retired if upstream ships equivalent fixes.
+> **Upstream PR:** pending (link will be added here once opened); the fork.13 fixes are
+> upstream candidates.
+> **fork.13:** real-world fixes in the shared rules (`grammar.js`, `common/expression.js`,
+> `common/literal.js`, both crates regenerated) and in `tree-sitter-jinja/grammar.js`;
+> node-types additive only (`expression` may hold `binary_operator`, `builtin_test`,
+> `ternary_expression`; `endblock_statement` an `identifier`; `import_from`,
+> `import_statement`, `include_statement` an `expression`; `set_block_statement` an
+> `identifier`). Now parsed: an operator or test after a subscript, attribute or call
+> (`a[0] + 1`, `x['k'] | f`, `d.items() | list`, `x[0] is defined`); slices (`[:3]`,
+> `[1:-1]`, `[::2]`); a conditional expression anywhere (`('a' if c else 'b')`,
+> `f(a if b)`, chained ternaries); `*args` / `**kwargs`; trailing commas in calls;
+> `{% endblock name %}`, `{% block x scoped %}`; `{% set a, b = 1, 2 %}`; `{% with a = 1,
+> b = 2 %}`; `{% call(a, b) macros.render(x) %}`; float exponents (`1.5e3`); `_` as a name
+> (`{% set _ = list.append(x) %}`; `_('text')` stays `inline_trans`); numeric attributes
+> (`item.0.name`); any backslash escape in strings; `x is not in [...]`; expressions as
+> `from` / `include` sources (`tplroot ~ "/map.jinja"`); an implicit tuple in `for ... in
+> "a", "b"`; SaltStack's `{% import_yaml "x" as y %}` (an `import_statement`) and
+> `{% load_yaml as x %}...{% endload %}` (a `set_block`). Corpus:
+> `tree-sitter-jinja/test/corpus/fork_realworld.txt` (11 cases),
+> `tree-sitter-jinja_inline/test/corpus/fork_realworld.txt` (1 case).
+> **Real code (fork.13):** a local corpus of 2,330 `.j2`/`.jinja`/`.jinja2` files: 2,179 →
+> 2,330 clean (93.5% → 100%), 0 regressions. Unbiased check: kolla-ansible, DebOps and three
+> SaltStack formulas (1,180 files) 74.6% → 99.92% (100% of the valid files; one template has an
+> unbalanced parenthesis); Kubespray, ceph-ansible, kolla, ansible-for-devops, two SaltStack
+> formulas and a set of LLM chat templates (561 files) 90.4% → 100%.
+> **Licence:** upstream's Apache-2.0, unchanged.
 
-## Known gaps (fork audit, 2026-07-16)
+## Known gaps
 
-The following valid Jinja2 constructs produce ERROR nodes with the current
-(upstream) grammar rules. They are documented here rather than patched, to keep
-the fork a minimal binding-only diff:
-
-- Named `endblock`: `{% endblock content %}` (bare `{% endblock %}` works).
-- `scoped` block modifier: `{% block item scoped %}` (`required` works).
-- Slice subscripts: `{{ items[:3] }}`, `{{ text[1:200] }}` (plain and negative
-  indexing works).
-- Dotted macro names in `{% call %}`: `{% call ui.card(x) %}` (plain
-  `{% call card(x) %}` and `{% call(item) card(x) %}` work).
-- `*args` / `**kwargs` in macro signatures and at call sites:
-  `{% macro f(*args, **kwargs) %}`, `{{ url_for(e, **view_args) }}`.
-- Chained ternaries: `{{ 'a' if x else 'b' if y else 'c' }}` (single
-  `a if cond else b` works).
+The constructs listed here by the fork audit of 2026-07-16 (named `endblock`, `scoped`,
+slices, dotted `call` targets, `*args` / `**kwargs`, chained ternaries) parse since fork.13.
+Still not parsed: implicit string concatenation (`{{ 'a' 'b' }}`), and in `{% with %}` a
+float with an exponent right before the next name without a comma (`with y = 2.5e3 z = 1`).
 
 Covered and verified against realistic Flask/Django templates: template
 inheritance (`extends`/`block`/`super()`), `include` (with

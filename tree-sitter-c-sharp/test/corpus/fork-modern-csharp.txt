@@ -1,0 +1,482 @@
+================================================================================
+Allows ref struct anti-constraint (C# 13)
+================================================================================
+
+class C<T, U>
+    where T : IDisposable, allows ref struct
+    where U : struct, allows ref struct
+{
+    void M<V>() where V : allows ref struct, new() { }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    (type_parameter_list
+      (type_parameter
+        name: (identifier))
+      (type_parameter
+        name: (identifier)))
+    (type_parameter_constraints_clause
+      (identifier)
+      (type_parameter_constraint
+        type: (identifier))
+      (type_parameter_constraint))
+    (type_parameter_constraints_clause
+      (identifier)
+      (type_parameter_constraint)
+      (type_parameter_constraint))
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        type_parameters: (type_parameter_list
+          (type_parameter
+            name: (identifier)))
+        parameters: (parameter_list)
+        (type_parameter_constraints_clause
+          (identifier)
+          (type_parameter_constraint)
+          (type_parameter_constraint
+            (constructor_constraint)))
+        body: (block)))))
+
+================================================================================
+Allows as an ordinary identifier
+================================================================================
+
+class allows { }
+class C<T> where T : allows
+{
+    void M() { var allows = 1; allows++; }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list))
+  (class_declaration
+    name: (identifier)
+    (type_parameter_list
+      (type_parameter
+        name: (identifier)))
+    (type_parameter_constraints_clause
+      (identifier)
+      (type_parameter_constraint
+        type: (identifier)))
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list)
+        body: (block
+          (local_declaration_statement
+            (variable_declaration
+              type: (implicit_type)
+              (variable_declarator
+                name: (identifier)
+                (integer_literal))))
+          (expression_statement
+            (postfix_unary_expression
+              (identifier))))))))
+
+================================================================================
+String expression statement right after an if-statement
+================================================================================
+
+class Checker
+{
+    void Run(bool ok, string left, string right)
+    {
+        if (ok) { }
+        $"{left}{right}".Trim();
+        if (ok) Skip();
+        $@"{left}\path".Trim();
+        if (ok) { }
+        @$"{right}".Trim();
+        if (ok) { }
+        $$"""{{left}}""".Trim();
+        if (ok) { }
+        """raw""".Trim();
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (predefined_type)
+            name: (identifier))
+          (parameter
+            type: (predefined_type)
+            name: (identifier))
+          (parameter
+            type: (predefined_type)
+            name: (identifier)))
+        body: (block
+          (if_statement
+            condition: (identifier)
+            consequence: (block))
+          (expression_statement
+            (invocation_expression
+              function: (member_access_expression
+                expression: (interpolated_string_expression
+                  (interpolation_start)
+                  (interpolation
+                    (interpolation_brace)
+                    (identifier)
+                    (interpolation_brace))
+                  (interpolation
+                    (interpolation_brace)
+                    (identifier)
+                    (interpolation_brace)))
+                name: (identifier))
+              arguments: (argument_list)))
+          (if_statement
+            condition: (identifier)
+            consequence: (expression_statement
+              (invocation_expression
+                function: (identifier)
+                arguments: (argument_list))))
+          (expression_statement
+            (invocation_expression
+              function: (member_access_expression
+                expression: (interpolated_string_expression
+                  (interpolation_start)
+                  (interpolation
+                    (interpolation_brace)
+                    (identifier)
+                    (interpolation_brace))
+                  (string_content))
+                name: (identifier))
+              arguments: (argument_list)))
+          (if_statement
+            condition: (identifier)
+            consequence: (block))
+          (expression_statement
+            (invocation_expression
+              function: (member_access_expression
+                expression: (interpolated_string_expression
+                  (interpolation_start)
+                  (interpolation
+                    (interpolation_brace)
+                    (identifier)
+                    (interpolation_brace)))
+                name: (identifier))
+              arguments: (argument_list)))
+          (if_statement
+            condition: (identifier)
+            consequence: (block))
+          (expression_statement
+            (invocation_expression
+              function: (member_access_expression
+                expression: (interpolated_string_expression
+                  (interpolation_start)
+                  (interpolation_quote)
+                  (interpolation
+                    (interpolation_brace)
+                    (identifier)
+                    (interpolation_brace))
+                  (interpolation_quote))
+                name: (identifier))
+              arguments: (argument_list)))
+          (if_statement
+            condition: (identifier)
+            consequence: (block))
+          (expression_statement
+            (invocation_expression
+              function: (member_access_expression
+                expression: (raw_string_literal
+                  (raw_string_start)
+                  (raw_string_content)
+                  (raw_string_end))
+                name: (identifier))
+              arguments: (argument_list))))))))
+
+================================================================================
+Preprocessor directives inside an extension block (C# 14)
+================================================================================
+
+static class NumberExtensions
+{
+    extension(int value)
+    {
+#if MODERN
+        public bool IsEven => value % 2 == 0;
+#elif LEGACY
+        public bool IsEven => (value & 1) == 0;
+#else
+        public bool IsEven => false;
+#endif
+        public int Twice() => value * 2;
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    (modifier)
+    name: (identifier)
+    body: (declaration_list
+      (extension_declaration
+        (receiver_parameter
+          type: (predefined_type)
+          name: (identifier))
+        (extension_body
+          (preproc_if
+            condition: (identifier)
+            (property_declaration
+              (modifier)
+              type: (predefined_type)
+              name: (identifier)
+              value: (arrow_expression_clause
+                (binary_expression
+                  left: (binary_expression
+                    left: (identifier)
+                    right: (integer_literal))
+                  right: (integer_literal))))
+            alternative: (preproc_elif
+              condition: (identifier)
+              (property_declaration
+                (modifier)
+                type: (predefined_type)
+                name: (identifier)
+                value: (arrow_expression_clause
+                  (binary_expression
+                    left: (parenthesized_expression
+                      (binary_expression
+                        left: (identifier)
+                        right: (integer_literal)))
+                    right: (integer_literal))))
+              alternative: (preproc_else
+                (property_declaration
+                  (modifier)
+                  type: (predefined_type)
+                  name: (identifier)
+                  value: (arrow_expression_clause
+                    (boolean_literal))))))
+          (method_declaration
+            (modifier)
+            returns: (predefined_type)
+            name: (identifier)
+            parameters: (parameter_list)
+            body: (arrow_expression_clause
+              (binary_expression
+                left: (identifier)
+                right: (integer_literal)))))))))
+
+================================================================================
+Assignment to a call that returns by reference
+================================================================================
+
+class Buffers
+{
+    void Fill(ref byte start, int count, in Item item)
+    {
+        Unsafe.Add(ref start, count) = 0;
+        Unsafe.Add(ref start, 1) += 2;
+        Unsafe.AsRef(in item) = default;
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            (modifier)
+            type: (predefined_type)
+            name: (identifier))
+          (parameter
+            type: (predefined_type)
+            name: (identifier))
+          (parameter
+            (modifier)
+            type: (identifier)
+            name: (identifier)))
+        body: (block
+          (expression_statement
+            (assignment_expression
+              left: (invocation_expression
+                function: (member_access_expression
+                  expression: (identifier)
+                  name: (identifier))
+                arguments: (argument_list
+                  (argument
+                    (identifier))
+                  (argument
+                    (identifier))))
+              right: (integer_literal)))
+          (expression_statement
+            (assignment_expression
+              left: (invocation_expression
+                function: (member_access_expression
+                  expression: (identifier)
+                  name: (identifier))
+                arguments: (argument_list
+                  (argument
+                    (identifier))
+                  (argument
+                    (integer_literal))))
+              right: (integer_literal)))
+          (expression_statement
+            (assignment_expression
+              left: (invocation_expression
+                function: (member_access_expression
+                  expression: (identifier)
+                  name: (identifier))
+                arguments: (argument_list
+                  (argument
+                    (identifier))))
+              right: (default_expression))))))))
+
+================================================================================
+A variable named async
+================================================================================
+
+class Runner
+{
+    async Task<bool> Run(bool async)
+    {
+        if (async)
+        {
+            Use(1, async);
+        }
+        var task = Start(async);
+        var lambda = async _ => await task;
+        return async ? await task : false;
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        (modifier)
+        returns: (generic_name
+          (identifier)
+          (type_argument_list
+            (predefined_type)))
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (predefined_type)
+            name: (identifier)))
+        body: (block
+          (if_statement
+            condition: (identifier)
+            consequence: (block
+              (expression_statement
+                (invocation_expression
+                  function: (identifier)
+                  arguments: (argument_list
+                    (argument
+                      (integer_literal))
+                    (argument
+                      (identifier)))))))
+          (local_declaration_statement
+            (variable_declaration
+              type: (implicit_type)
+              (variable_declarator
+                name: (identifier)
+                (invocation_expression
+                  function: (identifier)
+                  arguments: (argument_list
+                    (argument
+                      (identifier)))))))
+          (local_declaration_statement
+            (variable_declaration
+              type: (implicit_type)
+              (variable_declarator
+                name: (identifier)
+                (lambda_expression
+                  (modifier)
+                  parameters: (implicit_parameter)
+                  body: (await_expression
+                    (identifier))))))
+          (return_statement
+            (conditional_expression
+              condition: (identifier)
+              consequence: (await_expression
+                (identifier))
+              alternative: (boolean_literal))))))))
+
+================================================================================
+Assignment through a post-incremented or double-cast pointer
+================================================================================
+
+unsafe class Writer
+{
+    void Write(byte* p, ulong value)
+    {
+        *p++ = 1;
+        *(ulong*)(void*)p = value;
+        var next = *p++;
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    (modifier)
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (pointer_type
+              type: (predefined_type))
+            name: (identifier))
+          (parameter
+            type: (predefined_type)
+            name: (identifier)))
+        body: (block
+          (expression_statement
+            (assignment_expression
+              left: (prefix_unary_expression
+                (postfix_unary_expression
+                  (identifier)))
+              right: (integer_literal)))
+          (expression_statement
+            (assignment_expression
+              left: (prefix_unary_expression
+                (cast_expression
+                  type: (pointer_type
+                    type: (predefined_type))
+                  value: (cast_expression
+                    type: (pointer_type
+                      type: (predefined_type))
+                    value: (identifier))))
+              right: (identifier)))
+          (local_declaration_statement
+            (variable_declaration
+              type: (implicit_type)
+              (variable_declarator
+                name: (identifier)
+                (prefix_unary_expression
+                  (postfix_unary_expression
+                    (identifier)))))))))))

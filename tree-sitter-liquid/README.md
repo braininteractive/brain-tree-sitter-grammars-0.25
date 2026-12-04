@@ -9,10 +9,27 @@
 > `bindings/rust/build.rs` now compiles `src/scanner.c` (the grammar has an external
 > scanner, but upstream's Rust build script left it commented out, so the upstream
 > Rust crate could not link); added a synthetic smoke-test corpus
-> (`test/corpus_smoke/`) and `tests/smoke.rs`. No grammar-rule changes.
-> **Rebase policy:** binding-only diff, rebased onto upstream when it moves; retired if
+> (`test/corpus_smoke/`) and `tests/smoke.rs`. No grammar-rule changes before fork.13.
+> **Rebase policy:** binding diff plus the fork.13 grammar fix, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25 binding.
 > **Upstream PR:** pending (link will be added here once opened).
+> **fork.13:** grammar fix for quadratic memory and time. Inside an `else` / `elsif` / `when`
+> block, the keyword that closes it (`{% endif %}`, `{% else %}`, ...) was also read as the name of
+> a custom tag; that alternative parse never failed before the end of the input, so parse versions
+> piled up: 500 if/else blocks (17 KB) took 393 MB, and the 50 MB bar input was killed. `grammar.js`
+> now declares a reserved-word set `tag_name` (`else`, `elsif`, `when`, `endif`, `endunless`,
+> `endfor`, `endcase`; the global set reserves nothing) and applies it to the custom tag name of
+> `custom_unpaired_statement` (Liquid itself rejects these words as tag names): memory and time are
+> linear again (50 MB in 2.3 s). `src/grammar.json` and `src/parser.c` regenerated (CLI 0.25.10);
+> **`src/node-types.json` is byte-identical**: no node kind or field added, renamed or removed. A
+> stray closing tag outside its block (e.g. `{% endif %}` alone) is now an ERROR instead of a
+> custom tag; `{% endcomment %}` alone is unchanged. The scanner's keyword strings (`end`,
+> `raw_tag`, `comment_tag`, `doc_tag`) are `static const` (were exported, writable globals).
+> Regression tests in `tests/hardening.rs`. Upstream corpus: 92/92.
+> **fork.13 (real templates):** clean parses 64/70 → 68/68 local `.liquid` files; `||`/`&&` (accepted by Ruby
+> Liquid's default lax parser), `{% render block %}`, `a[var]`, space-separated `for` parameters and
+> `offset: continue`, spaces around `=` in `include` parameters. `node-types.json` additive only.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 [![Build/test](https://github.com/hankthetank27/tree-sitter-liquid/actions/workflows/ci.yml/badge.svg)](https://github.com/hankthetank27/tree-sitter-liquid/actions/workflows/ci.yml)
 [![Lint](https://github.com/hankthetank27/tree-sitter-liquid/actions/workflows/lint.yml/badge.svg)](https://github.com/hankthetank27/tree-sitter-liquid/actions/workflows/lint.yml)

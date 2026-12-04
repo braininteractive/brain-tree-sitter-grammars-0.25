@@ -8,9 +8,11 @@
 > corpus (test/corpus_smoke/, 10+ files) and tests/smoke.rs. Package name `tree-sitter-
 > prisma-io` kept verbatim. Upstream corpus: 26/26; smoke corpus: 0.00% error nodes
 > under the cargo <5% gate.
-> **Rebase policy:** conform/tests-only diff, rebased onto upstream when it moves; retired
+> **Rebase policy:** grammar diff since fork.13, rebased onto upstream when it moves; retired
 > if upstream ships an equivalent 0.25-line release.
 > **Upstream PR:** pending where noted; n/a for pure pins.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
+> **fork.13 (real-world clean rate):** grammar fixes (node-types additive): decimal, negative and exponent numbers (`@default(0.0)`, `@default(-1)`); `@@map` / `@@schema` block attributes in enums. Clean files: local corpus 94 → 100 of 100; prisma/prisma + dub + documenso + formbricks 597 → 618 of 733 (all 115 left are the new `// use prisma-8` / `prisma-next` contract dialect or its parser's fixtures, not the Prisma Schema Language); prisma-examples + cal.com 84 → 84 of 85 (the one left is a prisma-8 contract).
 
 # Tree Sitter Prisma
 

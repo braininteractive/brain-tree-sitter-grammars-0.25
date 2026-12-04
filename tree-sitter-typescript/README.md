@@ -1,0 +1,160 @@
+# tree-sitter-typescript (fork)
+
+> **Provenance (fork):** forked from <https://github.com/tree-sitter/tree-sitter-typescript>
+> (commit `75b3874edb2dc714fb1fd77a32013d0f8699989f`, 2025-01-30, upstream version 0.23.2).
+> Regenerated with tree-sitter CLI 0.25.10 -> **ABI 15** (upstream: ABI 14) for both parsers
+> (`typescript/`, `tsx/`); version aligned to 0.25.0. Upstream layout and Rust API are kept:
+> `LANGUAGE_TYPESCRIPT`, `LANGUAGE_TSX`, `TYPESCRIPT_NODE_TYPES`, `TSX_NODE_TYPES`, `HIGHLIGHTS_QUERY`,
+> `LOCALS_QUERY`, `TAGS_QUERY`.
+>
+> **Base grammar:** generated against this repository's `tree-sitter-javascript` fork (upstream
+> tree-sitter-javascript `58404d8cf191d69f2674a8fd507bd5776f46cb11`, 0.25.0, plus that fork's changes),
+> not npm's `tree-sitter-javascript@0.23.1`. To regenerate: `npm install`, replace
+> `node_modules/tree-sitter-javascript` with a copy of `../tree-sitter-javascript`, then run
+> `tree-sitter generate` in `typescript/` and `tsx/`. Upstream master does not generate against
+> tree-sitter-javascript 0.25 at all (unresolved `using` conflict).
+>
+> **Changes vs upstream** (`common/define-grammar.js` unless noted). Both `node-types.json` files are
+> additive-only against tree-sitter-typescript 0.23.2 (new kind `using_declaration`; `for_in_statement`
+> field `kind` +`using`; `generic_type` field `name` +`member_expression`; `array_type` +`member_expression`;
+> `export_statement` +`import_attribute`; anonymous kinds `defer`, `out`, `unique`):
+> - Compatibility with the 0.25 JavaScript base:
+>   - removed the TS-only `optional('using')` in `assignment_expression`; `using`/`await using`
+>     declarations now parse as the base grammar's `using_declaration` (new kind, `declaration` subtype).
+>   - Reserved words where tsc accepts any identifier name, via `reserved('properties', ...)` (no
+>     node-types change): `@(super.decorate)` / `@(this.x)` (still an `identifier`, as the upstream
+>     corpus expects), member names in types (`typeof a.default`, `import("m").default`,
+>     `Lib.default`), the operand of `typeof` in types (`typeof var.bar`) and interface heritage names
+>     (`interface A extends this.B {}`) -- the last two are type errors in tsc, not syntax errors.
+>     The three literal `'?.'` tokens are now `alias($.optional_chain, '?.')` so `a?.default` parses
+>     (tree output unchanged).
+>   - `_module_export_name` (override): module export names may be reserved words in every specifier
+>     form, including the `type` variants (`export { del as delete }`, `import { super as s } from "m"`,
+>     `export { type as as if }`, `export { type if } from "m"`, `import { type if as b } from "m"`);
+>     an import's local binding must still be a non-reserved identifier. `default` there stays an
+>     `identifier` (`export { x as default }`, `export * as default from "m"`), as upstream parsed it.
+>   - `_for_header` (override): `for (using x of xs)` / `for (await using x of xs)` -- `kind` is the
+>     `using` token and `await` a plain token, so `kind` stays a single node.
+> - TypeScript 4.7-5.9 gap fixes:
+>   - `accessor` combined with `static` / `override` / `abstract` (`static accessor x = 1`).
+>   - `export type * from "m"` and `export type * as ns from "m"` (5.0).
+>   - `import defer * as ns from "m"` (5.9); `defer` stays usable as an identifier in default imports,
+>     `import x = require()` and import aliases. Adds anonymous kind `defer`.
+>   - Variance annotations `in` / `out` / `in out` on type parameters (4.7); `out` stays a valid type
+>     parameter name. Adds anonymous kind `out`.
+>   - Import types with suffixes: `import("m").Box<T>` (`generic_type` field `name` gains
+>     `member_expression`), `import("m").T[]` (`array_type` gains child `member_expression`),
+>     `import("m").T["k"]`.
+>   - Tagged templates with type arguments: `` sql<Row>`...` ``, `` styled.div<Props>`...` `` (hidden
+>     `_typed_template_call`, dynamic precedence keeps `f<T>(x)` a call and `(a < b) > c` a comparison;
+>     `call_expression` fields unchanged).
+>   - `unique` usable as an identifier (`i < unique.length`), via `_reserved_identifier`. Adds anonymous
+>     kind `unique`.
+>   - Real-code fixes (fork.13, no node-types change): `typeof import("m")` / `import("m").T` as type
+>     arguments (`importOriginal<typeof import("m")>()`) and in parenthesized types -- two pairs moved
+>     from `precedences` to `conflicts` so the type reading is not dropped; `abstract` as a property or
+>     variable name (`abstract?: boolean`); parameters named like predefined types in function types
+>     (`(string) => void`); `global { ... }` augmentation inside an ambient module (an
+>     `ambient_declaration` without `declare`; `global` stays an identifier elsewhere); contextual
+>     keywords as type-query names (`typeof type`, `typeof module.exports`, `typeof global.fetch`);
+>     `as` as a variable name (`let as = ...`).
+>   - Inherited from the JavaScript fork: auto-accessor member names, import attributes on
+>     re-exports (and the `assert` spelling), reserved words as JSX attribute names (`<Fade in>`,
+>     `class=`), bare `&` in JSX attribute strings, `using` as an identifier, malformed escapes in
+>     tagged templates.
+> - `common/scanner.h`: JSX text with a bare `&` (`Tom & Jerry`) is `jsx_text` (same change as the
+>   JavaScript fork's scanner). Automatic semicolons: inserted before a line starting with `<` in a type
+>   (type arguments never start on a new line in tsc), so consecutive generic call signatures parse
+>   (`(): S` + `<U>(selector: ...) => U`); inserted before identifiers starting with `in` (`in_len`); not
+>   inserted before a module specifier on the next line (`export { a }` + `from "./a"`). A NUL character
+>   in a template literal is content. New helpers are `static`.
+> - `queries/highlights.scm`: `defer` and `out` added to the keyword list.
+> - Rust: `bindings/rust/build.rs` compiles both parsers and scanners as C11 (`.std("c11")`);
+>   `Cargo.toml`: version 0.25.0, `links = "tree_sitter_typescript"`, `cc = "1.2"`, dev-dependency
+>   `tree-sitter = "0.25"`, authors/licence/repository updated; doc example parses TS 5.x code.
+>   Exported C symbols: `tree_sitter_typescript`, `tree_sitter_tsx` and their
+>   `*_external_scanner_*` functions only.
+>
+> **Tests:** upstream corpus **112/112**, unmodified (+ 26 fork cases in `test/corpus/modern_syntax.txt`,
+> one of them TSX = 138/138). Smoke set `test/corpus_smoke/`:
+> **30 synthetic TypeScript 5.9 files**: 15 TypeScript (13 `.ts`, 2 `.d.ts`; one file per recent
+> release 4.9-5.9 plus everyday code) and 15 TSX (components, custom hooks, context + reducer,
+> `forwardRef` / `useImperativeHandle`, generic and polymorphic components, controlled forms,
+> `satisfies` on props and route/column configs, error-boundary classes, styled-components / cva,
+> react-router, zustand, a Next.js app-router page, a portal modal, a vitest + testing-library test),
+> **0 ERROR / 0 MISSING nodes**, enforced by `tests/smoke.rs` (at least 12 of each, matching parser per
+> extension).
+>
+> **fork.13 (real code):** on a 50,000-file local `.ts` corpus, clean files went from 49,552 (99.10%;
+> tree-sitter-typescript 0.23.2 from crates.io: 49,363) to **49,642 (99.28%)**; on 40,670 `.tsx` files from
+> 40,598 (99.82%; crates.io: 40,469) to **40,648 (99.95%)**. The only files that parse cleanly with the
+> crates.io release and not with this fork are 7 Babel fixtures that are invalid on purpose
+> (`import A = this.A;`, `const if = {};`, `import { type as if } from "m"`). Excluding files that are not
+> valid TypeScript (non-TS files named `.ts` 34, error-expecting / non-TS-plugin / JSX-in-`.ts` Babel
+> fixtures 223 in `.ts`; error-expecting Babel fixtures 6, stray `}` in JSX text 2 and empty type
+> parameter lists `<>` (TS1098) 8 in `.tsx`), **99.80% of valid `.ts` and 99.99% of valid `.tsx`
+> files parse cleanly**: 101 `.ts` failures, 83 of them Babel parser edge-case fixtures, and 6 `.tsx`.
+> Fresh downloads, not in the corpus: lodash, excalidraw, vscode (notebook, terminal, debug, git):
+> **991/991 `.ts` and 350/350 `.tsx` clean** (crates.io release: 988 and 347); next.js
+> (packages/next/src + 3 examples), MUI (mui-material), react: **2,203/2,203 `.ts` and 435/435 `.tsx`**
+> (crates.io: 2,183 and 430; `typeof type` and `let as` found there were fixed).
+>
+> **Known gaps** (snippets in `test/corpus_gaps/`, not read by the smoke test), all pre-existing
+> upstream, each < 0.03% of files: an anonymous `export default function (...): T;` signature (11
+> declaration files; making `function_signature`'s `name` optional would not be additive); a renamed
+> binding in a destructured function-type parameter (`({ strapi: Strapi }) => S`, 4); type arguments
+> starting with a generic function type (`f<<T>(x: T) => T>()`, `<<` lexes as a shift); arbitrary
+> expressions inside `@( ... )` (`@(list[0])`); `export { type }` (a value named `type`); a type
+> assertion in a destructuring target (`[a as T] = v`); `[K in T]? : X` with a space; static index
+> signatures; `export default abstract class {}`; source phase imports (`import source x from`, not
+> supported by TypeScript either). New with the `<` line rule (none seen in real code): a class method
+> whose type parameters start on the line after its name (`m` + `<T>(x: T) {}`), like upstream's existing
+> rule for `(`.
+>
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
+>
+> **Rebase policy:** compat + grammar fixes + conform/tests diff, rebased onto upstream when it moves
+> (and regenerated against this repository's tree-sitter-javascript); retired where upstream ships
+> equivalent fixes. **Upstream PR:** pending.
+
+# tree-sitter-typescript
+
+[![CI][ci]](https://github.com/tree-sitter/tree-sitter-typescript/actions/workflows/ci.yml)
+[![discord][discord]](https://discord.gg/w7nTvsVJhm)
+[![matrix][matrix]](https://matrix.to/#/#tree-sitter-chat:matrix.org)
+[![crates][crates]](https://crates.io/crates/tree-sitter-typescript)
+[![npm][npm]](https://www.npmjs.com/package/tree-sitter-typescript)
+[![pypi][pypi]](https://pypi.org/project/tree-sitter-typescript)
+
+TypeScript and TSX grammars for [tree-sitter][].
+
+Because TSX and TypeScript are actually two different dialects, this module defines two grammars. Require them as follows:
+
+```js
+require("tree-sitter-typescript").typescript; // TypeScript grammar
+require("tree-sitter-typescript").tsx; // TSX grammar
+```
+
+For Javascript files with [flow] type annotations you can use the `tsx` parser.
+
+[tree-sitter]: https://github.com/tree-sitter/tree-sitter
+[flow]: https://flow.org/en/
+
+References
+
+- [TypeScript Language Spec](https://github.com/microsoft/TypeScript/blob/30cb20434a6b117e007a4959b2a7c16489f86069/doc/spec-ARCHIVED.md)
+
+[ci]: https://img.shields.io/github/actions/workflow/status/tree-sitter/tree-sitter-typescript/ci.yml?logo=github&label=CI
+[discord]: https://img.shields.io/discord/1063097320771698699?logo=discord&label=discord
+[matrix]: https://img.shields.io/matrix/tree-sitter-chat%3Amatrix.org?logo=matrix&label=matrix
+[npm]: https://img.shields.io/npm/v/tree-sitter-typescript?logo=npm
+[crates]: https://img.shields.io/crates/v/tree-sitter-typescript?logo=rust
+[pypi]: https://img.shields.io/pypi/v/tree-sitter-typescript?logo=pypi&logoColor=ffd242
+
+
+## Maintenance & support
+
+This grammar is a **fork maintained for our own use, provided as-is, with no support and no SLA.**
+We are **not responsible for its ongoing maintenance.** Issues may go unanswered; pull requests
+are welcome but are not guaranteed to be reviewed or merged. The upstream project (see the
+provenance header above) is the canonical source — please prefer contributing fixes there.

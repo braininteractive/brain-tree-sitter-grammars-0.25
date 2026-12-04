@@ -1,0 +1,32 @@
+/* Selectors Level 4: :has(), :is(), :where(), :not() with lists, attribute flags. */
+.card:has(> img) { padding: 0; }
+.field:has(+ .error, ~ .hint) { border-color: red; }
+form:has(input:invalid) button[type="submit"] { opacity: 0.5; }
+:is(h1, h2, h3):hover { color: var(--accent); }
+:where(.btn, .link) .icon { vertical-align: middle; }
+a:not(.external, .internal, [href^="#"]) { text-decoration: underline; }
+li:nth-child(2n + 1 of .visible) { background: #f5f5f5; }
+li:nth-child(-n+3) { font-weight: bold; }
+li:nth-of-type(odd) { color: gray; }
+tr:nth-last-child(n + 2):nth-child(-n + 5) { opacity: 0.9; }
+input:focus-visible, button:focus-within { outline: 2px solid; }
+input:user-invalid { border-color: red; }
+p::first-line { font-variant: small-caps; }
+::selection { background: yellow; }
+::placeholder { color: GrayText; }
+custom-el::part(label) { color: red; }
+:host(.active) ::slotted(span) { color: red; }
+:host { display: block; }
+:host-context(.dark) { color: white; }
+a[href$=".pdf" i] { padding-inline-end: 1em; }
+a[title="Docs" s] { color: blue; }
+[lang|=en] { quotes: "\201C" "\201D"; }
+[data-state~="open"] { display: block; }
+[class*="col-"] { float: left; }
+input[type=checkbox] + label { cursor: pointer; }
+svg|circle { fill: red; }
+*|* { margin: 0; }
+.\31 0 { width: 10%; }
+#main > .content ~ aside + footer { clear: both; }
+*, *::before, *::after { box-sizing: inherit; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.5s; }

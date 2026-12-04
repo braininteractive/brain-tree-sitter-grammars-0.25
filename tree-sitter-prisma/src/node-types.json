@@ -545,6 +545,10 @@
       "required": false,
       "types": [
         {
+          "type": "block_attribute_declaration",
+          "named": true
+        },
+        {
           "type": "enumeral",
           "named": true
         }

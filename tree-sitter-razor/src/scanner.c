@@ -17,6 +17,14 @@ enum TokenType {
     RAW_STRING_START,
     RAW_STRING_END,
     RAW_STRING_CONTENT,
+    RAZOR_IMPLICIT_DOT,
+    RAZOR_ATTRIBUTE_DOT,
+    RAZOR_COMMENT_TEXT,
+    COMMENT,
+    DOUBLE_QUOTED_ATTRIBUTE_TEXT,
+    SINGLE_QUOTED_ATTRIBUTE_TEXT,
+    RAZOR_IMPLICIT_QUESTION,
+    RAZOR_NEVER,  // never returned
 };
 
 typedef enum {
@@ -107,6 +115,145 @@ void tree_sitter_razor_external_scanner_deserialize(void *payload, const char *b
     assert(size == length);
 }
 
+// Inside `@* ... *@`: a C# comment (`// ...` to the end of the line, `/* ... */`)
+// that ends before `*@`, or a run of other text. Nothing at `*@`.
+static bool scan_razor_comment_part(TSLexer *lexer) {
+    if (lexer->lookahead == '/') {
+        advance(lexer);
+        if (lexer->lookahead == '/') {
+            while (!lexer->eof(lexer) && lexer->lookahead != '\n' && lexer->lookahead != '\r') {
+                if (lexer->lookahead == '*') {
+                    lexer->mark_end(lexer);
+                    advance(lexer);
+                    if (lexer->lookahead == '@') {
+                        lexer->result_symbol = COMMENT;
+                        return true;
+                    }
+                    continue;
+                }
+                advance(lexer);
+            }
+            lexer->mark_end(lexer);
+            lexer->result_symbol = COMMENT;
+            return true;
+        }
+        if (lexer->lookahead == '*') {
+            advance(lexer);
+            while (!lexer->eof(lexer)) {
+                if (lexer->lookahead == '*') {
+                    lexer->mark_end(lexer);
+                    advance(lexer);
+                    if (lexer->lookahead == '/') {
+                        advance(lexer);
+                        lexer->mark_end(lexer);
+                        lexer->result_symbol = COMMENT;
+                        return true;
+                    }
+                    if (lexer->lookahead == '@') {
+                        // `/* ...` cut by the end of the razor comment: text
+                        lexer->result_symbol = RAZOR_COMMENT_TEXT;
+                        return true;
+                    }
+                    continue;
+                }
+                advance(lexer);
+            }
+            lexer->mark_end(lexer);
+            lexer->result_symbol = RAZOR_COMMENT_TEXT;
+            return true;
+        }
+        lexer->mark_end(lexer);  // a lone `/` is text
+    } else if (lexer->lookahead == '*') {
+        advance(lexer);
+        if (lexer->lookahead == '@') {
+            return false;  // the end of the razor comment
+        }
+        lexer->mark_end(lexer);
+    } else if (lexer->eof(lexer)) {
+        return false;
+    } else {
+        advance(lexer);
+        lexer->mark_end(lexer);
+    }
+    // The token holds at least one character; go on up to `*@`, `//` or `/*`.
+    while (!lexer->eof(lexer)) {
+        if (lexer->lookahead == '*') {
+            advance(lexer);
+            if (lexer->lookahead == '@') {
+                break;
+            }
+            lexer->mark_end(lexer);
+            continue;
+        }
+        if (lexer->lookahead == '/') {
+            advance(lexer);
+            if (lexer->lookahead == '/' || lexer->lookahead == '*') {
+                break;
+            }
+            lexer->mark_end(lexer);
+            continue;
+        }
+        advance(lexer);
+        lexer->mark_end(lexer);
+    }
+    lexer->result_symbol = RAZOR_COMMENT_TEXT;
+    return true;
+}
+
+static inline bool is_name_start(int32_t c) { return iswalpha(c) || c == '_'; }
+
+// In a quoted attribute value. An implicit expression's `.`: after a
+// predefined type always (`@int.MaxValue`), after a name only on the way to a
+// call or subscript (`@Url.Action("x")`; `@item.Url` keeps `.Url` as text).
+// Otherwise text, which the scanner lexes so that `//` in `"//cdn/x.js"` is no
+// C# comment.
+static bool scan_attribute_value_part(TSLexer *lexer, const bool *valid_symbols) {
+    int32_t quote = valid_symbols[DOUBLE_QUOTED_ATTRIBUTE_TEXT] ? '"' : '\'';
+    bool any = false;
+    // `(` and `[` may go on an implicit expression (`@Assets["x"]`): left to
+    // the grammar, whose own text token takes them otherwise.
+    if (lexer->lookahead == '(' || lexer->lookahead == '[') {
+        return false;
+    }
+    if (lexer->lookahead == '.' && (valid_symbols[RAZOR_IMPLICIT_DOT] || valid_symbols[RAZOR_ATTRIBUTE_DOT])) {
+        advance(lexer);
+        any = true;
+        if (is_name_start(lexer->lookahead)) {
+            lexer->mark_end(lexer);
+            if (valid_symbols[RAZOR_IMPLICIT_DOT]) {
+                lexer->result_symbol = RAZOR_IMPLICIT_DOT;
+                return true;
+            }
+            for (;;) {
+                while (iswalnum(lexer->lookahead) || lexer->lookahead == '_') {
+                    advance(lexer);
+                }
+                if (lexer->lookahead == '(' || lexer->lookahead == '[') {
+                    lexer->result_symbol = RAZOR_ATTRIBUTE_DOT;
+                    return true;
+                }
+                if (lexer->lookahead != '.') {
+                    break;
+                }
+                advance(lexer);
+                if (!is_name_start(lexer->lookahead)) {
+                    break;
+                }
+            }
+        }
+    }
+    while (!lexer->eof(lexer) && lexer->lookahead != quote && lexer->lookahead != '@') {
+        advance(lexer);
+        any = true;
+    }
+    if (!any) {
+        return false;
+    }
+    lexer->mark_end(lexer);
+    lexer->result_symbol = quote == '"' ? DOUBLE_QUOTED_ATTRIBUTE_TEXT : SINGLE_QUOTED_ATTRIBUTE_TEXT;
+    return true;
+}
+
 bool tree_sitter_razor_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
     Scanner *scanner = (Scanner *)payload;
 
@@ -117,6 +264,74 @@ bool tree_sitter_razor_external_scanner_scan(void *payload, TSLexer *lexer, cons
     // error recovery, gives better trees this way
     if (valid_symbols[OPT_SEMI] && valid_symbols[INTERPOLATION_REGULAR_START]) {
         return false;
+    }
+
+    // Razor, in a quoted attribute value: the text up to the quote or an `@`,
+    // and the `.` of an implicit expression there.
+    if (valid_symbols[DOUBLE_QUOTED_ATTRIBUTE_TEXT] != valid_symbols[SINGLE_QUOTED_ATTRIBUTE_TEXT]) {
+        return scan_attribute_value_part(lexer, valid_symbols);
+    }
+
+    // Razor comment `@* ... *@`: text up to `*@` or a C# comment, and the C#
+    // comments themselves, which end before `*@`.
+    if (valid_symbols[RAZOR_COMMENT_TEXT]) {
+        return scan_razor_comment_part(lexer);
+    }
+
+    // Razor: the `?` of `@a?.b` or `@a?[0]`, right after the previous part.
+    if (valid_symbols[RAZOR_IMPLICIT_QUESTION] && lexer->lookahead == '?') {
+        advance(lexer);
+        lexer->mark_end(lexer);
+        if (lexer->lookahead == '[') {
+            lexer->result_symbol = RAZOR_IMPLICIT_QUESTION;
+            return true;
+        }
+        if (lexer->lookahead == '.') {
+            advance(lexer);
+            if (iswalpha(lexer->lookahead) || lexer->lookahead == '_') {
+                lexer->result_symbol = RAZOR_IMPLICIT_QUESTION;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // Razor: the `.` of an implicit expression, right after the previous part
+    // and before a name (`@Model.Name`); otherwise the `.` is text.
+    if (valid_symbols[RAZOR_IMPLICIT_DOT] && lexer->lookahead == '.') {
+        advance(lexer);
+        if (iswalpha(lexer->lookahead) || lexer->lookahead == '_') {
+            lexer->mark_end(lexer);
+            lexer->result_symbol = RAZOR_IMPLICIT_DOT;
+            return true;
+        }
+        return false;
+    }
+
+    // Razor, in an attribute value: such a `.` only on the way to a call or a
+    // subscript (`@Url.Action("x")`); `@item.Url` keeps `.Url` as text.
+    if (valid_symbols[RAZOR_ATTRIBUTE_DOT] && lexer->lookahead == '.') {
+        advance(lexer);
+        if (!iswalpha(lexer->lookahead) && lexer->lookahead != '_') {
+            return false;
+        }
+        lexer->mark_end(lexer);
+        for (;;) {
+            while (iswalnum(lexer->lookahead) || lexer->lookahead == '_') {
+                advance(lexer);
+            }
+            if (lexer->lookahead == '(' || lexer->lookahead == '[') {
+                lexer->result_symbol = RAZOR_ATTRIBUTE_DOT;
+                return true;
+            }
+            if (lexer->lookahead != '.') {
+                return false;
+            }
+            advance(lexer);
+            if (!iswalpha(lexer->lookahead) && lexer->lookahead != '_') {
+                return false;
+            }
+        }
     }
 
     if (valid_symbols[OPT_SEMI]) {

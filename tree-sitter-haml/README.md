@@ -9,6 +9,12 @@
 > **Rebase policy:** conform/tests-only diff, rebased onto upstream when it moves; retired
 > if upstream ships an equivalent 0.25-line release.
 > **Upstream PR:** pending where noted; n/a for pure pins.
+> **fork.13 (real-world clean rate):** `><` / `<>` whitespace removal; plain text (raw HTML such as
+> `</td></tr>`) at the top level (`verbatim_string` in `source_file`); a line that starts with
+> `#{...}` keeps the rest of the line as text; a last line without a line break (zero-width newline
+> and dedents at EOF). node-types additive only. Local 128 → 129/129; mastodon views 323 → 332/332.
+> 0 regressions.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-haml
 

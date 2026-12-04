@@ -1330,7 +1330,8 @@ module.exports = grammar({
       seq('@', $._no_interp_whitespace_zw),
       // Most array punctuation vars do not interpolate
       // we need the zw quote-end for "" (we leave regular _end so the scanner looks for it)
-      seq('@', choice(/[^A-Za-z0-9_\$'+:-]/, $._quotelike_end_zw, $._quotelike_end)),
+      // (`@` before a backslash leaves the escape to escape_sequence: m/[@\/]/)
+      seq('@', choice(/[^A-Za-z0-9_\$'+:\\-]/, $._quotelike_end_zw, $._quotelike_end, $.escape_sequence, $.escaped_delimiter)),
       // handling space sensitivity more correctly re deref-ing interps
       seq(
         $.scalar,

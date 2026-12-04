@@ -13,6 +13,11 @@ tree-sitter-fish
 > **Rebase policy:** binding-only diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25 binding.
 > **Upstream PR:** pending (link will be added here once opened).
+> **fork.13 (real-world clean rate):** the last statement may end the file without a terminator.
+> node-types unchanged. Local 26 → 28/28; fish-shell share/ 1,375/1,376 (the one left: a comment
+> line between `\`-continued lines). 0 regressions. The `operator.fish` highlight test also fails at
+> the pre-change parser (kept as-is).
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 Fish grammar for [tree-sitter](https://github.com/tree-sitter/tree-sitter).
 

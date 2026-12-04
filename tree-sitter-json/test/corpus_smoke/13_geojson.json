@@ -1,0 +1,42 @@
+{
+  "type": "FeatureCollection",
+  "bbox": [-10.0, -10.0, 10.0, 10.0],
+  "features": [
+    {
+      "type": "Feature",
+      "id": "point-1",
+      "geometry": { "type": "Point", "coordinates": [102.0, 0.5] },
+      "properties": { "name": "Dinagat Islands", "population": 127152 }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[102.0, 0.0], [103.0, 1.0], [104.0, 0.0], [105.0, 1.0]]
+      },
+      "properties": { "prop0": "value0", "prop1": 0.0 }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[100.0, 0.0], [101.0, 0.0], [101.0, 1.0], [100.0, 1.0], [100.0, 0.0]],
+          [[100.8, 0.8], [100.8, 0.2], [100.2, 0.2], [100.2, 0.8], [100.8, 0.8]]
+        ]
+      },
+      "properties": { "prop0": "value0", "prop1": { "this": "that" } }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "GeometryCollection",
+        "geometries": [
+          { "type": "MultiPoint", "coordinates": [[-1.5e1, 2.25E0], [3, -4]] },
+          { "type": "MultiLineString", "coordinates": [[[0, 0], [1, 1]], [[2, 2], [3, 3]]] }
+        ]
+      },
+      "properties": null
+    }
+  ]
+}

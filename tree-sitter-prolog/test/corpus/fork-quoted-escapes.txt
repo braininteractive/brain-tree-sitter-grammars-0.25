@@ -1,0 +1,52 @@
+================================================================================
+Hex and octal escapes with a closing backslash
+================================================================================
+
+a('\x41\', 'x').
+a("\101\", "b").
+a(`\x41\`, `c`).
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (atom)
+        (atom)))
+    (end))
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (string)
+        (string)))
+    (end))
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (back_quoted_string)
+        (back_quoted_string)))
+    (end)))
+
+================================================================================
+Hex and octal escapes without a closing backslash
+================================================================================
+
+a('\x41', '\101 b', 'it''s', "\x41""q", 'q').
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (clause
+    head: (compound_term
+      functor: (atom)
+      arguments: (arguments
+        (atom)
+        (atom)
+        (atom)
+        (string)
+        (atom)))
+    (end)))

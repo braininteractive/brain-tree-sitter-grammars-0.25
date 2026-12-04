@@ -62,6 +62,9 @@ static indent_vec indent_vec_new() {
 
 typedef struct {
   indent_vec indents;
+  // Whether the zero-width newline that ends a last line without a line
+  // break has been produced (serialized as one trailing byte).
+  bool eof_newline;
 } Scanner;
 
 static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
@@ -83,6 +86,10 @@ unsigned tree_sitter_haml_external_scanner_serialize(void *payload,
     buffer[size++] = (uint8_t)(indent & 0xFF);        // Low byte
     buffer[size++] = (uint8_t)(indent >> 8);          // High byte
   }
+  // An odd length marks the end-of-file newline as produced.
+  if (scanner->eof_newline && size < TREE_SITTER_SERIALIZATION_BUFFER_SIZE) {
+    buffer[size++] = 1;
+  }
 
   return size;
 }
@@ -93,6 +100,7 @@ void tree_sitter_haml_external_scanner_deserialize(void *payload,
   Scanner *scanner = (Scanner *)payload;
   VEC_CLEAR(scanner->indents);
   VEC_PUSH(scanner->indents, 0);
+  scanner->eof_newline = length % 2 == 1;
 
   // Deserialize 16-bit indent levels (2 bytes each)
   if (length > 0) {
@@ -114,6 +122,24 @@ void *tree_sitter_haml_external_scanner_create() {
 bool tree_sitter_haml_external_scanner_scan(void *payload, TSLexer *lexer,
                                             const bool *valid_symbols) {
   Scanner *scanner = (Scanner *)payload;
+  bool error_recovery = valid_symbols[NEWLINE] && valid_symbols[INDENT] &&
+                        valid_symbols[DEDENT] && valid_symbols[RUBY_ATTRIBUTES];
+
+  // A last line without a line break: close it with a zero-width newline
+  // (once), then close the open indentation levels.
+  if (lexer->eof(lexer) && !error_recovery) {
+    if (valid_symbols[NEWLINE] && !scanner->eof_newline) {
+      scanner->eof_newline = true;
+      lexer->result_symbol = NEWLINE;
+      return true;
+    }
+    if (valid_symbols[DEDENT] && scanner->indents.len > 1) {
+      VEC_POP(scanner->indents);
+      lexer->result_symbol = DEDENT;
+      return true;
+    }
+    return false;
+  }
 
   // Handle CRLF (Windows) and bare CR (old Mac) as newline
   if (lexer->lookahead == '\r') {

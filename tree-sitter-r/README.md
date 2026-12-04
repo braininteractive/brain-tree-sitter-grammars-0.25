@@ -11,6 +11,10 @@
 > **Rebase policy:** test-only diff, rebased onto upstream when it moves; retired if
 > the pin is no longer needed.
 > **Upstream PR:** pending (link will be added here once opened).
+> **fork.13:** symbol hygiene: `SCOPE_*` and `PAYLOAD_SIZE` (`src/scanner.c`) are now `static`, so
+> only `tree_sitter_r` and `tree_sitter_r_external_scanner_*` are exported. No tree changes:
+> `parser.c`, `grammar.json` and `node-types.json` are byte-identical.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 An R grammar for [tree-sitter](https://github.com/tree-sitter/tree-sitter).
 

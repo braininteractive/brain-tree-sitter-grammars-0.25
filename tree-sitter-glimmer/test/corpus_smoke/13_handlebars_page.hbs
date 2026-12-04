@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{site.title}}</title>
+  {{> head-meta}}
+</head>
+<body class="{{body_class}} {{#if dark}}theme-dark{{else}}theme-light{{/if}}">
+  {{#> layout title="Home"}}
+    {{#each posts as |post i|}}
+      <article class="post {{#unless post.image}}no-image{{/unless}}">
+        <h2><a href={{post.url}} target=_blank>{{post.title}}</a></h2>
+        <div class="excerpt">{{{post.excerpt}}}</div>
+        {{#if ../showAuthor}}<p>by {{post.author.name}}</p>{{/if}}
+        {{^post.tags}}<em>untagged</em>{{/post.tags}}
+      </article>
+    {{else}}
+      <p>No posts &gt; yet.</p>
+    {{/each}}
+  {{/layout}}
+  {{#*inline "footer"}}<small>a &lt; b, x => y</small>{{/inline}}
+  {{t 'It\'s {count} posts' count=posts.length}}
+</body>
+</html>

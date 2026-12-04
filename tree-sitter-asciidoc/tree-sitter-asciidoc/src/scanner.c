@@ -36,11 +36,14 @@ unsigned tree_sitter_asciidoc_external_scanner_serialize(void *payload, char *bu
 }
 
 void tree_sitter_asciidoc_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {
-    if(!buffer) {
+    Scanner *s = (Scanner *)payload;
+    // An empty state (the start of a parse) must reset the block stack, or a
+    // parser reused for another document would inherit the previous one's.
+    s->len = 0;
+    if(!buffer || length == 0) {
         return;
     }
 
-    Scanner *s = (Scanner *)payload;
     QuickBuffer qb = quick_buffer_new((void *)buffer, length);
     scanner_deserialize(s, &qb);
 }
@@ -55,14 +58,55 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
         }
     }
 
+    // Line break after the document title (`_author_nl`) or after the author
+    // line (`_revision_nl`): emitted only when the next line has the shape of
+    // an author (revision) line, so a sentence right after a title stays body
+    // text.  Nothing else can start on a line break, so a miss returns false.
+    if((valid_symbols[TOKEN_AUTHOR_NL] || valid_symbols[TOKEN_REVISION_NL]) && is_newline(lexer->lookahead)) {
+        if(lexer->lookahead == '\r') {
+            lexer->advance(lexer, false);
+        }
+        if(lexer->lookahead != '\n') {
+            return false;
+        }
+        lexer->advance(lexer, false);
+        lexer->mark_end(lexer);
+        if(valid_symbols[TOKEN_AUTHOR_NL]) {
+            if(scan_author_line(lexer)) {
+                lexer->result_symbol = TOKEN_AUTHOR_NL;
+                return true;
+            }
+            return false;
+        }
+        if(scan_revision_line(lexer)) {
+            lexer->result_symbol = TOKEN_REVISION_NL;
+            return true;
+        }
+        return false;
+    }
+
     usize start_pos = lexer->get_column(lexer);
+
+    // The `|` of an empty cell (`||`): the bar directly followed by another.
+    if(start_pos != 0 && valid_symbols[TOKEN_EMPTY_CELL_BAR] && lexer->lookahead == '|') {
+        lexer->advance(lexer, false);
+        if(lexer->lookahead == '|') {
+            lexer->mark_end(lexer);
+            lexer->result_symbol = TOKEN_EMPTY_CELL_BAR;
+            return true;
+        }
+        return false;
+    }
 
     if(valid_symbols[TOKEN_BLOCK_COMMENT_END_MARKER]) {
         if(start_pos != 0) {
             return false;
         }
         if(parse_sequence(lexer, "////")) {
-            if(is_newline(lexer->lookahead)) {
+            while(lexer->lookahead == '/') {
+                lexer->advance(lexer, false);
+            }
+            if(blank_rest(lexer)) {
                 lexer->result_symbol = TOKEN_BLOCK_COMMENT_END_MARKER;
                 return true;
             }
@@ -72,6 +116,32 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
     }
 
     if(start_pos == 0) {
+        i32 first_char = lexer->lookahead;
+        bool setext_title = false;
+        for(int i = 0; i <= 4; ++i) {
+            setext_title = setext_title || valid_symbols[TOKEN_SETEXT_TITLE_H0 + i];
+        }
+
+        // Setext underline: right after a setext title line only the title
+        // markers are expected (no block can start there).
+        if(!valid_symbols[TOKEN_ELEMENT_ATTR_MARKER] && !setext_title) {
+            int level = setext_level(first_char);
+            if(level >= 0 && valid_symbols[TOKEN_TITLE_H0_MARKER + level]) {
+                while(lexer->lookahead == first_char) {
+                    lexer->advance(lexer, false);
+                }
+                lexer->mark_end(lexer);
+                while(is_white_space(lexer->lookahead)) {
+                    lexer->advance(lexer, false);
+                }
+                if(is_newline(lexer->lookahead) || is_eof(lexer)) {
+                    lexer->result_symbol = TOKEN_TITLE_H0_MARKER + level;
+                    return true;
+                }
+                return false;
+            }
+        }
+
         if(valid_symbols[TOKEN_ADMONITION_NOTE]) {
             do {
                 if(parse_sequence(lexer, "NOTE")) {
@@ -113,7 +183,7 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
             if(valid_symbols[TOKEN_BLOCK_MACRO_NAME]) {
                 if(parse_sequence(lexer, "include")) {
                     lexer->mark_end(lexer);
-                    if(parse_sequence(lexer, "::")) {
+                    if(parse_sequence(lexer, "::") && scan_macro_rest(lexer)) {
                         lexer->result_symbol = TOKEN_BLOCK_MACRO_NAME;
                         return true;
                     }
@@ -144,7 +214,7 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                         lexer->result_symbol = TOKEN_TERM;
                         return true;
                     }
-                    if(valid_symbols[TOKEN_BLOCK_MACRO_NAME] && c == ':' && run >= 2) {
+                    if(valid_symbols[TOKEN_BLOCK_MACRO_NAME] && c == ':' && run == 2 && scan_macro_rest(lexer)) {
                         lexer->result_symbol = TOKEN_BLOCK_MACRO_NAME;
                         return true;
                     }
@@ -157,9 +227,16 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                 case '=': {
                     consume('=', lexer, false, NULL, USIZE_MAX);
                     lexer->mark_end(lexer);
-                    if(!scanner_is_matching_raw_block(s)) {
-                        usize counter = lexer->get_column(lexer);
-                        if(counter >= 4 && is_new_line(lexer->lookahead)) {
+                    usize run = lexer->get_column(lexer);
+                    bool ws_after = is_white_space(lexer->lookahead);
+                    // A title needs text after the blanks; a delimiter
+                    // only (trailing) blanks.
+                    bool rest_blank = blank_rest(lexer);
+                    if(!scanner_is_matching_raw_block(s) &&
+                       (valid_symbols[TOKEN_DELIMITED_BLOCK_START_MARKER] ||
+                        valid_symbols[TOKEN_DELIMITED_BLOCK_END_MARKER])) {
+                        usize counter = run;
+                        if(counter >= 4 && rest_blank) {
                             if(scanner_is_matching(s, BLOCK_KIND_DELIMITED, counter)) {
                                 lexer->result_symbol = TOKEN_DELIMITED_BLOCK_END_MARKER;
                                 scanner_pop(s);
@@ -172,8 +249,8 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                     }
 
                     if(!scanner_is_matching_raw_block(s)) {
-                        usize level = TOKEN_TITLE_H0_MARKER - 1 + lexer->get_column(lexer);
-                        if(level <= TOKEN_TITLE_H5_MARKER && is_white_space(lexer->lookahead)) {
+                        usize level = TOKEN_TITLE_H0_MARKER - 1 + run;
+                        if(level <= TOKEN_TITLE_H5_MARKER && ws_after && !rest_blank && valid_symbols[level]) {
                             lexer->result_symbol = level;
                             return true;
                         }
@@ -188,7 +265,8 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                     lexer->mark_end(lexer);
                     if(!scanner_is_matching_raw_block(s)) {
                         usize level = TOKEN_TITLE_H0_MARKER - 1 + lexer->get_column(lexer);
-                        if(level <= TOKEN_TITLE_H5_MARKER && is_white_space(lexer->lookahead)) {
+                        bool ws_after = is_white_space(lexer->lookahead);
+                        if(level <= TOKEN_TITLE_H5_MARKER && ws_after && !blank_rest(lexer) && valid_symbols[level]) {
                             lexer->result_symbol = level;
                             return true;
                         }
@@ -203,7 +281,7 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
 
                     if(valid_symbols[TOKEN_SIDEBAR_BLOCK_START_MARKER] || valid_symbols[TOKEN_SIDEBAR_BLOCK_END_MARKER]) {
                         usize col = lexer->get_column(lexer);
-                        if(col >= 4 && (is_new_line(lexer->lookahead) || is_eof(lexer))) {
+                        if(col >= 4 && blank_rest(lexer)) {
                             if(scanner_is_matching(s, BLOCK_KIND_SIDEBAR, col)) {
                                 scanner_pop(s);
                                 lexer->result_symbol = TOKEN_SIDEBAR_BLOCK_END_MARKER;
@@ -228,16 +306,16 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                                 break;
                             }
                         }
-                        if(counter == 3 && is_newline(lexer->lookahead)) {
+                        if(counter == 3 && is_line_end(lexer)) {
                             lexer->result_symbol = TOKEN_BREAKS_MARKS;
                             lexer->mark_end(lexer);
                             return true;
                         }
                     }
 
-                    if(valid_symbols[TOKEN_LIST_MARKER_STAR]) {
+                    if(valid_symbols[TOKEN_LIST_MARKER_STAR] && is_unordered_marker) {
                         lexer->result_symbol = TOKEN_LIST_MARKER_STAR;
-                        return is_unordered_marker;
+                        return true;
                     }
 
                     break;
@@ -247,23 +325,24 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                     consume('-', lexer, false, &counter, USIZE_MAX);
                     lexer->mark_end(lexer);
                     bool is_unordered_marker = is_white_space(lexer->lookahead);
+                    usize run = lexer->get_column(lexer);
                     if(valid_symbols[TOKEN_OPEN_BLOCK_MARKER]) {
-                        if(lexer->get_column(lexer) == 2 && is_newline(lexer->lookahead)) {
+                        if(run == 2 && blank_rest(lexer)) {
                             lexer->result_symbol = TOKEN_OPEN_BLOCK_MARKER;
                             return true;
                         }
                     }
 
                     if(valid_symbols[TOKEN_QUOTED_PARAGRAPH_MARKER]) {
-                        if(lexer->get_column(lexer) == 2 && is_white_space(lexer->lookahead)) {
+                        if(run == 2 && is_unordered_marker) {
                             lexer->result_symbol = TOKEN_QUOTED_PARAGRAPH_MARKER;
                             return true;
                         }
                     }
 
                     if(valid_symbols[TOKEN_LISTING_BLOCK_START_MARKER] || valid_symbols[TOKEN_LISTING_BLOCK_END_MARKER]) {
-                        usize counter = lexer->get_column(lexer);
-                        if(counter >= 4 && is_newline(lexer->lookahead)) {
+                        usize counter = run;
+                        if(counter >= 4 && blank_rest(lexer)) {
                             if(scanner_is_matching(s, BLOCK_KIND_LISTING, counter)) {
                                 scanner_pop(s);
                                 lexer->result_symbol = TOKEN_LISTING_BLOCK_END_MARKER;
@@ -288,7 +367,7 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                                 break;
                             }
                         }
-                        if(counter == 3 && is_newline(lexer->lookahead)) {
+                        if(counter == 3 && is_line_end(lexer)) {
                             lexer->result_symbol = TOKEN_BREAKS_MARKS;
                             lexer->mark_end(lexer);
                             return true;
@@ -315,8 +394,8 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                        counter >= 3) {
                         if(scanner_is_matching(s, BLOCK_KIND_FENCED, counter)) {
                             // Closing fence: bare backticks only.
-                            if(is_newline(lexer->lookahead) || is_eof(lexer)) {
-                                lexer->mark_end(lexer);
+                            lexer->mark_end(lexer);
+                            if(blank_rest(lexer)) {
                                 scanner_pop(s);
                                 lexer->result_symbol = TOKEN_LISTING_BLOCK_END_MARKER;
                                 return true;
@@ -339,9 +418,11 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                 case '.': {
                     consume('.', lexer, false, NULL, USIZE_MAX);
                     lexer->mark_end(lexer);
+                    usize run = lexer->get_column(lexer);
+                    bool ws_after = is_white_space(lexer->lookahead);
                     if(valid_symbols[TOKEN_LITERAL_BLOCK_MARKER]) {
-                        usize counter = lexer->get_column(lexer);
-                        if(counter >= 4 && is_newline(lexer->lookahead)) {
+                        usize counter = run;
+                        if(counter >= 4 && blank_rest(lexer)) {
                             if(scanner_is_matching(s, BLOCK_KIND_LITERAL, counter)) {
                                 scanner_pop(s);
                                 lexer->result_symbol = TOKEN_LITERAL_BLOCK_MARKER;
@@ -355,18 +436,56 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                     }
 
                     if(valid_symbols[TOKEN_LIST_MARKER_DOT]) {
-                        if(is_white_space(lexer->lookahead)) {
-                            lexer->mark_end(lexer);
+                        if(ws_after) {
                             lexer->result_symbol = TOKEN_LIST_MARKER_DOT;
                             return true;
                         }
                     }
 
-                    if(valid_symbols[TOKEN_BLOCK_TITLE_MARKER]) {
-                        if(lexer->get_column(lexer) == 1) {
+                    // A cell specifier starting with a dot (`.3+|`, `.^|`).
+                    if(valid_symbols[TOKEN_CELL_ATTR] && run == 1 &&
+                       (is_ascii_digit(lexer->lookahead) || lexer->lookahead == '<' || lexer->lookahead == '^' ||
+                        lexer->lookahead == '>')) {
+                        if(parse_number(lexer)) {
+                            if(lexer->lookahead == '+' || lexer->lookahead == '*') {
+                                lexer->advance(lexer, false);
+                            }
+                        } else {
+                            lexer->advance(lexer, false);
+                        }
+                        while(parse_table_attr(lexer)) {
+                        }
+                        if(lexer->lookahead == '|' ||
+                           (lexer->lookahead == '!' && !valid_symbols[TOKEN_TABLE_BLOCK_MARKER])) {
                             lexer->mark_end(lexer);
-                            lexer->result_symbol = TOKEN_BLOCK_TITLE_MARKER;
+                            lexer->result_symbol = TOKEN_CELL_ATTR;
                             return true;
+                        }
+                        return false;
+                    }
+
+                    bool title_block_title = false;
+                    for(int i = 0; i <= 5; ++i) {
+                        title_block_title = title_block_title || valid_symbols[TOKEN_TITLE_BLOCK_TITLE_H0 + i];
+                    }
+                    if(valid_symbols[TOKEN_BLOCK_TITLE_MARKER] || title_block_title) {
+                        if(run == 1) {
+                            lexer->mark_end(lexer);
+                            // A block title in front of a section title gets
+                            // the marker of that title's level.
+                            if(title_block_title && !is_white_space(lexer->lookahead) &&
+                               !is_newline(lexer->lookahead)) {
+                                int level = scan_title_after_attrs(lexer);
+                                if(level >= 0 && valid_symbols[TOKEN_TITLE_BLOCK_TITLE_H0 + level]) {
+                                    lexer->result_symbol = TOKEN_TITLE_BLOCK_TITLE_H0 + level;
+                                    return true;
+                                }
+                            }
+                            if(valid_symbols[TOKEN_BLOCK_TITLE_MARKER]) {
+                                lexer->result_symbol = TOKEN_BLOCK_TITLE_MARKER;
+                                return true;
+                            }
+                            return false;
                         }
                     }
 
@@ -384,7 +503,7 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                             lexer->advance(lexer, false);
                             ++counter;
                         }
-                        if(counter >= 3 && is_newline(lexer->lookahead)) {
+                        if(counter >= 3 && blank_rest(lexer)) {
                             if(scanner_is_matching(s, BLOCK_KIND_DSV_TABLE, 0)) {
                                 if(scanner_is_matching(s, BLOCK_KIND_DSV_TABLE, counter)) {
                                     lexer->mark_end(lexer);
@@ -400,14 +519,29 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                             }
                         }
                     }
-                    if(valid_symbols[TOKEN_DOCUMENT_ATTR_MARKER]) {
-                        lexer->result_symbol = TOKEN_DOCUMENT_ATTR_MARKER;
-                        return true;
+                    // An attribute entry: `:name:` (or `:name!:`), then a blank
+                    // and the value, or the end of the line.
+                    if(valid_symbols[TOKEN_DOCUMENT_ATTR_MARKER] &&
+                       (is_word_char(lexer->lookahead) || lexer->lookahead == '!')) {
+                        while(lexer->lookahead != ':' && !is_line_end(lexer)) {
+                            lexer->advance(lexer, false);
+                        }
+                        if(lexer->lookahead == ':') {
+                            lexer->advance(lexer, false);
+                            if(lexer->lookahead == ' ' || is_line_end(lexer)) {
+                                lexer->result_symbol = TOKEN_DOCUMENT_ATTR_MARKER;
+                                return true;
+                            }
+                        }
                     }
-                    break;
+                    return false;
                 }
                 case '[': {
-                    if(valid_symbols[TOKEN_ELEMENT_ATTR_MARKER]) {
+                    bool title_attr = false;
+                    for(int i = 0; i <= 5; ++i) {
+                        title_attr = title_attr || valid_symbols[TOKEN_TITLE_ATTR_H0 + i];
+                    }
+                    if(valid_symbols[TOKEN_ELEMENT_ATTR_MARKER] || title_attr) {
                         lexer->advance(lexer, false);
                         // `[[` is a block anchor, not an attribute list.  `[#`
                         // is the id shorthand (`[#id]`) and is handled by the
@@ -416,8 +550,55 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                             return false;
                         }
                         lexer->mark_end(lexer);
-                        lexer->result_symbol = TOKEN_ELEMENT_ATTR_MARKER;
-                        return true;
+                        // An attribute line is `[...]` alone on its line
+                        // (trailing blanks allowed), starting with a word
+                        // character, `.`, `#`, `%`, `{`, `,`, a quote or the
+                        // closing `]`.  Any other line starting with `[` is
+                        // ordinary text.
+                        i32 c0 = lexer->lookahead;
+                        if(!(is_word_char(c0) || c0 == '.' || c0 == '#' || c0 == '%' || c0 == '{' || c0 == ',' ||
+                             c0 == '"' || c0 == '\'' || c0 == ']')) {
+                            return false;
+                        }
+                        i32 last = 0;
+                        while(!is_newline(lexer->lookahead) && !is_eof(lexer)) {
+                            if(!is_white_space(lexer->lookahead)) {
+                                last = lexer->lookahead;
+                            }
+                            lexer->advance(lexer, false);
+                        }
+                        if(last != ']') {
+                            return false;
+                        }
+                        // Between the cells of a table (no block can start
+                        // here) an attribute list may only precede a nested
+                        // `!===` table; otherwise the line is cell text.
+                        if(valid_symbols[TOKEN_CELL_ATTR] && !valid_symbols[TOKEN_LISTING_BLOCK_START_MARKER]) {
+                            while(is_newline(lexer->lookahead)) {
+                                lexer->advance(lexer, false);
+                            }
+                            if(lexer->lookahead != '!') {
+                                return false;
+                            }
+                            lexer->advance(lexer, false);
+                            if(lexer->lookahead != '=') {
+                                return false;
+                            }
+                        }
+                        // An attribute list in front of a section title gets
+                        // the marker of that title's level.
+                        if(title_attr) {
+                            int level = scan_title_after_attrs(lexer);
+                            if(level >= 0 && valid_symbols[TOKEN_TITLE_ATTR_H0 + level]) {
+                                lexer->result_symbol = TOKEN_TITLE_ATTR_H0 + level;
+                                return true;
+                            }
+                        }
+                        if(valid_symbols[TOKEN_ELEMENT_ATTR_MARKER]) {
+                            lexer->result_symbol = TOKEN_ELEMENT_ATTR_MARKER;
+                            return true;
+                        }
+                        return false;
                     }
                     break;
                 }
@@ -465,7 +646,7 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                         lexer->advance(lexer, false);
                         usize counter = 0;
                         consume('=', lexer, false, &counter, USIZE_MAX);
-                        if(counter >= 3 && is_newline(lexer->lookahead)) {
+                        if(counter >= 3 && blank_rest(lexer)) {
                             if(scanner_is_matching(s, BLOCK_KIND_CSV_TABLE, 0)) {
                                 if(scanner_is_matching(s, BLOCK_KIND_CSV_TABLE, counter)) {
                                     lexer->mark_end(lexer);
@@ -484,11 +665,19 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                     break;
                 }
                 case '|': {  // Table
-                    if(valid_symbols[TOKEN_TABLE_BLOCK_MARKER]) {
+                    if(valid_symbols[TOKEN_TABLE_BLOCK_MARKER] || valid_symbols[TOKEN_EMPTY_CELL_BAR]) {
                         lexer->advance(lexer, false);
+                        if(valid_symbols[TOKEN_EMPTY_CELL_BAR] && lexer->lookahead == '|') {
+                            lexer->mark_end(lexer);
+                            lexer->result_symbol = TOKEN_EMPTY_CELL_BAR;
+                            return true;
+                        }
+                        if(!valid_symbols[TOKEN_TABLE_BLOCK_MARKER]) {
+                            return false;
+                        }
                         usize counter = 0;
                         consume('=', lexer, false, &counter, USIZE_MAX);
-                        if(counter >= 3 && is_newline(lexer->lookahead)) {
+                        if(counter >= 3 && blank_rest(lexer)) {
                             if(scanner_is_matching(s, BLOCK_KIND_TABLE, 0)) {
                                 if(scanner_is_matching(s, BLOCK_KIND_TABLE, counter)) {
                                     lexer->mark_end(lexer);
@@ -510,7 +699,7 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                     if(valid_symbols[TOKEN_NTABLE_BLOCK_MARKER]) {
                         lexer->advance(lexer, false);
                         consume('=', lexer, false, NULL, USIZE_MAX);
-                        if(is_newline(lexer->lookahead)) {
+                        if(blank_rest(lexer)) {
                             lexer->mark_end(lexer);
                             lexer->result_symbol = TOKEN_NTABLE_BLOCK_MARKER;
                             return true;
@@ -525,7 +714,10 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                             lexer->mark_end(lexer);
                             if(valid_symbols[TOKEN_BLOCK_COMMENT_START_MARKER]) {
                                 if(parse_sequence(lexer, "//")) {
-                                    if(is_newline(lexer->lookahead)) {
+                                    while(lexer->lookahead == '/') {
+                                        lexer->advance(lexer, false);
+                                    }
+                                    if(blank_rest(lexer)) {
                                         lexer->result_symbol = TOKEN_BLOCK_COMMENT_START_MARKER;
                                         lexer->mark_end(lexer);
                                         return true;
@@ -543,15 +735,17 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                         consume('_', lexer, false, NULL, USIZE_MAX);
                         lexer->mark_end(lexer);
                         usize counter = lexer->get_column(lexer);
-                        if(counter >= 4 && (is_newline(lexer->lookahead) || is_eof(lexer))) {
+                        if(counter >= 4 && blank_rest(lexer)) {
                             if(scanner_is_matching(s, BLOCK_KIND_QUOTED, counter)) {
                                 scanner_pop(s);
                                 lexer->result_symbol = TOKEN_QUOTED_BLOCK_END_MARKER;
-                            } else {
+                                return true;
+                            }
+                            if(!scanner_is_matching_raw_block(s)) {
                                 scanner_push(s, BLOCK_KIND_QUOTED, counter);
                                 lexer->result_symbol = TOKEN_QUOTED_BLOCK_START_MARKER;
+                                return true;
                             }
-                            return true;
                         }
                     }
                     break;
@@ -570,7 +764,7 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                 case '+': {
                     lexer->advance(lexer, false);
                     if(valid_symbols[TOKEN_LIST_CONTINUATION]) {
-                        if(is_newline(lexer->lookahead)) {
+                        if(blank_rest(lexer)) {
                             lexer->result_symbol = TOKEN_LIST_CONTINUATION;
                             lexer->mark_end(lexer);
                             return true;
@@ -580,7 +774,7 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                         if(parse_sequence(lexer, "+++")) {
                             lexer->mark_end(lexer);
                             lexer->result_symbol = TOKEN_PASSTHROUGH_BLOCK_MARKER;
-                            if(is_new_line(lexer->lookahead) || is_eof(lexer)) {
+                            if(blank_rest(lexer)) {
                                 return true;
                             }
                         }
@@ -608,11 +802,17 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
         // (where the scan began) to just before the delimiter run regardless
         // of how far earlier probes advanced the cursor.  When no marker is
         // found it returns false and the line stays an ordinary paragraph.
-        if(valid_symbols[TOKEN_TERM] && !scanner_is_matching_raw_block(s)) {
+        //
+        // The same pass measures the line for a setext (two-line) section
+        // title: a line that is followed by a uniform underline within one
+        // column of its length becomes `_setext_title_h<level>`.
+        if((valid_symbols[TOKEN_TERM] || setext_title) && !scanner_is_matching_raw_block(s)) {
             usize term_len = 0;
+            usize text_end = lexer->get_column(lexer);
+            bool has_word = is_word_char(first_char);
             while(!is_newline(lexer->lookahead) && !is_eof(lexer)) {
                 i32 c = lexer->lookahead;
-                if((c == ':' || c == ';') && term_len > 0) {
+                if(valid_symbols[TOKEN_TERM] && (c == ':' || c == ';') && term_len > 0) {
                     lexer->mark_end(lexer);
                     usize run = 0;
                     while(lexer->lookahead == c) {
@@ -625,10 +825,23 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
                         return true;
                     }
                     term_len += run;
+                    text_end = lexer->get_column(lexer);
                     continue;
                 }
                 lexer->advance(lexer, false);
                 ++term_len;
+                if(!is_white_space(c)) {
+                    text_end = lexer->get_column(lexer);
+                    has_word = has_word || is_word_char(c);
+                }
+            }
+            if(setext_title && has_word && first_char != '.' && !is_white_space(first_char) && !is_eof(lexer)) {
+                lexer->mark_end(lexer);
+                int level = scan_setext_underline(lexer, text_end);
+                if(level >= 0 && valid_symbols[TOKEN_SETEXT_TITLE_H0 + level]) {
+                    lexer->result_symbol = TOKEN_SETEXT_TITLE_H0 + level;
+                    return true;
+                }
             }
             return false;
         }
@@ -704,8 +917,10 @@ bool tree_sitter_asciidoc_external_scanner_scan(void *payload, TSLexer *lexer, c
             has_token = true;
         }
 
+        // `!` separates cells only inside a nested (`!===`) table, where the
+        // outer `|===` marker is not expected.
         if(has_token) {
-            if(lexer->lookahead == '|' || lexer->lookahead == '!') {
+            if(lexer->lookahead == '|' || (lexer->lookahead == '!' && !valid_symbols[TOKEN_TABLE_BLOCK_MARKER])) {
                 lexer->result_symbol = TOKEN_CELL_ATTR;
                 lexer->mark_end(lexer);
                 return true;
@@ -747,6 +962,224 @@ bool parse_ordered_marker(TSLexer *lexer) {
     return true;
 }
 
+static inline bool is_word_char(i32 ch) {
+    return is_ascii_digit(ch) || (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_' || ch >= 0x80;
+}
+
+// Level of a setext underline character, or -1.
+static inline int setext_level(i32 ch) {
+    switch(ch) {
+        case '=':
+            return 0;
+        case '-':
+            return 1;
+        case '~':
+            return 2;
+        case '^':
+            return 3;
+        case '+':
+            return 4;
+        default:
+            return -1;
+    }
+}
+
+// The lexer sits on the line break after a candidate title whose text spans
+// `title_len` columns.  Returns the setext level (0-4) when the next line is a
+// uniform run of one underline character (at least two, trailing blanks
+// allowed) within one column of the title's length, otherwise -1.
+static inline int scan_setext_underline(TSLexer *lexer, usize title_len) {
+    if(lexer->lookahead == '\r') {
+        lexer->advance(lexer, false);
+    }
+    if(lexer->lookahead != '\n') {
+        return -1;
+    }
+    lexer->advance(lexer, false);
+    i32 c = lexer->lookahead;
+    int level = setext_level(c);
+    if(level < 0) {
+        return -1;
+    }
+    usize n = 0;
+    while(lexer->lookahead == c) {
+        lexer->advance(lexer, false);
+        ++n;
+    }
+    while(is_white_space(lexer->lookahead)) {
+        lexer->advance(lexer, false);
+    }
+    if(!is_newline(lexer->lookahead) && !is_eof(lexer)) {
+        return -1;
+    }
+    if(n < 2 || n + 1 < title_len || title_len + 1 < n) {
+        return -1;
+    }
+    return level;
+}
+
+// The lexer sits inside a block attribute line.  Looks past it and any
+// further attribute lines, block titles and blank lines; returns the level of
+// the section title that follows (0 for `= `, 1 for `== ` or a `-` underline,
+// ...), or -1 when something else follows.
+static inline int scan_title_after_attrs(TSLexer *lexer) {
+    for(;;) {
+        while(!is_newline(lexer->lookahead) && !is_eof(lexer)) {
+            lexer->advance(lexer, false);
+        }
+        while(is_newline(lexer->lookahead)) {
+            lexer->advance(lexer, false);
+        }
+        if(is_eof(lexer)) {
+            return -1;
+        }
+        i32 c = lexer->lookahead;
+        if(c == '[') {
+            lexer->advance(lexer, false);
+            if(lexer->lookahead == '[') {
+                return -1;
+            }
+            continue;
+        }
+        if(c == '.') {
+            lexer->advance(lexer, false);
+            if(lexer->lookahead == '.' || is_white_space(lexer->lookahead) || is_newline(lexer->lookahead)) {
+                return -1;
+            }
+            continue;
+        }
+        if(is_white_space(c)) {
+            return -1;
+        }
+        if(c == '=' || c == '#') {
+            usize n = 0;
+            while(lexer->lookahead == c) {
+                lexer->advance(lexer, false);
+                ++n;
+            }
+            if(is_white_space(lexer->lookahead)) {
+                return n <= 6 && !blank_rest(lexer) ? (int)n - 1 : -1;
+            }
+        }
+        bool has_word = is_word_char(c);
+        usize text_end = lexer->get_column(lexer);
+        while(!is_newline(lexer->lookahead) && !is_eof(lexer)) {
+            i32 ch = lexer->lookahead;
+            lexer->advance(lexer, false);
+            if(!is_white_space(ch)) {
+                text_end = lexer->get_column(lexer);
+                has_word = has_word || is_word_char(ch);
+            }
+        }
+        if(!has_word || is_eof(lexer)) {
+            return -1;
+        }
+        return scan_setext_underline(lexer, text_end);
+    }
+}
+
+// An author line: `;`-separated entries of one to three names (a word
+// character, then word characters, `-`, `'` or `.`) and an optional `<email>`.
+static inline bool scan_author_line(TSLexer *lexer) {
+    for(;;) {
+        usize words = 0;
+        for(;;) {
+            if(!is_word_char(lexer->lookahead)) {
+                return false;
+            }
+            while(is_word_char(lexer->lookahead) || lexer->lookahead == '-' || lexer->lookahead == '\'' ||
+                  lexer->lookahead == '.') {
+                lexer->advance(lexer, false);
+            }
+            if(++words > 3) {
+                return false;
+            }
+            if(!is_white_space(lexer->lookahead)) {
+                break;
+            }
+            while(is_white_space(lexer->lookahead)) {
+                lexer->advance(lexer, false);
+            }
+            if(lexer->lookahead == '<') {
+                lexer->advance(lexer, false);
+                bool at = false;
+                while(lexer->lookahead != '>' && !is_newline(lexer->lookahead) && !is_eof(lexer)) {
+                    at = at || lexer->lookahead == '@';
+                    lexer->advance(lexer, false);
+                }
+                if(lexer->lookahead != '>' || !at) {
+                    return false;
+                }
+                lexer->advance(lexer, false);
+                while(is_white_space(lexer->lookahead)) {
+                    lexer->advance(lexer, false);
+                }
+                break;
+            }
+            if(lexer->lookahead == ';' || is_newline(lexer->lookahead) || is_eof(lexer)) {
+                break;
+            }
+        }
+        if(lexer->lookahead == ';') {
+            lexer->advance(lexer, false);
+            if(!is_white_space(lexer->lookahead)) {
+                return false;
+            }
+            while(is_white_space(lexer->lookahead)) {
+                lexer->advance(lexer, false);
+            }
+            continue;
+        }
+        return is_newline(lexer->lookahead) || is_eof(lexer);
+    }
+}
+
+// A revision line: `version[, date[: remark]]`.  A line without a comma must
+// be a bare version (a digit, optionally after `v`); otherwise anything before
+// the first `, ` is the version, then the date, then optionally `: ` and the
+// remark.
+static inline bool scan_revision_line(TSLexer *lexer) {
+    i32 first = lexer->lookahead;
+    if(is_white_space(first) || first == ':' || first == ',' || is_newline(first) || is_eof(lexer)) {
+        return false;
+    }
+    bool versionish = is_ascii_digit(first);
+    lexer->advance(lexer, false);
+    if((first == 'v' || first == 'V') && is_ascii_digit(lexer->lookahead)) {
+        versionish = true;
+    }
+    while(lexer->lookahead != ',' && !is_newline(lexer->lookahead) && !is_eof(lexer)) {
+        lexer->advance(lexer, false);
+    }
+    if(lexer->lookahead != ',') {
+        return versionish;
+    }
+    lexer->advance(lexer, false);
+    if(!is_white_space(lexer->lookahead)) {
+        return false;
+    }
+    while(is_white_space(lexer->lookahead)) {
+        lexer->advance(lexer, false);
+    }
+    if(lexer->lookahead == ':' || is_newline(lexer->lookahead) || is_eof(lexer)) {
+        return false;
+    }
+    while(lexer->lookahead != ':' && !is_newline(lexer->lookahead) && !is_eof(lexer)) {
+        lexer->advance(lexer, false);
+    }
+    if(lexer->lookahead != ':') {
+        return true;
+    }
+    lexer->advance(lexer, false);
+    if(!is_white_space(lexer->lookahead)) {
+        return false;
+    }
+    while(is_white_space(lexer->lookahead)) {
+        lexer->advance(lexer, false);
+    }
+    return !is_newline(lexer->lookahead) && !is_eof(lexer);
+}
+
 static inline bool is_white_space(i32 ch) {
     return ch == ' ' || ch == '\t';
 }
@@ -774,7 +1207,7 @@ static inline bool parse_breaks(char start, TSLexer *lexer) {
 
     lexer->mark_end(lexer);
 
-    return counter >= 3 && is_newline(lexer->lookahead);
+    return counter >= 3 && is_line_end(lexer);
 }
 
 static inline bool skip_white_space(TSLexer *lexer) {
@@ -793,6 +1226,41 @@ static inline bool is_newline(i32 ch) {
 
 static inline bool is_eof(TSLexer *lexer) {
     return lexer->eof(lexer);
+}
+
+// The lexer sits after the `::` of a block macro.  True when the rest of the
+// line has the macro shape: a target (no blank at its start) then `[`, with
+// the line ending in `]` (trailing blanks allowed).
+static inline bool scan_macro_rest(TSLexer *lexer) {
+    if(is_white_space(lexer->lookahead)) {
+        return false;
+    }
+    while(lexer->lookahead != '[' && !is_line_end(lexer)) {
+        lexer->advance(lexer, false);
+    }
+    if(lexer->lookahead != '[') {
+        return false;
+    }
+    i32 last = 0;
+    while(!is_line_end(lexer)) {
+        if(!is_white_space(lexer->lookahead)) {
+            last = lexer->lookahead;
+        }
+        lexer->advance(lexer, false);
+    }
+    return last == ']';
+}
+
+// A line break or the end of the input (a delimiter may close the last line).
+static inline bool is_line_end(TSLexer *lexer) {
+    return is_newline(lexer->lookahead) || lexer->eof(lexer);
+}
+
+// Skips trailing blanks; true when only a line end follows.  Delimiter lines
+// may carry trailing blanks (Asciidoctor strips them).
+static inline bool blank_rest(TSLexer *lexer) {
+    skip_white_space(lexer);
+    return is_line_end(lexer);
 }
 
 static inline bool is_new_line(i32 ch) {
@@ -847,16 +1315,16 @@ static inline bool parse_number(TSLexer *lexer) {
     return has_number;
 }
 
-char table_cell_attr_align_left = '<';
-char table_cell_attr_align_right = '>';
-char table_cell_attr_align_middle = '^';
-char table_cell_attr_style_none = 'd';
-char table_cell_attr_style_strong = 's';
-char table_cell_attr_style_emphasis = 'e';
-char table_cell_attr_style_monospaced = 'm';
-char table_cell_attr_style_header = 'h';
-char table_cell_attr_style_literal = 'l';
-char table_cell_attr_style_asciidoc = 'a';
+static const char table_cell_attr_align_left = '<';
+static const char table_cell_attr_align_right = '>';
+static const char table_cell_attr_align_middle = '^';
+static const char table_cell_attr_style_none = 'd';
+static const char table_cell_attr_style_strong = 's';
+static const char table_cell_attr_style_emphasis = 'e';
+static const char table_cell_attr_style_monospaced = 'm';
+static const char table_cell_attr_style_header = 'h';
+static const char table_cell_attr_style_literal = 'l';
+static const char table_cell_attr_style_asciidoc = 'a';
 
 static inline bool parse_table_attr(TSLexer *lexer) {
     if(lexer->lookahead == table_cell_attr_align_left ||
@@ -872,10 +1340,20 @@ static inline bool parse_table_attr(TSLexer *lexer) {
         lexer->advance(lexer, false);
         return true;
     }
-    // table_cell_span_vertical = /\.\d+\+/;
+    // table_cell_span_vertical = /\.\d+[+*]?/; vertical alignment = /\.[<^>]/
     if(lexer->lookahead == '.') {
         lexer->advance(lexer, false);
-        return parse_number(lexer);
+        if(parse_number(lexer)) {
+            if(lexer->lookahead == '+' || lexer->lookahead == '*') {
+                lexer->advance(lexer, false);
+            }
+            return true;
+        }
+        if(lexer->lookahead == '<' || lexer->lookahead == '^' || lexer->lookahead == '>') {
+            lexer->advance(lexer, false);
+            return true;
+        }
+        return false;
     }
     // table_cell_span_width = /\d+\+/;
     // table_cell_span_vw = /\d+\.\d+\+/;
@@ -886,7 +1364,8 @@ static inline bool parse_table_attr(TSLexer *lexer) {
                 return false;
             }
         }
-        if(lexer->lookahead == '+') {
+        // `+` spans, `*` duplicates the cell
+        if(lexer->lookahead == '+' || lexer->lookahead == '*') {
             lexer->advance(lexer, false);
             return true;
         }

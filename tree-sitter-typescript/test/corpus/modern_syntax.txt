@@ -1,0 +1,930 @@
+============================================
+Auto-accessors combined with other modifiers
+============================================
+
+abstract class A {
+  accessor a = 1;
+  static accessor b: number = 2;
+  private static accessor c = 3;
+  override accessor d = 4;
+  protected static override accessor e = 5;
+  abstract accessor f: string;
+  @observable accessor g!: string;
+}
+
+---
+
+(program
+  (abstract_class_declaration
+    name: (type_identifier)
+    body: (class_body
+      (public_field_definition
+        name: (property_identifier)
+        value: (number))
+      (public_field_definition
+        name: (property_identifier)
+        type: (type_annotation
+          (predefined_type))
+        value: (number))
+      (public_field_definition
+        (accessibility_modifier)
+        name: (property_identifier)
+        value: (number))
+      (public_field_definition
+        (override_modifier)
+        name: (property_identifier)
+        value: (number))
+      (public_field_definition
+        (accessibility_modifier)
+        (override_modifier)
+        name: (property_identifier)
+        value: (number))
+      (public_field_definition
+        name: (property_identifier)
+        type: (type_annotation
+          (predefined_type)))
+      (public_field_definition
+        decorator: (decorator
+          (identifier))
+        name: (property_identifier)
+        type: (type_annotation
+          (predefined_type))))))
+
+========================================
+The accessor keyword as a member name
+========================================
+
+class A {
+  accessor = 1;
+  accessor(): void {}
+  static accessor: number;
+}
+
+---
+
+(program
+  (class_declaration
+    name: (type_identifier)
+    body: (class_body
+      (public_field_definition
+        name: (property_identifier)
+        value: (number))
+      (method_definition
+        name: (property_identifier)
+        parameters: (formal_parameters)
+        return_type: (type_annotation
+          (predefined_type))
+        body: (statement_block))
+      (public_field_definition
+        name: (property_identifier)
+        type: (type_annotation
+          (predefined_type))))))
+
+========================================
+Type-only star re-exports
+========================================
+
+export type * from "./types";
+export type * as Types from "./types";
+
+---
+
+(program
+  (export_statement
+    source: (string
+      (string_fragment)))
+  (export_statement
+    (namespace_export
+      (identifier))
+    source: (string
+      (string_fragment))))
+
+========================================
+Deferred namespace imports
+========================================
+
+import defer * as heavy from "./heavy.js";
+
+---
+
+(program
+  (import_statement
+    (import_clause
+      (namespace_import
+        (identifier)))
+    source: (string
+      (string_fragment))))
+
+=============================================
+The defer keyword as an imported binding name
+=============================================
+
+import defer from "./defer.js";
+import defer = require("./defer");
+
+---
+
+(program
+  (import_statement
+    (import_clause
+      (identifier))
+    source: (string
+      (string_fragment)))
+  (import_statement
+    (import_require_clause
+      (identifier)
+      source: (string
+        (string_fragment)))))
+
+========================================
+Variance annotations on type parameters
+========================================
+
+interface Producer<out T> {
+  get(): T;
+}
+interface Consumer<in T> {
+  set(value: T): void;
+}
+type Mapper<in I, out O> = (input: I) => O;
+class Cell<in out T> {}
+type Named<out> = out;
+
+---
+
+(program
+  (interface_declaration
+    name: (type_identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    body: (interface_body
+      (method_signature
+        name: (property_identifier)
+        parameters: (formal_parameters)
+        return_type: (type_annotation
+          (type_identifier)))))
+  (interface_declaration
+    name: (type_identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    body: (interface_body
+      (method_signature
+        name: (property_identifier)
+        parameters: (formal_parameters
+          (required_parameter
+            pattern: (identifier)
+            type: (type_annotation
+              (type_identifier))))
+        return_type: (type_annotation
+          (predefined_type)))))
+  (type_alias_declaration
+    name: (type_identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier))
+      (type_parameter
+        name: (type_identifier)))
+    value: (function_type
+      parameters: (formal_parameters
+        (required_parameter
+          pattern: (identifier)
+          type: (type_annotation
+            (type_identifier))))
+      return_type: (type_identifier)))
+  (class_declaration
+    name: (type_identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    body: (class_body))
+  (type_alias_declaration
+    name: (type_identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    value: (type_identifier)))
+
+========================================
+Import types with type arguments
+========================================
+
+type A = import("./a").Box<string>;
+let b: import("./b").ns.Map<string, number>[];
+
+---
+
+(program
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (generic_type
+      name: (member_expression
+        object: (call_expression
+          function: (import)
+          arguments: (arguments
+            (string
+              (string_fragment))))
+        property: (property_identifier))
+      type_arguments: (type_arguments
+        (predefined_type))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (array_type
+          (generic_type
+            name: (member_expression
+              object: (member_expression
+                object: (call_expression
+                  function: (import)
+                  arguments: (arguments
+                    (string
+                      (string_fragment))))
+                property: (property_identifier))
+              property: (property_identifier))
+            type_arguments: (type_arguments
+              (predefined_type)
+              (predefined_type))))))))
+
+======================================================
+Parenthesized decorators starting with a reserved word
+======================================================
+
+class C {
+  @(this.decorate) a() {}
+  @(super.decorators.log()) b() {}
+}
+
+---
+
+(program
+  (class_declaration
+    name: (type_identifier)
+    body: (class_body
+      decorator: (decorator
+        (parenthesized_expression
+          (member_expression
+            object: (identifier)
+            property: (property_identifier))))
+      (method_definition
+        name: (property_identifier)
+        parameters: (formal_parameters)
+        body: (statement_block))
+      decorator: (decorator
+        (parenthesized_expression
+          (call_expression
+            function: (member_expression
+              object: (member_expression
+                object: (identifier)
+                property: (property_identifier))
+              property: (property_identifier))
+            arguments: (arguments))))
+      (method_definition
+        name: (property_identifier)
+        parameters: (formal_parameters)
+        body: (statement_block)))))
+
+========================================
+Using declarations
+========================================
+
+using file = open();
+await using conn: AsyncDisposable = connect();
+for (using item of items) {}
+
+---
+
+(program
+  (using_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (call_expression
+        function: (identifier)
+        arguments: (arguments))))
+  (using_declaration
+    (variable_declarator
+      name: (identifier)
+      type: (type_annotation
+        (type_identifier))
+      value: (call_expression
+        function: (identifier)
+        arguments: (arguments))))
+  (for_in_statement
+    left: (identifier)
+    right: (identifier)
+    body: (statement_block)))
+
+========================================
+Re-exports with import attributes
+========================================
+
+export { default as schema } from "./schema.json" with { type: "json" };
+
+---
+
+(program
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier)
+        alias: (identifier)))
+    source: (string
+      (string_fragment))
+    (import_attribute
+      (object
+        (pair
+          key: (property_identifier)
+          value: (string
+            (string_fragment)))))))
+
+===================================================================
+Reserved words as member names after optional chaining and in types
+===================================================================
+
+const name = settings?.default?.name;
+type A = typeof import("./mod").default;
+type B = typeof config.default;
+type C = Lib.default;
+
+---
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (member_expression
+        object: (member_expression
+          object: (identifier)
+          optional_chain: (optional_chain)
+          property: (property_identifier))
+        optional_chain: (optional_chain)
+        property: (property_identifier))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (type_query
+      (member_expression
+        object: (call_expression
+          function: (import)
+          arguments: (arguments
+            (string
+              (string_fragment))))
+        property: (property_identifier))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (type_query
+      (member_expression
+        object: (identifier)
+        property: (property_identifier))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (nested_type_identifier
+      module: (identifier)
+      name: (type_identifier))))
+
+========================================
+Tagged templates with type arguments
+========================================
+
+const rows = sql<{ id: number }>`SELECT id FROM users`;
+const Title = styled.h1<{ color: string }>`color: ${(p) => p.color};`;
+const call = f<string>(1);
+const compare = (a < b) > c;
+
+---
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (call_expression
+        function: (identifier)
+        type_arguments: (type_arguments
+          (object_type
+            (property_signature
+              name: (property_identifier)
+              type: (type_annotation
+                (predefined_type)))))
+        arguments: (template_string
+          (string_fragment)))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (call_expression
+        function: (member_expression
+          object: (identifier)
+          property: (property_identifier))
+        type_arguments: (type_arguments
+          (object_type
+            (property_signature
+              name: (property_identifier)
+              type: (type_annotation
+                (predefined_type)))))
+        arguments: (template_string
+          (string_fragment)
+          (template_substitution
+            (arrow_function
+              parameters: (formal_parameters
+                (required_parameter
+                  pattern: (identifier)))
+              body: (member_expression
+                object: (identifier)
+                property: (property_identifier))))
+          (string_fragment)))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (call_expression
+        function: (identifier)
+        type_arguments: (type_arguments
+          (predefined_type))
+        arguments: (arguments
+          (number)))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (binary_expression
+        left: (parenthesized_expression
+          (binary_expression
+            left: (identifier)
+            right: (identifier)))
+        right: (identifier)))))
+
+========================================
+The unique keyword as an identifier
+========================================
+
+declare const key: unique symbol;
+const unique = [1, 2];
+for (let i = 1; i < unique.length; i++) {}
+
+---
+
+(program
+  (ambient_declaration
+    (lexical_declaration
+      (variable_declarator
+        name: (identifier)
+        type: (type_annotation
+          (predefined_type)))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (array
+        (number)
+        (number))))
+  (for_statement
+    initializer: (lexical_declaration
+      (variable_declarator
+        name: (identifier)
+        value: (number)))
+    condition: (binary_expression
+      left: (identifier)
+      right: (member_expression
+        object: (identifier)
+        property: (property_identifier)))
+    increment: (update_expression
+      argument: (identifier))
+    body: (statement_block)))
+
+=============================================
+Reserved words as exported and imported names
+=============================================
+
+export { create, remove as delete, read };
+export { nullValue as null, fnType as function };
+import { super as superNode, new as create } from "./builders";
+
+---
+
+(program
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier))
+      (export_specifier
+        name: (identifier)
+        alias: (identifier))
+      (export_specifier
+        name: (identifier))))
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier)
+        alias: (identifier))
+      (export_specifier
+        name: (identifier)
+        alias: (identifier))))
+  (import_statement
+    (import_clause
+      (named_imports
+        (import_specifier
+          name: (identifier)
+          alias: (identifier))
+        (import_specifier
+          name: (identifier)
+          alias: (identifier))))
+    source: (string
+      (string_fragment))))
+
+========================================================
+Reserved words in type-only import and export specifiers
+========================================================
+
+const as = {};
+export { type as as if };
+export { type if } from "./mode";
+import { type default as a, type if as b } from "./mod";
+
+---
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (object)))
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier)
+        alias: (identifier))))
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier)))
+    source: (string
+      (string_fragment)))
+  (import_statement
+    (import_clause
+      (named_imports
+        (import_specifier
+          name: (identifier)
+          alias: (identifier))
+        (import_specifier
+          name: (identifier)
+          alias: (identifier))))
+    source: (string
+      (string_fragment))))
+
+=====================================================
+Reserved words in type queries and interface heritage
+=====================================================
+
+interface A extends this.B {}
+type T = typeof var.bar;
+
+---
+
+(program
+  (interface_declaration
+    name: (type_identifier)
+    (extends_type_clause
+      type: (nested_type_identifier
+        module: (identifier)
+        name: (type_identifier)))
+    body: (interface_body))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (type_query
+      (member_expression
+        object: (identifier)
+        property: (property_identifier)))))
+
+============================================
+JSX text and attributes with bare ampersands
+:language(tsx)
+============================================
+
+const a = <p title="R&D">Tom & Jerry &amp; friends</p>;
+
+---
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (jsx_element
+        open_tag: (jsx_opening_element
+          name: (identifier)
+          attribute: (jsx_attribute
+            (property_identifier)
+            (string
+              (string_fragment)
+              (string_fragment))))
+        (jsx_text)
+        (html_character_reference)
+        (jsx_text)
+        close_tag: (jsx_closing_element
+          name: (identifier))))))
+
+================================================
+Typeof import and import types as type arguments
+================================================
+
+const actual = await importOriginal<typeof import("./module")>();
+const mod = load<import("./module").Shape>("./module");
+type Union = (import("./a").A | import("./b").B)[];
+
+---
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (call_expression
+        function: (await_expression
+          (identifier))
+        type_arguments: (type_arguments
+          (type_query
+            (call_expression
+              function: (import)
+              arguments: (arguments
+                (string
+                  (string_fragment))))))
+        arguments: (arguments))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (binary_expression
+        left: (binary_expression
+          left: (identifier)
+          right: (member_expression
+            object: (call_expression
+              function: (import)
+              arguments: (arguments
+                (string
+                  (string_fragment))))
+            property: (property_identifier)))
+        right: (parenthesized_expression
+          (string
+            (string_fragment))))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (array_type
+      (parenthesized_type
+        (union_type
+          (member_expression
+            object: (call_expression
+              function: (import)
+              arguments: (arguments
+                (string
+                  (string_fragment))))
+            property: (property_identifier))
+          (member_expression
+            object: (call_expression
+              function: (import)
+              arguments: (arguments
+                (string
+                  (string_fragment))))
+            property: (property_identifier)))))))
+
+========================================
+The abstract keyword as a property name
+========================================
+
+interface Node {
+  abstract?: boolean;
+  declare: boolean;
+}
+const flags = { abstract: true };
+
+---
+
+(program
+  (interface_declaration
+    name: (type_identifier)
+    body: (interface_body
+      (property_signature
+        name: (property_identifier)
+        type: (type_annotation
+          (predefined_type)))
+      (property_signature
+        name: (property_identifier)
+        type: (type_annotation
+          (predefined_type)))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (object
+        (pair
+          key: (property_identifier)
+          value: (true))))))
+
+=========================================
+Generic call signatures on separate lines
+=========================================
+
+type Store<S> = {
+  (): S
+  <U>(selector: (state: S) => U): U
+} & S;
+
+---
+
+(program
+  (type_alias_declaration
+    name: (type_identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    value: (intersection_type
+      (object_type
+        (call_signature
+          parameters: (formal_parameters)
+          return_type: (type_annotation
+            (type_identifier)))
+        (call_signature
+          type_parameters: (type_parameters
+            (type_parameter
+              name: (type_identifier)))
+          parameters: (formal_parameters
+            (required_parameter
+              pattern: (identifier)
+              type: (type_annotation
+                (function_type
+                  parameters: (formal_parameters
+                    (required_parameter
+                      pattern: (identifier)
+                      type: (type_annotation
+                        (type_identifier))))
+                  return_type: (type_identifier)))))
+          return_type: (type_annotation
+            (type_identifier))))
+      (type_identifier))))
+
+======================================================
+Function types whose parameter names are type keywords
+======================================================
+
+type Callback = (string) => void;
+type Mapper = (any, number) => string;
+
+---
+
+(program
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (function_type
+      parameters: (formal_parameters
+        (required_parameter
+          pattern: (identifier)))
+      return_type: (predefined_type)))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (function_type
+      parameters: (formal_parameters
+        (required_parameter
+          pattern: (identifier))
+        (required_parameter
+          pattern: (identifier)))
+      return_type: (predefined_type))))
+
+============================================
+Global augmentation inside an ambient module
+============================================
+
+declare module "process" {
+  global {
+    var process: Process;
+  }
+}
+global.process = undefined;
+
+---
+
+(program
+  (ambient_declaration
+    (module
+      name: (string
+        (string_fragment))
+      body: (statement_block
+        (ambient_declaration
+          (statement_block
+            (variable_declaration
+              (variable_declarator
+                name: (identifier)
+                type: (type_annotation
+                  (type_identifier)))))))))
+  (expression_statement
+    (assignment_expression
+      left: (member_expression
+        object: (identifier)
+        property: (property_identifier))
+      right: (undefined))))
+
+======================================================================================
+Automatic semicolons before identifiers starting with in and before a module specifier
+======================================================================================
+
+index = 0
+in_len = 1
+export { Timeline }
+from "./timeline"
+
+---
+
+(program
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (number)))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (number)))
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier)))
+    source: (string
+      (string_fragment))))
+
+========================================
+The global keyword in type queries
+========================================
+
+const fetchMock = jest.fn<typeof global.fetch>();
+type Fetch = typeof global.fetch;
+
+---
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (call_expression
+        function: (member_expression
+          object: (identifier)
+          property: (property_identifier))
+        type_arguments: (type_arguments
+          (type_query
+            (member_expression
+              object: (identifier)
+              property: (property_identifier))))
+        arguments: (arguments))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (type_query
+      (member_expression
+        object: (identifier)
+        property: (property_identifier)))))
+
+========================================
+Contextual keywords as type-query names
+========================================
+
+const kinds = ["a", "b"] as (typeof type)[];
+type Exports = typeof module.exports;
+
+---
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (as_expression
+        (array
+          (string
+            (string_fragment))
+          (string
+            (string_fragment)))
+        (array_type
+          (parenthesized_type
+            (type_query
+              (identifier)))))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (type_query
+      (member_expression
+        object: (identifier)
+        property: (property_identifier)))))
+
+========================================
+The as keyword as a variable name
+========================================
+
+let as = route(path);
+as = normalize(as);
+for (const as of aliases) {}
+
+---
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (call_expression
+        function: (identifier)
+        arguments: (arguments
+          (identifier)))))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (call_expression
+        function: (identifier)
+        arguments: (arguments
+          (identifier)))))
+  (for_in_statement
+    left: (identifier)
+    right: (identifier)
+    body: (statement_block)))

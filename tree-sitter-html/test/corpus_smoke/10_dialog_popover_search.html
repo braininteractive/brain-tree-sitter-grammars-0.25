@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Dialog, popover, search</title></head>
+<body>
+<search>
+  <form action="/search" role="search">
+    <label for="q">Search</label>
+    <input id="q" type="search" name="q" enterkeyhint="search">
+    <button>Go</button>
+  </form>
+</search>
+
+<button commandfor="confirm" command="show-modal">Delete</button>
+<dialog id="confirm" closedby="any" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Delete item?</h2>
+  <form method="dialog">
+    <button value="cancel" formnovalidate>Cancel</button>
+    <button value="ok" autofocus>Delete</button>
+  </form>
+</dialog>
+<dialog open>Non-modal dialog</dialog>
+
+<button popovertarget="menu" popovertargetaction="toggle">Menu</button>
+<div id="menu" popover>
+  <menu>
+    <li><button>Copy</button></li>
+    <li><button>Paste</button></li>
+  </menu>
+</div>
+
+<details name="accordion" open>
+  <summary>Section 1</summary>
+  <p>Exclusive accordion content.</p>
+</details>
+<details name="accordion">
+  <summary>Section 2</summary>
+  <p>More content.</p>
+</details>
+<hgroup>
+  <h1>Title</h1>
+  <p>Subtitle</p>
+</hgroup>
+<p>Some <abbr title="HyperText Markup Language">HTML</abbr>, <dfn>definitions</dfn>,
+  <data value="42">forty-two</data>, <meter value="0.6">60%</meter> and
+  <progress value="30" max="100">30%</progress>.</p>
+</body>
+</html>

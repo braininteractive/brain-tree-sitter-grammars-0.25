@@ -13,7 +13,17 @@
 // TODO: rework regexes. There are too many different regexes that all handle different special cases.
 module.exports = grammar({
   name: "pug",
-  externals: ($) => [$._newline, $._indent, $._dedent],
+  externals: ($) => [
+    $._newline,
+    $._indent,
+    $._dedent,
+    // JavaScript expressions, scanned by src/scanner.c (strings, template
+    // literals and brackets are skipped over)
+    $._attribute_javascript,
+    $._argument_javascript,
+    $._interpolation_javascript,
+    $._pipe_whitespace,
+  ],
   rules: {
     source_file: ($) => repeat(
       choice(
@@ -37,28 +47,57 @@ module.exports = grammar({
         $.each,
         $.while,
         $.include,
+        alias($._html_text, $.pipe),
+        alias($._dot_block, $.pipe),
       ),
     ),
+
+    // `.` alone on its line: a text block
+    _dot_block: ($) =>
+      seq(
+        ".",
+        $._newline,
+        optional(
+          seq(
+            $._indent,
+            alias(
+              repeat1(seq(optional($._content_or_javascript), $._newline)),
+              $.children
+            ),
+            $._dedent,
+          ),
+        ),
+      ),
+
+    // A line starting with `<` is literal HTML text (it may have an indented
+    // block, as in pug).
+    _html_text: ($) =>
+      prec.right(
+        seq(
+          alias(/<[^\n]*/, $.content),
+          $._newline,
+          optional($.children),
+        ),
+      ),
+
+    // `doctype html`, `doctype 5`, `doctype html PUBLIC "..."`
     doctype: ($) =>
       seq(
-        "doctype", 
-        alias(
-          choice(
-            "html", 
-            "strict", 
-            "xml", 
-            "transitional", 
-            "frameset", 
-            "1.1", 
-            "basic", 
-            "mobile", 
-            "plist"
-          ), 
-          $.doctype_name
-        )
+        "doctype",
+        alias(/[^\n]+/, $.doctype_name),
       ),
     pipe: ($) =>
-      seq("|", optional($._content_or_javascript), $._newline),
+      seq(
+        "|",
+        optional(
+          choice(
+            $._content_or_javascript,
+            // `| ` with only whitespace: the whitespace is the text
+            alias($._pipe_whitespace, $.content),
+          ),
+        ),
+        $._newline,
+      ),
 
     include: ($) =>
       seq(
@@ -76,7 +115,7 @@ module.exports = grammar({
       ),
 
     _each_js: ($) =>
-      alias(/[\w_]+/, $.javascript),
+      alias(/[\w$]+|\[[^\]\n]*\]/, $.javascript),
 
     iteration_variable: ($) =>
       seq(
@@ -104,7 +143,7 @@ module.exports = grammar({
         seq(
           alias(choice('each', 'for'), $.keyword),
           $.iteration_variable,
-          alias('in', $.keyword),
+          alias(choice('in', 'of'), $.keyword),
           $.iteration_iterator,
           $._newline,
           $.children,
@@ -120,24 +159,60 @@ module.exports = grammar({
     mixin_use: ($) =>
       seq(
         '+',
-        alias($.tag_name, $.mixin_name),
-        optional(
+        choice(
+          alias($.tag_name, $.mixin_name),
+          alias($._interpolated_name, $.mixin_name),
+        ),
+        choice(
           seq(
             '(',
             optional(
               seq(
                 repeat(
                   seq(
-                    alias($._pug_attributes, $.attribute),
+                    alias($._mixin_argument, $.attribute),
                     ',',
                   )
                 ),
-                alias($._pug_attributes, $.attribute),
+                alias($._mixin_argument, $.attribute),
+                optional(','),
               )
             ),
             ')',
+            // then classes, ids and attributes, as on a tag
+            repeat(
+              choice(
+                $.id,
+                $.class,
+                $.attributes,
+                alias($._and_attributes, $.attributes),
+              ),
+            ),
+          ),
+          optional(
+            seq(
+              choice(
+                $.id,
+                $.class,
+                alias($._and_attributes, $.attributes),
+              ),
+              repeat(
+                choice(
+                  $.id,
+                  $.class,
+                  $.attributes,
+                  alias($._and_attributes, $.attributes),
+                ),
+              ),
+            ),
           ),
         ),
+        $._tag_tail,
+      ),
+    _mixin_argument: ($) =>
+      choice(
+        $._string_attribute_value,
+        alias($._argument_javascript, $.javascript),
       ),
     mixin_definition: ($) =>
       seq(
@@ -147,6 +222,13 @@ module.exports = grammar({
         $._newline,
         $.children,
       ),
+    _mixin_parameter_with_default: ($) =>
+      seq(
+        alias($._mixin_parameter, $.attribute_name),
+        optional(seq('=', alias(/[^,)\n]+/, $.javascript))),
+      ),
+    // `name`, or a rest parameter `...name`
+    _mixin_parameter: () => /(\.\.\.)?[\w$]+/,
     mixin_attributes: ($) =>
       seq(
         '(',
@@ -154,11 +236,11 @@ module.exports = grammar({
           seq(
             repeat(
               seq(
-                alias(/\w+/, $.attribute_name),
+                $._mixin_parameter_with_default,
                 ',',
               )
             ),
-            alias(/\w+/, $.attribute_name),
+            $._mixin_parameter_with_default,
           )
         ),
         ')',
@@ -171,7 +253,7 @@ module.exports = grammar({
           optional(
             seq(
               $._newline,
-              $.children,
+              optional($.children),
             )
           ),
         ),
@@ -179,7 +261,8 @@ module.exports = grammar({
     block_definition: ($) =>
       seq(
         alias('block', $.keyword),
-        $._block_content,
+        // a bare `block` inside a mixin stands for the block passed to it
+        choice($._block_content, $._newline),
       ),
     block_append: ($) =>
       seq(
@@ -220,14 +303,19 @@ module.exports = grammar({
         ),
         seq(
           $._newline,
-          $._indent,
-          repeat(
+          // an empty filter (`:cdata` with no block) has no indented lines
+          optional(
             seq(
-              /[^\n]*/,
-              $._newline,
+              $._indent,
+              repeat(
+                seq(
+                  /[^\n]+/,
+                  $._newline,
+                ),
+              ),
+              $._dedent,
             ),
           ),
-          $._dedent,
         )
       ),
 
@@ -248,7 +336,7 @@ module.exports = grammar({
           alias('else', $.keyword),
         ),
         $._newline,
-        $.children,
+        optional($.children),
       ),
     case: ($) =>
       prec.right(
@@ -258,8 +346,9 @@ module.exports = grammar({
           $._newline,
           $._indent,
           repeat1(
-            $.when,
+            choice($.when, $.comment),
           ),
+          optional($._dedent),
         ),
       ),
     _when_content: ($) =>
@@ -277,13 +366,20 @@ module.exports = grammar({
           ),
         ),
       ),
-    _dummy_tag: ($) => $.tag,
+    _dummy_tag: ($) =>
+      choice(
+        $.tag,
+        $.pipe,
+        $.mixin_use,
+        $.buffered_code,
+        $.unescaped_buffered_code,
+      ),
     _when_keyword: ($) =>
       choice(
         seq(
           alias('when', $.keyword),
           // `when`s don't work with properly with objects, so removing : from regex is fine.
-          alias(/[^:\n]+?/, $.javascript),
+          alias(/([^:\n'"{]|'([^'\\\n]|\\.)*'|"([^"\\\n]|\\.)*"|\{[^}\n]*\})+/, $.javascript),
         ),
         alias('default', $.keyword),
       ),
@@ -296,7 +392,6 @@ module.exports = grammar({
             // There are newlines between each when case, but not the last when
             $._newline,
           ),
-          optional($._dedent)
         ),
       ),
     unescaped_buffered_code: ($) =>
@@ -311,8 +406,7 @@ module.exports = grammar({
       ),
     script_block: ($) =>
       seq(
-        'script.',
-        $._newline,
+        alias(/script\.[ \t]*\r?\n/, 'script.'),
         $._indent,
         alias(
           repeat1(
@@ -327,31 +421,49 @@ module.exports = grammar({
       ),
     tag: ($) =>
       seq(
-        choice($.tag_name, $.id, $.class),
-        optional(repeat1(choice($.id, $.class))),
-        optional($.attributes),
-        optional(alias('/', $.self_close_slash)),
         choice(
-          seq(":", $.tag),
-          $._content_after_dot,
-          seq(
-            optional(
-              seq(
-                $._newline,
-                $._indent,
-              ),
-            ),
-            choice($.buffered_code, $.unescaped_buffered_code),
+          $.tag_name,
+          $.id,
+          $.class,
+          alias($._interpolated_name, $.tag_name),
+        ),
+        // classes, ids, attribute lists and `&attributes(...)` in any order
+        // (`a.btn(href='#').big&attributes(attrs)`)
+        repeat(
+          choice(
+            $.id,
+            $.class,
+            $.attributes,
+            alias($._and_attributes, $.attributes),
           ),
-          seq(
-            optional(seq(" ", $._content_or_javascript)),
-            $._newline,
-            optional($.children)
-          )
+        ),
+        optional(alias('/', $.self_close_slash)),
+        $._tag_tail,
+      ),
+
+    // What follows a tag (or a mixin call): block expansion `: tag`, a text
+    // block `.`, buffered code `= expr`, or inline text and an indented block.
+    _tag_tail: ($) =>
+      choice(
+        seq(":", choice($.tag, alias($._html_text, $.pipe))),
+        $._content_after_dot,
+        seq(
+          optional(
+            seq(
+              $._newline,
+              $._indent,
+            ),
+          ),
+          choice($.buffered_code, $.unescaped_buffered_code),
+        ),
+        seq(
+          optional(seq(" ", optional($._content_or_javascript))),
+          $._newline,
+          optional($.children)
         )
       ),
     _content_after_dot: ($) =>
-      seq(
+      prec(1, seq(
         optional(
           seq(
             $._newline,
@@ -360,19 +472,31 @@ module.exports = grammar({
         ),
         ".",
         $._newline,
-        $._indent,
-        alias(
-          repeat1(seq(optional($._content_or_javascript), $._newline)),
-          $.children
+        optional(
+          seq(
+            $._indent,
+            alias(
+              repeat1(seq(optional($._content_or_javascript), $._newline)),
+              $.children
+            ),
+            $._dedent,
+          ),
         ),
-        $._dedent,
+      )),
+
+    // `&attributes(object)`: attributes taken from an object
+    _and_attributes: ($) =>
+      seq(
+        '&attributes',
+        '(',
+        alias($._argument_javascript, $.javascript),
+        ')',
       ),
 
     attributes: ($) =>
       seq(
         "(",
-        repeat(seq($.attribute, choice(",", " "))),
-        optional($.attribute),
+        repeat(choice($.attribute, ",")),
         ")"
       ),
     attribute: ($) =>
@@ -450,14 +574,12 @@ module.exports = grammar({
           $.javascript,
         ),
       ),
+      // A quoted string, or any other JavaScript expression (scanned by
+      // src/scanner.c: `'/u/' + id`, `{a: 1}`, `cond ? 'a' : 'b'`, `f(x)`)
       _pug_attributes: ($) =>
         choice(
           $._string_attribute_value,
-          $._ternary_attribute_value,
-          $._variable_attribute_value,
-          $._array_attribute_value,
-          $._object_attribute_value,
-          $._template_attribute_value,
+          alias($._attribute_javascript, $.javascript),
         ),
     _attribute: ($) =>
       seq(
@@ -465,7 +587,8 @@ module.exports = grammar({
         optional(repeat1(seq(".", alias(/[\w@\-:]+/, $.attribute_modifier)))),
         optional(
           seq(
-            '=',
+            // `!=`: the value is not escaped
+            choice('=', '!='),
             $._pug_attributes
           )
         ),
@@ -505,27 +628,29 @@ module.exports = grammar({
           $.each,
           $.while,
           $.include,
+          $.mixin_definition,
+          $.mixin_use,
+          alias($._html_text, $.pipe),
+          alias($._dot_block, $.pipe),
           $._newline,
         ),
       ),
 
-    comment: ($) =>
-      choice(
-        $._comment,
-        $._comment_not_first_line,
-      ),
+    comment: ($) => $._comment,
+    // `//` or `//-`, the rest of the line, and an optional indented block (a
+    // comment may also be empty, or start on the next line)
     _comment: ($) =>
       prec.left(
         seq(
           choice("//", "//-"),
-          $._comment_content,
+          optional($._comment_content),
           $._newline,
           optional(
             seq(
               $._indent,
               repeat1(
                 seq(
-                  $._comment_content,
+                  optional($._comment_content),
                   $._newline,
                 ),
               ),
@@ -533,19 +658,6 @@ module.exports = grammar({
             ),
           ),
         ),
-      ),
-    _comment_not_first_line: ($) =>
-      seq(
-        choice("//", "//-"),
-        $._newline,
-        $._indent,
-        repeat1(
-          seq(
-            $._comment_content,
-            $._newline,
-          ),
-        ),
-        $._dedent,
       ),
 
     tag_name: () => /\w(?:[-\w]*\w)?/,
@@ -559,7 +671,8 @@ module.exports = grammar({
         /\[\([\w@\-:\.]+\)\]/, // [(both)]
         /\*[\w@\-:\.]+/, // *directive
       ),
-    attribute_name: () => /#?[\w@\-:]+/,
+    // also quoted names (`"data-x"="1"`) and spread (`...attrs`)
+    attribute_name: () => /#?[\w@\-:]+|"[^"\n]*"|'[^'\n]*'|\.\.\.[\w$.]+/,
 
     quoted_javascript: ($) =>
       choice(
@@ -575,37 +688,137 @@ module.exports = grammar({
     content: () =>
       prec.right(
         repeat1(
-          seq(
-            /[^\n{#]+?/,
-            optional('#'),
-            optional('{')
+          choice(
+            /([^\n{#\\]|\\[^#!\n])+/,
+            '#',
+            '{',
+            // `\#[`, `\#{`: an escaped interpolation is text
+            /\\[#!]?[\[{]?/,
           ),
         ),
       ),
-    _comment_content: () => /[^\n]*/,
+    _comment_content: () => /[^\n]+/,
     _content_or_javascript: ($) =>
       repeat1(
         choice(
           seq(
-            "#{",
-            alias($._delimited_javascript, $.javascript),
+            choice("#{", "!{"),
+            alias($._interpolation_javascript, $.javascript),
             "}"
           ),
           seq(
+            "#[",
+            $._interpolation,
+            "]"
+          ),
+          seq(
             "{{",
-            alias($._delimited_javascript, $.javascript),
+            alias($._interpolation_javascript, $.javascript),
             "}}"
           ),
           $.content
         ),
       ),
 
+    // `#{expr}` as a tag or mixin name
+    _interpolated_name: ($) =>
+      seq('#{', alias($._interpolation_javascript, $.javascript), '}'),
+
+    // `#[...]` inside text: a tag (`#[a(href='#') link]`, `#[strong= expr]`),
+    // a mixin call, piped text or a filter
+    _interpolation: ($) =>
+      choice(
+        alias($._interpolated_tag, $.tag),
+        alias($._interpolated_mixin, $.mixin_use),
+        alias($._interpolated_pipe, $.pipe),
+        alias($._interpolated_filter, $.filter),
+        alias($._interpolated_unbuffered_code, $.unbuffered_code),
+      ),
+    _interpolated_unbuffered_code: ($) =>
+      seq('-', alias($._interpolated_code, $.javascript)),
+    _interpolated_tag: ($) =>
+      seq(
+        choice($.tag_name, $.id, $.class),
+        repeat(
+          choice(
+            $.id,
+            $.class,
+            $.attributes,
+            alias($._and_attributes, $.attributes),
+          ),
+        ),
+        optional($._interpolated_body),
+      ),
+    _interpolated_mixin: ($) =>
+      seq(
+        '+',
+        alias($.tag_name, $.mixin_name),
+        optional(
+          seq(
+            '(',
+            repeat(choice(alias($._mixin_argument, $.attribute), ',')),
+            ')',
+            repeat(
+              choice(
+                $.id,
+                $.class,
+                $.attributes,
+                alias($._and_attributes, $.attributes),
+              ),
+            ),
+          ),
+        ),
+        optional($._interpolated_body),
+      ),
+    _interpolated_pipe: ($) => seq('|', optional($._interpolated_text)),
+    _interpolated_filter: ($) =>
+      seq(
+        ':',
+        $.filter_name,
+        optional($.attributes),
+        optional(alias($._interpolated_text, $.content)),
+      ),
+    _interpolated_body: ($) =>
+      choice(
+        seq(" ", optional($._interpolated_text)),
+        alias($._interpolated_buffered_code, $.buffered_code),
+        alias($._interpolated_unescaped_buffered_code, $.unescaped_buffered_code),
+      ),
+    _interpolated_buffered_code: ($) =>
+      seq('=', alias($._interpolated_code, $.javascript)),
+    _interpolated_unescaped_buffered_code: ($) =>
+      seq('!=', alias($._interpolated_code, $.javascript)),
+    // code up to the `]` (strings may contain brackets)
+    _interpolated_code: () =>
+      /([^\]\n'"`]|'([^'\\\n]|\\.)*'|"([^"\\\n]|\\.)*"|`[^`]*`)+/,
+    _interpolated_text: ($) =>
+      repeat1(
+        choice(
+          seq(
+            choice("#{", "!{"),
+            alias($._interpolation_javascript, $.javascript),
+            "}"
+          ),
+          seq("#[", $._interpolation, "]"),
+          alias($._interpolated_tag_text, $.content),
+        ),
+      ),
+    _interpolated_tag_text: () => /([^\n\]#!{]|#[^\[{\n]|![^{\n]|\{)+/,
+
     // TODO: can _delimited_javascript and _un_delimited_javascript be merged?
     _delimited_javascript: () => /[^\n}]+/,
     // I only want this node to be exposed sometimes
     _un_delimited_javascript: ($) => $._un_delimited_javascript_line,
     _un_delimited_javascript_line: ($) => /(.)+?/,
-    _un_delimited_javascript_multiline: ($) => repeat1(prec(1, $._un_delimited_javascript_line)),
+    // the lines of an indented code block (`-` alone, then the code), up to
+    // the end of the block
+    _un_delimited_javascript_multiline: ($) =>
+      prec.right(
+        seq(
+          $._un_delimited_javascript_line,
+          repeat(choice($._un_delimited_javascript_line, $._newline)),
+        ),
+      ),
     _single_line_buf_code: ($) =>
       prec.left(
         seq(
@@ -614,17 +827,11 @@ module.exports = grammar({
             seq(
               $._newline,
               $._indent,
-              repeat1(
-                choice(
-                  $.tag,
-                  $._newline,
-                ),
-              ),
+              repeat1($._children_choice),
               $._dedent,
             ),
             $._newline,
           ),
-          optional($._dedent),
         ),
       ),
     _multi_line_buf_code: ($) =>
@@ -644,9 +851,9 @@ module.exports = grammar({
               $._newline,
               $._indent,
               $._multi_line_buf_code,
+              $._dedent,
             ),
           ),
-          optional($._dedent),
         )
       )
   },

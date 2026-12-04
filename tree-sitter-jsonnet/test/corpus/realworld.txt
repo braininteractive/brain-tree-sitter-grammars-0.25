@@ -1,0 +1,93 @@
+================================================================================
+Object comprehension with locals and trailing comma
+================================================================================
+
+{
+  local base = { a: 1 },
+  [k]: base[k],
+  for k in std.objectFields(base)
+}
+
+--------------------------------------------------------------------------------
+
+(document
+  (object
+    (objforloop
+      (objlocal
+        (local)
+        (bind
+          (id)
+          (object
+            (member
+              (field
+                (fieldname
+                  (id))
+                (number))))))
+      (field
+        (fieldname
+          (id))
+        (indexing
+          (id)
+          (id)))
+      (forspec
+        (id)
+        (functioncall
+          (fieldaccess
+            (id)
+            (id))
+          (args
+            (id)))))))
+
+================================================================================
+importbin
+================================================================================
+
+local data = importbin "blob.bin";
+std.length(data)
+
+--------------------------------------------------------------------------------
+
+(document
+  (local_bind
+    (local)
+    (bind
+      (id)
+      (importbin
+        (string
+          (string_start)
+          (string_content)
+          (string_end))))
+    (functioncall
+      (fieldaccess
+        (id)
+        (id))
+      (args
+        (id)))))
+
+================================================================================
+Verbatim and multi-line strings
+================================================================================
+
+[
+  @"C:\dir",
+  @'it''s',
+  "two
+lines",
+]
+
+--------------------------------------------------------------------------------
+
+(document
+  (array
+    (string
+      (string_start)
+      (string_content)
+      (string_end))
+    (string
+      (string_start)
+      (string_content)
+      (string_end))
+    (string
+      (string_start)
+      (string_content)
+      (string_end))))

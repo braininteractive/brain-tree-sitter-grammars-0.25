@@ -1,0 +1,142 @@
+================================================================================
+Dedent to a column that matches no outer level (fork)
+:error
+================================================================================
+
+class C:
+    def m1(self):
+        a()
+  def m2(self):
+        b()
+
+def g():
+    pass
+
+--------------------------------------------------------------------------------
+
+
+
+================================================================================
+Dedents, comments and continuation lines at any indentation (fork)
+================================================================================
+
+class C:
+    def m(self):
+        if a:
+            pass
+  # comment at 2
+# comment at 0
+      # comment at 6
+    def n(self):
+        x = foo(
+  a,
+            b)
+        y = 1 + \
+  2
+        s = """
+  t
+"""
+        return x
+
+def g():
+    pass
+
+--------------------------------------------------------------------------------
+
+(module
+  (class_definition
+    (identifier)
+    (block
+      (function_definition
+        (identifier)
+        (parameters
+          (identifier))
+        (block
+          (if_statement
+            (identifier)
+            (block
+              (pass_statement)))))
+      (comment)
+      (comment)
+      (comment)
+      (function_definition
+        (identifier)
+        (parameters
+          (identifier))
+        (block
+          (expression_statement
+            (assignment
+              (identifier)
+              (call
+                (identifier)
+                (argument_list
+                  (identifier)
+                  (identifier)))))
+          (expression_statement
+            (assignment
+              (identifier)
+              (binary_operator
+                (integer)
+                (line_continuation)
+                (integer))))
+          (expression_statement
+            (assignment
+              (identifier)
+              (string
+                (string_start)
+                (string_content)
+                (string_end))))
+          (return_statement
+            (identifier))))))
+  (function_definition
+    (identifier)
+    (parameters)
+    (block
+      (pass_statement))))
+
+================================================================================
+Slice fields (fork)
+================================================================================
+
+a[1:]
+a[:1]
+a[::2]
+a[1:2:3]
+a[x:y]
+a[:]
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (subscript
+      value: (identifier)
+      subscript: (slice
+        start: (integer))))
+  (expression_statement
+    (subscript
+      value: (identifier)
+      subscript: (slice
+        stop: (integer))))
+  (expression_statement
+    (subscript
+      value: (identifier)
+      subscript: (slice
+        step: (integer))))
+  (expression_statement
+    (subscript
+      value: (identifier)
+      subscript: (slice
+        start: (integer)
+        stop: (integer)
+        step: (integer))))
+  (expression_statement
+    (subscript
+      value: (identifier)
+      subscript: (slice
+        start: (identifier)
+        stop: (identifier))))
+  (expression_statement
+    (subscript
+      value: (identifier)
+      subscript: (slice))))

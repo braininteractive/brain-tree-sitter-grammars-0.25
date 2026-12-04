@@ -10,7 +10,7 @@ const PREC = {
 export default grammar({
   name: 'powershell',
 
-  externals: ($) => [$._statement_terminator],
+  externals: ($) => [$._statement_terminator, $._end_of_parameters],
 
   extras: ($) => [
     $.comment,
@@ -26,10 +26,30 @@ export default grammar({
     [$.class_method_definition, $.attribute],
     [$.expandable_string_literal],
     [$.path_command_name, $._value],
+    [$._value, $.attribute],
+    [$.attribute_list],
   ],
 
   rules: {
-    program: ($) => seq(optional($.param_block), $.statement_list),
+    program: ($) =>
+      seq(
+        repeat($.using_statement),
+        optional($.param_block),
+        $.statement_list,
+      ),
+
+    // using namespace X / using module X / using assembly X
+    using_statement: ($) =>
+      seq(
+        reservedWord('using'),
+        choice(
+          reservedWord('namespace'),
+          reservedWord('module'),
+          reservedWord('assembly'),
+        ),
+        choice($.string_literal, $.hash_literal_expression, $.generic_token),
+        $._statement_terminator,
+      ),
 
     // Comments
     comment: ($) =>
@@ -52,18 +72,18 @@ export default grammar({
       token(
         seq(
           /[0-9]+/,
-          optional(choice('l', 'd')),
-          optional(choice('kb', 'mb', 'gb', 'tb', 'pb')),
+          optional(/[uU]?[lL]|[uU][sSyY]?|[yYsSnNdD]/),
+          optional(/[kKmMgGtTpP][bB]/),
         ),
       ),
 
     hexadecimal_integer_literal: ($) =>
       token(
         seq(
-          '0x',
+          /0[xX]/,
           /[0-9a-fA-F]+/,
-          optional('l'),
-          optional(choice('kb', 'mb', 'gb', 'tb', 'pb')),
+          optional(/[uU]?[lL]|[uU][sSyY]?|[yYsSnN]/),
+          optional(/[kKmMgGtTpP][bB]/),
         ),
       ),
 
@@ -73,18 +93,21 @@ export default grammar({
         choice(
           seq(
             /[0-9]+\.[0-9]+/,
-            optional(token(seq('e', optional(choice('+', '-')), /[0-9]+/))),
-            optional(choice('kb', 'mb', 'gb', 'tb', 'pb')),
+            optional(token(seq(/[eE]/, optional(choice('+', '-')), /[0-9]+/))),
+            optional(/[dD]/),
+            optional(/[kKmMgGtTpP][bB]/),
           ),
           seq(
             /\.[0-9]+/,
-            optional(token(seq('e', optional(choice('+', '-')), /[0-9]+/))),
-            optional(choice('kb', 'mb', 'gb', 'tb', 'pb')),
+            optional(token(seq(/[eE]/, optional(choice('+', '-')), /[0-9]+/))),
+            optional(/[dD]/),
+            optional(/[kKmMgGtTpP][bB]/),
           ),
           seq(
             /[0-9]+/,
-            token(seq('e', optional(choice('+', '-')), /[0-9]+/)),
-            optional(choice('kb', 'mb', 'gb', 'tb', 'pb')),
+            token(seq(/[eE]/, optional(choice('+', '-')), /[0-9]+/)),
+            optional(/[dD]/),
+            optional(/[kKmMgGtTpP][bB]/),
           ),
         ),
       ),
@@ -103,7 +126,8 @@ export default grammar({
         /\"(\s*\#*)*/, // this is a trick to avoid tree-sitter allowing comment between tokens, as string should be tokenize but powershell allow subexpression inside it...
         repeat(
           choice(
-            token.immediate(/[^\$\"`]+/),
+            // precedence: text after a variable must not start a `#` comment
+            token.immediate(prec(1, /[^\$\"`]+/)),
             $.variable,
             $.sub_expression,
             token.immediate(/\$(`.{1}|`\r?\n|[\s\\])/),
@@ -117,17 +141,24 @@ export default grammar({
       ),
 
     expandable_here_string_literal: ($) =>
+      choice(
+        // an empty here-string: @"<newline>"@
+        /@\" *\r?\n\"@/,
+        $._expandable_here_string_body,
+      ),
+
+    _expandable_here_string_body: ($) =>
       seq(
         /@\" *\r?\n/,
         repeat(
           choice(
-            token.immediate(/[^\$\r\n`]+/),
+            token.immediate(prec(1, /[^\$\r\n`]+/)),
             $.variable,
             $.sub_expression,
             token.immediate(/(\r?\n)+[^\"\r\n]/),
             token.immediate(/(\r?\n)+\"[^@]/),
             token.immediate('$'),
-            token.immediate(/`.{1}|`\r?\n/),
+            token.immediate(/`[^\r\n]?/),
           ),
         ),
         token.immediate(/(\r?\n)+\"@/),
@@ -138,10 +169,13 @@ export default grammar({
 
     verbatim_here_string_characters: ($) =>
       token(
-        seq(
-          /@\'\s*\r?\n/,
-          repeat(choice(/[^\r\n]/, /(\r?\n)+[^\'\r\n]/, /\r?\n\'[^@]/)),
-          /(\r?\n)+\'@/,
+        choice(
+          /@\'[ \t]*\r?\n\'@/,
+          seq(
+            /@\'\s*\r?\n/,
+            repeat(choice(/[^\r\n]/, /(\r?\n)+[^\'\r\n]/, /(\r?\n)+\'[^@]/)),
+            /(\r?\n)+\'@/,
+          ),
         ),
       ),
 
@@ -149,7 +183,8 @@ export default grammar({
     simple_name: ($) => /[a-zA-Z_][a-zA-Z0-9_]*/,
 
     // Type names
-    type_identifier: ($) => /[a-zA-Z0-9_]+/,
+    type_identifier: ($) =>
+      /[a-zA-Z0-9_]+(``?[0-9]+)?(\+[a-zA-Z0-9_]+(``?[0-9]+)?)*/,
 
     type_name: ($) =>
       choice($.type_identifier, seq($.type_name, '.', $.type_identifier)),
@@ -159,7 +194,7 @@ export default grammar({
 
     // Operators and punctuators
     assignement_operator: ($) =>
-      choice('=', '!=', '+=', '*=', '/=', '%=', '-='),
+      choice('=', '!=', '+=', '*=', '/=', '%=', '-=', '??='),
 
     file_redirection_operator: ($) =>
       choice(
@@ -202,6 +237,7 @@ export default grammar({
         reservedWord('-ccontains'),
         reservedWord('-ceq'),
         reservedWord('-cge'),
+        reservedWord('-cin'),
         reservedWord('-cgt'),
         reservedWord('-cle'),
         reservedWord('-clike'),
@@ -209,6 +245,7 @@ export default grammar({
         reservedWord('-cmatch'),
         reservedWord('-cne'),
         reservedWord('-cnotcontains'),
+        reservedWord('-cnotin'),
         reservedWord('-cnotlike'),
         reservedWord('-cnotmatch'),
         reservedWord('-contains'),
@@ -221,6 +258,7 @@ export default grammar({
         reservedWord('-ieq'),
         reservedWord('-ige'),
         reservedWord('-igt'),
+        reservedWord('-iin'),
         reservedWord('-ile'),
         reservedWord('-ilike'),
         reservedWord('-ilt'),
@@ -228,6 +266,7 @@ export default grammar({
         reservedWord('-in'),
         reservedWord('-ine'),
         reservedWord('-inotcontains'),
+        reservedWord('-inotin'),
         reservedWord('-inotlike'),
         reservedWord('-inotmatch'),
         reservedWord('-ireplace'),
@@ -276,7 +315,7 @@ export default grammar({
                 ':',
               ),
             ),
-            /[a-zA-Z0-9_]+|\?/,
+            /[a-zA-Z0-9_][a-zA-Z0-9_?]*|\?/,
           ),
         ),
         token(
@@ -306,12 +345,35 @@ export default grammar({
 
     // Commands
     generic_token: ($) =>
-      token(/[^\(\)\$\"\'\-\{\}@\|\[`\&\s][^\&\s\(\)\}\|;,]*/),
+      token(
+        choice(
+          /[^\(\)\$\"\'\-\{\}@\|\[`\&\s]([^\&\s\(\)\}\|;,"']|"[^"\r\n]*"|'[^'\r\n]*'|\$\{[^}\r\n]*\})*/,
+          /[^\(\)\$\"\'\-\{\}@\|\[`\&\s]([^\&\s\(\)\}\|;,"']|"[^"\r\n]*"|'[^'\r\n]*'|\$\{[^}\r\n]*\})*["']/,
+          // a variable glued to a path or a quoted part: $root\bin\tool.exe, ${dir}/x, $dir'\name'
+          /`[^\r\n]([^\&\s\(\)\}\|;,"']|"[^"\r\n]*"|'[^'\r\n]*'|\$\{[^}\r\n]*\})*/,
+          // a wildcard pattern: [a-z]*.txt, [orig-file].txt (never a type name)
+          /\[[^\]\s\[]*[-*?!][^\]\s\[]*\]([^\&\s\(\)\}\|;,"']|"[^"\r\n]*"|'[^'\r\n]*')*/,
+          /\$([a-zA-Z0-9_]+:)?[a-zA-Z0-9_]+[\\\/"'*`$]([^\&\s\(\)\}\|;,"']|"[^"\r\n]*"|'[^'\r\n]*'|\$\{[^}\r\n]*\})*/,
+          /\$\{[^}]+\}[\\\/"'\-]([^\&\s\(\)\}\|;,"']|"[^"\r\n]*"|'[^'\r\n]*'|\$\{[^}\r\n]*\})*/,
+        ),
+      ),
 
     _command_token: ($) => token(/[^\(\)\{\}\s;\&]+/),
 
+    _glued_generic_token: ($) =>
+      token.immediate(
+        /([^\s\(\)\{\}\|;&,\.\[\]"']|`.)([^\s\(\)\{\}\|;&,"'`]|`.|"[^"\r\n]*"|'[^'\r\n]*')*/,
+      ),
+
     // Parameters
-    command_parameter: ($) => token(choice(/-+[a-zA-Z_?\-`]+/, '--')),
+    command_parameter: ($) =>
+      token(
+        choice(
+          /-+[a-zA-Z_?\-`][a-zA-Z0-9_?\-`.]*/,
+          /-+[a-zA-Z_?\-`][a-zA-Z0-9_?\-`.]*=([^\s\(\)\{\}\|;&"']|"[^"\r\n]*"|'[^'\r\n]*')*/,
+          /-+[a-zA-Z_?\-`][a-zA-Z0-9_?\-`.]*("[^"\r\n]*"|'[^'\r\n]*')/,
+        ),
+      ),
 
     _verbatim_command_argument_chars: ($) =>
       repeat1(choice(/"[^"]*"/, /&[^&]*/, /[^\|\r\n]+/)),
@@ -365,6 +427,7 @@ export default grammar({
         reservedWord('begin'),
         reservedWord('process'),
         reservedWord('end'),
+        reservedWord('clean'),
       ),
 
     statement_block: ($) =>
@@ -446,6 +509,11 @@ export default grammar({
         reservedWord('-exact'),
         reservedWord('-casesensitive'),
         reservedWord('-parallel'),
+        // PowerShell accepts any unambiguous prefix: switch -r / -w / -e / -c
+        abbreviatedWord('-regex'),
+        abbreviatedWord('-wildcard'),
+        abbreviatedWord('-exact'),
+        abbreviatedWord('-casesensitive'),
       ),
 
     switch_condition: ($) =>
@@ -464,12 +532,14 @@ export default grammar({
       seq(
         $.switch_clause_condition,
         $.statement_block,
-        $._statement_terminator,
+        optional($._statement_terminator),
         repeat(';'),
       ),
 
     switch_clause_condition: ($) =>
-      choice($._command_token, $._primary_expression),
+      choice($._switch_clause_token, $._primary_expression),
+
+    _switch_clause_token: ($) => token(/[^\(\)\{\}\s;\&"'\$@][^\(\)\{\}\s;\&]*/),
 
     foreach_statement: ($) =>
       seq(
@@ -562,8 +632,21 @@ export default grammar({
         $.function_name,
         optional($.function_parameter_declaration),
         '{',
-        optional($.script_block),
+        optional(
+          choice(
+            $.script_block,
+            // `function f { param($x) $x }`: statements on the line of param()
+            alias($._inline_param_script_block, $.script_block),
+          ),
+        ),
         '}',
+      ),
+
+    _inline_param_script_block: ($) =>
+      seq(
+        $.param_block,
+        repeat(';'),
+        field('script_block_body', $.script_block_body),
       ),
 
     function_name: ($) => $._command_token,
@@ -582,7 +665,7 @@ export default grammar({
 
     label: ($) => token(seq(':', /[a-zA-Z_][a-zA-Z0-9_]*/)),
 
-    label_expression: ($) => choice($.label, $.unary_expression),
+    label_expression: ($) => choice($.label, $.simple_name, $.unary_expression),
 
     trap_statement: ($) =>
       seq(reservedWord('trap'), optional($.type_literal), $.statement_block),
@@ -642,6 +725,8 @@ export default grammar({
         seq(
           $.pipeline_chain,
           repeat(seq($.pipeline_chain_tail, $.pipeline_chain)),
+          // run as a background job (PowerShell 6+)
+          optional('&'),
         ),
       ),
 
@@ -662,7 +747,11 @@ export default grammar({
     pipeline_chain_tail: ($) => choice('&&', '||'),
 
     // Distinct a normal expression to a left assignement expession
-    left_assignment_expression: ($) => $._expression,
+    left_assignment_expression: ($) =>
+      choice(
+        $._expression,
+        seq($.attribute_list, $._expression),
+      ),
 
     assignment_expression: ($) =>
       seq(
@@ -718,6 +807,8 @@ export default grammar({
       seq(
         choice(
           /[^\{\}\(\);,\|\&`"'\s\r\n\[\]\+\-\*\/\$@<\!]+/,
+          /\.\.?[\\\/][^\{\}\(\);,\|\&`"'\s\r\n\[\]\+\*\/\$@<\!]*/,
+          /\/[a-zA-Z0-9_.~][^\{\}\(\);,\|\&`"'\s\r\n\[\]\+\*\/\$@<\!]*/,
           // tree-sitter does not allow to control lexer
           // each start keyword into _statement rule must be present here
           // https://github.com/airbus-cert/tree-sitter-powershell/issues/24
@@ -738,6 +829,18 @@ export default grammar({
           new RegExp(caseInsensitive('for-')),
           new RegExp(caseInsensitive('while-')),
           new RegExp(caseInsensitive('parallel-')),
+          new RegExp(caseInsensitive('foreach-')),
+          new RegExp(caseInsensitive('do-')),
+          new RegExp(caseInsensitive('data-')),
+          new RegExp(caseInsensitive('sequence-')),
+          new RegExp(caseInsensitive('inlinescript-')),
+          new RegExp(caseInsensitive('param-')),
+          new RegExp(caseInsensitive('begin-')),
+          new RegExp(caseInsensitive('process-')),
+          new RegExp(caseInsensitive('end-')),
+          new RegExp(caseInsensitive('clean-')),
+          new RegExp(caseInsensitive('dynamicparam-')),
+          new RegExp(caseInsensitive('using-')),
         ),
         repeat(
           choice(
@@ -750,11 +853,17 @@ export default grammar({
         ),
       ),
 
-    path_command_name_token: ($) => /[0-9a-zA-Z_?\-\.\\]+/,
+    path_command_name_token: ($) => /[0-9a-zA-Z_?\-\.\\\/]+/,
 
     // Use to parse command path
     path_command_name: ($) =>
-      repeat1(choice($.path_command_name_token, $.variable)),
+      repeat1(
+        choice(
+          $.path_command_name_token,
+          $.variable,
+          alias(token.immediate(/'[^'\r\n]*'/), $.path_command_name_token),
+        ),
+      ),
 
     command_name_expr: ($) =>
       choice($.command_name, $.path_command_name, $._primary_expression),
@@ -765,10 +874,20 @@ export default grammar({
       prec.right(
         choice(
           $.command_parameter,
+          // `--` ends the parameters of a native command (external: `--` + space)
+          alias($._end_of_parameters, $.command_parameter),
           seq($._command_argument, optional($.argument_list)),
           $.redirection,
           $.stop_parsing,
         ),
+      ),
+
+    // `cmd a, b, $c`: the elements after a comma of an array led by a bare word
+    _generic_token_array_tail: ($) =>
+      seq(
+        ',',
+        optional($.command_argument_sep),
+        choice($.generic_token, $.array_literal_expression),
       ),
 
     // Stop parsing is a token that end the parsing of command line
@@ -785,9 +904,32 @@ export default grammar({
         PREC.PARAM,
         choice(
           seq($.command_argument_sep, optional($.generic_token)),
+          // a string glued to more bare-word text: `cmd "a"+$b`, `cmd "a"`"`
+          seq(
+            $.command_argument_sep,
+            $.string_literal,
+            alias($._glued_generic_token, $.generic_token),
+          ),
+          // a lone dash is a bare-word argument: `cmd -flag -`
+          seq($.command_argument_sep, alias(choice('-', '+'), $.generic_token)),
+          seq(
+            $.command_argument_sep,
+            $.generic_token,
+            repeat1($._generic_token_array_tail),
+          ),
+          // `cmd $env:NAME,localhost`: an array that mixes values and bare words
+          seq(
+            $.command_argument_sep,
+            $.unary_expression,
+            repeat(seq(',', $.unary_expression)),
+            ',',
+            $.generic_token,
+            repeat($._generic_token_array_tail),
+          ),
           seq($.command_argument_sep, $.array_literal_expression),
           $.parenthesized_expression,
           $.script_block_expression,
+          $.empty_script_block,
         ),
       ),
 
@@ -803,7 +945,7 @@ export default grammar({
       ),
 
     redirected_file_name: ($) =>
-      choice($._command_argument, $._primary_expression),
+      choice($._command_argument, $._primary_expression, $.generic_token),
 
     // Class
     class_attribute: ($) =>
@@ -811,8 +953,7 @@ export default grammar({
 
     class_property_definition: ($) =>
       seq(
-        optional($.attribute),
-        repeat($.class_attribute),
+        repeat(choice($.attribute, $.class_attribute)),
         optional($.type_literal),
         $.variable,
         optional(seq('=', $._expression)),
@@ -825,23 +966,34 @@ export default grammar({
 
     class_method_definition: ($) =>
       seq(
-        optional($.attribute),
-        repeat($.class_attribute),
+        repeat(choice($.attribute, $.class_attribute)),
         optional($.type_literal),
         $.simple_name,
         '(',
         optional($.class_method_parameter_list),
         ')',
+        optional($.base_constructor_call),
         '{',
         optional($.script_block),
         '}',
       ),
 
+    // Foo($x) : base($x) { }
+    base_constructor_call: ($) =>
+      seq(':', reservedWord('base'), $.argument_list),
+
     class_statement: ($) =>
       seq(
+        optional($.attribute_list),
         token(reservedWord('class')),
         $.simple_name,
-        optional(seq(':', $.simple_name, repeat(seq(',', $.simple_name)))),
+        optional(
+          seq(
+            ':',
+            $._class_base_name,
+            repeat(seq(',', $._class_base_name)),
+          ),
+        ),
         '{',
         repeat(
           choice(
@@ -857,20 +1009,62 @@ export default grammar({
       ),
 
     // Enums
+    _class_base_name: ($) =>
+      seq(
+        $.simple_name,
+        repeat(seq(token.immediate('.'), $.simple_name)),
+        optional(seq(token.immediate('['), $.generic_type_arguments, ']')),
+      ),
+
     enum_statement: ($) =>
       seq(
+        optional($.attribute_list),
         token(reservedWord('enum')),
         $.simple_name,
+        optional(seq(':', $.simple_name)),
         '{',
         repeat(seq($.enum_member, $._statement_terminator, repeat(';'))),
         '}',
       ),
 
     enum_member: ($) =>
-      seq($.simple_name, optional(seq('=', $.integer_literal))),
+      seq(
+        $.simple_name,
+        optional(
+          seq('=', choice(prec(1, $.integer_literal), prec(-1, $._expression))),
+        ),
+      ),
 
     // Expressions
-    _expression: ($) => $.logical_expression,
+    _expression: ($) =>
+      choice(
+        $.logical_expression,
+        $.null_coalescing_expression,
+        $.ternary_expression,
+      ),
+
+    null_coalescing_expression: ($) =>
+      prec.left(
+        seq(
+          choice($.logical_expression, $.null_coalescing_expression),
+          '??',
+          $.logical_expression,
+        ),
+      ),
+
+    ternary_expression: ($) =>
+      prec.right(
+        seq(
+          field(
+            'condition',
+            choice($.logical_expression, $.null_coalescing_expression),
+          ),
+          '?',
+          field('consequence', $._expression),
+          ':',
+          field('alternative', $._expression),
+        ),
+      ),
 
     logical_expression: ($) =>
       prec.left(
@@ -967,6 +1161,12 @@ export default grammar({
     expression_with_unary_operator: ($) =>
       choice(
         seq(',', $.unary_expression),
+        $._unary_operator_expression,
+      ),
+
+    // every unary operator but the comma
+    _unary_operator_expression: ($) =>
+      choice(
         seq(reservedWord('-not'), $.unary_expression),
         seq('!', $.unary_expression),
         seq(reservedWord('-bnot'), $.unary_expression),
@@ -982,8 +1182,20 @@ export default grammar({
     pre_increment_expression: ($) => seq('++', $.unary_expression),
     pre_decrement_expression: ($) => seq('--', $.unary_expression),
 
+    // a cast never applies to a comma: [OutputType([int], [string])]
     cast_expression: ($) =>
-      prec(PREC.CAST, seq($.type_literal, $.unary_expression)),
+      prec(
+        PREC.CAST,
+        seq($.type_literal, alias($._cast_operand, $.unary_expression)),
+      ),
+
+    _cast_operand: ($) =>
+      prec.right(
+        choice(
+          $._primary_expression,
+          alias($._unary_operator_expression, $.expression_with_unary_operator),
+        ),
+      ),
 
     attributed_variable: ($) => seq($.type_literal, $.variable),
 
@@ -1003,6 +1215,7 @@ export default grammar({
         $.sub_expression,
         $.array_expression,
         $.script_block_expression,
+        $.empty_script_block,
         $.hash_literal_expression,
         $._literal,
         $.type_literal,
@@ -1019,6 +1232,12 @@ export default grammar({
 
     script_block_expression: ($) =>
       seq('{', optional($.param_block), $.script_block, '}'),
+
+    // `{}`: a script block with nothing in it
+    empty_script_block: ($) => seq('{', '}'),
+
+    _immediate_script_block: ($) =>
+      seq(token.immediate('{'), optional($.param_block), $.script_block, '}'),
 
     hash_literal_expression: ($) =>
       seq('@{', optional($.hash_literal_body), '}'),
@@ -1047,6 +1266,8 @@ export default grammar({
         choice(
           seq($._primary_expression, token.immediate('.'), $.member_name),
           seq($._primary_expression, '::', $.member_name),
+          // PowerShell 7 null-conditional member access: ${a}?.b
+          seq($._primary_expression, token.immediate('?.'), $.member_name),
         ),
       ),
 
@@ -1061,18 +1282,46 @@ export default grammar({
     element_access: ($) =>
       prec(
         PREC.ELEMENT_ACCESS,
-        seq($._primary_expression, '[', $._expression, ']'),
+        choice(
+          seq($._primary_expression, '[', $._expression, ']'),
+          // PowerShell 7 null-conditional index: ${a}?[0]
+          seq($._primary_expression, token.immediate('?['), $._expression, ']'),
+        ),
       ),
 
     invokation_expression: ($) =>
       choice(
-        seq(
-          $._primary_expression,
-          token.immediate('.'),
-          $.member_name,
-          $.argument_list,
+        prec(
+          1,
+          seq(
+            $._primary_expression,
+            token.immediate('.'),
+            $.member_name,
+            $.argument_list,
+          ),
         ),
-        seq($._primary_expression, '::', $.member_name, $.argument_list),
+        prec(
+          1,
+          seq($._primary_expression, '::', $.member_name, $.argument_list),
+        ),
+        prec(
+          1,
+          seq(
+            $._primary_expression,
+            token.immediate('?.'),
+            $.member_name,
+            $.argument_list,
+          ),
+        ),
+        prec(
+          1,
+          seq(
+            $._primary_expression,
+            token.immediate('.'),
+            $.member_name,
+            alias($._immediate_script_block, $.script_block_expression),
+          ),
+        ),
         $.invokation_foreach_expression,
       ),
 
@@ -1081,7 +1330,7 @@ export default grammar({
       seq(
         $._primary_expression,
         token.immediate(reservedWord('.foreach')),
-        $.script_block_expression,
+        choice($.script_block_expression, $.argument_list),
       ),
 
     argument_list: ($) =>
@@ -1124,6 +1373,9 @@ export default grammar({
               reservedWord('-and'),
               reservedWord('-or'),
               reservedWord('-xor'),
+              reservedWord('-band'),
+              reservedWord('-bor'),
+              reservedWord('-bxor'),
             ),
             $.comparison_argument_expression,
           ),
@@ -1186,19 +1438,46 @@ export default grammar({
         ),
       ),
 
-    type_literal: ($) => seq('[', $.type_spec, ']'),
+    type_literal: ($) =>
+      seq('[', $.type_spec, optional($._assembly_qualifier), ']'),
+
+    // [Type, Assembly, Version=1.0.0.0]: an assembly-qualified type name
+    _assembly_qualifier: ($) => seq(',', $.assembly_name),
+
+    assembly_name: ($) => /[^\[\]\r\n]+/,
 
     type_spec: ($) =>
       choice(
-        seq($.array_type_name, optional($.dimension), ']'),
-        seq($.generic_type_name, $.generic_type_arguments, ']'),
+        seq(
+          $.array_type_name,
+          optional($.dimension),
+          ']',
+          repeat($._array_type_suffix),
+        ),
+        seq(
+          $.generic_type_name,
+          $.generic_type_arguments,
+          ']',
+          repeat($._array_type_suffix),
+        ),
         $.type_name,
       ),
 
     dimension: ($) => repeat1(','),
 
+    _array_type_suffix: ($) => seq('[', optional($.dimension), ']'),
+
     generic_type_arguments: ($) =>
-      seq($.type_spec, repeat(seq(',', $.type_spec))),
+      seq(
+        $._generic_type_argument,
+        repeat(seq(',', $._generic_type_argument)),
+      ),
+
+    _generic_type_argument: ($) =>
+      choice(
+        $.type_spec,
+        seq('[', $.type_spec, optional($._assembly_qualifier), ']'),
+      ),
 
     // Attributes
     attribute_list: ($) => repeat1($.attribute),
@@ -1213,7 +1492,8 @@ export default grammar({
           ')',
           ']',
         ),
-        $.type_literal,
+        // a bare type used as an attribute loses to a member's type
+        prec.dynamic(-1, $.type_literal),
       ),
 
     attribute_name: ($) => $.type_spec,
@@ -1238,6 +1518,22 @@ export default grammar({
 function reservedWord(word) {
   // return word // when debuging
   return alias(reserved(caseInsensitive(word)), word);
+}
+
+/**
+ * Matches the strict prefixes of a dash keyword (at least the dash and one
+ * letter), case-insensitive, as an alias of the full keyword.
+ *
+ * @param {string} word
+ */
+function abbreviatedWord(word) {
+  const letters = word.slice(1).split('');
+  let pattern = '';
+  for (let i = letters.length - 2; i >= 1; i--) {
+    pattern = `(${caseInsensitive(letters[i])}${pattern})?`;
+  }
+  pattern = `-${caseInsensitive(letters[0])}${pattern}`;
+  return alias(reserved(pattern), word);
 }
 
 /**

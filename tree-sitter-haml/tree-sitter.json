@@ -5,10 +5,16 @@
       "camelcase": "Haml",
       "scope": "source.haml",
       "path": ".",
-      "file-types": ["haml"],
+      "file-types": [
+        "haml"
+      ],
       "injection-regex": "^haml$",
-      "highlights": ["queries/highlights.scm"],
-      "injections": ["queries/injections.scm"]
+      "highlights": [
+        "queries/highlights.scm"
+      ],
+      "injections": [
+        "queries/injections.scm"
+      ]
     }
   ],
   "metadata": {
@@ -16,6 +22,9 @@
     "license": "MIT",
     "description": "HAML grammar for tree-sitter",
     "authors": [
+      {
+        "name": "braininteractive"
+      },
       {
         "name": "Vitaly Slobodin",
         "email": "vitaliy.slobodin@gmail.com"

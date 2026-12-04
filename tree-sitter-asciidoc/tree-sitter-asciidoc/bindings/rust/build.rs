@@ -18,6 +18,8 @@ fn main() {
     c_config.file(&parser_path);
     c_config.file(src_dir.join("scanner.c"));
     println!("cargo:rerun-if-changed={}", parser_path.to_str().unwrap());
+    println!("cargo:rerun-if-changed={}", src_dir.join("scanner.c").to_str().unwrap());
+    println!("cargo:rerun-if-changed={}", src_dir.join("include").to_str().unwrap());
 
     // NOTE: if your language uses an external scanner, uncomment this block:
     /*

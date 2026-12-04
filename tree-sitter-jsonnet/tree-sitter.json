@@ -21,6 +21,9 @@
     "description": "jsonnet grammar for the tree-sitter parsing library",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Sourcegraph"
       }
     ],

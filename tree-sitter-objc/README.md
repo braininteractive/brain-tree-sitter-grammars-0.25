@@ -48,6 +48,9 @@ KNOWN GAPS (pre-existing, out of scope for this fix)
 conditionals around declarations (`#if`/`#ifdef ... #endif`, `__has_warning`
 in `#if` conditions) are still not modeled and remain a separate error class.
 
+fork.13: licence only (no grammar change). Licence: MIT, (c) 2026 braininteractive;
+the upstream notice is kept in LICENSE.
+
 REBASE POLICY: re-apply the two grammar.js additions above onto upstream, then
 `tree-sitter generate`. As-is, no support (see "Maintenance & support" below).
 ================================================================================

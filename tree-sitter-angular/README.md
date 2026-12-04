@@ -9,6 +9,11 @@
 > Upstream corpus: 146/146; smoke corpus: 0.00% error nodes under the cargo <5% gate.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25-line release.
+> **fork.13:** symbol hygiene: the tag table `TAG_TYPES_BY_TAG_NAME` (`src/tag.h`) is now `static`, so
+> only `tree_sitter_angular` and `tree_sitter_angular_external_scanner_*` are exported. `build.rs`
+> re-runs when `src/tag.h` changes; `LICENSE` is now in the packaged files. No tree changes:
+> `parser.c`, `grammar.json` and `node-types.json` are byte-identical.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 <h1 align="center"> ✨ Tree Sitter Grammar for Angular ✨ </h1>
 

@@ -14,12 +14,14 @@
 > `corpus/` -> `test/corpus/`; added a synthetic smoke-test corpus (`test/corpus_smoke/`,
 > 12 files: queries, mutations, subscriptions, SDL types/interfaces/unions, enums/inputs,
 > fragments + inline fragments, directive definitions, scalars/extend, default values,
-> descriptions, federation-style kitchen sink) and `tests/smoke.rs`. No scanner. No
-> grammar-rule changes. Package name `tree-sitter-graphql` kept verbatim.
+> descriptions, federation-style kitchen sink) and `tests/smoke.rs`. No scanner. Grammar changes:
+> see fork.13. Package name `tree-sitter-graphql` kept verbatim.
 > Upstream corpus: 3/3; smoke corpus: 0.00% error nodes.
 > **Rebase policy:** binding/regen/tests diff; upstream dormant, so this fork is
 > effectively self-sufficient for the stable GraphQL spec.
 > **Upstream PR:** pending (modernization is upstream-PR material if upstream revives).
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
+> **fork.13 (real-world clean rate):** grammar fixes (node-types additive; one relaxation: `source_file` children `required` true → false, so empty and comment-only documents parse): several directives on a field; `\"` escapes, and `#` inside strings no longer starts a comment; `extend schema @dir` without braces and with several root types; legacy empty `{}` field sets. Clean files: local corpus 634 → 662 of 671 (all valid files; the 9 left are 5 JavaScript files named `.graphql` and 4 copies of a non-standard `user()` test); graphql-engine + codegen + federation + graphql-java 423 → 445 of 497 (the 52 left are deliberately invalid parser tests); GitHub docs, Shopify, Saleor, Artsy, octokit, graphql-js 65 → 74 of 74.
 
 # GraphQL Treesitter Grammar
 

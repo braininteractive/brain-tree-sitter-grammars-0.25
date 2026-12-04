@@ -1,0 +1,36 @@
+=========================
+Unclosed bracket in a key
+=========================
+
+method(I[B)V=a
+list[0]=b
+
+---
+
+(file
+  (property
+    (key)
+    (value))
+  (property
+    (key
+      (index))
+    (value)))
+
+==============================
+Unclosed or empty substitution
+==============================
+
+start=${
+help=Substitutions are written ${}, e.g. ${name}
+
+---
+
+(file
+  (property
+    (key)
+    (value))
+  (property
+    (key)
+    (value
+      (substitution
+        (key)))))

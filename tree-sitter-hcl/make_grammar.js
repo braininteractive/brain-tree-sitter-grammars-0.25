@@ -39,13 +39,32 @@ module.exports = function make_grammar(dialect) {
       // also allow objects to handle .tfvars in json format
       config_file: ($) => optional(choice($.body, $.object)),
 
-      body: ($) => choice(repeat1(choice($.attribute, $.block))),
+      // HCL1 (Consul, Vault, Nomad v1 configuration) also separates the
+      // attributes of a body with commas: `a = 1, b = 2`.
+      body: ($) =>
+        choice(repeat1(choice(seq($.attribute, optional($._comma)), $.block))),
 
-      attribute: ($) => seq($.identifier, "=", $.expression),
+      // HCL1 also quotes attribute names and block types, and allows dots in
+      // names: `"driver.raw_exec.enable" = "1"`, `driver.allowlist = "x"`,
+      // `disable_compat_1.9 = true`,
+      // `"config" { ... }`.
+      attribute: ($) =>
+        seq(
+          choice(
+            $.identifier,
+            $.string_lit,
+            seq(
+              $.identifier,
+              repeat1(seq(".", choice($.identifier, alias(/[0-9]+/, $.identifier)))),
+            ),
+          ),
+          "=",
+          $.expression,
+        ),
 
       block: ($) =>
         seq(
-          $.identifier,
+          choice($.identifier, $.string_lit),
           repeat(choice($.string_lit, $.identifier)),
           $.block_start,
           optional($.body),
@@ -87,7 +106,7 @@ module.exports = function make_grammar(dialect) {
         choice($.numeric_lit, $.bool_lit, $.null_lit, $.string_lit),
 
       numeric_lit: ($) =>
-        choice(/[0-9]+(\.[0-9]+([eE][-+]?[0-9]+)?)?/, /0x[0-9a-zA-Z]+/),
+        choice(/[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?/, /0x[0-9a-zA-Z]+/),
 
       bool_lit: ($) => choice("true", "false"),
 
@@ -133,11 +152,24 @@ module.exports = function make_grammar(dialect) {
         ),
 
       object_elem: ($) =>
-        seq(
-          field("key", $.expression),
-          choice("=", ":"),
-          field("val", $.expression),
+        choice(
+          seq(
+            field("key", $.expression),
+            choice("=", ":"),
+            field("val", $.expression),
+          ),
+          // HCL1 (Consul, Vault, Nomad v1 configuration): `key { ... }` inside
+          // an object is a nested object without `=`.
+          seq(
+            field("key", $.expression),
+            field("val", alias($._nested_object_expression, $.expression)),
+          ),
         ),
+
+      _nested_object_expression: ($) =>
+        alias($._nested_object_collection, $.collection_value),
+
+      _nested_object_collection: ($) => seq($.object),
 
       index: ($) => choice($.new_index, $.legacy_index),
 

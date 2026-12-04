@@ -49,3 +49,65 @@ End
       (tag_name)
       (end_delimiter)))
   (text))
+
+========
+Closing braces and a lone brace in text
+========
+
+class {{name}} {
+  void run() { if (x) { y(); }}
+}
+
+---
+
+(template
+  (text)
+  (interpolation_statement
+    (start_delimiter)
+    (identifier)
+    (end_delimiter))
+  (text))
+
+========
+Partial start delimiter in text
+========
+
+{{=<% %>=}}
+a < b <%c%>
+
+---
+
+(template
+  (set_delimiter_statement
+    (start_delimiter)
+    (end_delimiter))
+  (text)
+  (interpolation_statement
+    (start_delimiter)
+    (identifier)
+    (end_delimiter)))
+
+========
+Start delimiter at the end of a line is text
+========
+
+new Map() {{
+{{#items}}x{{/items}}
+}}
+
+---
+
+(template
+  (text)
+  (text)
+  (section
+    (section_begin
+      (start_delimiter)
+      (tag_name)
+      (end_delimiter))
+    (text)
+    (section_end
+      (start_delimiter)
+      (tag_name)
+      (end_delimiter)))
+  (text))

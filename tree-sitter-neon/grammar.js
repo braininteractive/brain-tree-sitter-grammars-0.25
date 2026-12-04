@@ -30,6 +30,8 @@ module.exports = grammar({
     // After `- key:` an INDENT is ambiguous: the pair's own indented value, or
     // the next pair of a compact mapping. GLR explores both.
     [$.block_mapping_pair],
+    // `%a%/b` may be a value or the name of an entity `%a%/b(...)`.
+    [$._entity_call, $.plain_scalar],
   ],
 
   rules: {
@@ -45,12 +47,20 @@ module.exports = grammar({
     _block_node: ($) =>
       choice($.block_sequence, $.block_mapping, $._flow_node),
 
+    // A block may mix `key: value` pairs and `- item` entries (NEON gives the
+    // items numeric keys): Nette `services:` lists anonymous and named
+    // services together. The node kind follows the first entry.
     block_mapping: ($) =>
       seq(
         $.block_mapping_pair,
         // repeat1: a comment on its own line yields a line break before AND
         // after it, so siblings may be separated by more than one newline.
-        repeat(seq(repeat1($._newline), $.block_mapping_pair)),
+        repeat(
+          seq(
+            repeat1($._newline),
+            choice($.block_mapping_pair, $.block_sequence_item),
+          ),
+        ),
       ),
 
     // NEON accepts both `:` and `=` as the key/value separator.
@@ -64,7 +74,12 @@ module.exports = grammar({
     block_sequence: ($) =>
       seq(
         $.block_sequence_item,
-        repeat(seq(repeat1($._newline), $.block_sequence_item)),
+        repeat(
+          seq(
+            repeat1($._newline),
+            choice($.block_sequence_item, $.block_mapping_pair),
+          ),
+        ),
       ),
 
     block_sequence_item: ($) =>
@@ -109,17 +124,30 @@ module.exports = grammar({
     _flow_node: ($) =>
       choice($.flow_mapping, $.flow_sequence, $.entity, $._scalar),
 
+    // Items separate on `,` or on a line break, as entity arguments do.
     flow_sequence: ($) =>
       seq(
         "[",
-        optional(seq($._flow_item, repeat(seq(",", $._flow_item)), optional(","))),
+        optional(
+          seq(
+            $._flow_item,
+            repeat(seq(choice(",", $._newline), $._flow_item)),
+            optional(choice(",", $._newline)),
+          ),
+        ),
         "]",
       ),
 
     flow_mapping: ($) =>
       seq(
         "{",
-        optional(seq($._flow_item, repeat(seq(",", $._flow_item)), optional(","))),
+        optional(
+          seq(
+            $._flow_item,
+            repeat(seq(choice(",", $._newline), $._flow_item)),
+            optional(choice(",", $._newline)),
+          ),
+        ),
         "}",
       ),
 
@@ -144,7 +172,19 @@ module.exports = grammar({
     // adjacent args into one plain_scalar).
     _entity_call: ($) =>
       seq(
-        field("name", choice($.identifier, $.string)),
+        field(
+          "name",
+          choice(
+            $.identifier,
+            $.string,
+            $.reference,
+            // A callable: `[@self, method](4)`, `[Factory, create](1)`.
+            $.flow_sequence,
+            // Text with parameters: `%rootDir%/tmp (?)` (phpstan's optional
+            // path); a lone name stays an `identifier`.
+            prec.dynamic(-1, $.plain_scalar),
+          ),
+        ),
         "(",
         optional(
           seq(
@@ -159,7 +199,9 @@ module.exports = grammar({
     // ---------------------------------------------------------------------
     // Scalars
     // ---------------------------------------------------------------------
-    _key: ($) => choice($.string, $.number, $.boolean, $.null, $.identifier),
+    // `- @service::property = value` (Nette DI setup) is keyed by a reference.
+    _key: ($) =>
+      choice($.string, $.number, $.boolean, $.null, $.identifier, $.reference),
 
     _scalar: ($) =>
       choice(
@@ -177,11 +219,22 @@ module.exports = grammar({
     plain_scalar: ($) =>
       prec.right(repeat1(choice($.parameter, $.identifier))),
 
+    // The text between the quotes is lexed as immediate tokens with a higher
+    // precedence than `comment`: a `#` inside quotes is text, not the start of
+    // a comment extra (which used to swallow the closing quote of `'#^re#'`).
     string: ($) =>
       choice(
         $._triple_string,
-        seq('"', repeat(choice(/[^"\\]/, /\\./)), '"'),
-        seq("'", repeat(choice(/[^']/, "''")), "'"),
+        seq(
+          '"',
+          repeat(token.immediate(prec(1, /([^"\\]|\\.)+/))),
+          token.immediate('"'),
+        ),
+        seq(
+          "'",
+          repeat(choice(token.immediate(prec(1, /[^']+/)), token.immediate("''"))),
+          token.immediate("'"),
+        ),
       ),
 
     // Triple-quoted multiline string: """ … """ or ''' … ''' spanning lines.
@@ -207,10 +260,12 @@ module.exports = grammar({
         ),
       ),
 
+    // Same precedence as `identifier`: the longer match wins (`4xx`,
+    // `10.0.0.1` stay text) and a tie (`123`) goes to number, defined first.
     number: ($) =>
       token(
         prec(
-          2,
+          0,
           choice(
             /[+-]?\d+(\.\d+)?([eE][+-]?\d+)?/,
             /0[xX][0-9a-fA-F]+/,
@@ -230,15 +285,21 @@ module.exports = grammar({
     null: ($) => choice("null", "Null", "NULL", "~"),
 
     // @serviceName references
-    reference: ($) => token(seq("@", /[^\s,:=\[\]{}()'"#]+/)),
+    // `@service`, `@Class\Name::method` (a factory reference).
+    reference: ($) =>
+      token(seq("@", /[^\s,:=\[\]{}()'"#]+/, repeat(seq("::", /[^\s,:=\[\]{}()'"#]+/)))),
 
     // %parameter% expansion. Excludes '%' internally so it ends at the closing
     // delimiter; concatenation with surrounding text is handled by plain_scalar.
     parameter: ($) => token(seq("%", /[^\s%]*/, "%")),
 
     // Bare (unquoted) string / key. NEON rules encoded in the token:
-    //   * may not begin with a structural char, '@', '%', or a list dash
+    //   * may not begin with a structural char, a quote, '@', '%', or a list
+    //     dash; a ':' or '-' may begin it when text follows at once
+    //     (`::sys_get_temp_dir()`, `--no-progress`)
     //   * MAY contain internal spaces (e.g. `name: My Application`)
+    //   * after the first char, quotes and '#' are text (`that's`, `C#`); a
+    //     '#' after a space starts a comment
     //   * a ':' is part of the literal only when followed by a non-space
     //     (so `Foo::bar` and `host:port` stay whole, but `key: value` splits)
     //   * excludes '%' so %parameters% split out as their own tokens
@@ -248,7 +309,7 @@ module.exports = grammar({
       token(
         prec(
           0,
-          /[^\s#,:=\[\]{}()'"@%\-]([^\s,:=\[\]{}()'"#%]|[ \t]+[^\s,:=\[\]{}()'"#%]|:+[^\s,:=\[\]{}()'"#%])*/,
+          /([^\s#,:=\[\]{}()'"@%\-]|[:\-][^\s#,=\[\]{}()'"%])([^\s,:=\[\]{}()%]|[ \t]+[^\s#,:=\[\]{}()%]|:+[^\s,:=\[\]{}()%])*/,
         ),
       ),
   },

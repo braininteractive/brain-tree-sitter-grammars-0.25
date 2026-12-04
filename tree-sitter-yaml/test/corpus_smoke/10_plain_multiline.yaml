@@ -1,0 +1,22 @@
+plain: This is a plain scalar
+  that spans several
+  lines and is folded.
+
+  A blank line inside keeps a line break.
+with_colon: a:b and c:d stay inside the plain scalar
+url: https://example.com:8080/path?query=1&x=y
+time: 12:30:45
+version: 1.2.3
+dash_start: -not a sequence
+question: ?not explicit
+colon_start: :also plain
+quoted_indicator: "@quoted"
+hyphen-key: value
+dotted.key: value
+numbers_like: 0o14
+sentence: The quick brown fox, jumps over; the lazy dog!
+hash_inside: issue#42 stays plain
+seq:
+  - plain item
+    continued on next line
+  - another

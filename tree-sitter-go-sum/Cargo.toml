@@ -2,12 +2,12 @@
 name = "tree-sitter-gosum"
 description = "go.sum grammar for tree-sitter"
 version = "0.25.0"
-authors = ["Amaan Qureshi <amaanq12@gmail.com>"]
+authors = ["braininteractive", "Amaan Qureshi <amaanq12@gmail.com>"]
 license = "MIT"
 readme = "README.md"
 keywords = ["incremental", "parsing", "tree-sitter", "gosum"]
 categories = ["parser-implementations", "parsing", "text-editors"]
-repository = "https://github.com/tree-sitter-grammars/tree-sitter-go-sum"
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
 edition = "2021"
 autoexamples = false
 

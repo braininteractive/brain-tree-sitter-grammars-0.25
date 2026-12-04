@@ -2,12 +2,12 @@
 name = "tree-sitter-bibtex"
 description = "BibTeX grammar for tree-sitter"
 version = "0.25.0"
-authors = ["Patrick Förster <patrick.foerster@outlook.de>"]
+authors = ["braininteractive", "Patrick Förster <patrick.foerster@outlook.de>"]
 license = "MIT"
 readme = "README.md"
 keywords = ["incremental", "parsing", "tree-sitter", "bibtex"]
 categories = ["parser-implementations", "parsing", "text-editors"]
-repository = "https://github.com/latex-lsp/tree-sitter-bibtex"
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
 edition = "2021"
 autoexamples = false
 

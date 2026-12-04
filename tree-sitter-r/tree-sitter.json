@@ -21,6 +21,9 @@
     "description": "R grammar for tree-sitter",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Davis Vaughan",
         "email": "davis@posit.co"
       },

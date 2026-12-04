@@ -57,5 +57,9 @@ static bool parse_role(RSTScanner* scanner);
 static bool parse_role_name(RSTScanner* scanner);
 static bool parse_inner_role(RSTScanner* scanner);
 static bool parse_text(RSTScanner* scanner, bool mark_end);
+static bool parse_simple_table(RSTScanner* scanner);
+static bool parse_grid_table(RSTScanner* scanner);
+static bool parse_simple_table_start(RSTScanner* scanner);
+static bool parse_classifier_mark(RSTScanner* scanner);
 
 #endif /* TREE_SITTER_RST_PARSER_H_ */

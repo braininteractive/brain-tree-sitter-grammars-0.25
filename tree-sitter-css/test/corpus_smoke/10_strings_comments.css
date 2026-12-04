@@ -1,0 +1,21 @@
+/* Block comment */
+/*
+ * Multi-line
+ * block comment with code: .a { color: red; }
+ */
+.quote::before { content: "\201C"; }
+.quote::after { content: '\201D'; }
+.escapes { content: "a\"b" 'it\'s' "back\\slash" "\a" "\00A9 copyright"; }
+.continued {
+  content: "a long string \
+that continues";
+}
+.empty { content: ""; }
+.url-strings {
+  background-image: url("img/a b.png"), url('img/c.png'), url(img/d.png);
+  filter: url(#blur);
+  mask: url(#mask-1) center / contain no-repeat;
+}
+.inline { color: red; /* trailing comment */ }
+.between /* comment in selector */ .x { color: blue; }
+.unicode::before { content: "→ ✓ 日本"; }

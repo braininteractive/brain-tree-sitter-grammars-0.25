@@ -17,34 +17,35 @@ Liquid Tag with If
 </html>
 
 ---
-  (program
-   (template_content)
-   (liquid_tag
+
+(program
+  (template_content)
+  (liquid_tag
     (include_statement
-     (string))
+      (string))
     (assignment_statement
-     variable_name: (identifier)
-     value: (filter
-       body: (access
-         receiver: (identifier)
-         property: (identifier))
-       name: (identifier)))
+      variable_name: (identifier)
+      value: (filter
+        body: (access
+          receiver: (identifier)
+          property: (identifier))
+        name: (identifier)))
     (if_statement
-     condition: (predicate
-       left: (identifier)
-       right: (identifier))
-     consequence: (block
-       (filter
-        body: (identifier)
-        name: (identifier))
-       (echo_statement
-        (identifier)))
-     alternative: (else_clause
-       (block
-        (assignment_statement
-         variable_name: (identifier)
-         value: (string))))))
-(template_content))
+      condition: (predicate
+        left: (identifier)
+        right: (identifier))
+      consequence: (block
+        (filter
+          body: (identifier)
+          name: (identifier))
+        (echo_statement
+          (identifier)))
+      alternative: (else_clause
+        (block
+          (assignment_statement
+            variable_name: (identifier)
+            value: (string))))))
+  (template_content))
 
 ==================
 Liquid Tag with Case
@@ -72,50 +73,51 @@ Liquid Tag with Case
 </html>
 
 ---
-  (program
-   (template_content)
-   (liquid_tag
+
+(program
+  (template_content)
+  (liquid_tag
     (assignment_statement
-     variable_name: (identifier)
-     value: (filter
-       body: (access
-         receiver: (identifier)
-         property: (identifier))
-       name: (identifier)))
+      variable_name: (identifier)
+      value: (filter
+        body: (access
+          receiver: (identifier)
+          property: (identifier))
+        name: (identifier)))
     (assignment_statement
-     variable_name: (identifier)
-     value: (string))
+      variable_name: (identifier)
+      value: (string))
     (case_statement
-     receiver: (identifier)
-     conditions: (block
-       (when_clause
-        condition: (argument_list
-          (string))
-        consequence: (block
-          (assignment_statement
-           variable_name: (identifier)
-           value: (string))
-          (echo_statement
-           (filter
+      receiver: (identifier)
+      conditions: (block
+        (when_clause
+          condition: (argument_list
+            (string))
+          consequence: (block
+            (assignment_statement
+              variable_name: (identifier)
+              value: (string))
+            (echo_statement
+              (filter
+                body: (identifier)
+                name: (identifier)))))
+        (when_clause
+          condition: (argument_list
+            (string))
+          consequence: (block
+            (assignment_statement
+              variable_name: (identifier)
+              value: (string)))))
+      alternative: (else_clause
+        (block
+          (render_statement
+            file: (string))
+          (filter
             body: (identifier)
             name: (identifier)))))
-       (when_clause
-        condition: (argument_list
-          (string))
-        consequence: (block
-          (assignment_statement
-           variable_name: (identifier)
-           value: (string)))))
-     alternative: (else_clause
-         (block
-          (render_statement
-           file: (string))
-          (filter
-           body: (identifier)
-           name: (identifier)))))
-  (echo_statement
-   (identifier)))
-(template_content))
+    (echo_statement
+      (identifier)))
+  (template_content))
 
 ==================
 Liquid Tag with For Loop
@@ -133,29 +135,30 @@ Liquid Tag with For Loop
 </html>
 
 ---
-  (program
-   (template_content)
-   (liquid_tag
+
+(program
+  (template_content)
+  (liquid_tag
     (for_loop_statement
-     item: (identifier)
-     iterator: (access
-       receiver: (identifier)
-       property: (identifier))
-     body: (block
-       (assignment_statement
-        variable_name: (identifier)
-        value: (identifier))
-       (cycle_statement
-        group_name: (string)
-        group_item: (string)
-        group_item: (identifier)
-        group_item: (access
-          receiver: (identifier)
-          property: (identifier)))
-       (echo_statement
-        (identifier))
-       (break_statement))))
-(template_content))
+      item: (identifier)
+      iterator: (access
+        receiver: (identifier)
+        property: (identifier))
+      body: (block
+        (assignment_statement
+          variable_name: (identifier)
+          value: (identifier))
+        (cycle_statement
+          group_name: (string)
+          group_item: (string)
+          group_item: (identifier)
+          group_item: (access
+            receiver: (identifier)
+            property: (identifier)))
+        (echo_statement
+          (identifier))
+        (break_statement))))
+  (template_content))
 
 ==================
 Liquid Tag with Capture
@@ -174,20 +177,21 @@ Liquid Tag with Capture
 </html>
 
 ---
-  (program
-   (template_content)
-   (liquid_tag
+
+(program
+  (template_content)
+  (liquid_tag
     (capture_statement
-     variable: (identifier)
-     value: (block
-       (if_statement
-        condition: (identifier)
-        consequence: (block
-          (identifier))
-        alternative: (else_clause
-          (block
-           (identifier)))))))
-   (template_content))
+      variable: (identifier)
+      value: (block
+        (if_statement
+          condition: (identifier)
+          consequence: (block
+            (identifier))
+          alternative: (else_clause
+            (block
+              (identifier)))))))
+  (template_content))
 
 ==================
 Liquid Tag with Tablerow
@@ -203,21 +207,22 @@ Liquid Tag with Tablerow
 </html>
 
 ---
-  (program
-   (template_content)
-   (liquid_tag
+
+(program
+  (template_content)
+  (liquid_tag
     (tablerow_statement
-     item: (identifier)
-     iterator: (access
-       receiver: (identifier)
-       property: (identifier))
-     body: (block
-       (assignment_statement
-        variable_name: (identifier)
-        value: (identifier))
-       (echo_statement
-        (identifier)))))
-   (template_content))
+      item: (identifier)
+      iterator: (access
+        receiver: (identifier)
+        property: (identifier))
+      body: (block
+        (assignment_statement
+          variable_name: (identifier)
+          value: (identifier))
+        (echo_statement
+          (identifier)))))
+  (template_content))
 
 ==================
 Liquid Tag with Form
@@ -232,14 +237,15 @@ Liquid Tag with Form
 </html>
 
 ---
-  (program
-   (template_content)
-   (liquid_tag
+
+(program
+  (template_content)
+  (liquid_tag
     (form_statement
-     (string)
-     (echo_statement
-      (string))))
-   (template_content))
+      (string)
+      (echo_statement
+        (string))))
+  (template_content))
 
 ==================
 Liquid Tag with Paginate
@@ -254,22 +260,23 @@ Liquid Tag with Paginate
 </html>
 
 ---
-  (program
-   (template_content)
-    (liquid_tag
-     (paginate_statement
+
+(program
+  (template_content)
+  (liquid_tag
+    (paginate_statement
       (access
-       (identifier)
-       (identifier))
+        (identifier)
+        (identifier))
       (number)
       (argument_list
-       (argument
-        (identifier)
-        (number)))
+        (argument
+          (identifier)
+          (number)))
       (block
-       (echo_statement
-        (string)))))
-   (template_content))
+        (echo_statement
+          (string)))))
+  (template_content))
 
 ==================
 Liquid Custom Tag
@@ -285,24 +292,25 @@ Liquid Custom Tag
 </html>
 
 ---
-  (program
-   (template_content)
-    (liquid_tag
-     (paginate_statement
+
+(program
+  (template_content)
+  (liquid_tag
+    (paginate_statement
       (access
-       (identifier)
-       (identifier))
+        (identifier)
+        (identifier))
       (number)
       (argument_list
-       (argument
-        (identifier)
-        (number)))
+        (argument
+          (identifier)
+          (number)))
       (block
-       (custom_unpaired_statement
-        (string))
-       (echo_statement
-        (string)))))
-   (template_content))
+        (custom_unpaired_statement
+          (string))
+        (echo_statement
+          (string)))))
+  (template_content))
 
 ==================
 Large Combined Section
@@ -376,6 +384,7 @@ Large Combined Section
 }
 {% endschema %}
 ---
+
 (program
   (liquid_tag
     (assignment_statement
@@ -459,3 +468,83 @@ Large Combined Section
   (schema_statement
     (json_content)
     (json_content)))
+
+==================
+Lax-mode logical operators
+==================
+
+{{ name || "Unknown" }}
+{% if a || b && c %}x{% endif %}
+
+---
+
+(program
+  (predicate
+    (identifier)
+    (string))
+  (if_statement
+    (predicate
+      (predicate
+        (identifier)
+        (identifier))
+      (identifier))
+    (block
+      (template_content)))
+  (template_content))
+
+==================
+Render a variable, bracket access with a variable
+==================
+
+{% render block %}
+{{ settings.schemes[scheme_id] }}
+
+---
+
+(program
+  (render_statement
+    (identifier))
+  (access
+    (access
+      (identifier)
+      (identifier))
+    (identifier))
+  (template_content))
+
+==================
+For parameters separated by spaces
+==================
+
+{% for p in list limit: 4 offset: continue %}{{ p }}{% endfor %}
+
+---
+
+(program
+  (for_loop_statement
+    (identifier)
+    (identifier)
+    (argument_list
+      (argument
+        (identifier)
+        (number))
+      (argument
+        (identifier)
+        (identifier)))
+    (block
+      (identifier)))
+  (template_content))
+
+==================
+Include parameters with spaces around the equals sign
+==================
+
+{% include nav.html paths = page_paths %}
+
+---
+
+(program
+  (include_statement
+    (string)
+    (identifier)
+    (identifier))
+  (template_content))

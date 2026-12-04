@@ -18,6 +18,9 @@
     "description": "A Powershell grammar for tree-sitter",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Airbus CERT",
         "email": "cert@airbus.com"
       }

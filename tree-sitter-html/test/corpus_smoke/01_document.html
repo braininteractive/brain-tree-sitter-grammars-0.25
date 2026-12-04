@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A small sample page">
+  <meta name="color-scheme" content="light dark">
+  <meta property="og:title" content="Sample">
+  <title>Sample page &mdash; Home</title>
+  <link rel="stylesheet" href="/css/site.css">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="modulepreload" href="/js/app.js">
+  <base href="/">
+</head>
+<body class="home">
+  <!-- Site header -->
+  <header>
+    <nav aria-label="Main">
+      <ul>
+        <li><a href="/" aria-current="page">Home</a></li>
+        <li><a href="/about">About</a></li>
+        <li><a href="/blog/">Blog</a></li>
+      </ul>
+    </nav>
+  </header>
+  <main id="content">
+    <h1>Welcome</h1>
+    <p>This page uses <strong>semantic</strong> elements, <em>emphasis</em>,
+      <code>inline code</code>, <kbd>Ctrl</kbd>+<kbd>C</kbd> and <mark>highlights</mark>.</p>
+    <article>
+      <h2>First post</h2>
+      <p>Posted <time datetime="2025-06-01T09:30:00Z">June 1, 2025</time> by
+        <a href="/authors/ada" rel="author">Ada</a>.</p>
+      <blockquote cite="https://example.com/quote">
+        <p>Simplicity is prerequisite for reliability.</p>
+      </blockquote>
+      <figure>
+        <img src="/img/chart.png" alt="Visitors per month" width="640" height="360" loading="lazy" decoding="async">
+        <figcaption>Visitors per month</figcaption>
+      </figure>
+    </article>
+    <aside>
+      <h2>Related</h2>
+      <ol reversed start="3">
+        <li>Third</li>
+        <li>Second</li>
+        <li>First</li>
+      </ol>
+    </aside>
+  </main>
+  <footer>
+    <address>Contact: <a href="mailto:hello@example.com">hello@example.com</a></address>
+    <small>&copy; 2025 Example</small>
+  </footer>
+</body>
+</html>

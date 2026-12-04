@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Templates and custom elements</title>
+</head>
+<body>
+<template id="card-template">
+  <style>:host { display: block; }</style>
+  <article class="card">
+    <slot name="title">Untitled</slot>
+    <slot></slot>
+  </article>
+</template>
+
+<user-card user-id="42" theme="dark">
+  <span slot="title">Ada Lovelace</span>
+  <p>First programmer.</p>
+</user-card>
+
+<my-counter count="3"></my-counter>
+<x-foo-bar data-state="idle"><x-foo-baz></x-foo-baz></x-foo-bar>
+
+<host-element>
+  <template shadowrootmode="open" shadowrootdelegatesfocus>
+    <p>Declarative shadow DOM</p>
+    <slot></slot>
+  </template>
+  <h2>Light DOM content</h2>
+</host-element>
+
+<script type="module">
+  class MyCounter extends HTMLElement {
+    static observedAttributes = ["count"];
+    connectedCallback() { this.textContent = this.getAttribute("count"); }
+  }
+  customElements.define("my-counter", MyCounter);
+</script>
+</body>
+</html>

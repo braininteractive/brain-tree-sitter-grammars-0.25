@@ -12,6 +12,14 @@
 > **Rebase policy:** conform/tests-only diff, rebased onto upstream when it moves; retired
 > if upstream ships an equivalent 0.25-line release.
 > **Upstream PR:** pending where noted; n/a for pure pins.
+> **fork.13 (real-world clean rate):** format directives `~*`/`~:*`, parameters before any directive
+> (`~4,,,'-A`, `~V,,,V<`), non-directive letters after `~` in docstrings; `loop`: `of-type` (for/with/
+> into), `being the external-symbols/symbols of`, `:keyword` clause words, `named`, `,@` splices;
+> `#|| ... ||#` block comments; `[`/`]` in symbols; `(defun)` as a plain list. node-types additive
+> only. sbcl contrib + alexandria + cl-ppcre + hunchentoot 318 → 348/353 (left: 3 non-format strings
+> containing `~/`, `'(defun defmethod)`, `(loop nil)`); local 11 → 12/18 (the other 6 are OpenCL
+> `.cl` and Venice files, not Common Lisp). 0 regressions.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-commonlisp
 

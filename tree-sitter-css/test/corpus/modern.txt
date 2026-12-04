@@ -1,0 +1,480 @@
+==============================================
+Nesting selector after a descendant combinator
+==============================================
+
+.card {
+  .parent & { margin: 0; }
+  .a & .b { color: red; }
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier))))
+    (block
+      (rule_set
+        (selectors
+          (descendant_selector
+            (class_selector
+              (class_name
+                (identifier)))
+            (nesting_selector)))
+        (block
+          (declaration
+            (property_name)
+            (integer_value))))
+      (rule_set
+        (selectors
+          (descendant_selector
+            (descendant_selector
+              (class_selector
+                (class_name
+                  (identifier)))
+              (nesting_selector))
+            (class_selector
+              (class_name
+                (identifier)))))
+        (block
+          (declaration
+            (property_name)
+            (plain_value)))))))
+
+==============================
+Media range syntax
+==============================
+
+@media (width >= 600px) {}
+@media (width<30em) or (height > 40em) {}
+@media (400px <= width <= 700px) {}
+@media (aspect-ratio > 16/9) {}
+
+---
+
+(stylesheet
+  (media_statement
+    (feature_query
+      (feature_name)
+      (integer_value
+        (unit)))
+    (block))
+  (media_statement
+    (binary_query
+      (feature_query
+        (feature_name)
+        (integer_value
+          (unit)))
+      (feature_query
+        (feature_name)
+        (integer_value
+          (unit))))
+    (block))
+  (media_statement
+    (feature_query
+      (integer_value
+        (unit))
+      (feature_name)
+      (integer_value
+        (unit)))
+    (block))
+  (media_statement
+    (feature_query
+      (feature_name)
+      (binary_expression
+        (integer_value)
+        (integer_value)))
+    (block)))
+
+==============================
+Container statements
+==============================
+
+@container (min-width: 400px) {}
+@container sidebar (width > 300px) and (height < 50vh) {}
+@container card (inline-size >= 30em) or style(--theme: dark) {}
+@container not (width < 10em) {}
+.card {
+  @container (width > 40em) { color: red; }
+}
+
+---
+
+(stylesheet
+  (container_statement
+    (feature_query
+      (feature_name)
+      (integer_value
+        (unit)))
+    (block))
+  (container_statement
+    (container_name)
+    (binary_query
+      (feature_query
+        (feature_name)
+        (integer_value
+          (unit)))
+      (feature_query
+        (feature_name)
+        (integer_value
+          (unit))))
+    (block))
+  (container_statement
+    (container_name)
+    (binary_query
+      (feature_query
+        (feature_name)
+        (integer_value
+          (unit)))
+      (function_query
+        (function_name)
+        (feature_name)
+        (plain_value)))
+    (block))
+  (container_statement
+    (unary_query
+      (feature_query
+        (feature_name)
+        (integer_value
+          (unit))))
+    (block))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier))))
+    (block
+      (container_statement
+        (feature_query
+          (feature_name)
+          (integer_value
+            (unit)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value)))))))
+
+==============================
+Functional query conditions
+==============================
+
+@supports font-tech(color-COLRv1) {}
+@supports (display: grid) and selector(:has(a)) {}
+@container scroll-state(stuck: top) {}
+
+---
+
+(stylesheet
+  (supports_statement
+    (function_query
+      (function_name)
+      (keyword_query))
+    (block))
+  (supports_statement
+    (binary_query
+      (feature_query
+        (feature_name)
+        (plain_value))
+      (selector_query
+        (pseudo_class_selector
+          (class_name)
+          (arguments
+            (tag_name)))))
+    (block))
+  (container_statement
+    (function_query
+      (function_name)
+      (feature_name)
+      (plain_value))
+    (block)))
+
+=========================================
+Import with layer and supports conditions
+=========================================
+
+@import url("theme.css") layer(theme) supports(display: grid) screen and (min-width: 600px);
+@import "base.css" layer;
+@import "a.css" supports(not (display: grid));
+
+---
+
+(stylesheet
+  (import_statement
+    (call_expression
+      (function_name)
+      (arguments
+        (string_value
+          (string_content))))
+    (function_query
+      (function_name)
+      (keyword_query))
+    (function_query
+      (function_name)
+      (feature_name)
+      (plain_value))
+    (binary_query
+      (keyword_query)
+      (feature_query
+        (feature_name)
+        (integer_value
+          (unit)))))
+  (import_statement
+    (string_value
+      (string_content))
+    (keyword_query))
+  (import_statement
+    (string_value
+      (string_content))
+    (function_query
+      (function_name)
+      (unary_query
+        (feature_query
+          (feature_name)
+          (plain_value))))))
+
+==============================
+Dotted cascade layer names
+==============================
+
+@layer reset, components.buttons;
+@layer components.buttons {}
+
+---
+
+(stylesheet
+  (at_rule
+    (at_keyword)
+    (keyword_query)
+    (keyword_query))
+  (at_rule
+    (at_keyword)
+    (keyword_query)
+    (block)))
+
+==============================
+Attribute selector modifiers
+==============================
+
+a[href$=".pdf" i] {}
+a[title="x" s] {}
+[lang=en I] {}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (attribute_selector
+        (tag_name)
+        (attribute_name)
+        (string_value
+          (string_content))
+        (attribute_modifier)))
+    (block))
+  (rule_set
+    (selectors
+      (attribute_selector
+        (tag_name)
+        (attribute_name)
+        (string_value
+          (string_content))
+        (attribute_modifier)))
+    (block))
+  (rule_set
+    (selectors
+      (attribute_selector
+        (attribute_name)
+        (plain_value)
+        (attribute_modifier)))
+    (block)))
+
+========================================
+Important with whitespace and upper case
+========================================
+
+a {
+  color: red ! important;
+  margin: 0 !IMPORTANT;
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (plain_value)
+        (important))
+      (declaration
+        (property_name)
+        (integer_value)
+        (important)))))
+
+==============================
+Page selectors
+==============================
+
+@page :first { margin: 1in; }
+@page { size: A4; }
+
+---
+
+(stylesheet
+  (at_rule
+    (at_keyword)
+    (pseudo_class_selector
+      (class_name
+        (identifier)))
+    (block
+      (declaration
+        (property_name)
+        (integer_value
+          (unit)))))
+  (at_rule
+    (at_keyword)
+    (block
+      (declaration
+        (property_name)
+        (plain_value)))))
+
+=========================================
+Fragment references in function arguments
+=========================================
+
+a {
+  filter: url(#blur);
+  mask: url(#mask-1) center / contain;
+  color: rgb(0 0 0);
+  background: #abcdef;
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)))
+        (binary_expression
+          (plain_value)
+          (plain_value)))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (integer_value)
+            (integer_value)
+            (integer_value))))
+      (declaration
+        (property_name)
+        (color_value)))))
+
+==============================
+String line continuation
+==============================
+
+a { content: "multi\
+line"; }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (string_value
+          (string_content)
+          (escape_sequence)
+          (string_content))))))
+
+==============================
+Empty custom property values
+==============================
+
+:root {
+  --empty:;
+  --space: ;
+  --x: 1;
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (pseudo_class_selector
+        (class_name
+          (identifier))))
+    (block
+      (declaration
+        (property_name))
+      (declaration
+        (property_name))
+      (declaration
+        (property_name)
+        (integer_value)))))
+
+===================================
+Selector list after of in nth-child
+===================================
+
+li:nth-child(2n of .a, .b) {}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (pseudo_class_selector
+        (tag_name)
+        (class_name)
+        (arguments
+          (plain_value)
+          (class_selector
+            (class_name
+              (identifier)))
+          (class_selector
+            (class_name
+              (identifier))))))
+    (block)))
+
+=======================================
+Percent-encoded data in an unquoted url
+=======================================
+
+a { background: url(data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C/svg%3E); }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)))))))

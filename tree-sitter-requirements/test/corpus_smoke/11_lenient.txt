@@ -1,0 +1,14 @@
+--index-url ${PIP_INDEX_URL}
+
+# markers with trailing comments
+sphinx ; python_version >= "3.8" # docs
+coverage >= 7.0 , < 8.0
+uvicorn>=0.20; sys.platform != "emscripten"
+tomli; "3.11" > python_version
+
+certifi==2024.2.2 \
+    --hash=sha256:0123abcd \
+    --hash=sha256:4567ef01
+    # via
+    #   requests
+requests>=2.31

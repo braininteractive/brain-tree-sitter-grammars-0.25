@@ -1,0 +1,130 @@
+// Mixin definitions with semicolons, defaults and guards
+.box(@w; @h: @w) {
+  width: @w;
+  height: @h;
+}
+.tone(@c; @more...) when (iscolor(@c)) and (@c = blue), (default()) {
+  color: @c;
+}
+.fade (@from; @to) {
+  background: @from;
+}
+.build-cells() {
+  float: left;
+}
+.flat(@n) when not (@n > 0) {
+  width: 0;
+}
+
+// Mixin calls
+.build-cells();
+.a {
+  .box(11px; 21px);
+  .row-tone(ok; @tone-ok-bg; @tone-ok-fg);
+  .sweep(@first: #444; @last: #222);
+  .flat() !important;
+  #paint > .down(@first: teal; @last: darken(teal, 9%));
+  #paint .bands(@tone: rgba(10, 20, 30, .07); @turn: 45deg);
+  #ns.mixin();
+  .meter-lined .meter-fill;
+  #edit-panel;
+  .skin({
+    display: block;
+  });
+  .corner(5px)
+}
+
+// Detached rulesets and maps
+@chunk: {
+  background: red;
+};
+@opts: {
+  flag-a: true;
+}
+.call {
+  @chunk();
+}
+
+// Escapes and format
+.a {
+  font: ~"1/1" b;
+  filter: ~"alpha(opacity=@{fade-ie})";
+  width: ~'calc(100% - 15px)';
+  filter: e(%("progid:DXImageTransform.Microsoft.Alpha(Opacity=60)"));
+  border-left: 2px dotted ~"\9";
+  margin-left: 3px \9;
+  padding: 0 ! important;
+  *zoom: 1;
+  content: "\\";
+}
+@keyframes ~"@{ns}-pulse" {
+  0% { opacity: 0; }
+}
+
+// Guards on rule sets
+input when (@size = big) {
+  width: 100%;
+}
+.a {
+  & when (@active = true) {
+    color: red;
+  }
+}
+
+// Parent and combinator selectors
+.a {
+  a& {
+    color: red;
+  }
+  li&.open {
+    display: list-item;
+  }
+  &-@{tone} {
+    color: @tone;
+  }
+  &-1 {
+    margin: 1px;
+  }
+  > li {
+    float: left;
+  }
+  + .b, ~ .c {
+    margin: 0;
+  }
+  &:extend(.popup-list > li > a:focus);
+  &:has(input:disabled) {
+    opacity: .4;
+  }
+}
+.ico, .sym, {
+  display: inline;
+}
+
+// Operations and interpolation
+.a {
+  margin-top: (-@gap-size / 3 / 2);
+  margin-left: (-(@gap-size / 3));
+  margin: -@pad 0;
+  src: url('@{glyph-dir}@{glyph-file}.ttf');
+  background: url(@{dir}/back.png);
+  font: url(@{root}.woff2);
+}
+.@{ns}-3x {
+  font-size: 2em;
+}
+
+// Page pseudo-classes, each over a mixin call, digit map keys
+@page :right {
+  margin: 12mm 18mm;
+}
+@sizes: {
+  0: 0.4em;
+  2xs: 0.6em;
+  24-pack: 1em;
+  xs: 0.7em;
+}
+each(.glyph-map(), {
+  .g-@{key} {
+    content: @value;
+  }
+});

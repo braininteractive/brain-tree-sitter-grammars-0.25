@@ -1,0 +1,2 @@
+/* Not native CSS: CSS Modules `:global(...)` around a compound selector. */
+:global(body:not(.dark)) .backdrop { background: black; }

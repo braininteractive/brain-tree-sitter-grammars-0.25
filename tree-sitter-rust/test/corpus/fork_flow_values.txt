@@ -1,0 +1,187 @@
+================================================================================
+Break with a parenthesized value (fork)
+================================================================================
+
+fn f() {
+    loop { break (h()); }
+    'a: loop { break 'a (x); }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    (identifier)
+    (parameters)
+    (block
+      (expression_statement
+        (loop_expression
+          (block
+            (expression_statement
+              (break_expression
+                (parenthesized_expression
+                  (call_expression
+                    (identifier)
+                    (arguments))))))))
+      (expression_statement
+        (loop_expression
+          (label
+            (identifier))
+          (block
+            (expression_statement
+              (break_expression
+                (label
+                  (identifier))
+                (parenthesized_expression
+                  (identifier))))))))))
+
+================================================================================
+Break values that start with an operator token (fork)
+================================================================================
+
+fn f() {
+    loop { break [1]; }
+    loop { break -1; }
+    loop { break *p; }
+    loop { break &x; }
+    loop { break |x| x; }
+    loop { break ..; }
+    loop { break <T>::f(); }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    (identifier)
+    (parameters)
+    (block
+      (expression_statement
+        (loop_expression
+          (block
+            (expression_statement
+              (break_expression
+                (array_expression
+                  (integer_literal)))))))
+      (expression_statement
+        (loop_expression
+          (block
+            (expression_statement
+              (break_expression
+                (unary_expression
+                  (integer_literal)))))))
+      (expression_statement
+        (loop_expression
+          (block
+            (expression_statement
+              (break_expression
+                (unary_expression
+                  (identifier)))))))
+      (expression_statement
+        (loop_expression
+          (block
+            (expression_statement
+              (break_expression
+                (reference_expression
+                  (identifier)))))))
+      (expression_statement
+        (loop_expression
+          (block
+            (expression_statement
+              (break_expression
+                (closure_expression
+                  (closure_parameters
+                    (identifier))
+                  (identifier)))))))
+      (expression_statement
+        (loop_expression
+          (block
+            (expression_statement
+              (break_expression
+                (range_expression))))))
+      (expression_statement
+        (loop_expression
+          (block
+            (expression_statement
+              (break_expression
+                (call_expression
+                  (scoped_identifier
+                    (bracketed_type
+                      (type_identifier))
+                    (identifier))
+                  (arguments))))))))))
+
+================================================================================
+Break, continue, return and yield with and without values (fork)
+================================================================================
+
+fn f() {
+    'a: loop {
+        if c { break; }
+        if d { break 'a; }
+        if e { continue; }
+        continue 'a;
+    }
+    let v = match x { _ => break, };
+    let w = || break;
+    yield (x);
+    return (x);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    (identifier)
+    (parameters)
+    (block
+      (expression_statement
+        (loop_expression
+          (label
+            (identifier))
+          (block
+            (expression_statement
+              (if_expression
+                (identifier)
+                (block
+                  (expression_statement
+                    (break_expression)))))
+            (expression_statement
+              (if_expression
+                (identifier)
+                (block
+                  (expression_statement
+                    (break_expression
+                      (label
+                        (identifier)))))))
+            (expression_statement
+              (if_expression
+                (identifier)
+                (block
+                  (expression_statement
+                    (continue_expression)))))
+            (expression_statement
+              (continue_expression
+                (label
+                  (identifier)))))))
+      (let_declaration
+        (identifier)
+        (match_expression
+          (identifier)
+          (match_block
+            (match_arm
+              (match_pattern)
+              (break_expression)))))
+      (let_declaration
+        (identifier)
+        (closure_expression
+          (closure_parameters)
+          (break_expression)))
+      (expression_statement
+        (yield_expression
+          (parenthesized_expression
+            (identifier))))
+      (expression_statement
+        (return_expression
+          (parenthesized_expression
+            (identifier)))))))

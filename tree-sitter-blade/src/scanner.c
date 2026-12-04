@@ -6,6 +6,8 @@
 #include "tag.h"
 #include "tree_sitter/parser.h"
 
+#include <string.h>
+#include <strings.h>
 #include <wctype.h>
 
 enum TokenType {
@@ -18,6 +20,10 @@ enum TokenType {
     IMPLICIT_END_TAG,
     RAW_TEXT,
     COMMENT,
+    CUSTOM_DIRECTIVE,
+    AT_TEXT,
+    ATTRIBUTE_VALUE_MARKER,
+    AT_ATTRIBUTE_NAME,
 };
 
 typedef struct {
@@ -291,6 +297,249 @@ static bool scan_self_closing_tag_delimiter(Scanner *scanner, TSLexer *lexer) {
     return false;
 }
 
+
+// ---------------------------------------------------------------------------
+// Blade `@name` sequences the grammar's own tokens cannot classify.
+//
+// CUSTOM_DIRECTIVE: `@name(...)` for a name the grammar does not know, when no
+//   `@endname` follows (the grammar treats `@name(...) ... @endname` as a custom
+//   `Blade::if` block): a custom directive such as `@icon('x')` or `@lang('k')`.
+//   The search for `@endname` stops at the next `@name`, so repeated uses of one
+//   directive stay linear. Also the one-line `@push('stack', $content)` and
+//   `@prepend('stack', $content)`, which take no `@endpush`/`@endprepend`.
+// AT_TEXT: `@name` not followed by `(` that is no directive Blade knows: text,
+//   as in `user@example.com`. Inside a quoted attribute value (the grammar's
+//   never-produced ATTRIBUTE_VALUE_MARKER is valid there) only `@end...`,
+//   `@else...` and `@unless...` stay directives: `refs="menu@content"` is text.
+// AT_ATTRIBUTE_NAME: an attribute name starting with `@` that is no directive:
+//   `@click.prevent="..."`, `@cancel="..."` (not `@can`), `@error="..."`.
+//   Directives keep their arguments (`@class([...])`) or are block parts
+//   (`@else`, `@endif`) of a conditional among the attributes.
+// IMPLICIT_END_TAG before a directive that closes or splits a block (`@endif`,
+//   `@else`, `@break`, ...) while an element opened inside that block is still
+//   open (the grammar only lets the scanner close it there): a `<br>` inside
+//   `@foreach ... @endforeach`, or `@if($link) <a href="..."> @endif` whose
+//   `</a>` comes in a later `@if` (it is then an `erroneous_end_tag`).
+// ---------------------------------------------------------------------------
+
+// Directive names the grammar matches itself (generated from its `@...` tokens;
+// names starting with `end`, `else` and `unless` are left to the grammar too).
+static const char *const BUILTIN_DIRECTIVES[] = {
+    "after", "append", "asset", "assets", "auth", "aware", "before", "break", "can", "canany",
+    "cannot", "case", "checked", "class", "content", "continue", "csrf", "default", "disabled",
+    "discord", "each", "else", "empty", "env", "error", "excerpt", "extends", "extract", "feature",
+    "field", "finished", "for", "foreach", "forelse", "fragment", "guest", "hasSection", "if",
+    "import", "include", "includeFirst", "includeIf", "includeUnless", "includeWhen", "inertia",
+    "inertiaHead", "inject", "isset", "js", "json", "livewire", "livewireScriptConfig",
+    "livewireScripts", "livewireStyles", "method", "microsoftTeams", "once", "options",
+    "overwrite", "parent", "permalink", "persist", "php", "prepend", "prependOnce", "production",
+    "props", "push", "pushIf", "pushOnce", "readonly", "required", "routes", "script", "section",
+    "sectionMissing", "selected", "servers", "set", "setup", "show", "slack", "stack", "stop",
+    "story", "style", "success", "svg", "switch", "task", "telegram", "teleport", "thumbnail",
+    "title", "unless", "use", "verbatim", "vite", "viteReactRefresh", "volt", "while",
+    "wireUiScripts", "yield",
+};
+
+#define DIRECTIVE_NAME_MAX 64
+
+static inline bool is_directive_name_char(int32_t c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+}
+
+static bool is_builtin_directive(const char *name) {
+    for (size_t i = 0; i < sizeof(BUILTIN_DIRECTIVES) / sizeof(BUILTIN_DIRECTIVES[0]); i++) {
+        if (strcasecmp(name, BUILTIN_DIRECTIVES[i]) == 0) {  // Blade resolves them case-insensitively
+            return true;
+        }
+    }
+    return false;
+}
+
+static inline bool starts_with(const char *s, const char *prefix) { return strncasecmp(s, prefix, strlen(prefix)) == 0; }
+
+static inline bool is_attribute_name_char(int32_t c) {
+    return c != 0 && c != '<' && c != '>' && c != '"' && c != '\'' && c != '/' && c != '=' && c != '{' && !iswspace(c);
+}
+
+// At `(`: whether the argument list has a comma at its top level.
+static bool arguments_have_top_level_comma(TSLexer *lexer) {
+    unsigned depth = 0;
+    int32_t quote = 0;
+    while (!lexer->eof(lexer)) {
+        int32_t c = lexer->lookahead;
+        if (quote) {
+            if (c == '\\') {
+                advance(lexer);
+            } else if (c == quote) {
+                quote = 0;
+            }
+        } else if (c == '\'' || c == '"') {
+            quote = c;
+        } else if (c == '(' || c == '[' || c == '{') {
+            depth++;
+        } else if (c == ')' || c == ']' || c == '}') {
+            if (depth <= 1) {
+                return false;
+            }
+            depth--;
+        } else if (c == ',' && depth == 1) {
+            return true;
+        }
+        advance(lexer);
+    }
+    return false;
+}
+
+// Whether a matching `@end<name>` follows: same-name directives in between
+// nest. Gives up (no) after 8 unmatched same-name directives or 1 MiB, which
+// keeps a page full of one inline custom directive linear.
+#define END_SEARCH_MAX_NESTING 8
+#define END_SEARCH_MAX_CHARS (1u << 20)
+
+static bool end_directive_follows(TSLexer *lexer, const char *name) {
+    size_t name_length = strlen(name);
+    char word[DIRECTIVE_NAME_MAX + 4];
+    unsigned depth = 0;
+    uint32_t budget = END_SEARCH_MAX_CHARS;
+    while (!lexer->eof(lexer) && budget > 0) {
+        if (lexer->lookahead != '@') {
+            advance(lexer);
+            budget--;
+            continue;
+        }
+        advance(lexer);
+        budget--;
+        size_t length = 0;
+        while (is_directive_name_char(lexer->lookahead)) {
+            if (length < sizeof(word) - 1) {
+                word[length] = (char)lexer->lookahead;
+            }
+            length++;
+            advance(lexer);
+            if (budget > 0) budget--;
+        }
+        if (length == 0 || length >= sizeof(word)) {
+            continue;
+        }
+        word[length] = '\0';
+        if (length == name_length + 3 && strncasecmp(word, "end", 3) == 0 && strcasecmp(word + 3, name) == 0) {
+            if (depth == 0) {
+                return true;
+            }
+            depth--;
+        } else if (length == name_length && strcasecmp(word, name) == 0) {
+            if (++depth > END_SEARCH_MAX_NESTING) {
+                return false;
+            }
+        }
+    }
+    return false;
+}
+
+// Whether a directive ends or splits a block (`@empty(...)` is a block start).
+static bool closes_block(const char *name) {
+    static const char *const SPLITTERS[] = {"break", "case", "continue", "default", "empty", "show", "stop",
+                                            "overwrite", "append"};
+    if (starts_with(name, "end") || starts_with(name, "else")) {
+        return true;
+    }
+    for (size_t i = 0; i < sizeof(SPLITTERS) / sizeof(SPLITTERS[0]); i++) {
+        if (strcmp(name, SPLITTERS[i]) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// At `@`.
+static bool scan_at_sign(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+    lexer->mark_end(lexer);
+    advance(lexer);
+    char name[DIRECTIVE_NAME_MAX];
+    size_t length = 0;
+    while (is_directive_name_char(lexer->lookahead)) {
+        if (length + 1 >= DIRECTIVE_NAME_MAX) {
+            return false;
+        }
+        name[length++] = (char)lexer->lookahead;
+        advance(lexer);
+    }
+    if (length == 0) {
+        return false;
+    }
+    name[length] = '\0';
+
+    if (valid_symbols[IMPLICIT_END_TAG] && scanner->tags.size > 0 && closes_block(name) &&
+        !(strcmp(name, "empty") == 0 && lexer->lookahead == '(')) {
+        // Zero-width: the token ends at the mark made before `@`.
+        pop_tag(scanner);
+        lexer->result_symbol = IMPLICIT_END_TAG;
+        return true;
+    }
+    if (!valid_symbols[CUSTOM_DIRECTIVE] && !valid_symbols[AT_TEXT] && !valid_symbols[AT_ATTRIBUTE_NAME]) {
+        return false;
+    }
+    lexer->mark_end(lexer);
+
+    bool block_part = starts_with(name, "end") || starts_with(name, "else") || starts_with(name, "unless");
+    bool builtin = block_part || is_builtin_directive(name);
+
+    if (valid_symbols[AT_ATTRIBUTE_NAME]) {
+        if (block_part) {
+            return false;
+        }
+        if (lexer->lookahead == '(') {
+            if (builtin || valid_symbols[CUSTOM_DIRECTIVE]) {
+                return false;
+            }
+        } else if (is_attribute_name_char(lexer->lookahead)) {
+            // `@click.prevent`, `@update:model-value`: the rest of the name
+            while (is_attribute_name_char(lexer->lookahead)) {
+                advance(lexer);
+            }
+            lexer->mark_end(lexer);
+        } else {
+            while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+                advance(lexer);
+            }
+            if (lexer->lookahead == '(' && (builtin || valid_symbols[CUSTOM_DIRECTIVE])) {
+                return false;
+            }
+        }
+        lexer->result_symbol = AT_ATTRIBUTE_NAME;
+        return true;
+    }
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+        advance(lexer);
+    }
+
+    if (lexer->lookahead != '(') {
+        // In an attribute value no argument-less directive but a block part applies.
+        bool text = valid_symbols[ATTRIBUTE_VALUE_MARKER] ? !block_part : !builtin;
+        if (text && valid_symbols[AT_TEXT]) {
+            lexer->result_symbol = AT_TEXT;
+            return true;
+        }
+        return false;
+    }
+
+    if (!valid_symbols[CUSTOM_DIRECTIVE]) {
+        return false;
+    }
+    if (builtin) {
+        if ((strcmp(name, "push") == 0 || strcmp(name, "prepend") == 0) && arguments_have_top_level_comma(lexer)) {
+            lexer->result_symbol = CUSTOM_DIRECTIVE;
+            return true;
+        }
+        return false;
+    }
+    if (end_directive_follows(lexer, name)) {
+        return false;
+    }
+    lexer->result_symbol = CUSTOM_DIRECTIVE;
+    return true;
+}
+
 static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
     if (valid_symbols[RAW_TEXT] && !valid_symbols[START_TAG_NAME] && !valid_symbols[END_TAG_NAME]) {
         return scan_raw_text(scanner, lexer);
@@ -298,6 +547,14 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
 
     while (iswspace(lexer->lookahead)) {
         skip(lexer);
+    }
+
+    // Both valid only during error recovery.
+    bool error_recovery = valid_symbols[START_TAG_NAME] && valid_symbols[AT_TEXT];
+    if (lexer->lookahead == '@' && !error_recovery &&
+        (valid_symbols[CUSTOM_DIRECTIVE] || valid_symbols[AT_TEXT] || valid_symbols[IMPLICIT_END_TAG] ||
+         valid_symbols[AT_ATTRIBUTE_NAME])) {
+        return scan_at_sign(scanner, lexer, valid_symbols);
     }
 
     switch (lexer->lookahead) {
@@ -331,6 +588,18 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
             if ((valid_symbols[START_TAG_NAME] || valid_symbols[END_TAG_NAME]) && !valid_symbols[RAW_TEXT]) {
                 return valid_symbols[START_TAG_NAME] ? scan_start_tag_name(scanner, lexer)
                                                      : scan_end_tag_name(scanner, lexer);
+            }
+            // An end tag where no element can end, e.g. the `</a>` of an `<a>`
+            // opened in an earlier `@if ... @endif`: erroneous, the stack is kept.
+            if (valid_symbols[ERRONEOUS_END_TAG_NAME] && !valid_symbols[RAW_TEXT]) {
+                String tag_name = scan_tag_name(lexer);
+                if (tag_name.size == 0) {
+                    array_delete(&tag_name);
+                    return false;
+                }
+                array_delete(&tag_name);
+                lexer->result_symbol = ERRONEOUS_END_TAG_NAME;
+                return true;
             }
     }
 

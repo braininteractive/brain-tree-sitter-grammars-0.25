@@ -2,15 +2,12 @@
 name = "tree-sitter-thrift"
 description = "Thrift grammar for tree-sitter"
 version = "0.25.0"
-authors = [
-	"Amaan Qureshi <amaanq12@gmail.com>",
-	"duskmoon (Campbell He) <kp.campbell.he@duskmoon314.com>",
-]
+authors = ["braininteractive", "Amaan Qureshi <amaanq12@gmail.com>", "duskmoon (Campbell He) <kp.campbell.he@duskmoon314.com>"]
 license = "MIT"
 readme = "bindings/rust/README.md"
 keywords = ["incremental", "parsing", "thrift"]
 categories = ["parsing", "text-editors"]
-repository = "https://github.com/duskmoon314/tree-sitter-thrift"
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
 edition = "2021"
 autoexamples = false
 

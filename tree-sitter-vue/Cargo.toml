@@ -4,8 +4,8 @@ description = "vue grammar for the tree-sitter parsing library"
 version = "0.25.0"
 keywords = ["incremental", "parsing", "vue"]
 categories = ["parsing", "text-editors"]
-repository = "https://github.com/tree-sitter-grammars/tree-sitter-vue"
-authors = ["Amaan Qureshi <amaanq12@gmail.com>"]
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
+authors = ["braininteractive", "Amaan Qureshi <amaanq12@gmail.com>"]
 edition = "2021"
 license = "MIT"
 

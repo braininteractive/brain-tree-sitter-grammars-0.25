@@ -3,7 +3,7 @@
   "name": "gosum",
   "rules": {
     "checksum_database": {
-      "type": "REPEAT1",
+      "type": "REPEAT",
       "content": {
         "type": "SYMBOL",
         "name": "checksum"
@@ -54,7 +54,7 @@
     },
     "module_path": {
       "type": "PATTERN",
-      "value": "[a-zA-Z0-9\\-_\\./]+"
+      "value": "[a-zA-Z0-9\\-_\\./~]+"
     },
     "version": {
       "type": "SEQ",
@@ -191,6 +191,90 @@
                             ]
                           }
                         ]
+                      },
+                      {
+                        "type": "SEQ",
+                        "members": [
+                          {
+                            "type": "CHOICE",
+                            "members": [
+                              {
+                                "type": "SEQ",
+                                "members": [
+                                  {
+                                    "type": "CHOICE",
+                                    "members": [
+                                      {
+                                        "type": "STRING",
+                                        "value": "alpha"
+                                      },
+                                      {
+                                        "type": "STRING",
+                                        "value": "beta"
+                                      },
+                                      {
+                                        "type": "STRING",
+                                        "value": "dev"
+                                      },
+                                      {
+                                        "type": "STRING",
+                                        "value": "pre"
+                                      },
+                                      {
+                                        "type": "STRING",
+                                        "value": "rc"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "CHOICE",
+                                    "members": [
+                                      {
+                                        "type": "STRING",
+                                        "value": "."
+                                      },
+                                      {
+                                        "type": "BLANK"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "type": "BLANK"
+                              }
+                            ]
+                          },
+                          {
+                            "type": "SYMBOL",
+                            "name": "pre_release_tag"
+                          }
+                        ]
+                      },
+                      {
+                        "type": "CHOICE",
+                        "members": [
+                          {
+                            "type": "STRING",
+                            "value": "alpha"
+                          },
+                          {
+                            "type": "STRING",
+                            "value": "beta"
+                          },
+                          {
+                            "type": "STRING",
+                            "value": "dev"
+                          },
+                          {
+                            "type": "STRING",
+                            "value": "pre"
+                          },
+                          {
+                            "type": "STRING",
+                            "value": "rc"
+                          }
+                        ]
                       }
                     ]
                   }
@@ -212,6 +296,27 @@
                             "type": "SYMBOL",
                             "name": "hex_number"
                           }
+                        },
+                        {
+                          "type": "CHOICE",
+                          "members": [
+                            {
+                              "type": "SEQ",
+                              "members": [
+                                {
+                                  "type": "STRING",
+                                  "value": "."
+                                },
+                                {
+                                  "type": "SYMBOL",
+                                  "name": "pre_release_tag"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "BLANK"
+                            }
+                          ]
                         }
                       ]
                     },
@@ -277,6 +382,17 @@
     "hex_number": {
       "type": "PATTERN",
       "value": "[0-9a-fA-F]+"
+    },
+    "pre_release_tag": {
+      "type": "TOKEN",
+      "content": {
+        "type": "PREC",
+        "value": -1,
+        "content": {
+          "type": "PATTERN",
+          "value": "[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*"
+        }
+      }
     }
   },
   "extras": [

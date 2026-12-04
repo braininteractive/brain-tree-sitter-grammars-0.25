@@ -4,8 +4,9 @@ description = "awk grammar for the tree-sitter parsing library"
 version = "0.25.0"
 keywords = ["incremental", "parsing", "awk"]
 categories = ["parsing", "text-editors"]
-repository = "https://github.com/tree-sitter/tree-sitter-awk"
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
 edition = "2021"
+authors = ["braininteractive"]
 license = "MIT"
 
 build = "bindings/rust/build.rs"

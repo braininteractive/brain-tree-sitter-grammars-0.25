@@ -1,0 +1,29 @@
+%YAML 1.2
+%TAG !e! tag:example.com,2026:app/
+%TAG !! tag:yaml.org,2002:
+---
+string: !!str 123
+integer: !!int "42"
+float: !!float 1
+boolean: !!bool "true"
+null_value: !!null ""
+binary: !!binary |
+  R0lGODlhDAAMAIQAAP//9/X17unp5WZmZgAAAOfn515eXvPz7Y6OjuDg4J+fn5
+local_tag: !local {x: 1, y: 2}
+named_handle: !e!widget
+  name: gear
+  size: 3
+verbatim: !<tag:example.com,2026:custom> value
+tagged_seq: !!seq
+  - one
+  - two
+tagged_map: !!map
+  k: v
+set: !!set
+  ? alpha
+  ? beta
+ordered: !!omap
+  - first: 1
+  - second: 2
+non_specific: ! "kept as string"
+...

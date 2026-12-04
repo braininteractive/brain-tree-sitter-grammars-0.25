@@ -1,0 +1,6 @@
+{
+	"crlf": [1,
+		2],
+  "tabs":	"x" ,
+"tight":{"a":[1,2,{"b":null}]},"spaces"  :  true
+}

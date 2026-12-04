@@ -13,11 +13,13 @@
 > `HIGHLIGHTS_QUERY`), and `bindings/rust/build.rs` (compiles `parser.c` **and** the
 > external `scanner.c`); regenerated `parser.c`/`node-types.json` with tree-sitter-cli
 > 0.25.10 (ABI 15); added a synthetic smoke-test corpus (`test/corpus_smoke/`, 12 files)
-> and `tests/smoke.rs`. No grammar-rule changes; upstream `queries/highlights.scm` and
+> and `tests/smoke.rs`. Grammar changes: see fork.13; upstream `queries/highlights.scm` and
 > `test/corpus/` preserved verbatim.
-> **Rebase policy:** binding-only diff, rebased onto upstream when it moves; retired if
+> **Rebase policy:** grammar diff since fork.13, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25 Rust binding.
 > **Upstream PR:** pending.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
+> **fork.13 (real-world clean rate):** grammar fixes (node-types additive: `entity.name` takes `reference`, `flow_sequence`, `plain_scalar`; blocks may mix `- item` and `key: value` entries; pair keys take `reference`): `#` inside quoted strings; mixed blocks; newline-separated items in `[...]` / `{...}`; `@Class::method()` references and `[@self, m](1)` entities; `%dir%/path (?)`; literals as NEON lexes them (`that's`, `::time()`, `4xx`, `10.0.0.1`). Clean files: local corpus 13 → 20 of 20; phpstan-src 398 → 454 of 454; Nette framework packages + phpstan extensions + larastan + shopsys 118 → 157 of 157.
 
 A [tree-sitter](https://tree-sitter.github.io/) grammar for
 [NEON](https://ne-on.org/) (Nette Object Notation), the indentation-based

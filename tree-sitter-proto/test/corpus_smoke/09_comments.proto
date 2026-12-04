@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+// line comment
+/* block
+   comment */
+message Doc {
+  // field doc
+  string body = 1;
+}

@@ -10,9 +10,25 @@ module.exports = grammar({
   extras: ($) => [WHITE_SPACE],
 
   rules: {
-    config: ($) => repeat(choice($.section, seq(optional($.comment), NEWLINE))),
+    // fork: the last line may end at the end of the file, without a newline
+    config: ($) =>
+      seq(
+        optional($.comment),
+        repeat(seq(NEWLINE, optional($.comment))),
+        repeat($.section)
+      ),
 
-    section: ($) => seq($.section_header, $._section_body),
+    // fork: every line of the body is introduced by the newline before it, so
+    // the last line needs no newline; the rest of the header line may hold a
+    // variable (`[core] bare = false`)
+    section: ($) =>
+      prec.right(
+        seq(
+          $.section_header,
+          optional($._section_line),
+          repeat(seq(NEWLINE, optional($._section_line)))
+        )
+      ),
 
     section_header: ($) =>
       seq("[", $.section_name, optional(seq('"', $.subsection_name, '"')), "]"),
@@ -20,8 +36,8 @@ module.exports = grammar({
     // "Only alphanumeric characters, - and . are allowed in section names"
     section_name: ($) => /[\w\.]+/,
 
-    _section_body: ($) =>
-      prec.right(sep1(NEWLINE, seq(optional($.variable), optional($.comment)))),
+    _section_line: ($) =>
+      choice(seq($.variable, optional($.comment)), $.comment),
 
     // "Subsection names are case sensitive and can contain any characters except newline
     // and the null byte."
@@ -31,8 +47,15 @@ module.exports = grammar({
     // "All the other lines (and the remainder of the line after the section header) are
     // recognized as setting variables, in the form name = value (or just name, which is
     // a short-hand to say that the variable is the boolean "true")."
+    // fork: `name =` with nothing after it is an empty value
     variable: ($) =>
-      seq(choice(seq($.name, "=", field("value", $._value)), $.name)),
+      seq(
+        choice(
+          seq($.name, "=", field("value", $._value)),
+          seq($.name, "="),
+          $.name
+        )
+      ),
 
     // "The variable names are case-insensitive, allow only alphanumeric characters and -,
     // and must start with an alphabetic character."

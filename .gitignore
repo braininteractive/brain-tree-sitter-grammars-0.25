@@ -9,3 +9,6 @@ prebuilds/
 CLAUDE.md
 .claude/
 AGENTS.md
+
+# per-language corpus census: local only, regenerated with every tag
+census/

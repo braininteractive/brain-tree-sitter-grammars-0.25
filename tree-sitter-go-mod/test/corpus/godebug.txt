@@ -1,0 +1,34 @@
+==================
+Godebug directive single line
+==================
+
+godebug default=go1.21
+
+---
+
+(source_file
+	(godebug_directive
+		(godebug_spec
+			key: (godebug_key)
+			value: (godebug_value))))
+
+==================
+Godebug directive block
+==================
+
+godebug (
+	panicnil=1 // keep the old behaviour
+	asynctimerchan=0
+)
+
+---
+
+(source_file
+	(godebug_directive
+		(godebug_spec
+			key: (godebug_key)
+			value: (godebug_value)
+			(comment))
+		(godebug_spec
+			key: (godebug_key)
+			value: (godebug_value))))

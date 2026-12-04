@@ -18,6 +18,9 @@
     "description": "Tree-sitter grammar for Vimscript files",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Thomas Vigouroux",
         "email": "tomvig38@gmail.com"
       }

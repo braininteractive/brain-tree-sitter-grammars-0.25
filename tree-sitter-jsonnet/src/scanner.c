@@ -11,6 +11,7 @@ enum TokenType {
   STRING_START,
   STRING_CONTENT,
   STRING_END,
+  VERBATIM_STRING_START,
 };
 
 // Scanner state must live in the per-parser payload, not in globals:
@@ -19,6 +20,8 @@ typedef struct {
   uint8_t inside_node;
   char ending_char;
   uint8_t level_count;
+  // @'...' / @"...": no escapes; a doubled quote stands for one quote.
+  uint8_t verbatim;
 } Scanner;
 
 static inline void consume(TSLexer *lexer) { lexer->advance(lexer, false); }
@@ -59,6 +62,7 @@ static inline void reset_state(Scanner *scanner) {
   scanner->inside_node = INSIDE_NONE;
   scanner->ending_char = 0;
   scanner->level_count = 0;
+  scanner->verbatim = 0;
 }
 
 unsigned tree_sitter_jsonnet_external_scanner_serialize(void *payload, char *buffer) {
@@ -66,7 +70,8 @@ unsigned tree_sitter_jsonnet_external_scanner_serialize(void *payload, char *buf
   buffer[0] = scanner->inside_node;
   buffer[1] = scanner->ending_char;
   buffer[2] = scanner->level_count;
-  return 3;
+  buffer[3] = scanner->verbatim;
+  return 4;
 }
 
 void tree_sitter_jsonnet_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {
@@ -78,6 +83,8 @@ void tree_sitter_jsonnet_external_scanner_deserialize(void *payload, const char 
   scanner->ending_char = buffer[1];
   if (length == 2) return;
   scanner->level_count = buffer[2];
+  if (length == 3) return;
+  scanner->verbatim = buffer[3];
 }
 
 static bool scan_block_start(TSLexer *lexer) {
@@ -140,12 +147,32 @@ static bool scan_string_end(Scanner *scanner, TSLexer *lexer) {
   return false;
 }
 
+static bool scan_verbatim_content(Scanner *scanner, TSLexer *lexer) {
+  for (;;) {
+    if (lexer->eof(lexer)) {
+      lexer->mark_end(lexer);
+      return true;
+    }
+    if (lexer->lookahead == scanner->ending_char) {
+      lexer->mark_end(lexer);
+      consume(lexer);
+      if (lexer->lookahead != scanner->ending_char) return true;
+    }
+    consume(lexer);
+  }
+}
+
 static bool scan_string_content(Scanner *scanner, TSLexer *lexer) {
   if (scanner->ending_char == 0) { // block string
     return scan_block_content(lexer);
   }
 
-  while (lexer->lookahead != '\n' && lexer->lookahead != 0 && lexer->lookahead != scanner->ending_char) {
+  if (scanner->verbatim) {
+    return scan_verbatim_content(scanner, lexer);
+  }
+
+  // Jsonnet strings may span lines.
+  while (lexer->lookahead != 0 && lexer->lookahead != scanner->ending_char) {
     while (consume_char('\\', lexer) && consume_char('z', lexer)) continue;
 
     if (lexer->lookahead == 0) {
@@ -176,6 +203,18 @@ bool tree_sitter_jsonnet_external_scanner_scan(void *payload, TSLexer *lexer, co
   }
 
   skip_whitespaces(lexer);
+
+  // Only valid right after `@` (never together with STRING_START, unless the
+  // parser is recovering from an error).
+  if (valid_symbols[VERBATIM_STRING_START] && !valid_symbols[STRING_START] &&
+      (lexer->lookahead == '"' || lexer->lookahead == '\'')) {
+    scanner->inside_node = INSIDE_STRING;
+    scanner->ending_char = lexer->lookahead;
+    scanner->verbatim = 1;
+    consume(lexer);
+    lexer->result_symbol = VERBATIM_STRING_START;
+    return true;
+  }
 
   if (valid_symbols[STRING_START] && scan_string_start(scanner, lexer)) {
     lexer->result_symbol = STRING_START;

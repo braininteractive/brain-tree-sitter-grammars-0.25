@@ -1,0 +1,69 @@
+================================================================================
+Unicode escapes (fork: \uXXXX is one escape_sequence)
+================================================================================
+
+[
+  "caf\u00e9",
+  "\uD83D\uDE00",
+  "\u00FFx",
+  "\u12",
+  "\"\\\/\b\f\n\r\t"
+]
+
+--------------------------------------------------------------------------------
+
+(document
+  (array
+    (string
+      (string_content)
+      (escape_sequence))
+    (string
+      (escape_sequence)
+      (escape_sequence))
+    (string
+      (escape_sequence)
+      (string_content))
+    (string
+      (escape_sequence)
+      (string_content))
+    (string
+      (escape_sequence)
+      (escape_sequence)
+      (escape_sequence)
+      (escape_sequence)
+      (escape_sequence)
+      (escape_sequence)
+      (escape_sequence)
+      (escape_sequence))))
+
+================================================================================
+Trailing commas (fork: JSONC)
+================================================================================
+
+{
+  "compilerOptions": {
+    "strict": true,
+  },
+  "include": ["src", "test",],
+}
+
+--------------------------------------------------------------------------------
+
+(document
+  (object
+    (pair
+      (string
+        (string_content))
+      (object
+        (pair
+          (string
+            (string_content))
+          (true))))
+    (pair
+      (string
+        (string_content))
+      (array
+        (string
+          (string_content))
+        (string
+          (string_content))))))

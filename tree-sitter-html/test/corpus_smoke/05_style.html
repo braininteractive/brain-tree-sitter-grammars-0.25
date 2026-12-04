@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Styles</title>
+<style>
+  :root { --brand: oklch(65% 0.2 250); color-scheme: light dark; }
+  @layer reset, base;
+  .card {
+    padding: 1rem;
+    &:hover { outline: 2px solid var(--brand); }
+    .title > a { color: inherit; }
+  }
+  @media (width >= 40em) { .grid { display: grid; } }
+  a[href^="http"]::after { content: " \2197"; }
+</style>
+<style media="print">
+  nav, footer { display: none; }
+</style>
+</head>
+<body>
+<div class="card" style="--accent: red; margin-block: 1em">
+  <h2 class="title"><a href="/x">Card</a></h2>
+</div>
+<p hidden>Hidden paragraph</p>
+</body>
+</html>

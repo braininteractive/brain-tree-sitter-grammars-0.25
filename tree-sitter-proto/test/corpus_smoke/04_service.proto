@@ -1,0 +1,12 @@
+syntax = "proto3";
+
+service UserService {
+  rpc GetUser(GetUserRequest) returns (User);
+  rpc ListUsers(ListReq) returns (stream User);
+  rpc Chat(stream Msg) returns (stream Msg);
+}
+
+message GetUserRequest { int64 id = 1; }
+message ListReq {}
+message Msg { string text = 1; }
+message User { int64 id = 1; }

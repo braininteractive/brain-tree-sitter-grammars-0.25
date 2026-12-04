@@ -555,6 +555,21 @@
     "fields": {}
   },
   {
+    "type": "endblock_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "expression",
     "named": true,
     "fields": {},
@@ -571,7 +586,19 @@
           "named": true
         },
         {
+          "type": "binary_operator",
+          "named": true
+        },
+        {
+          "type": "builtin_test",
+          "named": true
+        },
+        {
           "type": "expression",
+          "named": true
+        },
+        {
+          "type": "ternary_expression",
           "named": true
         }
       ]
@@ -935,6 +962,10 @@
       "required": true,
       "types": [
         {
+          "type": "expression",
+          "named": true
+        },
+        {
           "type": "string_literal",
           "named": true
         }
@@ -949,6 +980,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "expression",
+          "named": true
+        },
         {
           "type": "identifier",
           "named": true
@@ -1022,6 +1057,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "expression",
+          "named": true
+        },
         {
           "type": "identifier",
           "named": true
@@ -1901,6 +1940,18 @@
     "named": false
   },
   {
+    "type": "E",
+    "named": false
+  },
+  {
+    "type": "E+",
+    "named": false
+  },
+  {
+    "type": "E-",
+    "named": false
+  },
+  {
     "type": "[",
     "named": false
   },
@@ -2009,8 +2060,8 @@
     "named": true
   },
   {
-    "type": "endblock_statement",
-    "named": true
+    "type": "endblock",
+    "named": false
   },
   {
     "type": "endcall_statement",
@@ -2109,6 +2160,18 @@
     "named": false
   },
   {
+    "type": "import_json",
+    "named": false
+  },
+  {
+    "type": "import_text",
+    "named": false
+  },
+  {
+    "type": "import_yaml",
+    "named": false
+  },
+  {
     "type": "in",
     "named": false
   },
@@ -2202,6 +2265,10 @@
   },
   {
     "type": "sameas",
+    "named": false
+  },
+  {
+    "type": "scoped",
     "named": false
   },
   {

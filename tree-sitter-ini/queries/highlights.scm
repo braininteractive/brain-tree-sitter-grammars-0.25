@@ -8,7 +8,10 @@
   "]"
 ] @punctuation.bracket
 
-"=" @operator
+[
+  "="
+  ":"
+] @operator
 
 (setting
   (setting_name) @property)

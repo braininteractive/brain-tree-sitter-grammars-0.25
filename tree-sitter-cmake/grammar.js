@@ -49,7 +49,7 @@ export default grammar({
     bracket_comment: ($) => seq($.bracket_comment_open, $.bracket_comment_content, $.bracket_comment_close),
 
     argument: ($) => choice($.bracket_argument, $.quoted_argument, $.unquoted_argument),
-    _untrimmed_argument: ($) => choice(/\s/, $.bracket_comment, $.line_comment, $.argument, $._paren_argument),
+    _untrimmed_argument: ($) => choice(/\s+/, $.bracket_comment, $.line_comment, $.argument, $._paren_argument),
     _paren_argument: ($) => seq("(", repeat($._untrimmed_argument), ")"),
 
     quoted_argument: ($) => seq('"', optional($.quoted_element), '"'),
@@ -92,7 +92,7 @@ export default grammar({
 
     _command_invocation: ($) =>
       choice($.normal_command, $.if_condition, $.foreach_loop, $.while_loop, $.function_def, $.macro_def, $.block_def),
-    _untrimmed_command_invocation: ($) => choice(/\s/, $.bracket_comment, $.line_comment, $._command_invocation),
+    _untrimmed_command_invocation: ($) => choice(/\s+/, $.bracket_comment, $.line_comment, $._command_invocation),
 
     ...commandNames(...commands),
     identifier: (_) => /[A-Za-z_][A-Za-z0-9_]*/,

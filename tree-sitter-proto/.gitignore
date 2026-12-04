@@ -134,6 +134,9 @@ target
 
 # proto
 *.proto
+# ...but keep the test inputs (smoke corpus, parked gaps)
+!test/corpus_smoke/*.proto
+!test/corpus_gaps/*.proto
 
 # misc
 TODO

@@ -1,0 +1,1139 @@
+================================================================================
+if consteval (fork)
+================================================================================
+
+constexpr int f(int x) {
+  if consteval {
+    return 1;
+  } else {
+    return 2;
+  }
+}
+
+constexpr int g(int x) {
+  if !consteval {
+    return x;
+  }
+  return 0;
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    (type_qualifier)
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type)
+          (identifier))))
+    (compound_statement
+      (if_statement
+        (compound_statement
+          (return_statement
+            (number_literal)))
+        (else_clause
+          (compound_statement
+            (return_statement
+              (number_literal)))))))
+  (function_definition
+    (type_qualifier)
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type)
+          (identifier))))
+    (compound_statement
+      (if_statement
+        (compound_statement
+          (return_statement
+            (identifier))))
+      (return_statement
+        (number_literal)))))
+
+================================================================================
+Explicit instantiation of class templates (fork)
+================================================================================
+
+template class std::vector<int>;
+extern template struct ring<int, 4>;
+extern template void f<int>(int);
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (template_instantiation
+    (class_specifier
+      (qualified_identifier
+        (namespace_identifier)
+        (template_type
+          (type_identifier)
+          (template_argument_list
+            (type_descriptor
+              (primitive_type)))))))
+  (template_instantiation
+    (struct_specifier
+      (template_type
+        (type_identifier)
+        (template_argument_list
+          (type_descriptor
+            (primitive_type))
+          (number_literal)))))
+  (template_instantiation
+    (primitive_type)
+    (function_declarator
+      (template_function
+        (identifier)
+        (template_argument_list
+          (type_descriptor
+            (primitive_type))))
+      (parameter_list
+        (parameter_declaration
+          (primitive_type))))))
+
+================================================================================
+Attributes after enum and enum class (fork)
+================================================================================
+
+enum [[deprecated]] old_kind { a };
+enum class [[nodiscard]] status : int { ok };
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (enum_specifier
+    (attribute_declaration
+      (attribute
+        (identifier)))
+    (type_identifier)
+    (enumerator_list
+      (enumerator
+        (identifier))))
+  (enum_specifier
+    (attribute_declaration
+      (attribute
+        (identifier)))
+    (type_identifier)
+    (primitive_type)
+    (enumerator_list
+      (enumerator
+        (identifier)))))
+
+================================================================================
+Pointer-to-member access through a pointer (fork)
+================================================================================
+
+int read(const W* w, int W::* field) {
+  (w->*method)(1);
+  return w->*field;
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (type_qualifier)
+          (type_identifier)
+          (pointer_declarator
+            (identifier)))
+        (parameter_declaration
+          (primitive_type)
+          (qualified_identifier
+            (namespace_identifier)
+            (pointer_type_declarator
+              (type_identifier))))))
+    (compound_statement
+      (expression_statement
+        (call_expression
+          (parenthesized_expression
+            (field_expression
+              (identifier)
+              (field_identifier)))
+          (argument_list
+            (number_literal))))
+      (return_statement
+        (field_expression
+          (identifier)
+          (field_identifier))))))
+
+================================================================================
+Deleted free functions (fork)
+================================================================================
+
+void accept(int) = delete;
+template <typename T> void only(T) = delete;
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type))))
+    (delete_method_clause))
+  (template_declaration
+    (template_parameter_list
+      (type_parameter_declaration
+        (type_identifier)))
+    (function_definition
+      (primitive_type)
+      (function_declarator
+        (identifier)
+        (parameter_list
+          (parameter_declaration
+            (type_identifier))))
+      (delete_method_clause))))
+
+================================================================================
+Using-declaration lists and pack expansions (fork)
+================================================================================
+
+using std::cout, std::endl;
+
+template <class... Ts>
+struct overloaded : Ts... {
+  using Ts::operator()...;
+};
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (using_declaration
+    (qualified_identifier
+      (namespace_identifier)
+      (identifier))
+    (qualified_identifier
+      (namespace_identifier)
+      (identifier)))
+  (template_declaration
+    (template_parameter_list
+      (variadic_type_parameter_declaration
+        (type_identifier)))
+    (struct_specifier
+      (type_identifier)
+      (base_class_clause
+        (type_identifier))
+      (field_declaration_list
+        (using_declaration
+          (qualified_identifier
+            (namespace_identifier)
+            (operator_name)))))))
+
+================================================================================
+#embed inside braces (fork)
+================================================================================
+
+const unsigned char data[] = {
+#embed "data.bin"
+};
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (type_qualifier)
+    (sized_type_specifier
+      (primitive_type))
+    (init_declarator
+      (array_declarator
+        (identifier))
+      (initializer_list
+        (preproc_call
+          (preproc_directive)
+          (preproc_arg))))))
+
+================================================================================
+Defaulted constructors and destructors outside a class body (fork)
+================================================================================
+
+X::X() = default;
+X::~X() = default;
+X::X(const X&) = default;
+template <typename T> Box<T>::~Box() = default;
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    (function_declarator
+      (qualified_identifier
+        (namespace_identifier)
+        (identifier))
+      (parameter_list))
+    (default_method_clause))
+  (function_definition
+    (function_declarator
+      (qualified_identifier
+        (namespace_identifier)
+        (destructor_name
+          (identifier)))
+      (parameter_list))
+    (default_method_clause))
+  (function_definition
+    (function_declarator
+      (qualified_identifier
+        (namespace_identifier)
+        (identifier))
+      (parameter_list
+        (parameter_declaration
+          (type_qualifier)
+          (type_identifier)
+          (abstract_reference_declarator))))
+    (default_method_clause))
+  (template_declaration
+    (template_parameter_list
+      (type_parameter_declaration
+        (type_identifier)))
+    (function_definition
+      (function_declarator
+        (qualified_identifier
+          (template_type
+            (type_identifier)
+            (template_argument_list
+              (type_descriptor
+                (type_identifier))))
+          (destructor_name
+            (identifier)))
+        (parameter_list))
+      (default_method_clause))))
+
+================================================================================
+Defaulted and deleted member functions outside a class body (fork)
+================================================================================
+
+X& X::operator=(X&&) noexcept = default;
+void X::reset() = delete;
+bool X::operator==(const X&) const = default;
+auto X::operator<=>(const X&) const = default;
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    (type_identifier)
+    (reference_declarator
+      (function_declarator
+        (qualified_identifier
+          (namespace_identifier)
+          (operator_name))
+        (parameter_list
+          (parameter_declaration
+            (type_identifier)
+            (abstract_reference_declarator)))
+        (noexcept)))
+    (default_method_clause))
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (qualified_identifier
+        (namespace_identifier)
+        (identifier))
+      (parameter_list))
+    (delete_method_clause))
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (qualified_identifier
+        (namespace_identifier)
+        (operator_name))
+      (parameter_list
+        (parameter_declaration
+          (type_qualifier)
+          (type_identifier)
+          (abstract_reference_declarator)))
+      (type_qualifier))
+    (default_method_clause))
+  (function_definition
+    (placeholder_type_specifier
+      (auto))
+    (function_declarator
+      (qualified_identifier
+        (namespace_identifier)
+        (operator_name))
+      (parameter_list
+        (parameter_declaration
+          (type_qualifier)
+          (type_identifier)
+          (abstract_reference_declarator)))
+      (type_qualifier))
+    (default_method_clause)))
+
+================================================================================
+Defaulted free comparison operators (fork)
+================================================================================
+
+bool operator==(const A&, const A&) = default;
+
+struct S {
+  friend bool operator==(const S&, const S&) = default;
+};
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (operator_name)
+      (parameter_list
+        (parameter_declaration
+          (type_qualifier)
+          (type_identifier)
+          (abstract_reference_declarator))
+        (parameter_declaration
+          (type_qualifier)
+          (type_identifier)
+          (abstract_reference_declarator))))
+    (default_method_clause))
+  (struct_specifier
+    (type_identifier)
+    (field_declaration_list
+      (friend_declaration
+        (function_definition
+          (primitive_type)
+          (function_declarator
+            (operator_name)
+            (parameter_list
+              (parameter_declaration
+                (type_qualifier)
+                (type_identifier)
+                (abstract_reference_declarator))
+              (parameter_declaration
+                (type_qualifier)
+                (type_identifier)
+                (abstract_reference_declarator))))
+          (default_method_clause))))))
+
+================================================================================
+Nested qualified template arguments closed by >>> (fork)
+================================================================================
+
+void build() {
+  auto table = std::make_shared<std::unordered_map<Key, std::optional<Value>>>();
+  auto rows = std::make_shared<std::vector<std::vector<std::pair<std::uint64_t, float *>>>>();
+  apply(f, std::make_index_sequence<std::tuple_size_v<std::decay_t<Tuple>>>());
+  scope->Var(name)->GetMutable<std::vector<std::unique_ptr<Graph>>>();
+  testing::StaticAssertTypeEq<ns::unique_t<ns::cat_t<A, B>>, A>();
+}
+
+template <typename T>
+concept Readable = std::input_iterator<std::decay_t<std::unwrap_ref_decay_t<T>>>;
+
+template <typename T>
+void check() {
+  if constexpr (std::is_same_v<std::remove_cv_t<std::remove_reference_t<T>>, std::string_view>) {
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list))
+    (compound_statement
+      (declaration
+        (placeholder_type_specifier
+          (auto))
+        (init_declarator
+          (identifier)
+          (call_expression
+            (qualified_identifier
+              (namespace_identifier)
+              (template_function
+                (identifier)
+                (template_argument_list
+                  (type_descriptor
+                    (qualified_identifier
+                      (namespace_identifier)
+                      (template_type
+                        (type_identifier)
+                        (template_argument_list
+                          (identifier)
+                          (qualified_identifier
+                            (namespace_identifier)
+                            (template_function
+                              (identifier)
+                              (template_argument_list
+                                (type_descriptor
+                                  (type_identifier))))))))))))
+            (argument_list))))
+      (declaration
+        (placeholder_type_specifier
+          (auto))
+        (init_declarator
+          (identifier)
+          (call_expression
+            (qualified_identifier
+              (namespace_identifier)
+              (template_function
+                (identifier)
+                (template_argument_list
+                  (type_descriptor
+                    (qualified_identifier
+                      (namespace_identifier)
+                      (template_type
+                        (type_identifier)
+                        (template_argument_list
+                          (type_descriptor
+                            (qualified_identifier
+                              (namespace_identifier)
+                              (template_type
+                                (type_identifier)
+                                (template_argument_list
+                                  (type_descriptor
+                                    (qualified_identifier
+                                      (namespace_identifier)
+                                      (template_type
+                                        (type_identifier)
+                                        (template_argument_list
+                                          (type_descriptor
+                                            (qualified_identifier
+                                              (namespace_identifier)
+                                              (type_identifier)))
+                                          (type_descriptor
+                                            (primitive_type)
+                                            (abstract_pointer_declarator)))))))))))))))))
+            (argument_list))))
+      (expression_statement
+        (call_expression
+          (identifier)
+          (argument_list
+            (identifier)
+            (call_expression
+              (qualified_identifier
+                (namespace_identifier)
+                (template_function
+                  (identifier)
+                  (template_argument_list
+                    (type_descriptor
+                      (qualified_identifier
+                        (namespace_identifier)
+                        (template_type
+                          (type_identifier)
+                          (template_argument_list
+                            (type_descriptor
+                              (qualified_identifier
+                                (namespace_identifier)
+                                (template_type
+                                  (type_identifier)
+                                  (template_argument_list
+                                    (type_descriptor
+                                      (type_identifier)))))))))))))
+              (argument_list)))))
+      (expression_statement
+        (call_expression
+          (field_expression
+            (call_expression
+              (field_expression
+                (identifier)
+                (field_identifier))
+              (argument_list
+                (identifier)))
+            (template_method
+              (field_identifier)
+              (template_argument_list
+                (type_descriptor
+                  (qualified_identifier
+                    (namespace_identifier)
+                    (template_type
+                      (type_identifier)
+                      (template_argument_list
+                        (qualified_identifier
+                          (namespace_identifier)
+                          (template_function
+                            (identifier)
+                            (template_argument_list
+                              (type_descriptor
+                                (type_identifier))))))))))))
+          (argument_list)))
+      (expression_statement
+        (call_expression
+          (qualified_identifier
+            (namespace_identifier)
+            (template_function
+              (identifier)
+              (template_argument_list
+                (type_descriptor
+                  (qualified_identifier
+                    (namespace_identifier)
+                    (template_type
+                      (type_identifier)
+                      (template_argument_list
+                        (type_descriptor
+                          (qualified_identifier
+                            (namespace_identifier)
+                            (template_type
+                              (type_identifier)
+                              (template_argument_list
+                                (type_descriptor
+                                  (type_identifier))
+                                (type_descriptor
+                                  (type_identifier))))))))))
+                (type_descriptor
+                  (type_identifier)))))
+          (argument_list)))))
+  (template_declaration
+    (template_parameter_list
+      (type_parameter_declaration
+        (type_identifier)))
+    (concept_definition
+      (identifier)
+      (qualified_identifier
+        (namespace_identifier)
+        (template_function
+          (identifier)
+          (template_argument_list
+            (type_descriptor
+              (qualified_identifier
+                (namespace_identifier)
+                (template_type
+                  (type_identifier)
+                  (template_argument_list
+                    (type_descriptor
+                      (qualified_identifier
+                        (namespace_identifier)
+                        (template_type
+                          (type_identifier)
+                          (template_argument_list
+                            (type_descriptor
+                              (type_identifier)))))))))))))))
+  (template_declaration
+    (template_parameter_list
+      (type_parameter_declaration
+        (type_identifier)))
+    (function_definition
+      (primitive_type)
+      (function_declarator
+        (identifier)
+        (parameter_list))
+      (compound_statement
+        (if_statement
+          (condition_clause
+            (qualified_identifier
+              (namespace_identifier)
+              (template_function
+                (identifier)
+                (template_argument_list
+                  (type_descriptor
+                    (qualified_identifier
+                      (namespace_identifier)
+                      (template_type
+                        (type_identifier)
+                        (template_argument_list
+                          (type_descriptor
+                            (qualified_identifier
+                              (namespace_identifier)
+                              (template_type
+                                (type_identifier)
+                                (template_argument_list
+                                  (type_descriptor
+                                    (type_identifier))))))))))
+                  (type_descriptor
+                    (qualified_identifier
+                      (namespace_identifier)
+                      (type_identifier)))))))
+          (compound_statement))))))
+
+================================================================================
+Export macros before a class name (fork)
+================================================================================
+
+class EXPORT_API Isolate final {
+ public:
+  Isolate() : count_(0) {}
+  int count_;
+};
+
+class NS_EXPORT Notation : public Base {
+};
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (class_specifier
+    (macro_modifier
+      (identifier))
+    (type_identifier)
+    (virtual_specifier)
+    (field_declaration_list
+      (access_specifier)
+      (function_definition
+        (function_declarator
+          (identifier)
+          (parameter_list))
+        (field_initializer_list
+          (field_initializer
+            (field_identifier)
+            (argument_list
+              (number_literal))))
+        (compound_statement))
+      (field_declaration
+        (primitive_type)
+        (field_identifier))))
+  (class_specifier
+    (macro_modifier
+      (identifier))
+    (type_identifier)
+    (base_class_clause
+      (access_specifier)
+      (type_identifier))
+    (field_declaration_list)))
+
+================================================================================
+Macro lines in namespace and class bodies (fork)
+================================================================================
+
+namespace lib {
+LIB_NAMESPACE_BEGIN
+
+class Matrix {
+  DENSE_PUBLIC_INTERFACE(Matrix)
+  Matrix() = default;
+  Matrix(int rows, int cols);
+};
+
+LIB_NAMESPACE_END
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (namespace_definition
+    (namespace_identifier)
+    (declaration_list
+      (expression_statement
+        (identifier))
+      (class_specifier
+        (type_identifier)
+        (field_declaration_list
+          (expression_statement
+            (call_expression
+              (identifier)
+              (argument_list
+                (identifier))))
+          (function_definition
+            (function_declarator
+              (identifier)
+              (parameter_list))
+            (default_method_clause))
+          (declaration
+            (function_declarator
+              (identifier)
+              (parameter_list
+                (parameter_declaration
+                  (primitive_type)
+                  (identifier))
+                (parameter_declaration
+                  (primitive_type)
+                  (identifier)))))))
+      (expression_statement
+        (identifier)))))
+
+================================================================================
+Macro annotations shared with C (fork)
+================================================================================
+
+struct record {
+  struct entry items[] __counted_by(count);
+  void __iomem *regs;
+};
+
+static int __init setup(void) { return 0; }
+
+void walk(struct list_head *node) {
+  auto *it = container_of(node, struct item, list);
+  list_for_each_entry(it, head, list) {
+    it->seen = true;
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (struct_specifier
+    (type_identifier)
+    (field_declaration_list
+      (field_declaration
+        (struct_specifier
+          (type_identifier))
+        (array_declarator
+          (field_identifier))
+        (macro_modifier
+          (identifier)
+          (argument_list
+            (identifier))))
+      (field_declaration
+        (primitive_type)
+        (macro_declarator
+          (macro_modifier
+            (identifier))
+          (pointer_declarator
+            (field_identifier))))))
+  (function_definition
+    (storage_class_specifier)
+    (primitive_type)
+    (macro_declarator
+      (macro_modifier
+        (identifier))
+      (function_declarator
+        (identifier)
+        (parameter_list
+          (parameter_declaration
+            (primitive_type)))))
+    (compound_statement
+      (return_statement
+        (number_literal))))
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (struct_specifier
+            (type_identifier))
+          (pointer_declarator
+            (identifier)))))
+    (compound_statement
+      (declaration
+        (placeholder_type_specifier
+          (auto))
+        (init_declarator
+          (pointer_declarator
+            (identifier))
+          (call_expression
+            (identifier)
+            (argument_list
+              (identifier)
+              (type_descriptor
+                (struct_specifier
+                  (type_identifier)))
+              (identifier)))))
+      (function_definition
+        (function_declarator
+          (identifier)
+          (parameter_list
+            (parameter_declaration
+              (type_identifier))
+            (parameter_declaration
+              (type_identifier))
+            (parameter_declaration
+              (type_identifier))))
+        (compound_statement
+          (expression_statement
+            (assignment_expression
+              (field_expression
+                (identifier)
+                (field_identifier))
+              (true))))))))
+
+================================================================================
+Unnamed bit-fields and new of a pointer type (fork)
+================================================================================
+
+struct flags {
+  unsigned :4;
+  int mode : 3;
+};
+
+void make(int n) {
+  char **rows = new char*[n];
+  Node **slot = new Node*;
+  int area = width * height;
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (struct_specifier
+    (type_identifier)
+    (field_declaration_list
+      (field_declaration
+        (sized_type_specifier)
+        (bitfield_clause
+          (number_literal)))
+      (field_declaration
+        (primitive_type)
+        (field_identifier)
+        (bitfield_clause
+          (number_literal)))))
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type)
+          (identifier))))
+    (compound_statement
+      (declaration
+        (primitive_type)
+        (init_declarator
+          (pointer_declarator
+            (pointer_declarator
+              (identifier)))
+          (new_expression
+            (primitive_type)
+            (abstract_pointer_declarator
+              (new_declarator
+                (identifier))))))
+      (declaration
+        (type_identifier)
+        (init_declarator
+          (pointer_declarator
+            (pointer_declarator
+              (identifier)))
+          (new_expression
+            (type_identifier)
+            (abstract_pointer_declarator))))
+      (declaration
+        (primitive_type)
+        (init_declarator
+          (identifier)
+          (binary_expression
+            (identifier)
+            (identifier)))))))
+
+================================================================================
+Braced default arguments, unnamed enums with a base, unnamed member pointers (fork)
+================================================================================
+
+void resize(const Size &size = {}, std::optional<bool> fit = {true});
+
+enum : uint8_t { kSmall, kLarge };
+
+using Handler = void (Widget::*)(int) const;
+using Nested = Node *(ns::Graph::*)(Node *);
+auto parse = static_cast<bool (Parser::*)(const char *)>(&Parser::Parse);
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (optional_parameter_declaration
+          (type_qualifier)
+          (type_identifier)
+          (reference_declarator
+            (identifier))
+          (initializer_list))
+        (optional_parameter_declaration
+          (qualified_identifier
+            (namespace_identifier)
+            (template_type
+              (type_identifier)
+              (template_argument_list
+                (type_descriptor
+                  (primitive_type)))))
+          (identifier)
+          (initializer_list
+            (true))))))
+  (enum_specifier
+    (primitive_type)
+    (enumerator_list
+      (enumerator
+        (identifier))
+      (enumerator
+        (identifier))))
+  (alias_declaration
+    (type_identifier)
+    (type_descriptor
+      (primitive_type)
+      (abstract_function_declarator
+        (abstract_parenthesized_declarator
+          (qualified_identifier
+            (namespace_identifier)
+            (abstract_pointer_declarator)))
+        (parameter_list
+          (parameter_declaration
+            (primitive_type)))
+        (type_qualifier))))
+  (alias_declaration
+    (type_identifier)
+    (type_descriptor
+      (type_identifier)
+      (abstract_pointer_declarator
+        (abstract_function_declarator
+          (abstract_parenthesized_declarator
+            (qualified_identifier
+              (namespace_identifier)
+              (qualified_identifier
+                (namespace_identifier)
+                (abstract_pointer_declarator))))
+          (parameter_list
+            (parameter_declaration
+              (type_identifier)
+              (abstract_pointer_declarator)))))))
+  (declaration
+    (placeholder_type_specifier
+      (auto))
+    (init_declarator
+      (identifier)
+      (call_expression
+        (template_function
+          (identifier)
+          (template_argument_list
+            (type_descriptor
+              (primitive_type)
+              (abstract_function_declarator
+                (abstract_parenthesized_declarator
+                  (qualified_identifier
+                    (namespace_identifier)
+                    (abstract_pointer_declarator)))
+                (parameter_list
+                  (parameter_declaration
+                    (type_qualifier)
+                    (primitive_type)
+                    (abstract_pointer_declarator)))))))
+        (argument_list
+          (pointer_expression
+            (qualified_identifier
+              (namespace_identifier)
+              (identifier))))))))
+
+================================================================================
+Whole-line upper-case macros in class, namespace and function bodies (fork)
+================================================================================
+
+namespace app {
+APP_NAMESPACE_BEGIN
+
+class Widget : public QObject {
+  Q_OBJECT
+  Q_PROPERTY(int width READ width WRITE setWidth)
+
+ public:
+  Widget();
+  explicit Widget(int width);
+  DISALLOW_COPY_AND_ASSIGN(Widget)
+};
+
+struct Shift {
+  FIELD_LIST(uint8_t)
+};
+
+void run(int x) {
+  TRACE_SCOPE(x)
+  x = 1;
+}
+
+APP_NAMESPACE_END
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (namespace_definition
+    (namespace_identifier)
+    (declaration_list
+      (expression_statement
+        (identifier))
+      (class_specifier
+        (type_identifier)
+        (base_class_clause
+          (access_specifier)
+          (type_identifier))
+        (field_declaration_list
+          (expression_statement
+            (identifier))
+          (expression_statement
+            (call_expression
+              (identifier)
+              (argument_list)))
+          (access_specifier)
+          (declaration
+            (function_declarator
+              (identifier)
+              (parameter_list)))
+          (declaration
+            (explicit_function_specifier)
+            (function_declarator
+              (identifier)
+              (parameter_list
+                (parameter_declaration
+                  (primitive_type)
+                  (identifier)))))
+          (expression_statement
+            (call_expression
+              (identifier)
+              (argument_list
+                (identifier))))))
+      (struct_specifier
+        (type_identifier)
+        (field_declaration_list
+          (expression_statement
+            (call_expression
+              (identifier)
+              (argument_list)))))
+      (function_definition
+        (primitive_type)
+        (function_declarator
+          (identifier)
+          (parameter_list
+            (parameter_declaration
+              (primitive_type)
+              (identifier))))
+        (compound_statement
+          (expression_statement
+            (call_expression
+              (identifier)
+              (argument_list
+                (identifier))))
+          (expression_statement
+            (assignment_expression
+              (identifier)
+              (number_literal)))))
+      (expression_statement
+        (identifier)))))
+
+================================================================================
+Macro statements whose arguments are not expressions (fork)
+================================================================================
+
+GMOCK_DECLARE_KIND_(bool, kBool);
+
+void check() {
+  CHECK_THROWS_AS(parse(text), parse_error&);
+  EXPECT_EQ(a, b);
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list)))
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list))
+    (compound_statement
+      (expression_statement
+        (call_expression
+          (identifier)
+          (argument_list)))
+      (expression_statement
+        (call_expression
+          (identifier)
+          (argument_list
+            (identifier)
+            (identifier)))))))

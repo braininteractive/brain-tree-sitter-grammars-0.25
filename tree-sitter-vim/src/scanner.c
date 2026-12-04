@@ -134,12 +134,14 @@ static bool check_prefix(TSLexer *lexer, char *prefix, unsigned int prefix_len,
   return true;
 }
 
-static bool try_lex_heredoc_marker(Scanner *scanner, TSLexer *lexer)
+// A :let-heredoc endmarker must not start with a lower case character; a
+// script heredoc one may (`python3 << endpython`), but `trim` is the option.
+static bool try_lex_heredoc_marker(Scanner *scanner, TSLexer *lexer, bool allow_lower)
 {
   char marker[UINT8_MAX] = { '\0' };
   uint16_t marker_len = 0;
 
-  if (iswlower(lexer->lookahead)) {
+  if (iswlower(lexer->lookahead) && !allow_lower) {
     return false;
   }
 
@@ -152,6 +154,9 @@ static bool try_lex_heredoc_marker(Scanner *scanner, TSLexer *lexer)
   }
 
   if (marker_len == HEREDOC_MARKER_LEN || marker_len == 0) {
+    return false;
+  }
+  if (marker_len == 4 && strncmp(marker, "trim", 4) == 0) {
     return false;
   }
 
@@ -239,8 +244,85 @@ static bool lex_escapable_string(TSLexer *lexer) {
   }
 }
 
+// :h interpolated-string: $"text {expr}" and $'text {expr}'. Quotes inside a
+// `{expr}` belong to the expression; `{{` and `}}` are literal braces. The
+// string ends with its line.
+static bool lex_interpolated_string(TSLexer *lexer, char delim) {
+  unsigned depth = 0;
+  while (lexer->lookahead != '\0' && lexer->lookahead != '\n' && lexer->lookahead != '\r') {
+    int32_t c = lexer->lookahead;
+    if (depth == 0) {
+      if (c == delim) {
+        advance(lexer, false);
+        if (delim == '\'' && lexer->lookahead == '\'') {
+          advance(lexer, false);
+          continue;
+        }
+        lexer->mark_end(lexer);
+        lexer->result_symbol = STRING;
+        return true;
+      }
+      if (c == '\\' && delim == '"') {
+        advance(lexer, false);
+        if (lexer->lookahead != '\0' && lexer->lookahead != '\n') {
+          advance(lexer, false);
+        }
+        continue;
+      }
+      advance(lexer, false);
+      if (c == '{') {
+        if (lexer->lookahead == '{') {
+          advance(lexer, false);
+        } else {
+          depth = 1;
+        }
+      } else if (c == '}' && lexer->lookahead == '}') {
+        advance(lexer, false);
+      }
+    } else if (c == '\'' || c == '"') {
+      advance(lexer, false);
+      while (lexer->lookahead != '\0' && lexer->lookahead != '\n' && lexer->lookahead != '\r') {
+        if (c == '"' && lexer->lookahead == '\\') {
+          advance(lexer, false);
+          if (lexer->lookahead != '\0' && lexer->lookahead != '\n') {
+            advance(lexer, false);
+          }
+          continue;
+        }
+        if (lexer->lookahead == c) {
+          advance(lexer, false);
+          if (c == '\'' && lexer->lookahead == '\'') {
+            advance(lexer, false);
+            continue;
+          }
+          break;
+        }
+        advance(lexer, false);
+      }
+    } else {
+      if (c == '{') {
+        depth++;
+      } else if (c == '}') {
+        depth--;
+      }
+      advance(lexer, false);
+    }
+  }
+  return false;
+}
+
 static bool lex_string(TSLexer *lexer) {
   char string_delim;
+
+  if (lexer->lookahead == '$') {
+    advance(lexer, false);
+    if (!is_valid_string_delim(lexer->lookahead)) {
+      return false;
+    }
+    string_delim = lexer->lookahead;
+    advance(lexer, false);
+    return lex_interpolated_string(lexer, string_delim);
+  }
 
   if (!is_valid_string_delim(lexer->lookahead)) {
     return false;
@@ -398,9 +480,10 @@ bool tree_sitter_vim_external_scanner_scan(void *payload, TSLexer *lexer,
       // You think this is a line continuation ? It might not
       advance(lexer, false);
 
-      if (lexer->lookahead == '/'
-          || lexer->lookahead == '?'
-          || lexer->lookahead == '&') {
+      // `\?` and `\&` at the start of a line continue an expression far
+      // more often than they are a range (`\? a : b`, `\&& b`), so only `\/`
+      // is taken for a range here.
+      if (lexer->lookahead == '/') {
         // Actually this might be a range before a command
         if (valid_symbols[CMD_SEPARATOR]) {
           lexer->result_symbol = CMD_SEPARATOR;
@@ -449,11 +532,11 @@ bool tree_sitter_vim_external_scanner_scan(void *payload, TSLexer *lexer,
 
   if (valid_symbols[SCRIPT_HEREDOC_MARKER]) {
     lexer->result_symbol = SCRIPT_HEREDOC_MARKER;
-    return try_lex_heredoc_marker(s, lexer);
+    return try_lex_heredoc_marker(s, lexer, true);
   }
   if (valid_symbols[LET_HEREDOC_MARKER]) {
     lexer->result_symbol = LET_HEREDOC_MARKER;
-    return try_lex_heredoc_marker(s, lexer);
+    return try_lex_heredoc_marker(s, lexer, false);
   }
   if (valid_symbols[HEREDOC_END]) {
     uint8_t marker_len = s->marker_len != 0 ? s->marker_len : 1;
@@ -507,9 +590,32 @@ bool tree_sitter_vim_external_scanner_scan(void *payload, TSLexer *lexer,
 
     keyword[i] = '\0';
 
+    // :pyx and :pythonx are :python too (:h python_x).
+    if (valid_symbols[PYTHON + KEYWORDS_BASE]
+        && (strcmp(keyword, "pyx") == 0 || strcmp(keyword, "pythonx") == 0)) {
+      lexer->result_symbol = PYTHON + KEYWORDS_BASE;
+      s->ignore_comments = keywords[PYTHON].ignore_comments_after;
+      return true;
+    }
+
     // Now really try to find the keyword
     for (kwid t = FUNCTION; t < UNKNOWN_COMMAND; t++) {
       if (valid_symbols[t + KEYWORDS_BASE] && try_lex_keyword(keyword, keywords[t])) {
+        if (t == PYTHON && lexer->lookahead == '3') {
+          // :py3 and :python3 (:h python3)
+          advance(lexer, false);
+          if (iswalpha(lexer->lookahead)) {
+            // :py3file, :py3do... are other commands.
+            while (iswalpha(lexer->lookahead)) {
+              advance(lexer, false);
+            }
+            if (valid_symbols[UNKNOWN_COMMAND + KEYWORDS_BASE]) {
+              lexer->result_symbol = UNKNOWN_COMMAND + KEYWORDS_BASE;
+              return true;
+            }
+            return false;
+          }
+        }
         lexer->result_symbol = t + KEYWORDS_BASE;
         s->ignore_comments = keywords[t].ignore_comments_after;
         return true;

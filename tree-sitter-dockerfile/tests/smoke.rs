@@ -94,6 +94,9 @@ fn expected_top_level_node_kinds_are_present() {
         "arg_instruction",
         "label_instruction",
         "comment",
+        // fork.13 additions
+        "arg_pair",
+        "flag_param",
     ];
     let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
 

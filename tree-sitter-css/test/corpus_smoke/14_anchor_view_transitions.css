@@ -1,0 +1,43 @@
+/* Anchor positioning, view transitions and other recent features. */
+.trigger { anchor-name: --tooltip; }
+
+.tooltip {
+  position: absolute;
+  position-anchor: --tooltip;
+  top: anchor(bottom);
+  left: anchor(center);
+  position-try-fallbacks: --above, flip-block;
+}
+
+@position-try --above {
+  top: auto;
+  bottom: anchor(top);
+}
+
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root) { animation: 90ms ease-out both fade-out; }
+::view-transition-new(root) { animation: 210ms ease-in 90ms both fade-in; }
+.hero { view-transition-name: hero; }
+
+.scroller {
+  scroll-snap-type: x mandatory;
+  scroll-timeline: --carousel x;
+  overscroll-behavior-inline: contain;
+}
+
+.reveal {
+  animation: fade-in linear both;
+  animation-timeline: view();
+  animation-range: entry 0% cover 40%;
+}
+
+details::details-content {
+  transition: content-visibility 0.3s allow-discrete;
+}
+
+select, ::picker(select) {
+  appearance: base-select;
+}

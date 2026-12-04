@@ -22,7 +22,8 @@ module.exports = grammar({
     [$.set_block],
     [$.trans_block],
     [$.pluralize_block],
-    [$.autoescape_block]
+    [$.autoescape_block],
+    [$.number_literal, $.float_literal],
   ],
   rules: {
     source: $ =>

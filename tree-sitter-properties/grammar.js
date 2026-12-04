@@ -16,6 +16,13 @@ module.exports = grammar({
     $._eof
   ],
 
+  // fork: a `[` without its `]` in a key and a `${` without its `}` in a value
+  // are plain text (Java reads them literally); the parser tries both readings
+  conflicts: $ => [
+    [$.key, $._index],
+    [$.value, $.substitution],
+  ],
+
   rules: {
     file: $ => repeat(seq(
       repeat($._space),
@@ -40,23 +47,25 @@ module.exports = grammar({
           '.',
           $._char,
           $.escape,
-          $._index
+          $._index,
+          '['
         )
       )
     ),
 
-    _index: $ => seq(
+    _index: $ => prec.dynamic(1, seq(
       '[', alias(repeat($._char), $.index), ']'
-    ),
+    )),
 
     value: $ => repeat1(choice(
       $._char,
       $.escape,
       $.substitution,
-      $._linebreak
+      $._linebreak,
+      '${'
     )),
 
-    substitution: $ => seq(
+    substitution: $ => prec.dynamic(1, seq(
       '${',
       repeat1(choice(
         $.key,
@@ -67,7 +76,7 @@ module.exports = grammar({
         $._secret
       )),
       '}'
-    ),
+    )),
 
     _default: $ => seq(':', optional(field('default', $._content))),
 

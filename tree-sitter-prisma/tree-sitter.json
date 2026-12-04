@@ -5,8 +5,12 @@
       "camelcase": "Prisma",
       "scope": "source.js",
       "path": ".",
-      "file-types": ["prisma"],
-      "highlights": ["queries/highlights.scm"],
+      "file-types": [
+        "prisma"
+      ],
+      "highlights": [
+        "queries/highlights.scm"
+      ],
       "injection-regex": "^(prisma)$"
     }
   ],
@@ -15,6 +19,9 @@
     "license": "MIT",
     "description": "Prisma grammar for tree-sitter",
     "authors": [
+      {
+        "name": "braininteractive"
+      },
       {
         "name": "Victor Quiroz Castro",
         "email": "git@victorhqc.com"

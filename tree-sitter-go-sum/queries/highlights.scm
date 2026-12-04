@@ -10,6 +10,7 @@
 
 (module_path) @string @text.uri
 (module_version) @string.special
+(pre_release_tag) @string.special
 
 (hash_version) @attribute
 (hash) @symbol

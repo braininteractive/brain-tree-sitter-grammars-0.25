@@ -1,0 +1,42 @@
+================================================================================
+Named interoperable enum (Fortran 2023)
+================================================================================
+
+module c_flags
+  enum, bind(c) :: flags_t
+    enumerator :: flag_a = 1, flag_b = 2
+  end enum
+  enum, bind(c)
+    enumerator :: red, green
+  end enum
+end module c_flags
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (module
+    (module_statement
+      (name))
+    (enum
+      (enum_statement
+        (language_binding
+          (identifier))
+        (type_name))
+      (enumerator_statement
+        declarator: (init_declarator
+          left: (identifier)
+          right: (number_literal))
+        declarator: (init_declarator
+          left: (identifier)
+          right: (number_literal)))
+      (end_enum_statement))
+    (enum
+      (enum_statement
+        (language_binding
+          (identifier)))
+      (enumerator_statement
+        declarator: (identifier)
+        declarator: (identifier))
+      (end_enum_statement))
+    (end_module_statement
+      (name))))

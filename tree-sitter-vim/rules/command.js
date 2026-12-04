@@ -66,7 +66,7 @@ export default {
     ),
   _command_attribute_range_value: ($) =>
     choice(
-      alias(token.immediate(/[0-9]+/), $.integer_literal),
+      alias(token.immediate(/-?[0-9]+/), $.integer_literal),
       alias(token.immediate("%"), $.pattern_multi)
     ),
 
@@ -112,7 +112,8 @@ export default {
 
   comclear_statement: ($) => keyword($, "comclear"),
 
-  delcommand_statement: ($) => command($, "delcommand", $.command_name),
+  delcommand_statement: ($) =>
+    command($, "delcommand", optional("-buffer"), $.command_name),
 };
 
 function cmd_attr_behavior_key_val(left, ...right) {

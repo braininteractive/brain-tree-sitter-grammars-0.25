@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>SVG and MathML</title></head>
+<body>
+<svg width="120" height="120" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="t">
+  <title id="t">A circle and a path</title>
+  <defs>
+    <linearGradient id="g" x1="0" x2="1">
+      <stop offset="0%" stop-color="gold"/>
+      <stop offset="100%" stop-color="tomato"/>
+    </linearGradient>
+  </defs>
+  <circle cx="60" cy="60" r="50" fill="url(#g)"/>
+  <path d="M10 10 L110 110 Z" stroke="black" stroke-width="2"></path>
+  <g transform="translate(10, 20)">
+    <text x="0" y="15" font-family="sans-serif">Hello <tspan font-weight="bold">SVG</tspan></text>
+  </g>
+  <use href="#g"/>
+  <foreignObject x="0" y="0" width="100" height="40">
+    <div>HTML inside SVG</div>
+  </foreignObject>
+</svg>
+
+<math display="block">
+  <mrow>
+    <mi>x</mi>
+    <mo>=</mo>
+    <mfrac>
+      <mrow><mo>&minus;</mo><mi>b</mi><mo>&PlusMinus;</mo><msqrt><msup><mi>b</mi><mn>2</mn></msup><mo>&minus;</mo><mn>4</mn><mi>a</mi><mi>c</mi></msqrt></mrow>
+      <mrow><mn>2</mn><mi>a</mi></mrow>
+    </mfrac>
+  </mrow>
+</math>
+<p>Inline math: <math><msup><mi>e</mi><mrow><mi>i</mi><mi>&pi;</mi></mrow></msup><mo>+</mo><mn>1</mn><mo>=</mo><mn>0</mn></math></p>
+</body>
+</html>

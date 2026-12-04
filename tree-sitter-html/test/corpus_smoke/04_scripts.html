@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scripts</title>
+<script type="importmap">
+{
+  "imports": {
+    "lit": "https://cdn.example.com/lit@3/index.js",
+    "app/": "/js/app/"
+  },
+  "scopes": { "/legacy/": { "lit": "/vendor/lit2.js" } }
+}
+</script>
+<script type="speculationrules">
+{ "prerender": [{ "where": { "href_matches": "/products/*" }, "eagerness": "moderate" }] }
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "name": "Example & Co",
+  "url": "https://example.com"
+}
+</script>
+<script type="application/json" id="initial-state">{"user": null, "items": [1, 2, 3]}</script>
+<script>
+  // Classic script: markup-like strings are fine inside raw text.
+  const html = "<div class='x'>" + 1 + "</div>";
+  if (a < b && b > c) {
+    document.documentElement.classList.add("js");
+  }
+</script>
+<script type="module">
+  import { html, render } from "lit";
+  import config from "./config.json" with { type: "json" };
+  const tpl = html`<p>${config.title}</p>`;
+  render(tpl, document.body);
+  await import("app/lazy.js");
+</script>
+<script nomodule src="/js/legacy.js"></script>
+<script src="/js/analytics.js" async defer crossorigin="anonymous" integrity="sha384-abc"></script>
+<script type="text/template" id="row-template">
+  <tr><td>{{name}}</td></tr>
+</script>
+</head>
+<body>
+<button type="button" onclick="toggle(this)">Toggle</button>
+<noscript><p>Please enable JavaScript.</p></noscript>
+</body>
+</html>

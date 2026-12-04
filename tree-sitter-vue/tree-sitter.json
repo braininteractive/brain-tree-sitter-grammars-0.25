@@ -19,14 +19,15 @@
     "description": "Vue grammar for tree-sitter",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "Amaan Qureshi",
-        "email": "amaanq12@gmail.com",
-        "url": ""
+        "email": "amaanq12@gmail.com"
       }
     ],
     "links": {
-      "repository": "tree-sitter-grammars/tree-sitter-vue",
-      "funding": ""
+      "repository": "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
     }
   },
   "bindings": {

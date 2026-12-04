@@ -1,0 +1,356 @@
+==================
+Doctype
+==================
+<!DOCTYPE html>
+<html></html>
+---
+
+(template
+  (doctype)
+  (text_node)
+  (element_node
+    (element_node_start
+      (tag_name))
+    (element_node_end
+      (tag_name))))
+
+==================
+Text with angle brackets
+==================
+a > b, c < d, e <= f, x => y
+---
+
+(template
+  (text_node)
+  (text_node)
+  (text_node)
+  (text_node)
+  (text_node))
+
+==================
+Triple-stash
+==================
+<p>{{{body}}}</p>{{~{raw}~}}
+---
+
+(template
+  (element_node
+    (element_node_start
+      (tag_name))
+    (mustache_statement
+      (identifier))
+    (element_node_end
+      (tag_name)))
+  (mustache_statement
+    (identifier)))
+
+==================
+Partials
+==================
+{{> header}}
+{{> "components/card" title=post.title}}
+{{~> footer ~}}
+---
+
+(template
+  (mustache_statement
+    (identifier))
+  (text_node)
+  (mustache_statement
+    (helper_invocation
+      (string_literal)
+      (hash_pair
+        (identifier)
+        (path_expression
+          (identifier)
+          (identifier)))))
+  (text_node)
+  (mustache_statement
+    (identifier)))
+
+==================
+Partial block and inline decorator
+==================
+{{#> layout}}fallback{{/layout}}
+{{#*inline "sidebar"}}links{{/inline}}
+---
+
+(template
+  (block_statement
+    (block_statement_start
+      (identifier))
+    (text_node)
+    (block_statement_end
+      (identifier)))
+  (text_node)
+  (block_statement
+    (block_statement_start
+      (identifier)
+      (string_literal))
+    (text_node)
+    (block_statement_end
+      (identifier))))
+
+==================
+Inverse sections and inverse else
+==================
+{{^items}}none{{/items}}
+{{#if a}}yes{{^}}no{{/if}}
+---
+
+(template
+  (block_statement
+    (block_statement_start
+      (identifier))
+    (text_node)
+    (block_statement_end
+      (identifier)))
+  (text_node)
+  (block_statement
+    (block_statement_start
+      (identifier)
+      (identifier))
+    (text_node)
+    (mustache_statement
+      (identifier))
+    (text_node)
+    (block_statement_end
+      (identifier))))
+
+==================
+Context block without arguments
+==================
+{{#post}}{{title}}{{/post}}
+{{#items.list}}x{{/items.list}}
+---
+
+(template
+  (block_statement
+    (block_statement_start
+      (identifier))
+    (mustache_statement
+      (identifier))
+    (block_statement_end
+      (identifier)))
+  (text_node)
+  (block_statement
+    (block_statement_start
+      (path_expression
+        (identifier)
+        (identifier)))
+    (text_node)
+    (block_statement_end
+      (path_expression
+        (identifier)
+        (identifier)))))
+
+==================
+Path names with slashes and parent context
+==================
+{{policy/typeof item}}
+{{#if ../enabled}}{{../name}}{{/if}}
+{{#each items}}{{.}}{{/each}}
+---
+
+(template
+  (mustache_statement
+    (helper_invocation
+      (identifier)
+      (identifier)))
+  (text_node)
+  (block_statement
+    (block_statement_start
+      (identifier)
+      (identifier))
+    (mustache_statement
+      (identifier))
+    (block_statement_end
+      (identifier)))
+  (text_node)
+  (block_statement
+    (block_statement_start
+      (identifier)
+      (identifier))
+    (mustache_statement
+      (identifier))
+    (block_statement_end
+      (identifier))))
+
+==================
+Blocks inside attribute values and start tags
+==================
+<div class="card {{#if wide}}is-wide{{else}}is-narrow{{/if}}" data-x='{{#if y}}y{{/if}}'></div>
+<input {{#if on}}checked{{/if}}>
+---
+
+(template
+  (element_node
+    (element_node_start
+      (tag_name)
+      (attribute_node
+        (attribute_name)
+        (concat_statement
+          (block_statement
+            (block_statement_start
+              (identifier)
+              (identifier))
+            (mustache_statement
+              (identifier))
+            (block_statement_end
+              (identifier)))))
+      (attribute_node
+        (attribute_name)
+        (concat_statement
+          (block_statement
+            (block_statement_start
+              (identifier)
+              (identifier))
+            (block_statement_end
+              (identifier))))))
+    (element_node_end
+      (tag_name)))
+  (text_node)
+  (element_node
+    (element_node_void
+      (tag_name)
+      (block_statement
+        (block_statement_start
+          (identifier)
+          (identifier))
+        (attribute_node
+          (attribute_name))
+        (block_statement_end
+          (identifier))))))
+
+==================
+Unquoted attribute values
+==================
+<a target=_blank href=/docs/start width=100%>Docs</a>
+<Provider store={store}></Provider>
+---
+
+(template
+  (element_node
+    (element_node_start
+      (tag_name)
+      (attribute_node
+        (attribute_name)
+        (concat_statement))
+      (attribute_node
+        (attribute_name)
+        (concat_statement))
+      (attribute_node
+        (attribute_name)
+        (concat_statement)))
+    (text_node)
+    (element_node_end
+      (tag_name)))
+  (text_node)
+  (element_node
+    (element_node_start
+      (tag_name)
+      (attribute_node
+        (attribute_name)
+        (concat_statement)))
+    (element_node_end
+      (tag_name))))
+
+==================
+String literals with escapes
+==================
+{{t 'Here\'s how' name="a \"b\""}}
+---
+
+(template
+  (mustache_statement
+    (helper_invocation
+      (identifier)
+      (string_literal)
+      (hash_pair
+        (identifier)
+        (string_literal)))))
+
+==================
+Unbalanced HTML across blocks
+==================
+{{#if strong}}<strong>{{/if}}text{{#if strong}}</strong>{{/if}}
+---
+
+(template
+  (block_statement
+    (block_statement_start
+      (identifier)
+      (identifier))
+    (element_node
+      (element_node_start
+        (tag_name)))
+    (block_statement_end
+      (identifier)))
+  (text_node)
+  (block_statement
+    (block_statement_start
+      (identifier)
+      (identifier))
+    (element_node
+      (element_node_end
+        (tag_name)))
+    (block_statement_end
+      (identifier))))
+
+==================
+Element closed by an outer end tag
+==================
+<tr><td><b>x</td></tr>
+---
+
+(template
+  (element_node
+    (element_node_start
+      (tag_name))
+    (element_node
+      (element_node_start
+        (tag_name))
+      (element_node
+        (element_node_start
+          (tag_name))
+        (text_node))
+      (element_node_end
+        (tag_name)))
+    (element_node_end
+      (tag_name))))
+
+==================
+Element left open at the end of the file
+==================
+<html>
+<body>
+---
+
+(template
+  (element_node
+    (element_node_start
+      (tag_name))
+    (text_node)
+    (element_node
+      (element_node_start
+        (tag_name)))))
+
+==================
+Partial block with a dynamic name
+==================
+
+{{#> (concat "icons/" type)}}fallback{{/inline}}
+---
+
+(template
+  (text_node)
+  (block_statement
+    (block_statement_start
+      (sub_expression
+        (helper_invocation
+          (identifier)
+          (string_literal)
+          (identifier))))
+    (text_node)
+    (block_statement_end
+      (identifier))))

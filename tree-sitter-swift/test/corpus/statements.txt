@@ -402,6 +402,53 @@ case let .isExecutable(path?):
               (simple_identifier))))))))
 
 ================================================================================
+Switch patterns with individual where clauses
+================================================================================
+
+switch value {
+case .a where first, .b where second:
+    break
+case .c, .d where condition:
+    break
+default:
+    break
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (where_keyword)
+      (simple_identifier)
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (where_keyword)
+      (simple_identifier)
+      (statements
+        (control_transfer_statement)))
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (where_keyword)
+      (simple_identifier)
+      (statements
+        (control_transfer_statement)))
+    (switch_entry
+      (default_keyword)
+      (statements
+        (control_transfer_statement)))))
+
+================================================================================
 Switch with extra parentheses
 ================================================================================
 
@@ -425,6 +472,693 @@ case let .success((successfulResult)):
               (simple_identifier)))))
       (statements
         (control_transfer_statement
+          (simple_identifier))))))
+
+================================================================================
+@unknown cases after statements in a switch
+================================================================================
+
+switch a {
+case .call:
+  f()
+@unknown default:
+  break
+}
+
+switch a {
+case .inlineSemicolon: f();
+@unknown case _:
+  break
+}
+
+switch a {
+case .ownLineSemicolon:
+  f();
+@unknown default:
+  break
+}
+
+switch a {
+case .several:
+  let x = f()
+  g(x)
+  h()
+@unknown case _:
+  break
+}
+
+switch a {
+case .trailingClosure:
+  f {
+    g()
+  }
+@unknown default:
+  break
+}
+
+switch a {
+case .closureValue:
+  let c = {
+    g()
+  }
+@unknown case _:
+  break
+}
+
+switch a {
+case .ifElse:
+  if x {
+    f()
+  } else {
+    g()
+  }
+@unknown default:
+  break
+}
+
+switch a {
+case .conditionalCompilation:
+  #if DEBUG
+  f()
+  #endif
+@unknown case _:
+  break
+}
+
+switch a {
+case .returnValue:
+  return x
+@unknown default:
+  break
+}
+
+switch a {
+case .breaks:
+  break
+@unknown
+default:
+  break
+}
+
+switch a {
+case .throwing:
+  throw e
+@unknown case _:
+  break
+}
+
+switch a {
+case .doCatch:
+  do {
+    try f()
+  } catch {
+    g()
+  }
+@unknown default:
+  break
+}
+
+switch a {
+case .nestedSwitch:
+  switch b {
+  case .c:
+    f()
+  default:
+    g()
+  }
+@unknown case _:
+  break
+}
+
+switch a {
+case .guarded:
+  guard x else {
+    return
+  }
+@unknown default:
+  break
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))))
+    (switch_entry
+      (modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (default_keyword)
+      (statements
+        (control_transfer_statement))))
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))))
+    (switch_entry
+      (modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (switch_pattern
+        (pattern
+          (wildcard_pattern)))
+      (statements
+        (control_transfer_statement))))
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))))
+    (switch_entry
+      (modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (default_keyword)
+      (statements
+        (control_transfer_statement))))
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (property_declaration
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (call_expression
+            (simple_identifier)
+            (call_suffix
+              (value_arguments))))
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (simple_identifier)))))
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))))
+    (switch_entry
+      (modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (switch_pattern
+        (pattern
+          (wildcard_pattern)))
+      (statements
+        (control_transfer_statement))))
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (lambda_literal
+              (statements
+                (call_expression
+                  (simple_identifier)
+                  (call_suffix
+                    (value_arguments)))))))))
+    (switch_entry
+      (modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (default_keyword)
+      (statements
+        (control_transfer_statement))))
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (property_declaration
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (lambda_literal
+            (statements
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments))))))))
+    (switch_entry
+      (modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (switch_pattern
+        (pattern
+          (wildcard_pattern)))
+      (statements
+        (control_transfer_statement))))
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (if_statement
+          (simple_identifier)
+          (statements
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments))))
+          (else)
+          (statements
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments)))))))
+    (switch_entry
+      (modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (default_keyword)
+      (statements
+        (control_transfer_statement))))
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (directive
+          (simple_identifier))
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))
+        (directive)))
+    (switch_entry
+      (modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (switch_pattern
+        (pattern
+          (wildcard_pattern)))
+      (statements
+        (control_transfer_statement))))
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (control_transfer_statement
+          (simple_identifier))))
+    (switch_entry
+      (modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (default_keyword)
+      (statements
+        (control_transfer_statement))))
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (control_transfer_statement)))
+    (switch_entry
+      (modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (default_keyword)
+      (statements
+        (control_transfer_statement))))
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (control_transfer_statement
+          (throw_keyword)
+          (simple_identifier))))
+    (switch_entry
+      (modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (switch_pattern
+        (pattern
+          (wildcard_pattern)))
+      (statements
+        (control_transfer_statement))))
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (do_statement
+          (statements
+            (try_expression
+              (try_operator)
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments)))))
+          (catch_block
+            (catch_keyword)
+            (statements
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments))))))))
+    (switch_entry
+      (modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (default_keyword)
+      (statements
+        (control_transfer_statement))))
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (switch_statement
+          (simple_identifier)
+          (switch_entry
+            (switch_pattern
+              (pattern
+                (simple_identifier)))
+            (statements
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments)))))
+          (switch_entry
+            (default_keyword)
+            (statements
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments))))))))
+    (switch_entry
+      (modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (switch_pattern
+        (pattern
+          (wildcard_pattern)))
+      (statements
+        (control_transfer_statement))))
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (guard_statement
+          (simple_identifier)
+          (else)
+          (statements
+            (control_transfer_statement)))))
+    (switch_entry
+      (modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (default_keyword)
+      (statements
+        (control_transfer_statement)))))
+
+================================================================================
+Attributes and modifiers on later statements in a switch case
+================================================================================
+
+switch a {
+case .a:
+  b()
+  @W var y
+case .b:
+  b()
+  @W let y = 1
+case .c:
+  b()
+  @W func g() {}
+case .d:
+  b()
+  weak var y = x
+case .e:
+  b()
+  lazy var y = x
+case .f:
+  b()
+  final class C {}
+case .g:
+  b()
+  unowned(unsafe) var y = x
+case .h:
+  b()
+  package.f()
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))
+        (property_declaration
+          (attribute
+            (user_type
+              (type_identifier)))
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier)))))
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))
+        (property_declaration
+          (attribute
+            (user_type
+              (type_identifier)))
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (integer_literal))))
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))
+        (function_declaration
+          (attribute
+            (user_type
+              (type_identifier)))
+          (simple_identifier)
+          (function_body))))
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))
+        (property_declaration
+          (ownership_modifier)
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (simple_identifier))))
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))
+        (property_declaration
+          (property_behavior_modifier)
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (simple_identifier))))
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))
+        (class_declaration
+          (inheritance_modifier)
+          (type_identifier)
+          (class_body))))
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))
+        (property_declaration
+          (ownership_modifier)
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (simple_identifier))))
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))
+        (call_expression
+          (navigation_expression
+            (simple_identifier)
+            (navigation_suffix
+              (simple_identifier)))
+          (call_suffix
+            (value_arguments)))))))
+
+================================================================================
+`open` as an identifier on later statements in a switch case
+================================================================================
+
+switch a {
+case .a:
+  b()
+  open(c)
+case .b:
+  b()
+  open.f()
+default:
+  b()
+  open = c
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (simple_identifier)))))))
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))
+        (call_expression
+          (navigation_expression
+            (simple_identifier)
+            (navigation_suffix
+              (simple_identifier)))
+          (call_suffix
+            (value_arguments)))))
+    (switch_entry
+      (default_keyword)
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))
+        (assignment
+          (directly_assignable_expression
+            (simple_identifier))
           (simple_identifier))))))
 
 ================================================================================
@@ -541,6 +1275,83 @@ do {
         (pattern
           (simple_identifier))
         (integer_literal)))))
+
+================================================================================
+Do-catch with several patterns in one clause
+================================================================================
+
+do {
+    try work()
+} catch let DecodingError.typeMismatch(_, ctx), let DecodingError.valueNotFound(_, ctx) {
+} catch MyError.a where flagA, MyError.b, MyError.c where flagC {
+} catch is A, is B {
+} catch where flag {
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (do_statement
+    (statements
+      (try_expression
+        (try_operator)
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))))
+    (catch_block
+      (catch_keyword)
+      (pattern
+        (value_binding_pattern)
+        (user_type
+          (type_identifier))
+        (simple_identifier)
+        (pattern
+          (wildcard_pattern))
+        (pattern
+          (simple_identifier)))
+      (pattern
+        (value_binding_pattern)
+        (user_type
+          (type_identifier))
+        (simple_identifier)
+        (pattern
+          (wildcard_pattern))
+        (pattern
+          (simple_identifier))))
+    (catch_block
+      (catch_keyword)
+      (pattern
+        (user_type
+          (type_identifier))
+        (simple_identifier))
+      (where_clause
+        (where_keyword)
+        (simple_identifier))
+      (pattern
+        (user_type
+          (type_identifier))
+        (simple_identifier))
+      (pattern
+        (user_type
+          (type_identifier))
+        (simple_identifier))
+      (where_clause
+        (where_keyword)
+        (simple_identifier)))
+    (catch_block
+      (catch_keyword)
+      (pattern
+        (user_type
+          (type_identifier)))
+      (pattern
+        (user_type
+          (type_identifier))))
+    (catch_block
+      (catch_keyword)
+      (where_clause
+        (where_keyword)
+        (simple_identifier)))))
 
 ================================================================================
 Discard self
@@ -859,6 +1670,641 @@ func doSomething() async throws {
           (simple_identifier))))))
 
 ================================================================================
+Function type on the line after an attribute
+================================================================================
+
+func run(completion: @escaping @Sendable
+         (Int) -> Void) {
+    let handler: @MainActor
+        (Int) -> Void = { print($0) }
+    let k = { @MainActor
+        (x: Int) in print(x) }
+    completion(1)
+}
+typealias Handler = @Sendable
+    (Int) -> Void
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (parameter
+      (simple_identifier)
+      (parameter_modifiers
+        (parameter_modifier))
+      (type_modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (function_type
+        (tuple_type
+          (tuple_type_item
+            (user_type
+              (type_identifier))))
+        (user_type
+          (type_identifier))))
+    (function_body
+      (statements
+        (property_declaration
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (type_annotation
+            (type_modifiers
+              (attribute
+                (user_type
+                  (type_identifier))))
+            (function_type
+              (tuple_type
+                (tuple_type_item
+                  (user_type
+                    (type_identifier))))
+              (user_type
+                (type_identifier))))
+          (lambda_literal
+            (statements
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments
+                    (value_argument
+                      (simple_identifier))))))))
+        (property_declaration
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (lambda_literal
+            (attribute
+              (user_type
+                (type_identifier))
+              (simple_identifier)
+              (simple_identifier))
+            (statements
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments
+                    (value_argument
+                      (simple_identifier))))))))
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (integer_literal))))))))
+  (typealias_declaration
+    (type_identifier)
+    (type_modifiers
+      (attribute
+        (user_type
+          (type_identifier))))
+    (function_type
+      (tuple_type
+        (tuple_type_item
+          (user_type
+            (type_identifier))))
+      (user_type
+        (type_identifier)))))
+
+================================================================================
+Capture list on the line after a closure's attribute
+================================================================================
+
+func run() {
+    let k = { @MainActor
+        [weak self] (x: Int) in print(x, self as Any) }
+    let s = { @Sendable
+        [weak self] () -> Void in print(self as Any) }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (function_body
+      (statements
+        (property_declaration
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (lambda_literal
+            (attribute
+              (user_type
+                (type_identifier)))
+            (capture_list
+              (capture_list_item
+                (ownership_modifier)
+                (simple_identifier)))
+            (lambda_function_type
+              (lambda_function_type_parameters
+                (lambda_parameter
+                  (simple_identifier)
+                  (user_type
+                    (type_identifier)))))
+            (statements
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments
+                    (value_argument
+                      (simple_identifier))
+                    (value_argument
+                      (as_expression
+                        (self_expression)
+                        (as_operator)
+                        (user_type
+                          (type_identifier))))))))))
+        (property_declaration
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (lambda_literal
+            (attribute
+              (user_type
+                (type_identifier)))
+            (capture_list
+              (capture_list_item
+                (ownership_modifier)
+                (simple_identifier)))
+            (lambda_function_type
+              (user_type
+                (type_identifier)))
+            (statements
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments
+                    (value_argument
+                      (as_expression
+                        (self_expression)
+                        (as_operator)
+                        (user_type
+                          (type_identifier))))))))))))))
+
+================================================================================
+Parenthesis at the start of a line after a member access
+================================================================================
+
+func run(_ options: Options) {
+    let processor = options.processor
+    (options.queue ?? fallback).execute { processor.go() }
+    startCount = Resources.total
+    // registerHooks()
+    (bytes, count) = memoryInfo()
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (function_body
+      (statements
+        (property_declaration
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (navigation_expression
+            (simple_identifier)
+            (navigation_suffix
+              (simple_identifier))))
+        (call_expression
+          (navigation_expression
+            (tuple_expression
+              (nil_coalescing_expression
+                (navigation_expression
+                  (simple_identifier)
+                  (navigation_suffix
+                    (simple_identifier)))
+                (simple_identifier)))
+            (navigation_suffix
+              (simple_identifier)))
+          (call_suffix
+            (lambda_literal
+              (statements
+                (call_expression
+                  (navigation_expression
+                    (simple_identifier)
+                    (navigation_suffix
+                      (simple_identifier)))
+                  (call_suffix
+                    (value_arguments)))))))
+        (assignment
+          (directly_assignable_expression
+            (simple_identifier))
+          (navigation_expression
+            (simple_identifier)
+            (navigation_suffix
+              (simple_identifier))))
+        (comment)
+        (assignment
+          (directly_assignable_expression
+            (tuple_expression
+              (simple_identifier)
+              (simple_identifier)))
+          (call_expression
+            (simple_identifier)
+            (call_suffix
+              (value_arguments))))))))
+
+================================================================================
+Bracket or parenthesis at the start of a line after a block
+================================================================================
+
+func f() {
+    if ready() { return }
+    ["a"].forEach { work($0) }
+    while let x = next() { use(x) }
+    (y as Z).run()
+    let v = make { 1 }[0]
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (function_body
+      (statements
+        (if_statement
+          (call_expression
+            (simple_identifier)
+            (call_suffix
+              (value_arguments)))
+          (statements
+            (control_transfer_statement)))
+        (call_expression
+          (navigation_expression
+            (array_literal
+              (line_string_literal
+                (line_str_text)))
+            (navigation_suffix
+              (simple_identifier)))
+          (call_suffix
+            (lambda_literal
+              (statements
+                (call_expression
+                  (simple_identifier)
+                  (call_suffix
+                    (value_arguments
+                      (value_argument
+                        (simple_identifier)))))))))
+        (while_statement
+          (value_binding_pattern)
+          (simple_identifier)
+          (call_expression
+            (simple_identifier)
+            (call_suffix
+              (value_arguments)))
+          (statements
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments
+                  (value_argument
+                    (simple_identifier)))))))
+        (call_expression
+          (navigation_expression
+            (tuple_expression
+              (as_expression
+                (simple_identifier)
+                (as_operator)
+                (user_type
+                  (type_identifier))))
+            (navigation_suffix
+              (simple_identifier)))
+          (call_suffix
+            (value_arguments)))
+        (property_declaration
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (call_expression
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (lambda_literal
+                  (statements
+                    (integer_literal)))))
+            (call_suffix
+              (value_arguments
+                (value_argument
+                  (integer_literal))))))))))
+
+================================================================================
+Parenthesized statement with a trailing closure after a condition's block
+================================================================================
+
+func g() {
+    if ready() { log() }
+    (items as [Int]).forEach { use($0) }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (function_body
+      (statements
+        (if_statement
+          (call_expression
+            (simple_identifier)
+            (call_suffix
+              (value_arguments)))
+          (statements
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments)))))
+        (call_expression
+          (navigation_expression
+            (tuple_expression
+              (as_expression
+                (simple_identifier)
+                (as_operator)
+                (array_type
+                  (user_type
+                    (type_identifier)))))
+            (navigation_suffix
+              (simple_identifier)))
+          (call_suffix
+            (lambda_literal
+              (statements
+                (call_expression
+                  (simple_identifier)
+                  (call_suffix
+                    (value_arguments
+                      (value_argument
+                        (simple_identifier)))))))))))))
+
+================================================================================
+If let with try or await on a bare name
+================================================================================
+
+func load() async {
+    if let a = try? await task {
+        use(a)
+    }
+    if let b = await task {
+        use(b)
+    }
+    if let c = try? box.value {
+        use(c)
+    }
+    if try await ready {
+        go()
+    }
+    while let d = await queue {
+        use(d)
+    }
+    switch await state {
+    default:
+        go()
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (function_body
+      (statements
+        (if_statement
+          (value_binding_pattern)
+          (simple_identifier)
+          (try_expression
+            (try_operator)
+            (await_expression
+              (simple_identifier)))
+          (statements
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments
+                  (value_argument
+                    (simple_identifier)))))))
+        (if_statement
+          (value_binding_pattern)
+          (simple_identifier)
+          (await_expression
+            (simple_identifier))
+          (statements
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments
+                  (value_argument
+                    (simple_identifier)))))))
+        (if_statement
+          (value_binding_pattern)
+          (simple_identifier)
+          (try_expression
+            (try_operator)
+            (navigation_expression
+              (simple_identifier)
+              (navigation_suffix
+                (simple_identifier))))
+          (statements
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments
+                  (value_argument
+                    (simple_identifier)))))))
+        (if_statement
+          (try_expression
+            (try_operator)
+            (await_expression
+              (simple_identifier)))
+          (statements
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments)))))
+        (while_statement
+          (value_binding_pattern)
+          (simple_identifier)
+          (await_expression
+            (simple_identifier))
+          (statements
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments
+                  (value_argument
+                    (simple_identifier)))))))
+        (switch_statement
+          (await_expression
+            (simple_identifier))
+          (switch_entry
+            (default_keyword)
+            (statements
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments))))))))))
+
+================================================================================
+If await on a member
+================================================================================
+
+func ready(_ items: [Item]) async -> Bool {
+    for item in items {
+        if await item.isReady { return true }
+    }
+    return false
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (array_type
+        (user_type
+          (type_identifier))))
+    (user_type
+      (type_identifier))
+    (function_body
+      (statements
+        (for_statement
+          (pattern
+            (simple_identifier))
+          (simple_identifier)
+          (statements
+            (if_statement
+              (await_expression
+                (navigation_expression
+                  (simple_identifier)
+                  (navigation_suffix
+                    (simple_identifier))))
+              (statements
+                (control_transfer_statement
+                  (boolean_literal))))))
+        (control_transfer_statement
+          (boolean_literal))))))
+
+================================================================================
+Try and await keep a trailing closure outside a condition
+================================================================================
+
+func load() async throws {
+    let a = try await withCheckedThrowingContinuation { c in c.resume() }
+    try withLock { go() }
+    let b = try? box.map { $0 }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (throws)
+    (function_body
+      (statements
+        (property_declaration
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (try_expression
+            (try_operator)
+            (await_expression
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (lambda_literal
+                    (lambda_function_type
+                      (lambda_function_type_parameters
+                        (lambda_parameter
+                          (simple_identifier))))
+                    (statements
+                      (call_expression
+                        (navigation_expression
+                          (simple_identifier)
+                          (navigation_suffix
+                            (simple_identifier)))
+                        (call_suffix
+                          (value_arguments))))))))))
+        (try_expression
+          (try_operator)
+          (call_expression
+            (simple_identifier)
+            (call_suffix
+              (lambda_literal
+                (statements
+                  (call_expression
+                    (simple_identifier)
+                    (call_suffix
+                      (value_arguments))))))))
+        (property_declaration
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (try_expression
+            (try_operator)
+            (call_expression
+              (navigation_expression
+                (simple_identifier)
+                (navigation_suffix
+                  (simple_identifier)))
+              (call_suffix
+                (lambda_literal
+                  (statements
+                    (simple_identifier)))))))))))
+
+================================================================================
+Guard and repeat-while with try or await on a bare name
+================================================================================
+
+func load() async {
+    guard let a = try? await task else { return }
+    repeat {
+        go()
+    } while await queue.isOpen
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (function_body
+      (statements
+        (guard_statement
+          (value_binding_pattern)
+          (simple_identifier)
+          (try_expression
+            (try_operator)
+            (await_expression
+              (simple_identifier)))
+          (else)
+          (statements
+            (control_transfer_statement)))
+        (repeat_while_statement
+          (statements
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments))))
+          (await_expression
+            (navigation_expression
+              (simple_identifier)
+              (navigation_suffix
+                (simple_identifier)))))))))
+
+================================================================================
 Compound if let
 ================================================================================
 
@@ -984,17 +2430,17 @@ If try
 
 (source_file
   (if_statement
-    (try_expression
-      (try_operator)
-      (equality_expression
-        (simple_identifier)
-        (conjunction_expression
-          (nil_literal)
-          (conjunction_expression
+    (conjunction_expression
+      (conjunction_expression
+        (try_expression
+          (try_operator)
+          (equality_expression
             (simple_identifier)
-            (prefix_expression
-              (bang)
-              (simple_identifier))))))
+            (nil_literal)))
+        (simple_identifier))
+      (prefix_expression
+        (bang)
+        (simple_identifier)))
     (statements
       (control_transfer_statement
         (simple_identifier)))))
@@ -1408,3 +2854,191 @@ extension LottieLoopMode: Equatable {
                 (statements
                   (control_transfer_statement
                     (boolean_literal)))))))))))
+
+================================================================================
+For unsafe in
+================================================================================
+
+for unsafe x in seq {
+    unsafe readValue(x)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (for_statement
+    (pattern
+      (simple_identifier))
+    (simple_identifier)
+    (statements
+      (unsafe_expression
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (simple_identifier)))))))))
+
+================================================================================
+For unsafe in unsafe collection
+================================================================================
+
+for unsafe x in unsafe seq {
+    unsafe readValue(x)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (for_statement
+    (pattern
+      (simple_identifier))
+    (unsafe_expression
+      (simple_identifier))
+    (statements
+      (unsafe_expression
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (simple_identifier)))))))))
+
+================================================================================
+For try await unsafe in try await
+================================================================================
+
+for try await unsafe x in try await seq() {
+    unsafe readValue(x)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (for_statement
+    (try_operator)
+    (pattern
+      (simple_identifier))
+    (try_expression
+      (try_operator)
+      (await_expression
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments)))))
+    (statements
+      (unsafe_expression
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (simple_identifier)))))))))
+
+================================================================================
+Guard statement with two unsafe bindings
+================================================================================
+
+guard let a = unsafe a, let b = unsafe b else {
+    return
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (guard_statement
+    (value_binding_pattern)
+    (simple_identifier)
+    (unsafe_expression
+      (simple_identifier))
+    (value_binding_pattern)
+    (simple_identifier)
+    (unsafe_expression
+      (simple_identifier))
+    (else)
+    (statements
+      (control_transfer_statement))))
+
+================================================================================
+If-let statement with an unsafe binding and an unsafe body call
+================================================================================
+
+if let value = unsafe makeValue(pointer) {
+    unsafe readValue(value)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (if_statement
+    (value_binding_pattern)
+    (simple_identifier)
+    (unsafe_expression
+      (call_expression
+        (simple_identifier)
+        (call_suffix
+          (value_arguments
+            (value_argument
+              (simple_identifier))))))
+    (statements
+      (unsafe_expression
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (simple_identifier)))))))))
+
+================================================================================
+Return unsafe expression
+================================================================================
+
+func f() -> Wrapper {
+    return unsafe Wrapper(storage: raw)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (user_type
+      (type_identifier))
+    (function_body
+      (statements
+        (control_transfer_statement
+          (unsafe_expression
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments
+                  (value_argument
+                    (value_argument_label
+                      (simple_identifier))
+                    (simple_identifier)))))))))))
+
+================================================================================
+Throw unsafe expression
+================================================================================
+
+func f() throws {
+    throw unsafe SomeError(raw)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (throws)
+    (function_body
+      (statements
+        (control_transfer_statement
+          (throw_keyword)
+          (unsafe_expression
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments
+                  (value_argument
+                    (simple_identifier)))))))))))

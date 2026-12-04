@@ -10,6 +10,18 @@
 > **Rebase policy:** binding-only diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25 binding.
 > **Upstream PR:** pending (link will be added here once opened).
+> **fork.13:** symbol hygiene: the punctuation tables `start_chars`, `delim_chars`,
+> `delim_chars_range` and `end_chars` (`src/tree_sitter_rst/punctuation_chars.h` and its generator
+> `utils/gen_punctuation_chars.py`) are now `static`, so only `tree_sitter_rst` and
+> `tree_sitter_rst_external_scanner_*` are exported. `build.rs` re-runs when `src/tree_sitter_rst/`
+> changes. No tree changes: `parser.c`, `grammar.json` and `node-types.json` are byte-identical.
+> **fork.13 (real-file coverage):** grid and simple tables (new `table` node, one token); an element
+> ending at an unindent without a blank line (docutils warns, then continues); lines indented less
+> than their block but more than its parent stay in the block; ` : ` is a classifier only on a term
+> line (followed by an indented definition); `::` inside a word, or not followed by a blank line and
+> an indented block, is text. node-types additive (`table`). Local corpus 18,149 → 19,030 of 19,196
+> clean (94.5% → 99.1%).
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 [![CI](https://github.com/stsewd/tree-sitter-rst/workflows/CI/badge.svg)](https://github.com/stsewd/tree-sitter-rst/actions?query=workflow%3ACI+branch%3Amaster)
 [![PyPI - Version](https://img.shields.io/pypi/v/tree-sitter-rst)](https://pypi.org/project/tree-sitter-rst/)

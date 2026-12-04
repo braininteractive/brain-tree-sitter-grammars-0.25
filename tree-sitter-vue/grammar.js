@@ -17,8 +17,16 @@ export default grammar(HTML, {
   ]),
 
   rules: {
-    _node: ($, original) => choice(
-      original,
+    // The HTML base grammar's node list, without its text alternatives (`&` and
+    // `<` as text, RCDATA text): text here is the scanner's `_text_fragment`.
+    _node: $ => choice(
+      $.doctype,
+      $.entity,
+      $.text,
+      $.element,
+      $.script_element,
+      $.style_element,
+      $.erroneous_end_tag,
       $.template_element,
       $.interpolation,
     ),
@@ -59,9 +67,32 @@ export default grammar(HTML, {
 
     self_closing_tag: $ => seq(
       '<',
-      alias(choice($._start_tag_name, $._template_start_tag_name), $.tag_name),
+      alias(choice(
+        $._start_tag_name,
+        $._template_start_tag_name,
+        // `<style scoped />`, `<script setup />` (empty blocks).
+        $._script_start_tag_name,
+        $._style_start_tag_name,
+      ), $.tag_name),
       repeat($._attribute),
       '/>',
+    ),
+
+    // The Vue compiler ignores everything between an end tag's name and `>`:
+    // attributes (`</v-container fluid>`), or even a stray `</x` left before it.
+    end_tag: $ => seq(
+      '</',
+      alias($._end_tag_name, $.tag_name),
+      repeat(alias($._end_tag_attribute, $.attribute)),
+      '>',
+    ),
+
+    _end_tag_attribute: $ => seq(
+      alias(/[^>"'=\s][^>"'=\s]*/, $.attribute_name),
+      optional(seq(
+        '=',
+        choice($.attribute_value, $.quoted_attribute_value),
+      )),
     ),
 
 

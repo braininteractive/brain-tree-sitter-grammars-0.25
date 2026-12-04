@@ -18,6 +18,35 @@ const PREC = {
   UNARY: 14,
 };
 
+// Multi-dollar string prefixes (`$$"..."`, `$$$"""..."""`) supported.
+const MULTI_DOLLAR = [2, 3, 4];
+
+/**
+ * A piece of text of a one-line string literal.
+ *
+ * @param {GrammarSymbols<string>} $
+ *
+ * @returns {AliasRule}
+ */
+function stringContent($) {
+  return alias(choice(
+    token.immediate(prec(2, seq('\\', /[^bnrt'\"\\\$]/))),
+    token.immediate(prec(1, /[^"\\\$]+/)),
+    '$',
+  ),
+  $.string_content,
+  );
+}
+
+/**
+ * The end of a raw string: three quotes, or more when its text ends with quotes.
+ *
+ * @returns {ChoiceRule}
+ */
+function multilineStringEnd() {
+  return choice('"""', '""""', alias(token(/"{5,}/), '"""'));
+}
+
 module.exports = grammar({
   name: 'kotlin_ng',
 
@@ -50,9 +79,25 @@ module.exports = grammar({
 
     [$.function_value_parameters, $.function_type_parameters],
     [$.parenthesized_type, $.function_type_parameters],
-    [$.multi_variable_declaration, $.function_type_parameters],
+    [$.parenthesized_type],
+    [$.parameter, $._lambda_destructured_variable],
+    [$.type_modifiers, $.annotated_expression, $._lambda_destructured_variable],
+    [$._simple_user_type, $.primary_expression, $._lambda_destructured_variable],
+    [$._simple_user_type, $._lambda_destructured_variable],
+    [$.function_type_parameters, $._lambda_destructuring],
+    [$.type, $._receiver_type, $._modifier_identifier],
+    [$.type, $._modifier_identifier],
+    [$._receiver_type, $._modifier_identifier],
 
     [$.class_modifier, $._reserved_identifier],
+    [$.inheritance_modifier, $._modifier_identifier],
+    [$.member_modifier, $._modifier_identifier],
+    [$.visibility_modifier, $._modifier_identifier],
+    [$.function_modifier, $.type_modifiers, $._modifier_identifier],
+    [$.type_modifiers, $._modifier_identifier],
+    [$.function_modifier, $._modifier_identifier],
+    [$.modifiers, $.function_type],
+    [$.context_parameters, $._modifier_identifier],
     [$.platform_modifier, $._reserved_identifier],
     [$.property_modifier, $._reserved_identifier],
 
@@ -83,8 +128,18 @@ module.exports = grammar({
     'constructor',
     'get',
     'set',
+    // used to check if an explicit backing field (`field = ...`) can start
+    'field',
     // used to check if we can parse a comment
     '$',
+    // an empty token the scanner puts before a property accessor on a new
+    // line, so the line break cannot be read as a continuation of the
+    // initializer or getter body before it (`@Synchronized set(value) {`)
+    $._accessor_semi,
+    // content of a multi-dollar raw string (`$$"""..."""`): stops at every `$`
+    $._multiline_dollar_string_content,
+    // the `?` of a nullable receiver type in a callable reference (`String?::length`)
+    $._q_before_colons,
   ],
 
   inline: $ => [
@@ -180,16 +235,32 @@ module.exports = grammar({
       optional(seq($._receiver_type, optional('.'))),
       choice($.variable_declaration, $.multi_variable_declaration),
       optional($.type_constraints),
-      optional(choice(
-        seq('=', $.expression),
-        $.property_delegate,
-      )),
-      optional(';'),
-      optional(choice(
-        seq($.getter, optional($.setter)),
-        seq($.setter, optional($.getter)),
-      )),
+      choice(
+        seq(
+          optional(choice(
+            seq('=', $.expression),
+            $.property_delegate,
+          )),
+          optional(';'),
+          optional($._accessors),
+        ),
+        // an explicit backing field, in place of an initializer
+        seq(optional($._accessor_semi), $.backing_field, optional($._accessors)),
+      ),
     )),
+
+    _accessors: $ => prec.right(choice(
+      seq(optional($._accessor_semi), $.getter, optional(seq(optional($._accessor_semi), $.setter))),
+      seq(optional($._accessor_semi), $.setter, optional(seq(optional($._accessor_semi), $.getter))),
+    )),
+
+    // `val state: StateFlow<State>` followed by `field = MutableStateFlow(State())`
+    backing_field: $ => seq(
+      'field',
+      optional(seq(':', $.type)),
+      '=',
+      $.expression,
+    ),
 
     type_alias: $ => prec.right(seq(
       optional($.modifiers),
@@ -221,7 +292,7 @@ module.exports = grammar({
 
     constructor_delegation_call: $ => seq(choice('this', 'super'), $.value_arguments),
 
-    type_parameters: $ => seq('<', commaSep1($.type_parameter), '>'),
+    type_parameters: $ => seq('<', commaSep1($.type_parameter), optional(','), '>'),
 
     type_parameter: $ => seq(
       optional($.type_parameter_modifiers),
@@ -415,7 +486,7 @@ module.exports = grammar({
 
     enum_entry: $ => seq(
       optional($.modifiers),
-      $.identifier,
+      choice($.identifier, alias('enum', $.identifier)),
       optional($.value_arguments),
       optional($.class_body),
     ),
@@ -449,6 +520,7 @@ module.exports = grammar({
 
     modifiers: $ => prec.right(repeat1(choice(
       $.annotation,
+      $.context_parameters,
       $.class_modifier,
       $.member_modifier,
       $.function_modifier,
@@ -458,6 +530,15 @@ module.exports = grammar({
       $.parameter_modifier,
       $.platform_modifier,
     ))),
+
+    // `context(logger: Logger, _: Scope)`, or the older `context(Logger)`
+    context_parameters: $ => seq(
+      'context',
+      '(',
+      commaSep1(choice($.parameter, $.type)),
+      optional(','),
+      ')',
+    ),
 
     class_modifier: _ => choice(
       'enum',
@@ -563,7 +644,8 @@ module.exports = grammar({
     nullable_type: $ => seq(
       optional($.type_modifiers),
       $.type,
-      '?',
+      // `String?::length`: the scanner splits `?::`, which would lex as `?:` `:`
+      choice('?', alias($._q_before_colons, '?')),
     ),
 
     non_nullable_type: $ => prec.right(seq(
@@ -584,7 +666,7 @@ module.exports = grammar({
       ),
     ),
 
-    type_arguments: $ => seq('<', commaSep1($.type_projection), '>'),
+    type_arguments: $ => seq('<', commaSep1($.type_projection), optional(','), '>'),
 
     type_projection: $ => choice(
       seq(repeat($.variance_modifier), $.type),
@@ -593,6 +675,7 @@ module.exports = grammar({
 
     function_type: $ => seq(
       optional($.type_modifiers),
+      optional($.context_parameters),
       optional(seq($._receiver_type, '.')),
       $.function_type_parameters,
       '->',
@@ -605,7 +688,13 @@ module.exports = grammar({
       ')',
     ),
 
-    parenthesized_type: $ => seq('(', $.type, ')'),
+    parenthesized_type: $ => seq(
+      // `@Composable (RowScope.() -> Unit)`
+      optional($.type_modifiers),
+      '(',
+      $.type,
+      ')',
+    ),
 
     assignment: $ => seq(
       field('left', $.expression),
@@ -636,6 +725,7 @@ module.exports = grammar({
       $.float_literal,
       $.object_literal,
       $.collection_literal,
+      $.empty_collection_literal,
       $.navigation_expression,
       $.binary_expression,
       $.unary_expression,
@@ -732,7 +822,8 @@ module.exports = grammar({
 
     infix_expression: $ => prec.left(PREC.INFIX, seq(
       $.expression,
-      $.identifier,
+      // `insert { ... } get table.id`
+      choice($.identifier, alias('get', $.identifier)),
       $.expression,
     )),
 
@@ -762,7 +853,21 @@ module.exports = grammar({
 
     _lambda_parameter: $ => choice(
       $.variable_declaration,
-      $.multi_variable_declaration,
+      alias($._lambda_destructuring, $.multi_variable_declaration),
+    ),
+
+    // `{ (a, b) -> ... }`; without the precedence of variable_declaration, so
+    // that `{ (f)(x) }` and `{ (x) { ... } }` can still be expressions
+    _lambda_destructuring: $ => seq(
+      '(',
+      optionalCommaSep1(alias($._lambda_destructured_variable, $.variable_declaration)),
+      ')',
+    ),
+
+    _lambda_destructured_variable: $ => seq(
+      repeat($.annotation),
+      $._identifier,
+      optional(seq(':', $.type)),
     ),
 
     anonymous_function: $ => prec.right(seq(
@@ -777,7 +882,7 @@ module.exports = grammar({
     index_expression: $ => prec(PREC.CALL, seq(
       $.expression,
       '[',
-      commaSep($.expression),
+      optional(seq(commaSep1($.expression), optional(','))),
       ']',
     )),
 
@@ -827,6 +932,9 @@ module.exports = grammar({
 
     collection_literal: $ => seq('[', commaSep1($.expression), optional(','), ']'),
 
+    // `val binds: Array<KClass<*>> = []` in an annotation class
+    empty_collection_literal: _ => seq('[', ']'),
+
     when_expression: $ => seq(
       'when',
       optional($.when_subject),
@@ -853,12 +961,17 @@ module.exports = grammar({
           commaSep1(field('condition', $._when_condition)),
           optional(','),
         ),
-        'else',
+        // a guard follows a single condition
+        seq(field('condition', $._when_condition), $.when_guard),
+        seq('else', optional($.when_guard)),
       ),
       '->',
       choice($.block, $.statement),
       optional($._semi),
     ),
+
+    // `is String if x.isEmpty() ->`, `else if x > 0 ->`
+    when_guard: $ => seq('if', $.expression),
 
     _when_condition: $ => choice(
       $.expression,
@@ -939,35 +1052,63 @@ module.exports = grammar({
       $.class_body,
     ),
 
-    string_literal: $ => seq(
-      '"',
-      repeat(choice(
-        alias(choice(
-          token.immediate(prec(2, seq('\\', /[^bnrt'\"\\\$]/))),
-          token.immediate(prec(1, /[^"\\\$]+/)),
-          '$',
-        ),
-        $.string_content,
-        ),
-        $.escape_sequence,
-        $.interpolation,
+    string_literal: $ => choice(
+      seq(
+        '"',
+        repeat(choice(
+          stringContent($),
+          $.escape_sequence,
+          $.interpolation,
+        )),
+        '"',
+      ),
+      // multi-dollar interpolation: `$$"{ "id": $$id, "raw": ${not_interpolated} }"`
+      ...MULTI_DOLLAR.map(n => seq(
+        '$'.repeat(n) + '"',
+        repeat(choice(
+          stringContent($),
+          // `$$` followed by no name: text (`$$"$$\"..."`)
+          alias(token.immediate(prec(1, new RegExp('\\$'.repeat(n) + '(\\\\.|[^a-zA-Z_{$\\\\"])'))),
+            $.string_content),
+          $.escape_sequence,
+          alias($[`_interpolation_${n}`], $.interpolation),
+        )),
+        '"',
       )),
-      '"',
     ),
 
-    multiline_string_literal: $ => seq(
-      '"""',
-      repeat(choice(
-        alias($._multiline_string_content, $.string_content),
-        $.interpolation,
+    multiline_string_literal: $ => choice(
+      seq(
+        '"""',
+        repeat(choice(
+          alias($._multiline_string_content, $.string_content),
+          $.interpolation,
+        )),
+        multilineStringEnd(),
+      ),
+      ...MULTI_DOLLAR.map(n => seq(
+        '$'.repeat(n) + '"""',
+        repeat(choice(
+          alias($._multiline_dollar_string_content, $.string_content),
+          alias('$', $.string_content),
+          alias($[`_interpolation_${n}`], $.interpolation),
+        )),
+        multilineStringEnd(),
       )),
-      choice('"""', '""""'),
     ),
 
     interpolation: $ => choice(
       seq('$', $._identifier),
       seq('${', $.expression, '}'),
     ),
+
+    ...Object.fromEntries(MULTI_DOLLAR.map(n => [
+      `_interpolation_${n}`,
+      $ => choice(
+        seq('$'.repeat(n), $._identifier),
+        seq('$'.repeat(n) + '{', $.expression, '}'),
+      ),
+    ])),
 
     character_literal: $ => seq(
       '\'',
@@ -1038,7 +1179,7 @@ module.exports = grammar({
 
     label: _ => token(/[a-zA-Z_][a-zA-Z_0-9]*@/),
 
-    _identifier: $ => choice($.identifier, $._reserved_identifier),
+    _identifier: $ => choice($.identifier, $._reserved_identifier, $._modifier_identifier),
 
     identifier: _ => token(choice(
       /[\p{L}_][\p{L}_\p{Nd}]*/u,
@@ -1059,6 +1200,25 @@ module.exports = grammar({
         'set',
         'operator',
         'value',
+      ),
+      $.identifier,
+    )),
+
+    // Modifier keywords used as names (`open = true`, `private`, `override()`,
+    // `suspend { ... }`): only where they cannot be read as modifiers.
+    _modifier_identifier: $ => prec.dynamic(-1, alias(
+      choice(
+        'open',
+        'final',
+        'abstract',
+        'override',
+        'private',
+        'protected',
+        'public',
+        'internal',
+        'suspend',
+        'context',
+        'dynamic',
       ),
       $.identifier,
     )),

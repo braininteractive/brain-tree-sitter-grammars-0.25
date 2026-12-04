@@ -129,3 +129,182 @@ Square directives
     (square_directive
       (directive_name)))
   (content))
+
+====================
+Directive parameters with strings containing / > and ]
+====================
+
+<#include "/${theme}/header.ftl">
+<#assign label = "a > b" + 'c]d'>
+
+---
+
+(template
+  (content)
+  (directive
+    (angle_directive
+      (directive_name)
+      (directive_content)))
+  (content)
+  (directive
+    (angle_directive
+      (directive_name)
+      (directive_content)))
+  (content))
+
+====================
+Self-closing directives
+====================
+
+<#assign x = model.attributes/><#t/>
+
+---
+
+(template
+  (content)
+  (directive
+    (angle_directive
+      (directive_name)
+      (directive_content)))
+  (directive
+    (angle_directive
+      (directive_name)))
+  (content))
+
+====================
+Parenthesized comparison in a directive
+====================
+
+<#if (count > 0) && items[0]?has_content>yes</#if>
+
+---
+
+(template
+  (content)
+  (directive
+    (angle_directive
+      (directive_name)
+      (directive_content)))
+  (content)
+  (directive
+    (angle_directive
+      (directive_name)))
+  (content))
+
+====================
+Sequence and hash literals in directives
+====================
+
+<@form.button class=["primary", "block"]/>
+<#assign m = {"a": 1, "b": [2, 3]}>
+
+---
+
+(template
+  (content)
+  (directive
+    (angle_user_directive
+      (directive_name)
+      (directive_content)))
+  (content)
+  (directive
+    (angle_directive
+      (directive_name)
+      (directive_content)))
+  (content))
+
+====================
+Square bracket syntax with nested brackets
+====================
+
+[#if xs[0] == "]"]first[/#if]
+
+---
+
+(template
+  (content)
+  (directive
+    (square_directive
+      (directive_name)
+      (directive_content)))
+  (content)
+  (directive
+    (square_directive
+      (directive_name)))
+  (content))
+
+====================
+Interpolation containing braces and nested strings
+====================
+
+${ {"k": "v"}["k"] } ${name!"${fallback}"} ${s?replace("}", "")}
+
+---
+
+(template
+  (content)
+  (interpolation
+    (expression))
+  (content)
+  (interpolation
+    (expression))
+  (content)
+  (interpolation
+    (expression))
+  (content))
+
+====================
+Namespaced user directive
+====================
+
+<@layout.page title="Docs / Home">body</@layout.page>
+
+---
+
+(template
+  (content)
+  (directive
+    (angle_user_directive
+      (directive_name)
+      (directive_content)))
+  (content)
+  (directive
+    (angle_user_directive
+      (directive_name)))
+  (content))
+
+====================
+Unnamed end of a user directive, dash-run comment, non-ASCII names
+====================
+
+<@m a=1>x</@>[@n]y[/@]<#----------> <@.main.foo/> <@árvíz/>
+
+---
+
+(template
+  (content)
+  (directive
+    (angle_user_directive
+      (directive_name)
+      (directive_content)))
+  (content)
+  (directive
+    (angle_user_directive
+      (directive_name)))
+  (directive
+    (square_user_directive
+      (directive_name)))
+  (content)
+  (directive
+    (square_user_directive
+      (directive_name)))
+  (comment)
+  (content)
+  (directive
+    (angle_user_directive
+      (directive_name)))
+  (content)
+  (directive
+    (angle_user_directive
+      (directive_name)))
+  (content))

@@ -1,0 +1,15 @@
+/* CSS Values 5 inline conditionals: if() with media(), supports() and style() tests. */
+.card {
+  --layout: compact;
+  padding: if(media(width >= 600px): 2rem; supports(display: grid): 1.5rem; style(--layout: compact): 0.5rem; else: 1rem);
+  margin: 0 calc(if(style(--layout: compact): 4px; else: 8px) * 2) auto;
+  border-radius: if(media(width < 40em): 0;);
+  color: if(else: CanvasText);
+  font: if(media((min-width: 600px) and (orientation: landscape)): 16px serif; else: 14px sans-serif);
+  gap: if(not media(print): 1rem; media(screen) and supports(color: lab(50% 40 60)): 2rem; else:);
+  inline-size: if(media(400px <= width <= 900px): 50%; (style(--a: 1) or style(--b: 2)): 75%; else: 100%);
+}
+
+@function --spacing(--size) returns <length> {
+  result: if(media(width >= 1024px): calc(var(--size) * 2); else: var(--size));
+}

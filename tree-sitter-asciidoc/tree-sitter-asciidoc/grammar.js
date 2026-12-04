@@ -8,12 +8,53 @@ const lists = require('./common/lists.js');
 const title = require('./common/document_title.js');
 const table = require('./common/table.js');
 
+function setextOrAtx($, level) {
+  const marker = $[`title_h${level}_marker`];
+  return choice(
+    seq(marker, $._WHITE_SPACE, $.line),
+    seq(alias($[`_setext_title_h${level}`], $.line), marker, $._block_end),
+  );
+}
+
+// A flat container block: attributes and a block, or a (discrete) heading.
+function sectionBlock($, block) {
+  return choice(
+    seq(repeat(choice($.element_attr, $.block_title)), block),
+    ...[1, 2, 3, 4, 5].map(n =>
+      seq(
+        repeat(
+          choice(
+            alias($[`_title_element_attr_h${n}`], $.element_attr),
+            alias($[`_title_block_title_h${n}`], $.block_title),
+          ),
+        ),
+        $[`title${n}`],
+      ),
+    ),
+  );
+}
+
+function elementAttr($, marker) {
+  return seq(
+    marker,
+    optional($._WHITE_SPACE),
+    optional(seq($._lead_attr, optional($._WHITE_SPACE))),
+    repeat(
+      seq(',', optional($._WHITE_SPACE), optional(seq($._attr, optional($._WHITE_SPACE)))),
+    ),
+    alias(']', $.element_attr_marker),
+    // Asciidoctor reads the list up to the last `]` of the line.
+    optional(token(prec(-1, /[^\r\n]+/))),
+    $._block_end,
+  );
+}
+
 module.exports = grammar({
   name: 'asciidoc',
 
   extras: $ => [$._NEWLINE],
 
-  conflicts: $ => [[$._value_run], [$._value_run_eq]],
+  conflicts: $ => [[$._value_run], [$._value_run_eq], [$._lead_positional, $.named_attr], [$._value_token, $.named_attr], [$.named_attr]],
 
   rules: {
     document: $ => repeat($.block_element),
@@ -27,6 +68,12 @@ module.exports = grammar({
             $.document_title,
             $.document_attr,
             alias($._section1, $.section),
+            // A document (or an included partial) may open below level 1,
+            // e.g. a file that starts at `===`; Asciidoctor accepts it.
+            alias($._section2, $.section),
+            alias($._section3, $.section),
+            alias($._section4, $.section),
+            alias($._section5, $.section),
             alias($._doc_block, $.section_block),
             $.line_comment,
             $.block_comment,
@@ -44,7 +91,7 @@ module.exports = grammar({
     _section1: $ =>
       prec.right(
         seq(
-          repeat(choice($.element_attr, $.block_title)),
+          repeat(choice(alias($._title_element_attr_h1, $.element_attr), alias($._title_block_title_h1, $.block_title))),
           $.title1,
           repeat(
             choice(
@@ -60,7 +107,7 @@ module.exports = grammar({
     _section2: $ =>
       prec.right(
         seq(
-          repeat(choice($.element_attr, $.block_title)),
+          repeat(choice(alias($._title_element_attr_h2, $.element_attr), alias($._title_block_title_h2, $.block_title))),
           $.title2,
           repeat(
             choice(
@@ -75,7 +122,7 @@ module.exports = grammar({
     _section3: $ =>
       prec.right(
         seq(
-          repeat(choice($.element_attr, $.block_title)),
+          repeat(choice(alias($._title_element_attr_h3, $.element_attr), alias($._title_block_title_h3, $.block_title))),
           $.title3,
           repeat(
             choice(
@@ -89,7 +136,7 @@ module.exports = grammar({
     _section4: $ =>
       prec.right(
         seq(
-          repeat(choice($.element_attr, $.block_title)),
+          repeat(choice(alias($._title_element_attr_h4, $.element_attr), alias($._title_block_title_h4, $.block_title))),
           $.title4,
           repeat(
             choice(alias($._doc_block, $.section_block), alias($._section5, $.section)),
@@ -99,31 +146,35 @@ module.exports = grammar({
     _section5: $ =>
       prec.right(
         seq(
-          repeat(choice($.element_attr, $.block_title)),
+          repeat(choice(alias($._title_element_attr_h5, $.element_attr), alias($._title_block_title_h5, $.block_title))),
           $.title5,
           repeat(alias($._doc_block, $.section_block)),
         ),
       ),
 
     // A document-level content block (no section heading).
+    // Block metadata left dangling at the end of a file (the block it belongs
+    // to follows in the including document) is accepted on its own.
     _doc_block: $ =>
-      seq(repeat(choice($.element_attr, $.block_title)), choice($.paragraph, $._block)),
+      choice(
+        seq(repeat(choice($.element_attr, $.block_title)), choice($.paragraph, $._block)),
+        seq(repeat1(choice($.element_attr, $.block_title)), $._eof),
+      ),
 
     // Container blocks (delimited/open/sidebar/quote/table cells) keep the flat
     // `section_block`, which may still hold a (discrete) heading.
     section_block: $ => choice($._section_block_para, $._section_block),
     _section_block_para: $ =>
       seq(repeat(choice($.element_attr, $.block_title)), $.paragraph),
-    _section_block: $ =>
-      seq(
-        repeat(choice($.element_attr, $.block_title)),
-        choice($.title1, $.title2, $.title3, $.title4, $.title5, $._block),
-      ),
-    _block: $ =>
+    _section_block: $ => sectionBlock($, $._block),
+    // Blocks of a block-style table cell: as above, except that a `|===` line
+    // always closes the enclosing table (nested tables use `!===`).
+    _cell_section_block: $ => sectionBlock($, $._cell_block),
+    _block: $ => choice($.table_block, $._cell_block),
+    _cell_block: $ =>
       choice(
         $.list,
         $.description_list,
-        $.table_block,
         $.csv_table_block,
         $.dsv_table_block,
         $.delimited_block,
@@ -154,10 +205,16 @@ module.exports = grammar({
         ),
       ),
 
-    title1: $ => seq($.title_h1_marker, $._WHITE_SPACE, $.line),
-    title2: $ => seq($.title_h2_marker, $._WHITE_SPACE, $.line),
-    title3: $ => seq($.title_h3_marker, $._WHITE_SPACE, $.line),
-    title4: $ => seq($.title_h4_marker, $._WHITE_SPACE, $.line),
+    // A section title is either ATX style (`== Title`) or setext style: a
+    // title line underlined by a uniform run of `-` (level 1), `~` (2), `^`
+    // (3) or `+` (4) within one column of its length.  The underline is the
+    // level marker; the external scanner only emits the setext title line
+    // (one token per level, so the parser knows which section it opens)
+    // when such an underline follows.
+    title1: $ => setextOrAtx($, 1),
+    title2: $ => setextOrAtx($, 2),
+    title3: $ => setextOrAtx($, 3),
+    title4: $ => setextOrAtx($, 4),
     title5: $ => seq($.title_h5_marker, $._WHITE_SPACE, $.line),
     breaks: $ => seq($.breaks_marker, $._block_end),
 
@@ -182,6 +239,9 @@ module.exports = grammar({
         '[',
         commaSep($.block_macro_attr),
         ']',
+        // Asciidoctor reads the attribute list up to the last `]` of the
+        // line; text after an earlier `]` is kept out of the tree.
+        optional(token(prec(-1, /[^\r\n]+/))),
         $._block_end,
       ),
     block_macro_attr: $ =>
@@ -189,25 +249,35 @@ module.exports = grammar({
     attribute_name: $ => repeat1(escaped_ch('=')),
     attribute_value: $ => repeat1(escaped_ch(']')),
 
+    // An attribute value: the rest of the line, continued onto the next line
+    // by a trailing backslash.
     escaped_line: $ =>
-      repeat1(choice(/[^/\n]/, /\/[^*]/, /\\\r?\n/, seq($.hard_wrap))),
+      repeat1(choice(/[^\r\n\\]/, /\\[^\r\n]?/, /\\\r?\n/, seq($.hard_wrap))),
     hard_wrap: $ => ' +',
     // A block attribute list, e.g. `[source#id.role%opt,ruby,cols="1,2"]`.
     // The first entry is the positional "style" slot and may carry the id
     // (`#`), role (`.`) and option (`%`) shorthand; later entries are plain
     // positional values or `name=value` pairs.  Commas separate entries
     // except inside a quoted value.
-    element_attr: $ =>
-      seq(
-        $.element_attr_marker,
-        optional($._WHITE_SPACE),
-        optional(seq($._lead_attr, optional($._WHITE_SPACE))),
-        repeat(
-          seq(',', optional($._WHITE_SPACE), optional(seq($._attr, optional($._WHITE_SPACE)))),
-        ),
-        alias(']', $.element_attr_marker),
-        $._NEWLINE,
-      ),
+    element_attr: $ => elementAttr($, $.element_attr_marker),
+    // An attribute list placed before a section title (`[#id]`, `[discrete]`,
+    // `[appendix]`...).  The external scanner looks past the attribute lines
+    // and emits a level-specific opening `[` when a title of that level
+    // follows, so the list attaches to the right section without the parser
+    // having to guess whether the enclosing section ends here.
+    ...Object.fromEntries(
+      [0, 1, 2, 3, 4, 5].map(n => [
+        `_title_element_attr_h${n}`,
+        $ => elementAttr($, alias($[`_title_attr_marker_h${n}`], $.element_attr_marker)),
+      ]),
+    ),
+    // Likewise a block title (`.Title`) in front of a section title.
+    ...Object.fromEntries(
+      [0, 1, 2, 3, 4, 5].map(n => [
+        `_title_block_title_h${n}`,
+        $ => seq(alias($[`_title_block_title_marker_h${n}`], $.block_title_marker), $.line),
+      ]),
+    ),
     _lead_attr: $ =>
       choice($.named_attr, alias($._lead_positional, $.positional_attr)),
     _attr: $ => choice($.named_attr, $.positional_attr),
@@ -225,7 +295,9 @@ module.exports = grammar({
     named_attr: $ =>
       seq(
         alias($._attr_word, $.attribute_name),
+        optional($._WHITE_SPACE),
         '=',
+        optional($._WHITE_SPACE),
         optional(alias($._named_value, $.attribute_value)),
       ),
     // A named value may be quoted (allowing commas inside) or bare.  A bare
@@ -236,7 +308,12 @@ module.exports = grammar({
         seq("'", optional(alias(repeat(escaped_ch("'", true)), $.value)), "'"),
         alias($._value_run_eq, $.value),
       ),
-    positional_attr: $ => $._value_run,
+    positional_attr: $ =>
+      choice(
+        $._value_run,
+        seq('"', optional(alias(repeat(escaped_ch('"', true)), $.value)), '"'),
+        seq("'", optional(alias(repeat(escaped_ch("'", true)), $.value)), "'"),
+      ),
     // A value never starts or ends with whitespace (the run after a comma is the
     // separator, and a trailing run is consumed before `]`), but interior
     // spaces are allowed, as in `quote,Monty Python`.
@@ -411,5 +488,25 @@ module.exports = grammar({
     $.dsv_table_block_marker,
     $.term,
     $.description_marker,
+    $._setext_title_h0,
+    $._setext_title_h1,
+    $._setext_title_h2,
+    $._setext_title_h3,
+    $._setext_title_h4,
+    $._title_attr_marker_h0,
+    $._title_attr_marker_h1,
+    $._title_attr_marker_h2,
+    $._title_attr_marker_h3,
+    $._title_attr_marker_h4,
+    $._title_attr_marker_h5,
+    $._title_block_title_marker_h0,
+    $._title_block_title_marker_h1,
+    $._title_block_title_marker_h2,
+    $._title_block_title_marker_h3,
+    $._title_block_title_marker_h4,
+    $._title_block_title_marker_h5,
+    $._author_nl,
+    $._revision_nl,
+    $._empty_cell_bar,
   ],
 });

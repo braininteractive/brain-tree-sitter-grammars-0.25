@@ -1,0 +1,132 @@
+================================================================================
+inline comment after a marker
+================================================================================
+
+sphinx ; python_version >= '3.5' # docs only
+
+
+--------------------------------------------------------------------------------
+
+(file
+  (requirement
+    (package)
+    (marker_spec
+      (marker_var)
+      (version_cmp)
+      (quoted_string)))
+  (comment))
+
+================================================================================
+spaces around the commas of a version list
+================================================================================
+
+coverage >= 4.2 , < 5.0 , != 4.3.2
+
+
+--------------------------------------------------------------------------------
+
+(file
+  (requirement
+    (package)
+    (version_spec
+      (version_cmp)
+      (version)
+      (version_cmp)
+      (version)
+      (version_cmp)
+      (version))))
+
+================================================================================
+legacy marker names and a string on the left
+================================================================================
+
+uvicorn>=0.14; sys.platform != 'emscripten'
+tomli; "3.11" > python_version
+
+
+--------------------------------------------------------------------------------
+
+(file
+  (requirement
+    (package)
+    (version_spec
+      (version_cmp)
+      (version))
+    (marker_spec
+      (marker_var)
+      (version_cmp)
+      (quoted_string)))
+  (requirement
+    (package)
+    (marker_spec
+      (quoted_string)
+      (version_cmp)
+      (marker_var))))
+
+================================================================================
+index url from an environment variable
+================================================================================
+
+--index-url ${PIP_INDEX_URL}
+-i ${MIRROR}/simple
+
+
+--------------------------------------------------------------------------------
+
+(file
+  (global_opt
+    (option)
+    (argument))
+  (global_opt
+    (option)
+    (argument)))
+
+================================================================================
+pip-compile output
+================================================================================
+
+certifi==2024.2.2 \
+    --hash=sha256:0123abcd \
+    --hash=sha256:4567ef01
+    # via
+    #   requests
+
+
+--------------------------------------------------------------------------------
+
+(file
+  (requirement
+    (package)
+    (version_spec
+      (version_cmp)
+      (version))
+    (requirement_opt
+      (linebreak)
+      (option)
+      (argument))
+    (requirement_opt
+      (linebreak)
+      (option)
+      (argument)))
+  (comment)
+  (comment))
+
+================================================================================
+last line without a newline
+================================================================================
+
+flask==3.0.0
+requests>=2.31
+--------------------------------------------------------------------------------
+
+(file
+  (requirement
+    (package)
+    (version_spec
+      (version_cmp)
+      (version)))
+  (requirement
+    (package)
+    (version_spec
+      (version_cmp)
+      (version))))

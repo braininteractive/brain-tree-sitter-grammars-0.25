@@ -76,6 +76,13 @@ module.exports = grammar({
     $._empty_comment,
 
     $._invalid_token,
+
+    // Tables (grid and simple), kept as one token
+    $.table,
+
+    // ` : ` between a definition-list term and a classifier (only on a line
+    // that is followed by an indented definition)
+    $._classifier_mark,
   ],
 
   extras: $ => [
@@ -179,6 +186,7 @@ module.exports = grammar({
 
     _body_element: $ => choice(
       $.paragraph,
+      $.table,
       $._list,
       $._explicit_markup_block,
       $._literal_block,
@@ -287,7 +295,7 @@ module.exports = grammar({
 
     _classifiers: $ => repeat1(
       seq(
-        alias(token(seq(repeat1(WHITE_SPACE), ':', repeat1(WHITE_SPACE))), ':'),
+        alias($._classifier_mark, ':'),
         alias(repeat1($._inline_markup), $.classifier),
       ),
     ),

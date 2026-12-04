@@ -73,7 +73,7 @@ module.exports = grammar({
     section: ($) =>
       seq(
         $.section_begin,
-        repeat($._statement),
+        repeat($._declaration),
         alias($._section_end, $.section_end),
       ),
 
@@ -88,10 +88,13 @@ module.exports = grammar({
         $.end_delimiter,
       ),
 
+    // `{{#name}}`; also the template-inheritance tags of the specification's
+    // optional inheritance module: a block `{{$name}}` and a parent
+    // `{{<name}}`, closed like a section by `{{/name}}`.
     section_begin: ($) =>
       seq(
         $.start_delimiter,
-        "#",
+        choice("#", "$", "<"),
         alias($._start_tag_name, $.tag_name),
         $.end_delimiter,
       ),
@@ -99,7 +102,7 @@ module.exports = grammar({
     inverted_section: ($) =>
       seq(
         $.inverted_section_begin,
-        repeat($._statement),
+        repeat($._declaration),
         alias($._section_end, $.inverted_section_end),
       ),
     inverted_section_begin: ($) =>

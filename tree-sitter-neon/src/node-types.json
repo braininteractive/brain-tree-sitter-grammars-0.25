@@ -10,6 +10,10 @@
         {
           "type": "block_mapping_pair",
           "named": true
+        },
+        {
+          "type": "block_sequence_item",
+          "named": true
         }
       ]
     }
@@ -36,6 +40,10 @@
           },
           {
             "type": "number",
+            "named": true
+          },
+          {
+            "type": "reference",
             "named": true
           },
           {
@@ -108,6 +116,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "block_mapping_pair",
+          "named": true
+        },
         {
           "type": "block_sequence_item",
           "named": true
@@ -295,7 +307,19 @@
         "required": true,
         "types": [
           {
+            "type": "flow_sequence",
+            "named": true
+          },
+          {
             "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "plain_scalar",
+            "named": true
+          },
+          {
+            "type": "reference",
             "named": true
           },
           {
