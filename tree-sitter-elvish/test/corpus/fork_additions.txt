@@ -1,0 +1,14 @@
+===
+Wildcard modifier of each expression kind
+===
+
+nop *[type:dir] ?[$pat] *[(get-set)] *[[a b]] **['but:x']
+
+---
+(source_file
+  (command (identifier)
+    (wildcard (modifier))
+    (wildcard (modifier (identifier)))
+    (wildcard (modifier (chunk (command (identifier)))))
+    (wildcard (modifier (bareword) (bareword)))
+    (wildcard (modifier))))

@@ -16,6 +16,12 @@
 > (`print "\n=head1 …"`); `@` before an escape in a pattern no longer swallows the backslash
 > (`m/[@\/]/`). Local corpus 92.6% → 92.8% of files clean (most remaining files are
 > non-Perl `.t`/`.pl`: cram tests, shell tests, file templates). node-types additive.
+> **fork.14:** `@` in a transliteration (`tr/ /@/`); braced escapes (`\g{-1}`, `\k{n}`,
+> `\p{L}`) inside a brace-delimited pattern; a label right before `}`; `$` and `\` as
+> quote delimiters (`m$...$g`, `s\a\b\`); `A & ~B` after a bareword (a `&` before `~` is
+> always bit-and); `while () {}`; Error.pm `try {} catch CLASS with {}`. New kind
+> `empty_condition`, new field `try_statement.catch_class` (additive). Local corpus 92.8% →
+> 93.8% of files clean; every remaining file is non-Perl (cram/shell `.t`, templates).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-perl

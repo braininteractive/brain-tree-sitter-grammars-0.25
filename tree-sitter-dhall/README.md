@@ -24,6 +24,11 @@
 > **Rebase policy:** binding-only diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25 binding.
 > **Upstream PR:** pending (link will be added here once opened).
+> **fork.14 node-types completeness:** the external `block_comment_end` is removed: the scanner never
+> produced it (its token enum has `BLOCK_COMMENT_CONTENT` only; `-}` is `block_comment_close`) and no rule
+> used it, so it was a visible named symbol with no `node-types.json` entry. Same parse states (782);
+> node-types.json unchanged. Local corpus (5 files) against fork.13: 0 regressions, 0 changed trees. Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 [Dhall](https://dhall-lang.org/) grammar for [tree-sitter](https://github.com/tree-sitter/tree-sitter)
 

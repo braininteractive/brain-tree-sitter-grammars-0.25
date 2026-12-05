@@ -1,0 +1,131 @@
+================================================================================
+Conditional group inside a constructor initializer list, read with its first branch active (fork)
+================================================================================
+
+Widget::Widget(int x)
+    : Base(x),
+#if WITH_CACHE
+      cache_(x),
+#else
+      cache_(nullptr),
+#endif
+      size_(0) {}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    declarator: (function_declarator
+      declarator: (qualified_identifier
+        scope: (namespace_identifier)
+        name: (identifier))
+      parameters: (parameter_list
+        (parameter_declaration
+          type: (primitive_type)
+          declarator: (identifier))))
+    (field_initializer_list
+      (field_initializer
+        (field_identifier)
+        (argument_list
+          (identifier)))
+      (preproc_if_directive)
+      (field_initializer
+        (field_identifier)
+        (argument_list
+          (identifier)))
+      (preproc_inactive_branch)
+      (field_initializer
+        (field_identifier)
+        (argument_list
+          (number_literal))))
+    body: (compound_statement)))
+
+================================================================================
+Conditional group splitting a member parameter list (fork)
+================================================================================
+
+class Reader {
+  void read(int fd
+#ifdef HAVE_FLAGS
+            , int flags
+#endif
+  );
+};
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (class_specifier
+    name: (type_identifier)
+    body: (field_declaration_list
+      (field_declaration
+        type: (primitive_type)
+        declarator: (function_declarator
+          declarator: (field_identifier)
+          parameters: (parameter_list
+            (parameter_declaration
+              type: (primitive_type)
+              declarator: (identifier))
+            (preproc_if_directive)
+            (parameter_declaration
+              type: (primitive_type)
+              declarator: (identifier))
+            (preproc_endif_directive)))))))
+
+================================================================================
+Conditional group between brace-initializer elements (fork)
+================================================================================
+
+static const int table[] = {
+    1,
+#ifdef WITH_TWO
+    2,
+#endif
+    3,
+};
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (storage_class_specifier)
+    (type_qualifier)
+    type: (primitive_type)
+    declarator: (init_declarator
+      declarator: (array_declarator
+        declarator: (identifier))
+      value: (initializer_list
+        (number_literal)
+        (preproc_if_directive)
+        (number_literal)
+        (preproc_endif_directive)
+        (number_literal)))))
+
+================================================================================
+Conditional groups stay structural where the grammar takes them; raw strings are untouched (fork)
+================================================================================
+
+auto text = R"x(
+#if not a directive
+)x";
+#if WITH_Y
+int y;
+#endif
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    type: (placeholder_type_specifier
+      (auto))
+    declarator: (init_declarator
+      declarator: (identifier)
+      value: (raw_string_literal
+        delimiter: (raw_string_delimiter)
+        (raw_string_content)
+        (raw_string_delimiter))))
+  (preproc_if
+    condition: (identifier)
+    (declaration
+      type: (primitive_type)
+      declarator: (identifier))))

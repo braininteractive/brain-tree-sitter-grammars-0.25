@@ -115,7 +115,10 @@ module.exports = function defineGrammar(dialect) {
       $.heredoc_start,
       $.heredoc_end,
       $.nowdoc_string,
-      $.sentinel_error, // Unused token used to indicate error recovery mode
+      // Unused token used to indicate error recovery mode. Fork change (fork.14):
+      // hidden (`_sentinel_error`), as no rule uses it and node-types lists no
+      // entry for it.
+      $._sentinel_error,
     ],
 
     extras: $ => {

@@ -57,11 +57,6 @@
     }
   },
   {
-    "type": "class_name",
-    "named": true,
-    "fields": {}
-  },
-  {
     "type": "comment",
     "named": true,
     "fields": {},
@@ -154,7 +149,7 @@
   },
   {
     "type": "id",
-    "named": false,
+    "named": true,
     "fields": {}
   },
   {
@@ -818,6 +813,10 @@
     "named": true
   },
   {
+    "type": "class_name",
+    "named": true
+  },
+  {
     "type": "doctype_name",
     "named": true
   },
@@ -836,6 +835,10 @@
   {
     "type": "filter_name",
     "named": true
+  },
+  {
+    "type": "id",
+    "named": false
   },
   {
     "type": "nuke_inner_whitespace",

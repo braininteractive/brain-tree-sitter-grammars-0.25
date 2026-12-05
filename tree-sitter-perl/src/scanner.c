@@ -93,6 +93,8 @@ enum TokenType {
   /* `async`/`try` contextual keywords, emitted only in keyword position */
   TOKEN_KW_ASYNC,
   TOKEN_KW_TRY,
+  /* `&` followed by `~`: always the bit-and operator */
+  TOKEN_BITAND_BEFORE_TILDE,
   /* error condition is always last */
   TOKEN_ERROR
 };
@@ -813,6 +815,16 @@ bool tree_sitter_perl_external_scanner_scan(void *payload, TSLexer *lexer,
   // CTRL-Z must be here, b/c it cares about whitespace
   if (c == 26 && valid_symbols[TOKEN_CTRL_Z]) TOKEN(TOKEN_CTRL_Z);
 
+  /* `A & ~B`: after a bareword the `&` sub sigil (lexical prec 2) beats the
+   * bit-and operator, but a `&` followed by `~` can only be bit-and. */
+  if (!is_ERROR && valid_symbols[TOKEN_BITAND_BEFORE_TILDE] && c == '&') {
+    ADVANCE_C;
+    MARK_END;
+    while (is_tsp_whitespace(c)) ADVANCE_C;
+    if (c == '~') TOKEN(TOKEN_BITAND_BEFORE_TILDE);
+    return false;
+  }
+
   bool any_recovery_valid =
     valid_symbols[TOKEN_RECOVER_ARROW] ||
     valid_symbols[TOKEN_RECOVER_PAREN_CLOSE] ||
@@ -1107,7 +1119,9 @@ bool tree_sitter_perl_external_scanner_scan(void *payload, TSLexer *lexer,
     TOKEN(TOKEN_BACKTICK);
   }
 
-  if (valid_symbols[TOKEN_DOLLAR_IN_REGEXP] && c == '$') {
+  /* m$...$ / s$...$...$: when '$' is the delimiter itself it closes the
+   * quote, so leave it to the QUOTELIKE_MIDDLE_CLOSE / QUOTELIKE_END code */
+  if (valid_symbols[TOKEN_DOLLAR_IN_REGEXP] && c == '$' && !lexerstate_is_quote_closer(state, '$')) {
     DEBUG("Dollar in regexp\n", 0);
     ADVANCE_C;
 
@@ -1342,8 +1356,9 @@ bool tree_sitter_perl_external_scanner_scan(void *payload, TSLexer *lexer,
 
   if (c == '\\' &&
       // If we're inside a quotelike that is using the `\` as a delimiter then
-      // this doesn't count
-      !(valid_symbols[TOKEN_QUOTELIKE_END] && lexerstate_is_quote_closer(state, '\\'))) {
+      // this doesn't count (s\a\b\ closes its pattern with MIDDLE_CLOSE)
+      !((valid_symbols[TOKEN_QUOTELIKE_END] || valid_symbols[TOKEN_QUOTELIKE_MIDDLE_CLOSE]) &&
+        lexerstate_is_quote_closer(state, '\\'))) {
     // eat the reverse-solidus
     ADVANCE_C;
     // let's see what that reverse-solidus was hiding!
@@ -1391,6 +1406,18 @@ bool tree_sitter_perl_external_scanner_scan(void *payload, TSLexer *lexer,
 
         case '0':
           skip_octdigits(lexer, 3);
+          break;
+
+        /* \g{-1} \k{name} \p{L} \P{L}: the braces belong to the escape, so a
+         * brace-delimited pattern (qr{ \g{-1} }) does not see them as nesting */
+        case 'g':
+        case 'k':
+        case 'p':
+        case 'P':
+          if (c == '{') {
+            skip_braced(lexer);
+            MARK_END;
+          }
           break;
 
         default:

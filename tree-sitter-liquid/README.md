@@ -30,6 +30,10 @@
 > Liquid's default lax parser), `{% render block %}`, `a[var]`, space-separated `for` parameters and
 > `offset: continue`, spaces around `=` in `include` parameters. `node-types.json` additive only.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
+> **fork.14 node-types completeness:** the external `error_sentinel` (valid only in error recovery, checked by the scanner) is hidden as `_error_sentinel`:
+> it was a visible named symbol with no `node-types.json` entry. Only its name and visibility change
+> in `parser.c` (same symbol id, same tables); node-types.json unchanged. Local corpus (68 files)
+> against fork.13: 0 regressions, 0 changed trees. Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
 
 [![Build/test](https://github.com/hankthetank27/tree-sitter-liquid/actions/workflows/ci.yml/badge.svg)](https://github.com/hankthetank27/tree-sitter-liquid/actions/workflows/ci.yml)
 [![Lint](https://github.com/hankthetank27/tree-sitter-liquid/actions/workflows/lint.yml/badge.svg)](https://github.com/hankthetank27/tree-sitter-liquid/actions/workflows/lint.yml)

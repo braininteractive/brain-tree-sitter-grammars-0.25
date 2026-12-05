@@ -9,45 +9,81 @@ export default {
         optional(choice($.keyword_session, $.keyword_local)),
         choice(
           seq(
-            $.object_reference,
-            choice($.keyword_to, '='),
-            choice(
-              $.literal,
-              $.keyword_default,
-              $.identifier,
-              $.keyword_on,
-              $.keyword_off,
-            ),
+            $._set_target,
+            choice($.keyword_to, '=', ':='),
+            $._set_value,
+            repeat(seq(',', $._set_value)),
+            // MySQL: SET a = 1, @b = 2, GLOBAL c = 3
+            repeat(seq(',', $._set_assignment)),
           ),
           seq($.keyword_schema, $.literal),
-          seq($.keyword_names, $.literal),
+          seq(
+            $.keyword_names,
+            choice($.literal, $.identifier, $.keyword_default),
+            optional(seq($.keyword_collate, choice($.literal, $.identifier))),
+          ),
           seq($.keyword_time, $.keyword_zone, choice($.literal, $.keyword_local, $.keyword_default)),
           seq($.keyword_session, $.keyword_authorization, choice($.identifier, $.keyword_default)),
           seq($.keyword_role, choice($.identifier, $.keyword_none)),
         ),
       ),
+      // MySQL: SET GLOBAL x = 1, SET PERSIST x = 1
+      seq(
+        choice($.keyword_global, $.keyword_persist, $.keyword_persist_only),
+        $._set_target,
+        choice($.keyword_to, '=', ':='),
+        $._set_value,
+        repeat(seq(',', $._set_assignment)),
+      ),
+      // MySQL: SET CHARACTER SET utf8mb4
+      seq(
+        choice(seq($.keyword_character, $.keyword_set), $.keyword_charset),
+        choice($.literal, $.identifier, $.keyword_default),
+      ),
       seq($.keyword_constraints, choice($.keyword_all, comma_list($.identifier, true)), choice($.keyword_deferred, $.keyword_immediate)),
-      seq($.keyword_transaction, $._transaction_mode),
+      seq(optional(choice($.keyword_global, $.keyword_session)), $.keyword_transaction, $._transaction_mode),
       seq($.keyword_transaction, $.keyword_snapshot, $._transaction_mode),
       seq($.keyword_session, $.keyword_characteristics, $.keyword_as, $.keyword_transaction, $._transaction_mode),
     ),
   ),
 
+  // a setting, a MySQL user variable (@v) or system variable (@@v, @@session.v)
+  _set_target: $ => choice(
+    $.object_reference,
+    seq($.op_unary_other, $.object_reference),
+  ),
+
+  _set_assignment: $ => seq(
+    optional(choice($.keyword_global, $.keyword_session, $.keyword_local, $.keyword_persist, $.keyword_persist_only)),
+    $._set_target,
+    choice($.keyword_to, '=', ':='),
+    $._set_value,
+  ),
+
+  _set_value: $ => choice(
+    prec(2, $.literal),
+    $.keyword_default,
+    prec(2, $.identifier),
+    $.keyword_on,
+    $.keyword_off,
+    // MySQL: (SELECT ...), @@system_variable
+    $.subquery,
+    seq($.op_unary_other, $.object_reference),
+  ),
+
   _transaction_mode: $ => seq(
-    $.keyword_isolation,
-    $.keyword_level,
-    choice(
-      $.keyword_serializable,
-      seq($.keyword_repeatable, $.keyword_read),
-      seq($.keyword_read, $.keyword_committed),
-      seq($.keyword_read, $.keyword_uncommitted),
+    $._transaction_mode_item,
+    repeat(seq(optional(','), $._transaction_mode_item)),
+  ),
+
+  _transaction_mode_item: $ => choice(
+    seq(
+      $.keyword_isolation,
+      $.keyword_level,
+      $._isolation_level,
     ),
-    choice(
-      seq($.keyword_read, $.keyword_write),
-      seq($.keyword_read, $.keyword_only),
-    ),
-    optional($.keyword_not),
-    $.keyword_deferrable,
+    seq($.keyword_read, choice($.keyword_write, $.keyword_only)),
+    seq(optional($.keyword_not), $.keyword_deferrable),
   ),
 
   reset_statement: $ => seq(

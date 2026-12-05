@@ -67,9 +67,23 @@ module.exports = grammar(C, {
     $._macro_line_arguments,
     $._macro_line_statement_name,
     $._macro_line_statement_arguments,
+    // fork: the C grammar's conditional groups read with their first branch active (src/preproc.h)
+    $._preproc_group_start,
+    $._preproc_group_open,
+    $._preproc_line_end,
+    $.preproc_if_directive,
+    $.preproc_inactive_branch,
+    $.preproc_endif_directive,
+    // fork: the C grammar's well-known annotation macros (src/known_macros.h, not read in C++, see
+    // `_macro_modifier_name`), Qt's `signals:` / `public slots:` and gMock's `MOCK_METHOD`
+    $._known_macro_name,
+    $._qt_access_word,
+    $._mock_method_name,
   ],
 
   conflicts: $ => [
+    // fork: `typedef int C::*p;`
+    [$._type_declarator, $.template_type],
     // C
     [$.type_specifier, $._declarator],
     [$.type_specifier, $.expression],
@@ -313,6 +327,10 @@ module.exports = grammar(C, {
     // (read as an expression_statement without `;`, only when nothing else parses). A macro line is
     // followed only by a declaration-like member or the closing brace, never by `(`, so a call-like
     // `DEFINE_X(A, B<C<D>>)` keeps its upstream reading.
+    // fork: not the C grammar's well-known annotation macros with arguments (`__printf(1, 2)`):
+    // in C++ that form would change how ambiguous template arguments resolve elsewhere
+    _macro_modifier_name: $ => field('name', $.identifier),
+
     _namespace_body: $ => seq(
       '{',
       repeat(choice($._block_item, $._namespace_macro_prefix)),
@@ -667,7 +685,8 @@ module.exports = grammar(C, {
     ),
 
     init_declarator: ($, original) => choice(
-      original,
+      // fork: not the C grammar's `register long a0 asm("a0") = x;` (it conflicts with C++ declarators)
+      ...original.members.filter((member) => !JSON.stringify(member).includes('gnu_asm_expression')),
       seq(
         field('declarator', $._declarator),
         field('value', choice(
@@ -715,6 +734,11 @@ module.exports = grammar(C, {
       alias($.operator_cast_declaration, $.declaration),
       $.friend_declaration,
       seq($.access_specifier, ':'),
+      // fork: Qt's `signals:`, `public slots:`, `Q_SIGNALS:`, `private Q_SLOTS:`
+      seq(alias($._qt_access_specifier, $.access_specifier), ':'),
+      // fork: gMock's `MOCK_METHOD(int, F, (int a, int b), (const, override));`, whose arguments are
+      // a type, a name, a parameter list and qualifiers (named by src/scanner.c, see src/known_macros.h)
+      alias($._mock_method_line, $.expression_statement),
       $.alias_declaration,
       $.using_declaration,
       $.type_definition,
@@ -828,6 +852,42 @@ module.exports = grammar(C, {
       ),
     ),
 
+    _mock_method_line: $ => seq(
+      alias($._mock_method_call, $.call_expression),
+      ';',
+    ),
+    _mock_method_call: $ => seq(
+      field('function', alias($._mock_method_name, $.identifier)),
+      field('arguments', alias($._mock_method_arguments, $.argument_list)),
+    ),
+    // `(int, F, (int a, int b), (const, override))`: the return type (in parentheses when it holds a
+    // comma), the method name, its parameters and its qualifiers
+    _mock_method_arguments: $ => seq(
+      '(',
+      choice($.type_descriptor, seq('(', $.type_descriptor, ')')),
+      ',',
+      $.identifier,
+      ',',
+      $.parameter_list,
+      optional(seq(',', alias($._mock_method_qualifiers, $.argument_list))),
+      ')',
+    ),
+    // `(const, override)`, `(const override)`, `(noexcept)`, `(Calltype(STDMETHODCALLTYPE))`, `(ref(&))`
+    _mock_method_qualifiers: $ => seq('(', commaSep(choice(
+      $.call_expression,
+      repeat1(choice(
+        $.type_qualifier,
+        $.virtual_specifier,
+        $.noexcept,
+        seq('ref', '(', $.ref_qualifier, ')'),
+      )),
+    )), ')'),
+
+    _qt_access_specifier: $ => seq(
+      optional(choice('public', 'private', 'protected')),
+      alias($._qt_access_word, $.identifier),
+    ),
+
     access_specifier: _ => choice(
       'public',
       'private',
@@ -854,6 +914,16 @@ module.exports = grammar(C, {
     _type_declarator: ($, original) => choice(
       original,
       alias($.reference_type_declarator, $.reference_declarator),
+      // fork: `typedef int C::*p;`, shaped like the declaration `int C::*p;`
+      alias($._type_member_pointer_declarator, $.qualified_identifier),
+    ),
+
+    _type_member_pointer_declarator: $ => seq(
+      $._scope_resolution,
+      field('name', choice(
+        alias($._type_member_pointer_declarator, $.qualified_identifier),
+        $.pointer_type_declarator,
+      )),
     ),
 
     _abstract_declarator: ($, original) => choice(

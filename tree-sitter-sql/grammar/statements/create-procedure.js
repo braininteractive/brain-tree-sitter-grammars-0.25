@@ -1,30 +1,18 @@
 export default {
 
-  create_procedure: $ => seq(
+  create_procedure: $ => prec.right(seq(
     $.keyword_create,
     optional($._or_replace),
     // mariadb/mysql
-    optional(seq($.keyword_definer, '=', $.identifier)),
+    optional(seq($.keyword_definer, '=', $._account)),
     $.keyword_procedure,
     optional($._if_not_exists),
     $.object_reference,
     optional($.function_arguments),
-    repeat(
-      choice(
-        $.function_language,
-        $.function_security,
-        $.function_safety,
-      ),
-    ),
+    repeat($._function_characteristic),
     $.procedure_body,
-    repeat(
-      choice(
-        $.function_language,
-        $.function_security,
-        $.function_safety,
-      ),
-    ),
-  ),
+    repeat($._function_characteristic),
+  )),
 
   procedure_body: $ => choice(
     // BEGIN ATOMIC block (SQL standard)
@@ -69,6 +57,8 @@ export default {
         choice(
           $._single_quote_string,
           $._double_quote_string,
+          // a procedural-language (PL/pgSQL) body, kept as one string
+          $._dollar_quoted_string,
         ),
         $.literal
       ),
@@ -83,6 +73,8 @@ export default {
     ),
     // T-SQL style (no required RETURN)
     $._tsql_procedure_body_statement,
+    // MySQL/MariaDB: BEGIN ... END
+    $.compound_statement,
   ),
 
   _tsql_procedure_body_statement: $ => seq(

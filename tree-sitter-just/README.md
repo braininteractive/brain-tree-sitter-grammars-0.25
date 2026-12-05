@@ -9,6 +9,10 @@
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves.
 > **fork.13:** `tree-sitter` moved from `[dependencies]` to `[dev-dependencies]` (the library needs
 > only `tree-sitter-language`); `LICENSE` is now in the packaged files. No source changes.
+> **fork.14 node-types completeness:** the external `error_recovery` (valid only in error recovery) is hidden as `_error_recovery`:
+> it was a visible named symbol with no `node-types.json` entry. Only its name and visibility change
+> in `parser.c` (same symbol id, same tables); node-types.json unchanged. Local corpus (21 files)
+> against fork.13: 0 regressions, 0 changed trees. Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
 
 # tree-sitter-just
 

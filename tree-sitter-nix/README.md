@@ -16,6 +16,17 @@
 > **Rebase policy:** regen/tests diff, rebased onto upstream when it moves; retired if
 > upstream publishes an equivalent 0.25-line crate.
 > **Upstream PR:** pending (regen + corpus layout are upstream-PR material).
+> **fork.14 node-types completeness:** the `word` token `keyword` is hidden as `_keyword`: no rule uses it
+> (every match is one of the keywords), so it was a visible named symbol with no `node-types.json` entry.
+> Only its name and visibility change in `parser.c` (same tables); node-types.json unchanged. Local corpus
+> (163 files) against fork.13: 0 regressions, 0 changed trees. Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
+> **fork.14 highlights:** the highlight test `test/highlight/basic.nix` passes again (it had failed since fork.7).
+> tree-sitter-highlight gives the LAST matching pattern precedence for a node (and for nodes with the same
+> range); the upstream query was ordered for first-match. `queries/highlights.scm` now lists the patterns in
+> reverse order, a call `lib.f x` ranks above the attribute-select pattern, and the builtin names
+> (`builtins`, `true`, `import`, ...) apply only to references (`variable_expression`), so `builtins.true`
+> reads `true` as an attribute. `tree-sitter.json` names the highlights and injections queries.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-nix
 

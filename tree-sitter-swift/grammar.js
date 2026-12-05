@@ -201,6 +201,8 @@ module.exports = grammar({
     // dynamic precedence).
     [$._implicit_member_dot, $._case_pattern],
     [$._no_expr_pattern_already_bound, $._binding_pattern_no_expr],
+    // fork.14: `case (a)...b:`, `(a)` is a tuple pattern or a parenthesized expression.
+    [$._binding_pattern_with_expr, $.tuple_expression],
 
     // On encountering a closure starting with `{ @Foo ...`, we don't yet know if that attribute applies to the closure
     // type or to a declaration within the closure. What a mess! We just have to hope that if we keep going, only one of
@@ -2440,7 +2442,7 @@ module.exports = grammar({
     _universally_allowed_pattern: ($) =>
       choice(
         $.wildcard_pattern,
-        $._tuple_pattern,
+        $._preferred_tuple_pattern,
         $._type_casting_pattern,
         $._case_pattern
       ),
@@ -2460,14 +2462,19 @@ module.exports = grammar({
         choice($._universally_allowed_pattern, $._bound_identifier),
         optional($._quest)
       ),
+    // fork.14: precedence -1, as `tuple_expression`, so that `case (a)...b:` keeps both readings of `(a)`
+    // (a tuple pattern, or a parenthesized operand) until what follows it decides.
     _binding_pattern_with_expr: ($) =>
-      seq(
-        choice(
-          $._universally_allowed_pattern,
-          $._binding_pattern,
-          $._expression
-        ),
-        optional($._quest)
+      prec(
+        -1,
+        seq(
+          choice(
+            $._universally_allowed_pattern,
+            $._binding_pattern,
+            $._expression
+          ),
+          optional($._quest)
+        )
       ),
     _non_binding_pattern_with_expr: ($) =>
       seq(
@@ -2500,6 +2507,10 @@ module.exports = grammar({
         alias($._binding_pattern_with_expr, $.pattern)
       ),
     _tuple_pattern: ($) => seq("(", sep1Opt($._tuple_pattern_item, ","), ")"),
+    // fork.14: where a whole pattern `(a)` reads both as a tuple pattern and as a parenthesized
+    // expression, the tuple pattern wins.
+    _preferred_tuple_pattern: ($) =>
+      prec.dynamic(1, seq("(", sep1Opt($._tuple_pattern_item, ","), ")")),
     _case_pattern: ($) =>
       prec.dynamic(
         1,

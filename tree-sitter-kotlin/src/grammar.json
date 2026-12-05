@@ -1188,8 +1188,13 @@
           "type": "CHOICE",
           "members": [
             {
-              "type": "SYMBOL",
-              "name": "modifiers"
+              "type": "ALIAS",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_class_parameter_modifiers"
+              },
+              "named": true,
+              "value": "modifiers"
             },
             {
               "type": "BLANK"
@@ -2615,6 +2620,50 @@
           "name": "expression"
         }
       ]
+    },
+    "_class_parameter_modifiers": {
+      "type": "REPEAT1",
+      "content": {
+        "type": "CHOICE",
+        "members": [
+          {
+            "type": "SYMBOL",
+            "name": "annotation"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "class_modifier"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "member_modifier"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "function_modifier"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "property_modifier"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "visibility_modifier"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "inheritance_modifier"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "parameter_modifier"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "platform_modifier"
+          }
+        ]
+      }
     },
     "modifiers": {
       "type": "PREC_RIGHT",
@@ -5923,8 +5972,12 @@
             ]
           },
           {
-            "type": "SYMBOL",
-            "name": "identifier"
+            "type": "RESERVED",
+            "content": {
+              "type": "SYMBOL",
+              "name": "identifier"
+            },
+            "context_name": "properties"
           }
         ]
       }
@@ -6636,7 +6689,15 @@
           "type": "SEQ",
           "members": [
             {
-              "type": "STRING",
+              "type": "ALIAS",
+              "content": {
+                "type": "TOKEN",
+                "content": {
+                  "type": "PATTERN",
+                  "value": "\\$\\$\\$*"
+                }
+              },
+              "named": false,
               "value": "$$"
             },
             {
@@ -6649,7 +6710,15 @@
           "type": "SEQ",
           "members": [
             {
-              "type": "STRING",
+              "type": "ALIAS",
+              "content": {
+                "type": "TOKEN",
+                "content": {
+                  "type": "PATTERN",
+                  "value": "\\$\\$\\$*\\{"
+                }
+              },
+              "named": false,
               "value": "$${"
             },
             {
@@ -6671,7 +6740,15 @@
           "type": "SEQ",
           "members": [
             {
-              "type": "STRING",
+              "type": "ALIAS",
+              "content": {
+                "type": "TOKEN",
+                "content": {
+                  "type": "PATTERN",
+                  "value": "\\$\\$\\$\\$*"
+                }
+              },
+              "named": false,
               "value": "$$$"
             },
             {
@@ -6684,7 +6761,15 @@
           "type": "SEQ",
           "members": [
             {
-              "type": "STRING",
+              "type": "ALIAS",
+              "content": {
+                "type": "TOKEN",
+                "content": {
+                  "type": "PATTERN",
+                  "value": "\\$\\$\\$\\$*\\{"
+                }
+              },
+              "named": false,
               "value": "$$${"
             },
             {
@@ -6706,7 +6791,15 @@
           "type": "SEQ",
           "members": [
             {
-              "type": "STRING",
+              "type": "ALIAS",
+              "content": {
+                "type": "TOKEN",
+                "content": {
+                  "type": "PATTERN",
+                  "value": "\\$\\$\\$\\$\\$*"
+                }
+              },
+              "named": false,
               "value": "$$$$"
             },
             {
@@ -6719,7 +6812,15 @@
           "type": "SEQ",
           "members": [
             {
-              "type": "STRING",
+              "type": "ALIAS",
+              "content": {
+                "type": "TOKEN",
+                "content": {
+                  "type": "PATTERN",
+                  "value": "\\$\\$\\$\\$\\$*\\{"
+                }
+              },
+              "named": false,
               "value": "$$$${"
             },
             {
@@ -7709,5 +7810,85 @@
     "type",
     "statement"
   ],
-  "reserved": {}
+  "reserved": {
+    "global": [
+      {
+        "type": "STRING",
+        "value": "as"
+      },
+      {
+        "type": "STRING",
+        "value": "class"
+      },
+      {
+        "type": "STRING",
+        "value": "else"
+      },
+      {
+        "type": "STRING",
+        "value": "fun"
+      },
+      {
+        "type": "STRING",
+        "value": "if"
+      },
+      {
+        "type": "STRING",
+        "value": "in"
+      },
+      {
+        "type": "STRING",
+        "value": "interface"
+      },
+      {
+        "type": "STRING",
+        "value": "is"
+      },
+      {
+        "type": "STRING",
+        "value": "object"
+      },
+      {
+        "type": "STRING",
+        "value": "package"
+      },
+      {
+        "type": "STRING",
+        "value": "return"
+      },
+      {
+        "type": "STRING",
+        "value": "super"
+      },
+      {
+        "type": "STRING",
+        "value": "this"
+      },
+      {
+        "type": "STRING",
+        "value": "throw"
+      },
+      {
+        "type": "STRING",
+        "value": "try"
+      },
+      {
+        "type": "STRING",
+        "value": "typealias"
+      },
+      {
+        "type": "STRING",
+        "value": "val"
+      },
+      {
+        "type": "STRING",
+        "value": "var"
+      },
+      {
+        "type": "STRING",
+        "value": "when"
+      }
+    ],
+    "properties": []
+  }
 }

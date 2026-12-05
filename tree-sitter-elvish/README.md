@@ -11,6 +11,13 @@ tree-sitter-elvish
 > **Rebase policy:** binding-only diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25 binding.
 > **Upstream PR:** pending (link will be added here once opened).
+> **fork.14 node-types completeness:** the wildcard `modifier` (`*[type:dir]`) had no `node-types.json`
+> entry: it was `alias($._expression, $.modifier)`, and the generator writes no entry for an alias of an
+> inlined rule. Each kind `_expression` stands for is now aliased to `modifier` on its own (the inlined
+> alias already renamed the expression node itself), so `modifier` gets an entry listing its children.
+> Same parse table (354 states); `parser.c` only gains the alias entries. Additive: one kind added.
+> Local corpus (8 files) against fork.13: 0 regressions, 0 changed trees. Corpus:
+> `test/corpus/fork_additions.txt` (`Wildcard modifier of each expression kind`). Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
 
 [Elvish](https://elv.sh) grammar for [tree-sitter](https://github.com/tree-sitter/tree-sitter).
 

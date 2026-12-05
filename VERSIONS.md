@@ -1,6 +1,115 @@
 # VERSIONS.md — Grammar Manifest
 
-**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.8`** (adds Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.14`**, which the moving tag `latest` follows (fork.13 and fork.14: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+
+## fork.14 — complete node-types, requested fixes, real-code round 2 (2026-12-05, tag `v0.25.0-fork.14`)
+
+**Follow the newest release:** the tag `latest` always points at the newest fork tag; pin the fork tag for a fixed version.
+
+What this release brings:
+- **JSON trailing commas are errors again.** fork.13 accepted `{"a": 1,}` and `[1,]` without an error; fork.14
+  restores the upstream `object` / `array` rules, so a trailing comma gives an ERROR node, as in every strict JSON
+  reader. JSON with comments and trailing commas (tsconfig, editor settings) is JSONC: parse it with `tree-sitter-jsonc`.
+- **Complete node-types.** In all 127 parsers, every named type that `node-types.json` references, and every visible
+  named symbol of `parser.c`, has its own entry: `as_pattern_target` (Python, Starlark, Vyper), `concurrent_mask` and
+  `statement_label_reference` (Fortran), `modifier` (Elvish), `id` (Haml), `namespace` (Thrift); scanner sentinels
+  are hidden (`_sentinel_error` in PHP, `_error_sentinel` in D, Dockerfile, Liquid and MATLAB, `_error_recovery` in
+  Just), as are Nix's unused `word` token (`_keyword`) and TypeScript's `jsx_text` in the non-JSX dialect; Dhall's
+  never-produced `block_comment_end` external is removed. `tools/node_types_complete.py` checks this, `tools/release.py`
+  gates on it, and each of these crates has a `tests/node_types.rs`.
+- **C# identifiers are leaves.** A contextual keyword used as a name (`int type`, `var async`, `record`) is one
+  `identifier` leaf; it no longer holds the keyword as an anonymous child. The `identifier` entry of
+  `node-types.json` is now in leaf form (no `"fields": {}`).
+- **Bash:** a `}` that closes nothing in command position (`f() { :; }`, then `}`, then `g() { :; }`) is an ERROR;
+  the case is in the corpus. Valid Bash that read with an ERROR (see the README) now parses clean.
+- **Python:** the scanner's state serialization no longer writes past its buffer on a deep indentation stack.
+- **C and C++:** conditional groups (`#if` / `#else`) read with their first branch active, well-known annotation
+  macros (one external token, `src/known_macros.h`), member designators in `offsetof`, register variables with an
+  assembler name; in C++ also Qt's `signals:` / `slots:` and `typedef int C::*p;`.
+- **Trees that change on purpose** (each grammar's README has the details): C# identifiers (above); Thrift
+  `namespace java a.b.c` is one `namespace` node (fork.13 gave two, with a stray `type` field); Fortran drops an
+  anonymous `"statement_label"` leaf under statement-label references; JSON trailing commas (above).
+- **Highlights:** Nix's highlight query follows tree-sitter-highlight's precedence (the last matching pattern wins);
+  its highlight test passes again.
+- **Tools:** `tools/release_figures.py` (per-parser figures of a release against the previous one),
+  `tools/node_types_complete.py`; `tools/bar/realworld.py` reads an optional local list of files known to be invalid.
+
+### Real code: fork.13 → fork.14
+
+Every parser of a changed grammar parsed every matching file of the local corpus with both builds. A regression is
+a file that fork.13 parsed with no ERROR/MISSING node and fork.14 does not; a changed clean tree is a file clean in
+both builds whose tree (kinds, fields, ranges) differs.
+
+| parser | files | clean before → after | regressions | fixed | clean trees changed | ERROR/MISSING nodes before → after | timeouts |
+|---|---|---|---|---|---|---|---|
+| tree-sitter-bash | 29,017 | 28,829 → 28,890 | 0 | 61 | 235 | 1117 → 1060 | 0 |
+| tree-sitter-batch | 1,585 | 1,555 → 1,576 | 0 | 21 | 2 | 421 → 34 | 0 |
+| tree-sitter-c | 86,709 | 70,750 → 71,422 | 0 | 672 | 0 | 873482 → 862062 | 0 |
+| tree-sitter-c-sharp | 22,500 | 22,493 → 22,494 | 0 | 1 | 2913 | 1031 → 866 | 0 |
+| tree-sitter-cpp | 54,774 | 46,959 → 47,323 | 0 | 364 | 0 | 155572 → 147835 | 0 |
+| tree-sitter-css | 11,975 | 11,480 → 11,484 | 0 | 4 | 1 | 9308 → 9265 | 0 |
+| tree-sitter-d | 1 | 0 → 0 | 0 | 0 | 0 | 25 → 25 | 0 |
+| tree-sitter-dhall | 5 | 5 → 5 | 0 | 0 | 0 | 0 → 0 | 0 |
+| tree-sitter-dockerfile | 4,041 | 3,992 → 3,992 | 0 | 0 | 0 | 53 → 53 | 0 |
+| tree-sitter-elvish | 8 | 2 → 2 | 0 | 0 | 0 | 109 → 109 | 0 |
+| tree-sitter-fortran | 2 | 2 → 2 | 0 | 0 | 0 | 0 → 0 | 0 |
+| tree-sitter-go | 1,027,183 | 1,027,167 → 1,027,179 | 0 | 12 | 93 | 8 → 4 | 0 |
+| tree-sitter-haml | 129 | 129 → 129 | 0 | 0 | 0 | 0 → 0 | 0 |
+| tree-sitter-java | 1,165,087 | 1,163,965 → 1,163,983 | 0 | 18 | 0 | 17723 → 16013 | 0 |
+| tree-sitter-javascript | 241,611 | 224,435 → 224,491 | 0 | 56 | 0 | 810282 → 811382 | 0 |
+| tree-sitter-json | 122,311 | 120,770 → 120,434 | 336 | 0 | 0 | 469619 → 470073 | 0 |
+| tree-sitter-just | 21 | 21 → 21 | 0 | 0 | 0 | 0 → 0 | 0 |
+| tree-sitter-kotlin | 10,224 | 9,980 → 9,958 | 22 | 0 | 59 | 776 → 798 | 0 |
+| tree-sitter-liquid | 68 | 68 → 68 | 0 | 0 | 0 | 0 → 0 | 0 |
+| tree-sitter-matlab | 253 | 9 → 9 | 0 | 0 | 0 | 32806 → 32806 | 0 |
+| tree-sitter-nix | 163 | 163 → 163 | 0 | 0 | 0 | 0 → 0 | 0 |
+| tree-sitter-objc | 402 | 179 → 258 | 0 | 79 | 2 | 8840 → 7204 | 0 |
+| tree-sitter-perl | 1,089 | 1,011 → 1,021 | 0 | 10 | 1 | 706 → 681 | 0 |
+| tree-sitter-php/php | 18,937 | 18,917 → 18,917 | 0 | 0 | 0 | 7859 → 7859 | 0 |
+| tree-sitter-powershell | 2,658 | 2,622 → 2,622 | 0 | 0 | 0 | 120 → 120 | 0 |
+| tree-sitter-python | 129,248 | 129,174 → 129,198 | 0 | 24 | 4 | 2965 → 2903 | 0 |
+| tree-sitter-scss | 7,584 | 7,511 → 7,531 | 0 | 20 | 0 | 351 → 319 | 0 |
+| tree-sitter-sql | 10,748 | 6,546 → 8,654 | 0 | 2108 | 31 | 1574354 → 1542591 | 0 |
+| tree-sitter-starlark | 29,957 | 29,957 → 29,957 | 0 | 0 | 0 | 0 → 0 | 0 |
+| tree-sitter-swift | 2,453 | 2,451 → 2,452 | 0 | 1 | 0 | 49 → 48 | 0 |
+| tree-sitter-thrift | 217 | 217 → 217 | 0 | 0 | 152 | 0 → 0 | 0 |
+| tree-sitter-typescript/tsx | 40,668 | 40,646 → 40,648 | 0 | 2 | 0 | 54 → 52 | 0 |
+| tree-sitter-typescript/typescript | 69,642 | 69,144 → 69,190 | 0 | 46 | 0 | 9782 → 9684 | 0 |
+| tree-sitter-vyper | 426 | 426 → 426 | 0 | 0 | 0 | 0 → 0 | 0 |
+| tree-sitter-yaml | 204,265 | 199,791 → 200,023 | 0 | 232 | 0 | 40179 → 37507 | 0 |
+
+The two non-zero regression counts are expected:
+- JSON 336: files with a trailing comma, now an ERROR as requested (JSONC configuration files and test fixtures).
+- Kotlin 22: 22 copies of one Quarkus template, `{resource.class-name}.tpl.qute.kt` (`class {resource.class-name} {`),
+  which is not Kotlin; fork.13 read `class` as a name and gave a clean but wrong tree.
+
+Why clean trees changed: C# 2,913, identifiers are leaves; Bash 235, here-document bodies no longer read as
+arguments, assignments with redirections, `==` arguments that swallowed a group; Thrift 152, `namespace`; Go 93,
+files that end without a newline lose a zero-width anonymous node at the end (no kind or field changes); Kotlin 59,
+hard keywords are reserved, so annotated declarations such as `@Serializable data class M(...)` are class
+declarations again; SQL 31, `PRIMARY`, `FOREIGN`, `UNIQUE`, `ON` read as keywords, not names; Python 4, `*a.b` and
+`*a[i]` items; Objective-C 2, `typedef NS_ENUM(...)`; Batch 2, delayed variables `!x!`; CSS 1, `h-[calc(…)]` in
+`@apply` is one `plain_value`; Perl 1, `A & ~B` after a bareword is a bitwise and.
+
+Share of valid files that parse with no ERROR/MISSING node (all matching corpus files, less templates, fixtures of
+invalid input, other encodings and files listed as invalid input):
+
+| Parser | Valid files clean |
+|---|---|
+| Go, Java, Python, Rust, Ruby, Kotlin, Swift, C#, TSX, SCSS, HTML, Vue, JSON, TOML, Dockerfile, dotenv | 100% |
+| YAML | 99.99% (9 files need YAML 1.1) |
+| TypeScript, PHP, CSS | 99.99% |
+| Bash | 99.97% |
+| JavaScript | 99.90% |
+| Batch | 99.43% |
+| PowerShell | 98.65% |
+| Perl | 93.84% |
+| C | 91.21% (fork.13: 90.34%) |
+| C++ | 83.49% (fork.13: 82.17%) |
+| SQL | 80.92% (about 96% in PostgreSQL, MySQL/MariaDB and SQLite) |
+
+For C and C++, what remains is mostly code that is valid only after macro expansion (macros used as statements,
+types or declarators); work on it continues, with clang as the reference.
 
 ## fork.13 — first-language forks, new languages, real-code hardening (2026-12-04, tag `v0.25.0-fork.13`)
 

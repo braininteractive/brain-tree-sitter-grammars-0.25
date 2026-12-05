@@ -1669,6 +1669,21 @@
     }
   },
   {
+    "type": "concurrent_mask",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "_expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "concurrent_statement",
     "named": true,
     "fields": {},
@@ -6166,7 +6181,7 @@
   },
   {
     "type": "statement_label_reference",
-    "named": false,
+    "named": true,
     "fields": {}
   },
   {
@@ -7503,11 +7518,11 @@
   },
   {
     "type": "default",
-    "named": true
+    "named": false
   },
   {
     "type": "default",
-    "named": false
+    "named": true
   },
   {
     "type": "deferred",
@@ -8072,6 +8087,10 @@
   },
   {
     "type": "statement_label",
+    "named": false
+  },
+  {
+    "type": "statement_label_reference",
     "named": false
   },
   {

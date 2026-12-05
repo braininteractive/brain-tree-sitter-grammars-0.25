@@ -2343,6 +2343,10 @@
       "required": false,
       "types": [
         {
+          "type": "gnu_asm_expression",
+          "named": true
+        },
+        {
           "type": "macro_modifier",
           "named": true
         }
@@ -2711,6 +2715,10 @@
       "required": true,
       "types": [
         {
+          "type": "call_expression",
+          "named": true
+        },
+        {
           "type": "identifier",
           "named": true
         }
@@ -2763,7 +2771,15 @@
         "required": true,
         "types": [
           {
+            "type": "field_expression",
+            "named": true
+          },
+          {
             "type": "field_identifier",
+            "named": true
+          },
+          {
+            "type": "subscript_expression",
             "named": true
           }
         ]
@@ -4921,6 +4937,21 @@
   {
     "type": "preproc_directive",
     "named": true
+  },
+  {
+    "type": "preproc_endif_directive",
+    "named": true,
+    "extra": true
+  },
+  {
+    "type": "preproc_if_directive",
+    "named": true,
+    "extra": true
+  },
+  {
+    "type": "preproc_inactive_branch",
+    "named": true,
+    "extra": true
   },
   {
     "type": "primitive_type",

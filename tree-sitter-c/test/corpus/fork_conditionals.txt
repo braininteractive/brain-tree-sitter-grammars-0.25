@@ -1,0 +1,174 @@
+================================================================================
+Conditional group inside an argument list, read with its first branch active (fork)
+================================================================================
+
+int f(void) {
+  return g(a,
+#ifdef WITH_B
+           b,
+#endif
+           c);
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          type: (primitive_type))))
+    body: (compound_statement
+      (return_statement
+        (call_expression
+          function: (identifier)
+          arguments: (argument_list
+            (identifier)
+            (preproc_if_directive)
+            (identifier)
+            (preproc_endif_directive)
+            (identifier)))))))
+
+================================================================================
+Conditional group splitting an expression, with #elif / #else branches skipped (fork)
+================================================================================
+
+int v = a
+#if defined(X) && \
+    defined(Y) /* both */
+  + b
+#elif Z
+  + c
+#if W
+  + w
+#endif
+#else
+  + d
+#endif // X
+  ;
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    type: (primitive_type)
+    declarator: (init_declarator
+      declarator: (identifier)
+      value: (binary_expression
+        left: (identifier)
+        (preproc_if_directive)
+        (comment)
+        right: (identifier)))
+    (preproc_inactive_branch)
+    (comment)))
+
+================================================================================
+Conditional group splitting a parameter list (fork)
+================================================================================
+
+int open_file(const char *path
+#ifdef HAVE_MODE
+              , int mode
+#endif
+              );
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          (type_qualifier)
+          type: (primitive_type)
+          declarator: (pointer_declarator
+            declarator: (identifier)))
+        (preproc_if_directive)
+        (parameter_declaration
+          type: (primitive_type)
+          declarator: (identifier))
+        (preproc_endif_directive)))))
+
+================================================================================
+Conditional group inside an initializer expression (fork)
+================================================================================
+
+static const struct cfg c = {
+    .flags = FLAG_A |
+#ifdef CONFIG_B
+             FLAG_B |
+#endif
+             FLAG_C,
+};
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (storage_class_specifier)
+    (type_qualifier)
+    type: (struct_specifier
+      name: (type_identifier))
+    declarator: (init_declarator
+      declarator: (identifier)
+      value: (initializer_list
+        (initializer_pair
+          designator: (field_designator
+            (field_identifier))
+          value: (binary_expression
+            left: (binary_expression
+              left: (identifier)
+              (preproc_if_directive)
+              right: (identifier))
+            (preproc_endif_directive)
+            right: (identifier)))))))
+
+================================================================================
+Conditional groups stay structural where the grammar takes them (fork)
+================================================================================
+
+#define N 1
+#if N
+int x;
+#else
+int y;
+#endif
+void h(void) {
+#ifndef Q
+  q();
+#endif
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (preproc_def
+    name: (identifier)
+    value: (preproc_arg))
+  (preproc_if
+    condition: (identifier)
+    (declaration
+      type: (primitive_type)
+      declarator: (identifier))
+    alternative: (preproc_else
+      (declaration
+        type: (primitive_type)
+        declarator: (identifier))))
+  (function_definition
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          type: (primitive_type))))
+    body: (compound_statement
+      (preproc_ifdef
+        name: (identifier)
+        (expression_statement
+          (call_expression
+            function: (identifier)
+            arguments: (argument_list)))))))

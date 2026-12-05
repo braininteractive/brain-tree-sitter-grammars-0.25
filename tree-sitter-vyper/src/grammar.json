@@ -1921,16 +1921,19 @@
             "type": "FIELD",
             "name": "alias",
             "content": {
-              "type": "ALIAS",
-              "content": {
-                "type": "SYMBOL",
-                "name": "expression"
-              },
-              "named": true,
-              "value": "as_pattern_target"
+              "type": "SYMBOL",
+              "name": "as_pattern_target"
             }
           }
         ]
+      }
+    },
+    "as_pattern_target": {
+      "type": "PREC_LEFT",
+      "value": 0,
+      "content": {
+        "type": "SYMBOL",
+        "name": "expression"
       }
     },
     "_expression_within_for_in_clause": {

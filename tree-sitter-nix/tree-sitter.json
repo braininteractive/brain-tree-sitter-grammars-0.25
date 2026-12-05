@@ -8,6 +8,8 @@
       "scope": "source.nix",
       "file-types": ["nix"],
       "injection-regex": "^nix$",
+      "highlights": "queries/highlights.scm",
+      "injections": "queries/injections.scm",
       "tags": "queries/tags.scm",
       "class-name": "TreeSitterNix"
     }

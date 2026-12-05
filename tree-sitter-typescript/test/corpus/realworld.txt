@@ -1,0 +1,285 @@
+================================================================================
+Anonymous default-export function signatures
+================================================================================
+
+export default function (directory: string, done: Callback): Promise<string>;
+export default function <T>(input: T): T;
+
+--------------------------------------------------------------------------------
+
+(program
+  (export_statement
+    declaration: (default_function_signature
+      parameters: (formal_parameters
+        (required_parameter
+          pattern: (identifier)
+          type: (type_annotation
+            (predefined_type)))
+        (required_parameter
+          pattern: (identifier)
+          type: (type_annotation
+            (type_identifier))))
+      return_type: (type_annotation
+        (generic_type
+          name: (type_identifier)
+          type_arguments: (type_arguments
+            (predefined_type))))))
+  (export_statement
+    declaration: (default_function_signature
+      type_parameters: (type_parameters
+        (type_parameter
+          name: (type_identifier)))
+      parameters: (formal_parameters
+        (required_parameter
+          pattern: (identifier)
+          type: (type_annotation
+            (type_identifier))))
+      return_type: (type_annotation
+        (type_identifier)))))
+
+================================================================================
+type as an exported name
+================================================================================
+
+export { click, hover, type };
+export { type as kind };
+export { type as };
+export { type as as alias };
+
+--------------------------------------------------------------------------------
+
+(program
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier))
+      (export_specifier
+        name: (identifier))
+      (export_specifier
+        name: (identifier))))
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier)
+        alias: (identifier))))
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier))))
+  (export_statement
+    (export_clause
+      (export_specifier
+        name: (identifier)
+        alias: (identifier)))))
+
+================================================================================
+Mapped type modifier with a space before the colon
+================================================================================
+
+type Handlers = {
+  [K in Events]? : Handler<K>;
+};
+
+--------------------------------------------------------------------------------
+
+(program
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (object_type
+      (index_signature
+        (mapped_type_clause
+          name: (type_identifier)
+          type: (type_identifier))
+        type: (opting_type_annotation
+          (generic_type
+            name: (type_identifier)
+            type_arguments: (type_arguments
+              (type_identifier))))))))
+
+================================================================================
+Line break between export and default
+================================================================================
+
+export
+default
+make();
+
+--------------------------------------------------------------------------------
+
+(program
+  (export_statement
+    value: (call_expression
+      function: (identifier)
+      arguments: (arguments))))
+
+================================================================================
+JSX text with a bare >
+:language(tsx)
+================================================================================
+
+const crumb = <span>home > docs</span>;
+
+--------------------------------------------------------------------------------
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (jsx_element
+        open_tag: (jsx_opening_element
+          name: (identifier))
+        (jsx_text)
+        close_tag: (jsx_closing_element
+          name: (identifier))))))
+
+==================================
+Member named in after a line break
+==================================
+
+interface Range {
+  out: number
+  in?: number
+}
+
+---
+
+(program
+  (interface_declaration
+    name: (type_identifier)
+    body: (interface_body
+      (property_signature
+        name: (property_identifier)
+        type: (type_annotation
+          (predefined_type)))
+      (property_signature
+        name: (property_identifier)
+        type: (type_annotation
+          (predefined_type))))))
+
+===============================================================================
+Optional tuple element in type arguments, template type escapes, keyof readonly
+===============================================================================
+
+type Head = First<[string?]>;
+type Quoted = `\`${string}\``;
+type Keys = keyof readonly string[];
+
+---
+
+(program
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (generic_type
+      name: (type_identifier)
+      type_arguments: (type_arguments
+        (tuple_type
+          (optional_type
+            (predefined_type))))))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (template_literal_type
+      (escape_sequence)
+      (template_type
+        (predefined_type))
+      (escape_sequence)))
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (index_type_query
+      (readonly_type
+        (array_type
+          (predefined_type))))))
+
+==========================================================
+Generic function type as the first type argument of a call
+==========================================================
+
+const run = useMemo<<T extends Item>(items: T[]) => T[]>(sorter, []);
+mask = flags<<shift;
+
+---
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (call_expression
+        function: (identifier)
+        type_arguments: (type_arguments
+          (function_type
+            type_parameters: (type_parameters
+              (type_parameter
+                name: (type_identifier)
+                constraint: (constraint
+                  (type_identifier))))
+            parameters: (formal_parameters
+              (required_parameter
+                pattern: (identifier)
+                type: (type_annotation
+                  (array_type
+                    (type_identifier)))))
+            return_type: (array_type
+              (type_identifier))))
+        arguments: (arguments
+          (identifier)
+          (array)))))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (binary_expression
+        left: (identifier)
+        right: (identifier)))))
+
+=========================================
+Tuple member names that are type keywords
+=========================================
+
+type Args = [string: string, type?: number, ...rest: any[]];
+
+---
+
+(program
+  (type_alias_declaration
+    name: (type_identifier)
+    value: (tuple_type
+      (required_parameter
+        name: (identifier)
+        type: (type_annotation
+          (predefined_type)))
+      (optional_parameter
+        name: (identifier)
+        type: (type_annotation
+          (predefined_type)))
+      (required_parameter
+        name: (rest_pattern
+          (identifier))
+        type: (type_annotation
+          (array_type
+            (predefined_type)))))))
+
+=================================
+Static index signature in a class
+=================================
+
+class Registry {
+  static [name: string]: unknown;
+  static [Symbol.iterator]() {}
+}
+
+---
+
+(program
+  (class_declaration
+    name: (type_identifier)
+    body: (class_body
+      (index_signature
+        name: (identifier)
+        index_type: (predefined_type)
+        type: (type_annotation
+          (predefined_type)))
+      (method_definition
+        name: (computed_property_name
+          (member_expression
+            object: (identifier)
+            property: (property_identifier)))
+        parameters: (formal_parameters)
+        body: (statement_block)))))

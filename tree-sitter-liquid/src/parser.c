@@ -134,7 +134,7 @@ enum ts_symbol_identifiers {
   sym_doc_content = 112,
   sym_doc_param_name = 113,
   sym_doc_example_content = 114,
-  sym_error_sentinel = 115,
+  sym__error_sentinel = 115,
   sym_program = 116,
   sym__node = 117,
   sym_template_content = 118,
@@ -358,7 +358,7 @@ static const char * const ts_symbol_names[] = {
   [sym_doc_content] = "doc_content",
   [sym_doc_param_name] = "doc_param_name",
   [sym_doc_example_content] = "doc_example_content",
-  [sym_error_sentinel] = "error_sentinel",
+  [sym__error_sentinel] = "_error_sentinel",
   [sym_program] = "program",
   [sym__node] = "_node",
   [sym_template_content] = "template_content",
@@ -582,7 +582,7 @@ static const TSSymbol ts_symbol_map[] = {
   [sym_doc_content] = sym_doc_content,
   [sym_doc_param_name] = sym_doc_param_name,
   [sym_doc_example_content] = sym_doc_example_content,
-  [sym_error_sentinel] = sym_error_sentinel,
+  [sym__error_sentinel] = sym__error_sentinel,
   [sym_program] = sym_program,
   [sym__node] = sym__node,
   [sym_template_content] = sym_template_content,
@@ -1151,8 +1151,8 @@ static const TSSymbolMetadata ts_symbol_metadata[] = {
     .visible = true,
     .named = true,
   },
-  [sym_error_sentinel] = {
-    .visible = true,
+  [sym__error_sentinel] = {
+    .visible = false,
     .named = true,
   },
   [sym_program] = {
@@ -6290,7 +6290,7 @@ static const uint16_t ts_parse_table[LARGE_STATE_COUNT][SYMBOL_COUNT] = {
     [sym_doc_content] = ACTIONS(1),
     [sym_doc_param_name] = ACTIONS(1),
     [sym_doc_example_content] = ACTIONS(1),
-    [sym_error_sentinel] = ACTIONS(1),
+    [sym__error_sentinel] = ACTIONS(1),
   },
   [STATE(1)] = {
     [sym_program] = STATE(1131),
@@ -36051,7 +36051,7 @@ enum ts_external_scanner_symbol_identifiers {
   ts_external_token_doc_content = 5,
   ts_external_token_doc_param_name = 6,
   ts_external_token_doc_example_content = 7,
-  ts_external_token_error_sentinel = 8,
+  ts_external_token__error_sentinel = 8,
 };
 
 static const TSSymbol ts_external_scanner_symbol_map[EXTERNAL_TOKEN_COUNT] = {
@@ -36063,7 +36063,7 @@ static const TSSymbol ts_external_scanner_symbol_map[EXTERNAL_TOKEN_COUNT] = {
   [ts_external_token_doc_content] = sym_doc_content,
   [ts_external_token_doc_param_name] = sym_doc_param_name,
   [ts_external_token_doc_example_content] = sym_doc_example_content,
-  [ts_external_token_error_sentinel] = sym_error_sentinel,
+  [ts_external_token__error_sentinel] = sym__error_sentinel,
 };
 
 static const bool ts_external_scanner_states[10][EXTERNAL_TOKEN_COUNT] = {
@@ -36076,7 +36076,7 @@ static const bool ts_external_scanner_states[10][EXTERNAL_TOKEN_COUNT] = {
     [ts_external_token_doc_content] = true,
     [ts_external_token_doc_param_name] = true,
     [ts_external_token_doc_example_content] = true,
-    [ts_external_token_error_sentinel] = true,
+    [ts_external_token__error_sentinel] = true,
   },
   [2] = {
     [ts_external_token_front_matter] = true,

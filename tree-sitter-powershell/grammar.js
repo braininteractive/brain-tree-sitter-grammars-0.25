@@ -31,11 +31,19 @@ export default grammar({
   ],
 
   rules: {
+    // A script with no statement still has a child: its param block, its using
+    // statements, or its leading comments (`#requires` / help-only files).
     program: ($) =>
-      seq(
-        repeat($.using_statement),
-        optional($.param_block),
-        $.statement_list,
+      choice(
+        seq(
+          repeat($.comment),
+          repeat($.using_statement),
+          optional($.param_block),
+          $.statement_list,
+        ),
+        seq(repeat($.comment), repeat($.using_statement), $.param_block),
+        seq(repeat($.comment), repeat1($.using_statement)),
+        repeat1($.comment),
       ),
 
     // using namespace X / using module X / using assembly X

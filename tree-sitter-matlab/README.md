@@ -38,6 +38,10 @@
 > **Rebase policy:** scanner fixes + crate/test diff, rebased onto upstream when it moves;
 > retired if upstream ships an equivalent release.
 > **Upstream PR:** pending.
+> **fork.14 node-types completeness:** the external `error_sentinel` (valid only in error recovery, checked by the scanner) is hidden as `_error_sentinel`:
+> it was a visible named symbol with no `node-types.json` entry. Only its name and visibility change
+> in `parser.c` (same symbol id, same tables); node-types.json unchanged. Local corpus (253 `.m` files)
+> against fork.13: 0 regressions, 0 changed trees. Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
 
 # MATLAB grammar for tree-sitter.
 

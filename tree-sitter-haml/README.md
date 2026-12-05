@@ -15,6 +15,13 @@
 > and dedents at EOF). node-types additive only. Local 128 → 129/129; mastodon views 323 → 332/332.
 > 0 regressions.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
+> **fork.14 node-types completeness:** `id` (`#main`) had no named `node-types.json` entry. Its value was
+> the rule `class_or_id_value`, aliased to the anonymous `"id"`; with the same pattern as `class_name`
+> it was compiled as a rule wrapping that token, and as entries of rules are keyed by name, the anonymous
+> alias took the entry of the named rule `id`. The value is now the `class_name` token aliased to `"id"`:
+> both entries exist (additive: kind `id` added). Same tree (`(id)` holding `#` and `"id"`); parse table
+> 324 → 322 states. Local corpus (129 files) and mastodon views (332) against fork.13: 0 regressions,
+> 0 changed trees. Corpus: upstream `tags.txt`. Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
 
 # tree-sitter-haml
 

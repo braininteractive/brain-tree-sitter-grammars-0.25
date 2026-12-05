@@ -11,6 +11,13 @@
 > **Rebase policy:** conform/tests-only diff, rebased onto upstream when it moves; retired
 > if upstream ships an equivalent 0.25-line release.
 > **Upstream PR:** pending where noted; n/a for pure pins.
+> **fork.14 node-types completeness:** the external `error_sentinel` (valid only in error recovery, checked by the scanner) is hidden as `_error_sentinel`:
+> it was a visible named symbol with no `node-types.json` entry. Only its name and visibility change
+> in `parser.c` (same symbol id, same tables); node-types.json unchanged. Local corpus (1 `.di` file)
+> against fork.13: 0 regressions, 0 changed trees. Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
+> Smoke file `09_contracts_unittest.d`: a label before a module-level `unittest` (not valid D, a label is a
+> statement) removed; smoke now 10/10 clean.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.txt (now packaged).
 
 # tree-sitter-d
 

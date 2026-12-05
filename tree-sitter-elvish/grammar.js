@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: 0BSD
 // SPDX-FileCopyrightText: 2022 Tobias Frilling
 
+// The kinds `_expression` stands for, through the inlined `_literal` and
+// `_string_like` (keep in step with those three rules).
+const expressionKinds = $ => [
+  $.number, $.string, $.bareword, $.list, $.map,
+  $.variable, $.output_capture, $.exception_capture, $.braced_list,
+  $.indexing, $.lambda, $.wildcard,
+];
+
 module.exports = grammar({
   name: 'elvish',
 
@@ -289,7 +297,12 @@ module.exports = grammar({
       choice("*", "**", "?"),
       repeat(seq(
         token.immediate("["),
-        alias($._expression, $.modifier),
+        // Fork change (fork.14): each kind `_expression` stands for is aliased
+        // to `modifier` on its own, instead of `alias($._expression,
+        // $.modifier)`. `_expression` is inlined, so that alias already fell on
+        // the expression node itself (same tree), but the generator writes no
+        // node-types entry for an alias of an inlined rule.
+        choice(...expressionKinds($).map(kind => alias(kind, $.modifier))),
         "]"
       ))
     ),

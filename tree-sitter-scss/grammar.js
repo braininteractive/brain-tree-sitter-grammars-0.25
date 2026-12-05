@@ -22,6 +22,9 @@ module.exports = grammar(CSS, {
     $._leading_child_combinator,
     $._leading_sibling_combinator,
     $._leading_adjacent_sibling_combinator,
+    // A map key directly followed by its colon (`(key:value)`), which a
+    // `plain_value` would otherwise swallow with the value (`key:value`).
+    $._map_key,
   ]),
 
   rules: {
@@ -182,10 +185,18 @@ module.exports = grammar(CSS, {
       prec.left(seq($._selector, alias($._immediate_interpolation, $.interpolation))),
     ),
 
-    class_selector: $ => prec(1, seq(
-      optional($._selector),
-      choice('.', $.nesting_selector),
-      alias(choice($.identifier, $._concatenated_identifier, $._dash_concatenated_identifier), $.class_name),
+    class_selector: $ => prec(1, choice(
+      seq(
+        optional($._selector),
+        choice('.', $.nesting_selector),
+        alias(choice($.identifier, $._concatenated_identifier, $._dash_concatenated_identifier), $.class_name),
+      ),
+      // A suffix starting with a digit: `&1`, `&2x`.
+      seq(
+        optional($._selector),
+        $.nesting_selector,
+        alias(token.immediate(/[0-9][a-zA-Z0-9_-]*/), $.class_name),
+      ),
     )),
 
     // `-#{$x}`, as in `&-#{$name}`.
@@ -232,13 +243,14 @@ module.exports = grammar(CSS, {
     // make error recovery quadratic on some broken input.
     _nested_rule_set: $ => seq(alias($._nested_selectors, $.selectors), $.block),
 
-    _nested_selectors: $ => sep1(',', choice(
+    // A trailing comma ends the list (dart-sass accepts it): `a, b, { … }`.
+    _nested_selectors: $ => seq(sep1(',', choice(
       $._selector,
       $._relative_selector,
       alias($._trailing_child_selector, $.child_selector),
       alias($._trailing_sibling_selector, $.sibling_selector),
       alias($._trailing_adjacent_sibling_selector, $.adjacent_sibling_selector),
-    )),
+    )), optional(',')),
 
     // A combinator may start a nested selector: `> li`, `+ .item`, `~ p`. Only at the
     // start of a complex selector (a combinator in every selector position makes
@@ -256,12 +268,19 @@ module.exports = grammar(CSS, {
     _leading_adjacent_sibling_selector: $ => seq(alias($._leading_adjacent_sibling_combinator, '+'), $._selector),
 
     // A trailing combinator: `a > { b {} }`.
-    selectors: $ => sep1(',', choice(
+    selectors: $ => seq(sep1(',', choice(
       $._selector,
       alias($._trailing_child_selector, $.child_selector),
       alias($._trailing_sibling_selector, $.sibling_selector),
       alias($._trailing_adjacent_sibling_selector, $.adjacent_sibling_selector),
-    )),
+    )), optional(',')),
+
+    // The shadow-piercing combinators `>>>` and `/deep/` (Angular, Vue), which Sass passes
+    // through: `:host >>> .item`.
+    descendant_selector: ($, original) => choice(
+      original,
+      prec.left(seq($._selector, choice('>>>', '/deep/'), $._selector)),
+    ),
 
     _trailing_child_selector: $ => seq($._selector, '>'),
 
@@ -433,7 +452,7 @@ module.exports = grammar(CSS, {
     ),
 
     map_pair: $ => seq(
-      field('key', $._value),
+      field('key', choice($._value, alias($._map_key, $.plain_value))),
       ':',
       field('value', $._value),
       repeat($._value),

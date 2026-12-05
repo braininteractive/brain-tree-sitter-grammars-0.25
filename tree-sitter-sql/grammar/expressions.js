@@ -57,7 +57,8 @@ export default {
       field('name', $.identifier),
     ),
 
-  parameter: $ => /\?|(\$[0-9]+)/,
+  // ?, ?1 (JDBC positional), $1
+  parameter: $ => /\?[0-9]*|(\$[0-9]+)/,
 
   case: $ => seq(
     $.keyword_case,
@@ -258,6 +259,8 @@ export default {
       ['>', 'binary_relation'],
       ['<>', 'binary_relation'],
       [$.op_other, 'binary_other'],
+      // PostgreSQL: ts AT TIME ZONE 'UTC'
+      [$.at_time_zone, 'binary_other'],
       [$.keyword_is, 'binary_is'],
       [$.is_not, 'binary_is'],
       [$.keyword_like, 'pattern_matching'],
@@ -298,6 +301,8 @@ export default {
       ))
     ),
   ),
+
+  at_time_zone: $ => seq($.keyword_at, $.keyword_time, $.keyword_zone),
 
   op_unary_other: $ => token(
     choice(

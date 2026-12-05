@@ -8,6 +8,16 @@
 /// <reference types="tree-sitter-cli/dsl" />
 // @ts-check
 
+// Pieces of the `_utility_class` token (Tailwind arbitrary values and variants).
+const UTILITY_CHAR = String.raw`[^\s;{}\[\]]`;
+const UTILITY_ELEMENT = String.raw`(${UTILITY_CHAR}|\[(${UTILITY_CHAR}|\[${UTILITY_CHAR}*\])*\])`;
+const UTILITY_GROUP = String.raw`\[${UTILITY_ELEMENT}*\]`;
+// A bracket no `grid_value` reads: a selector, a condition, a call or a nested bracket.
+const UTILITY_SPECIAL_GROUP = String.raw`\[${UTILITY_ELEMENT}*` +
+  String.raw`([=()&>:*@,+~^$|<]|\[(${UTILITY_CHAR}|\[${UTILITY_CHAR}*\])*\])${UTILITY_ELEMENT}*\]`;
+const UTILITY_PREFIX = String.raw`[^\s;{}()\[\]'",!]*`;
+const UTILITY_SUFFIX = String.raw`[^\s;{}\[\]'",!]`;
+
 export default grammar({
   name: 'css',
 
@@ -187,13 +197,27 @@ export default grammar({
 
     postcss_statement: $ => prec(-1, seq(
       $.at_keyword,
-      repeat(choice($._value, $.important_value)),
+      repeat(choice($._value, $.important_value, alias($._utility_class, $.plain_value))),
       ';',
     )),
 
     last_postcss_statement: $ => prec(-1, seq(
       $.at_keyword,
-      repeat(choice($._value, $.important_value)),
+      repeat(choice($._value, $.important_value, alias($._utility_class, $.plain_value))),
+    )),
+
+    // Utility classes in `@apply` that no other value matches: arbitrary values and variants
+    // (`w-[calc(100%-1px)]`, `data-[disabled]:opacity-50`, `[&>svg]:size-4`) and dotted class
+    // names (`@apply .btn .rounded;`). Only longer matches than a `plain_value` win; a plain
+    // bracket with nothing after it (`left-[11%]`) stays a `plain_value` and a `grid_value`.
+    _utility_class: _ => token(choice(
+      new RegExp(`(${UTILITY_PREFIX}${UTILITY_GROUP})*${UTILITY_PREFIX}${UTILITY_SPECIAL_GROUP}` +
+        `(${UTILITY_PREFIX}${UTILITY_GROUP})*${UTILITY_SUFFIX}*!?`),
+      new RegExp(`(${UTILITY_PREFIX}${UTILITY_GROUP})+(${UTILITY_SUFFIX}+!?|!)`),
+      /\.[a-zA-Z_-][^\s;{}()\[\]'",!]*/,
+      // Tailwind 4's trailing important modifier: `rounded-full!` (not `hover:!x`, Tailwind 3's
+      // leading one, which stays a `plain_value` and an `important_value`).
+      /[a-zA-Z0-9_*-]([^\s;{}()\[\]'",!]*[^\s;{}()\[\]'",!:])?!/,
     )),
 
     at_rule: $ => seq(
@@ -221,6 +245,20 @@ export default grammar({
     _nesting_selector_compound: $ => choice(
       $.nesting_selector,
       alias($._nested_pseudo_class_selector, $.pseudo_class_selector),
+      alias($._nested_attribute_selector, $.attribute_selector),
+    ),
+
+    // `@custom-variant focus (&:focus-visible, &[data-state~="focus"]);`
+    _nested_attribute_selector: $ => seq(
+      $._nesting_selector_compound,
+      token(prec(1, '[')),
+      alias(choice($.identifier, $._escaped_name), $.attribute_name),
+      optional(seq(
+        choice('=', '~=', '^=', '|=', '*=', '$='),
+        $._value,
+        optional($.attribute_modifier),
+      )),
+      ']',
     ),
 
     _nested_pseudo_class_selector: $ => seq(
@@ -232,6 +270,8 @@ export default grammar({
 
     _at_rule_prelude: $ => choice(
       $._query,
+      // A name pattern: Tailwind 4's functional utilities (`@utility tab-* { … }`).
+      alias($._wildcard_identifier, $.keyword_query),
       // Page selectors: `@page :first`, `@page :left`.
       alias($._page_pseudo_class, $.pseudo_class_selector),
       $.string_value,
@@ -318,7 +358,8 @@ export default grammar({
         // Either a specific pseudo-class that can only accept a selector…
         seq(
           alias(
-            choice('has', 'not', 'is', 'where', 'host', 'host-context'),
+            // `global` / `local`: CSS Modules scoping (`:global(body:not(.dark))`).
+            choice('has', 'not', 'is', 'where', 'host', 'host-context', $._css_modules_scope),
             $.class_name,
           ),
           alias($.pseudo_class_with_selector_arguments, $.arguments),
@@ -335,10 +376,14 @@ export default grammar({
           optional(alias($.pseudo_class_arguments, $.arguments)),
         ),
 
-        // …or a standalone `host` pseudo-class (as `:host` doesn't require arguments).
-        alias('host', $.class_name),
+        // …or a standalone `host` pseudo-class (as `:host` doesn't require arguments), and
+        // CSS Modules' `:global` / `:local` before a selector (`:global .dark a`).
+        alias(choice('host', $._css_modules_scope), $.class_name),
       ),
     ),
+
+    // Kept as an `identifier` inside `class_name`, as any other named pseudo-class.
+    _css_modules_scope: $ => alias(choice('global', 'local'), $.identifier),
 
     // Only `nth-child`/`nth-last-child`, not `nth-of-type`/`nth-last-of-type`,
     // allows an optional filtering selector as a parameter.
@@ -570,6 +615,8 @@ export default grammar({
     ),
 
     // Dotted names such as cascade sub-layers: `@layer components.buttons`.
+    _wildcard_identifier: _ => /(--|-?[a-zA-Z_])[a-zA-Z0-9_-]*\*/,
+
     _dotted_identifier: _ => /(--|-?([a-zA-Z_]|[^\x00-\x7F]))([a-zA-Z0-9-_]|[^\x00-\x7F])*(\.(--|-?([a-zA-Z_]|[^\x00-\x7F]))([a-zA-Z0-9-_]|[^\x00-\x7F])*)+/,
 
     parenthesized_query: $ => seq(

@@ -168,3 +168,112 @@ end: 1
           (flow_node
             (plain_scalar
               (integer_scalar))))))))
+
+================================================================================
+Quoted scalars and flow collections continued at a lower indentation (fork)
+================================================================================
+
+spec:
+  properties:
+    apiVersion:
+      description: 'APIVersion defines the schema
+      of an object.'
+      type: string
+  args: ["
+    echo one &&
+    echo two
+  "]
+  enum: [a, b,
+  c]
+  env: {x: 1,
+  y: 2}
+note: 'first line
+
+  second line'
+
+--------------------------------------------------------------------------------
+
+(stream
+  (document
+    (block_node
+      (block_mapping
+        (block_mapping_pair
+          (flow_node
+            (plain_scalar
+              (string_scalar)))
+          (block_node
+            (block_mapping
+              (block_mapping_pair
+                (flow_node
+                  (plain_scalar
+                    (string_scalar)))
+                (block_node
+                  (block_mapping
+                    (block_mapping_pair
+                      (flow_node
+                        (plain_scalar
+                          (string_scalar)))
+                      (block_node
+                        (block_mapping
+                          (block_mapping_pair
+                            (flow_node
+                              (plain_scalar
+                                (string_scalar)))
+                            (flow_node
+                              (single_quote_scalar)))
+                          (block_mapping_pair
+                            (flow_node
+                              (plain_scalar
+                                (string_scalar)))
+                            (flow_node
+                              (plain_scalar
+                                (string_scalar))))))))))
+              (block_mapping_pair
+                (flow_node
+                  (plain_scalar
+                    (string_scalar)))
+                (flow_node
+                  (flow_sequence
+                    (flow_node
+                      (double_quote_scalar)))))
+              (block_mapping_pair
+                (flow_node
+                  (plain_scalar
+                    (string_scalar)))
+                (flow_node
+                  (flow_sequence
+                    (flow_node
+                      (plain_scalar
+                        (string_scalar)))
+                    (flow_node
+                      (plain_scalar
+                        (string_scalar)))
+                    (flow_node
+                      (plain_scalar
+                        (string_scalar))))))
+              (block_mapping_pair
+                (flow_node
+                  (plain_scalar
+                    (string_scalar)))
+                (flow_node
+                  (flow_mapping
+                    (flow_pair
+                      (flow_node
+                        (plain_scalar
+                          (string_scalar)))
+                      (flow_node
+                        (plain_scalar
+                          (integer_scalar))))
+                    (flow_pair
+                      (flow_node
+                        (plain_scalar
+                          (string_scalar)))
+                      (flow_node
+                        (plain_scalar
+                          (integer_scalar))))))))))
+        (block_mapping_pair
+          (flow_node
+            (plain_scalar
+              (string_scalar)))
+          (flow_node
+            (single_quote_scalar)))))))

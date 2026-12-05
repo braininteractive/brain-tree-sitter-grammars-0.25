@@ -43,6 +43,17 @@
 > JetBrains/Exposed 1601/1672 → 1670/1672 (the 2 left are Mustache templates);
 > Kotlin/kotlinx.coroutines + ktorio/ktor + JetBrains/compose-multiplatform 5349/5461 →
 > 5454/5461 (100% of valid files). Remaining known gaps: `test/corpus_gaps/`.
+> **fork.14:** (node-types unchanged; cases in `test/corpus/fork14-realworld.txt`, 5) a dollar run
+> before a multi-dollar interpolation (`$$"$$parent$$$name"`); class parameters named like
+> modifiers (`vararg data: Pair`, `private vararg open: String`); the hard keywords (`as`, `class`,
+> `fun`, `if`, `in`, `is`, `val`, `when`, ...) are reserved words, no longer read as names where a
+> name could stand, so `@Serializable data class M(@P(id) val a: Int)` is a class declaration again
+> (after `.` and `::` they still name members). Scanner: comments between an accessor's annotations
+> and the accessor; a line starting with a variable named like a modifier (`actual as T`).
+> Local corpus (10,224 files): every valid file clean before and after, 0 regressions on valid
+> files (22 Quarkus Qute templates that happened to parse no longer do), 59 files gain the class
+> declarations they had lost. Fresh repos okhttp + kotlinx.coroutines + detekt (3,887 files): 100%,
+> 53 trees improved; Exposed + kotlinpoet + kotlinx.serialization (1,908): all but 2 Mustache templates.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-kotlin

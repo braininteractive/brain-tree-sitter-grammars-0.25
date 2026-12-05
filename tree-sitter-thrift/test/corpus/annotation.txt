@@ -658,10 +658,7 @@ struct OneOfEachBeansWithAnnotations {
 (document
   (namespace_declaration
     (namespace_scope)
-    (namespace)
-    (namespace
-      (identifier)
-      (identifier)))
+    (namespace))
   (struct_definition
     (identifier)
     (field

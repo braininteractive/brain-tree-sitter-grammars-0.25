@@ -62,6 +62,18 @@ export default {
             $.create_query,
           ),
         ),
+        // MySQL: CREATE TABLE t LIKE u / PostgreSQL: CREATE TABLE t (LIKE u INCLUDING ALL)
+        seq(
+          $.keyword_like,
+          $.object_reference,
+        ),
+        wrapped_in_parenthesis(
+          seq(
+            $.keyword_like,
+            $.object_reference,
+            repeat(seq(choice($.keyword_including, $.keyword_excluding), choice($.keyword_all, $.identifier, $.keyword_default, $.keyword_constraints, $.keyword_comments, $.keyword_storage))),
+          ),
+        ),
       ),
     ),
   ),
@@ -79,6 +91,16 @@ export default {
     seq($.keyword_without, $.keyword_oids),
     $.storage_parameters,
     $.table_option,
+    // MySQL: CHARSET utf8 (an option named by an identifier, without `=`)
+    alias($._bare_table_option, $.table_option),
+    // PostgreSQL
+    seq($.keyword_inherits, paren_list($.object_reference, true)),
+    $.tablespace,
+    seq($.keyword_on, $.keyword_commit, choice($.keyword_drop, seq(choice($.keyword_delete, $.keyword_preserve), $.keyword_rows))),
+    // SQLite
+    seq($.keyword_without, $.keyword_rowid),
+    $.keyword_strict,
+    ',',
   ),
 
   stored_as: $ => seq(
@@ -173,6 +195,7 @@ export default {
         choice(
           $.keyword_range,
           $.keyword_hash,
+          $.keyword_list,
         )
       ),
       // Hive style
@@ -190,15 +213,34 @@ export default {
     )
   ),
 
-  table_option: $ => choice(
-    seq($.keyword_default, $.keyword_character, $.keyword_set, $.identifier),
+  table_option: $ => prec.right(choice(
+    seq($.keyword_default, $.keyword_character, $.keyword_set, optional('='), $.identifier),
     seq($.keyword_collate, $.identifier),
     field('name', $.keyword_default),
     seq(
-      field('name', choice($.keyword_engine, $.identifier, $._literal_string)),
+      field('name', choice(
+        $.keyword_engine,
+        $.identifier,
+        $._literal_string,
+        // MySQL (CHARSET and ROW_FORMAT are identifiers here)
+        $.keyword_auto_increment,
+        $.keyword_comment,
+        $.keyword_collate,
+        seq($.keyword_character, $.keyword_set),
+      )),
       '=',
-      field('value', choice($.identifier, $._literal_string)),
+      field('value', choice($.identifier, $._literal_string, alias($._natural_number, $.literal), $.keyword_default)),
     ),
+    // MySQL options without `=`: ENGINE InnoDB, AUTO_INCREMENT 10, COMMENT 'x'
+    seq(
+      field('name', choice($.keyword_engine, $.keyword_auto_increment, $.keyword_comment, seq($.keyword_character, $.keyword_set))),
+      field('value', choice($.identifier, alias($._single_quote_string, $.literal), alias($._natural_number, $.literal))),
+    ),
+  )),
+
+  _bare_table_option: $ => seq(
+    field('name', $.identifier),
+    field('value', $.identifier),
   ),
 
   create_query: $ => $._dml_read,
@@ -257,6 +299,7 @@ export default {
   ),
 
   _operator_class: $ => seq(
+    optional(seq($.identifier, '.')),
     field("opclass", $.identifier),
     optional(
       field("opclass_parameters", wrapped_in_parenthesis(comma_list($.term)))
@@ -310,9 +353,9 @@ export default {
     $.index_fields,
   ),
 
-  create_index: $ => seq(
+  create_index: $ => prec.right(seq(
     $.keyword_create,
-    optional($.keyword_unique),
+    optional(choice($.keyword_unique, $.keyword_fulltext, $.keyword_spatial)),
     $.keyword_index,
     optional($.keyword_concurrently),
     optional(
@@ -334,19 +377,23 @@ export default {
             $.keyword_gist,
             $.keyword_spgist,
             $.keyword_gin,
-            $.keyword_brin
+            $.keyword_brin,
+            // pgvector and other access methods: hnsw, ivfflat
+            $.identifier
           ),
         ),
       ),
       $.index_fields
     ),
     optional($.covering_columns),
+    // PostgreSQL: WITH (fillfactor = 70)
+    optional($.storage_parameters),
     optional($.tablespace),
     optional($.tablet_split),
     optional(
       $.where,
     ),
-  ),
+  )),
 
   ...create_function_rules,
   ...create_procedure_rules,
@@ -370,28 +417,42 @@ export default {
   _with_settings: $ => seq(
         field('name', $.identifier),
         optional('='),
-        field('value', choice($.identifier, alias($._single_quote_string, $.literal))),
+        field('value', choice($.identifier, alias($._single_quote_string, $.literal), alias($._integer, $.literal), $.keyword_default)),
   ),
 
   create_database: $ => prec.left(seq(
     $.keyword_create,
+    optional($._or_replace),
     $.keyword_database,
     optional($._if_not_exists),
     $.identifier,
     optional($.keyword_with),
     repeat(
-      $._with_settings
+      choice(
+        $._with_settings,
+        // MySQL: [DEFAULT] CHARACTER SET [=] x [DEFAULT] COLLATE [=] y
+        seq(
+          optional($.keyword_default),
+          choice(seq($.keyword_character, $.keyword_set), $.keyword_charset, $.keyword_collate),
+          optional('='),
+          choice($.identifier, alias($._single_quote_string, $.literal)),
+        ),
+        seq($.keyword_connection, $.keyword_limit, optional('='), alias($._integer, $.literal)),
+      ),
     ),
   )),
 
   create_role: $ => prec.left(seq(
     $.keyword_create,
+    // MariaDB: CREATE OR REPLACE USER
+    optional($._or_replace),
     choice(
       $.keyword_user,
       $.keyword_role,
       $.keyword_group,
     ),
-    $.identifier,
+    optional($._if_not_exists),
+    $._account,
     optional($.keyword_with),
     repeat(
       choice(
@@ -403,6 +464,12 @@ export default {
 
   _role_options: $ => choice(
     field("option", $.identifier),
+    // MySQL: IDENTIFIED [WITH plugin] BY 'password'
+    prec.right(seq(
+      $.keyword_identified,
+      optional(seq($.keyword_with, $.identifier)),
+      optional(seq($.keyword_by, optional($.keyword_password), alias($._literal_string, $.literal))),
+    )),
     seq(
       $.keyword_valid,
       $.keyword_until,
@@ -433,7 +500,7 @@ export default {
     comma_list($.identifier, true),
   ),
 
-  create_sequence: $ => seq(
+  create_sequence: $ => prec.right(seq(
     $.keyword_create,
     optional(
       choice(
@@ -458,7 +525,7 @@ export default {
         seq($.keyword_owned, $.keyword_by, choice($.keyword_none, $.object_reference)),
       )
     ),
-  ),
+  )),
 
   create_extension: $ => prec.left(seq(
     $.keyword_create,
@@ -472,10 +539,26 @@ export default {
   )),
 
   create_trigger: $ => seq(
+    $._create_trigger_head,
+    choice(
+      seq(
+        $.keyword_execute,
+        choice($.keyword_function, $.keyword_procedure),
+        $.object_reference,
+        paren_list(field('parameter', $.term)),
+      ),
+      // MySQL / SQLite: the trigger body itself
+      $.compound_statement,
+      // MySQL: FOR EACH ROW SET NEW.x = ...
+      $.set_statement,
+    ),
+  ),
+
+  _create_trigger_head: $ => seq(
     $.keyword_create,
     optional($._or_replace),
     // mariadb
-    optional(seq($.keyword_definer, '=', $.identifier)),
+    optional(seq($.keyword_definer, '=', $._account)),
     optional($.keyword_constraint),
     // sqlite
     optional($._temporary),
@@ -512,10 +595,6 @@ export default {
         seq($.keyword_when, wrapped_in_parenthesis($._expression)),
       ),
     ),
-    $.keyword_execute,
-    choice($.keyword_function, $.keyword_procedure),
-    $.object_reference,
-    paren_list(field('parameter', $.term)),
   ),
 
   _create_trigger_event: $ => choice(

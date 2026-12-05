@@ -495,8 +495,15 @@ module.exports = grammar({
     as_pattern: $ => prec.left(seq(
       $.expression,
       'as',
-      field('alias', alias($.expression, $.as_pattern_target))
+      field('alias', $.as_pattern_target)
     )),
+
+    // Fork change (fork.14): a rule of its own instead of
+    // `alias($.expression, $.as_pattern_target)`. The generator writes no
+    // node-types entry for an alias of a supertype, so `as_pattern_target`
+    // appeared in trees with no entry; the tree is unchanged. Same precedence
+    // and associativity as `as_pattern`, which the alias used to share.
+    as_pattern_target: $ => prec.left($.expression),
 
     // Expressions
 

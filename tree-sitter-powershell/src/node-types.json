@@ -2591,6 +2591,10 @@
       "required": true,
       "types": [
         {
+          "type": "comment",
+          "named": true
+        },
+        {
           "type": "param_block",
           "named": true
         },

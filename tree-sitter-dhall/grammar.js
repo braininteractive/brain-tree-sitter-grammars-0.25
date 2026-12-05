@@ -116,7 +116,11 @@ const http_raw = () => {
 module.exports = grammar({
   name: "dhall",
 
-  externals: ($) => [$.block_comment_content, $.block_comment_end],
+  // Fork change (fork.14): the unused external `block_comment_end` is removed.
+  // The scanner never produced it (its token enum has `BLOCK_COMMENT_CONTENT`
+  // only; `-}` is the `block_comment_close` token) and no rule used it, so it
+  // was a visible named symbol with no node-types entry.
+  externals: ($) => [$.block_comment_content],
 
   extras: ($) => [$.line_comment, $.block_comment, /\s/],
 

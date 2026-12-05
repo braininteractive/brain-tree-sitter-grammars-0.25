@@ -99,15 +99,29 @@
 > (packages/next/src + 3 examples), MUI (mui-material), react: **2,203/2,203 `.ts` and 435/435 `.tsx`**
 > (crates.io: 2,183 and 430; `typeof type` and `let as` found there were fixed).
 >
+> **fork.14 (real code):** full local corpus: `.ts` 69,144 → **69,190 clean** of 69,642, `.tsx` 40,646 →
+> **40,648** of 40,668; 0 regressions and 0 changed trees against fork.13 (`common/define-grammar.js`,
+> `common/scanner.h`, and the JavaScript fork's scanner fixes). Fixes: an anonymous
+> `export default function (...): T;` signature (new kind `default_function_signature`, field
+> `declaration` of `export_statement`); type arguments starting with a generic function type
+> (`f<<T>(x: T) => T>()`: `'<'` is now also an external token, produced only when a type parameter list,
+> a parameter list and `=>` follow the second `<`); `export { type }` / `export { type as x }`; `?` and
+> `:` apart in mapped types (`[K in T]? : X`); escapes in template literal types (`` `\`${string}` ``,
+> `escape_sequence` child); `keyof readonly T[]` (`readonly_type` child of `index_type_query`); static
+> index signatures (`static [k: string]: T`); tuple member names that are type keywords
+> (`[string: string, type?: number]`); `[string?]` in call type arguments; a member named `in` after a
+> line break; `export` + line break + `default`; a bare `>` in JSX text. node-types additive only. Corpus
+> cases `test/corpus/realworld.txt` (10). Fresh downloads, not in the corpus: vuejs/core, trpc, hexo,
+> shadcn/ui, react-three-fiber, type-fest: **3,134/3,135 `.ts` and 4,356/4,356 `.tsx` clean** (fork.13:
+> 3,101 `.ts`); the one left nests five type-argument lists with a comma inside a call
+> (`f<A<B<C<D<x, y>>>>>()`), past the parser's limit on parallel stack versions.
+>
 > **Known gaps** (snippets in `test/corpus_gaps/`, not read by the smoke test), all pre-existing
-> upstream, each < 0.03% of files: an anonymous `export default function (...): T;` signature (11
-> declaration files; making `function_signature`'s `name` optional would not be additive); a renamed
-> binding in a destructured function-type parameter (`({ strapi: Strapi }) => S`, 4); type arguments
-> starting with a generic function type (`f<<T>(x: T) => T>()`, `<<` lexes as a shift); arbitrary
-> expressions inside `@( ... )` (`@(list[0])`); `export { type }` (a value named `type`); a type
-> assertion in a destructuring target (`[a as T] = v`); `[K in T]? : X` with a space; static index
-> signatures; `export default abstract class {}`; source phase imports (`import source x from`, not
-> supported by TypeScript either). New with the `<` line rule (none seen in real code): a class method
+> upstream, each < 0.03% of files: a renamed binding in a destructured function-type parameter
+> (`({ strapi: Strapi }) => S`, 4; TypeScript reports it as error TS2842 too); arbitrary
+> expressions inside `@( ... )` (`@(list[0])`); a type assertion in a destructuring target
+> (`[a as T] = v`, 1 file); `export default abstract class {}`; source phase imports
+> (`import source x from`, not supported by TypeScript either). New with the `<` line rule (none seen in real code): a class method
 > whose type parameters start on the line after its name (`m` + `<T>(x: T) {}`), like upstream's existing
 > rule for `(`.
 >
@@ -116,6 +130,13 @@
 > **Rebase policy:** compat + grammar fixes + conform/tests diff, rebased onto upstream when it moves
 > (and regenerated against this repository's tree-sitter-javascript); retired where upstream ships
 > equivalent fixes. **Upstream PR:** pending.
+> **fork.14 node-types completeness:** in the `typescript` parser (no JSX), the external `jsx_text` is hidden
+> as `_jsx_text` (`define-grammar.js` maps it in `externals` and `_jsx_child` for that dialect only): no
+> reachable rule used it, so it was a visible named symbol with no `node-types.json` entry. Only its name
+> and visibility change in `typescript/src/parser.c` (same slot, same tables); `tsx` is byte-identical;
+> node-types.json unchanged. Full local corpus (69,642 `.ts` files) against the pre-change parser:
+> 0 regressions, 0 changed trees. Test: `tests/node_types.rs` (both parsers: every visible named kind has a
+> node-types entry).
 
 # tree-sitter-typescript
 

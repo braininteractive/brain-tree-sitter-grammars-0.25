@@ -49,6 +49,13 @@
 >   laravel/framework, WordPress, composer, symfony subset 7,864 -> 7,866 of 7,868; monolog,
 >   guzzle, phpunit, drupal and nextcloud subsets 8,830 -> 8,830 of 8,832 (both failures are
 >   deliberately unparsable test files). 0 regressions against crates.io 0.24.2.
+> - fork.14: the external token that marks error recovery (unused by every rule; the scanner also
+>   returns it to end a parse version that expects a heredoc's closing tag on a body line) is
+>   hidden: `_sentinel_error` instead of `sentinel_error`. It was a visible named symbol of both
+>   parsers with no `node-types.json` entry. Only its name and visibility change in `parser.c`
+>   (same symbol id, same tables); node-types.json unchanged. Full local corpus (18,937 `.php`
+>   files) against fork.13: 0 regressions, 0 fixed, 0 changed trees. Test:
+>   `tests/node_types.rs` (every visible named kind of both parsers has a node-types entry).
 > - Crate: version 0.25.1 (unchanged), `links = "tree_sitter_php"`, dev-dependency
 >   `tree-sitter = "0.25"` (upstream 0.27), licence/authors/repository per the fork. Rust
 >   binding keeps upstream's `LANGUAGE_PHP`, `LANGUAGE_PHP_ONLY`, `PHP_NODE_TYPES`,

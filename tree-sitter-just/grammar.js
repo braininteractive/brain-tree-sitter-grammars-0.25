@@ -51,7 +51,9 @@ export default grammar({
     $._dedent,
     $._newline,
     $.text,
-    $.error_recovery,
+    // Fork change (fork.14): hidden (`_error_recovery`); only the scanner sees
+    // it (valid in error recovery only), no rule uses it, so node-types has no entry.
+    $._error_recovery,
   ],
 
   // Allow comments, backslash-escaped newlines (with optional trailing whitespace),

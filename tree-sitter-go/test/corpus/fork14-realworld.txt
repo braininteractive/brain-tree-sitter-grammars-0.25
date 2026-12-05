@@ -1,0 +1,264 @@
+================================================================================
+fork.14: generic methods
+================================================================================
+
+package p
+
+func (r *Rand) N[Int intType](n Int) Int { return n }
+
+func (s S[A, B]) m[C, D any]() string { return "" }
+
+func use() { _ = r.N[int](3) }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (method_declaration
+    (parameter_list
+      (parameter_declaration
+        (identifier)
+        (pointer_type
+          (type_identifier))))
+    (field_identifier)
+    (type_parameter_list
+      (type_parameter_declaration
+        (identifier)
+        (type_constraint
+          (type_identifier))))
+    (parameter_list
+      (parameter_declaration
+        (identifier)
+        (type_identifier)))
+    (type_identifier)
+    (block
+      (statement_list
+        (return_statement
+          (expression_list
+            (identifier))))))
+  (method_declaration
+    (parameter_list
+      (parameter_declaration
+        (identifier)
+        (generic_type
+          (type_identifier)
+          (type_arguments
+            (type_elem
+              (type_identifier))
+            (type_elem
+              (type_identifier))))))
+    (field_identifier)
+    (type_parameter_list
+      (type_parameter_declaration
+        (identifier)
+        (identifier)
+        (type_constraint
+          (type_identifier))))
+    (parameter_list)
+    (type_identifier)
+    (block
+      (statement_list
+        (return_statement
+          (expression_list
+            (interpreted_string_literal))))))
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (block
+      (statement_list
+        (assignment_statement
+          (expression_list
+            (identifier))
+          (expression_list
+            (type_conversion_expression
+              (generic_type
+                (qualified_type
+                  (package_identifier)
+                  (type_identifier))
+                (type_arguments
+                  (type_elem
+                    (type_identifier))))
+              (int_literal))))))))
+
+================================================================================
+fork.14: composite literals with an inferred type
+================================================================================
+
+package p
+
+func f() http.Header {
+	x.Addrs = {nil}
+	var pt Point = {1, 2}
+	send(ctx, {
+		":status": {"101"},
+	})
+	return {
+		"Range": {r},
+	}
+}
+
+func g() (*T, U, error) {
+	return nil, {}, err
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (qualified_type
+      (package_identifier)
+      (type_identifier))
+    (block
+      (statement_list
+        (assignment_statement
+          (expression_list
+            (selector_expression
+              (identifier)
+              (field_identifier)))
+          (expression_list
+            (literal_value
+              (literal_element
+                (nil)))))
+        (var_declaration
+          (var_spec
+            (identifier)
+            (type_identifier)
+            (expression_list
+              (literal_value
+                (literal_element
+                  (int_literal))
+                (literal_element
+                  (int_literal))))))
+        (expression_statement
+          (call_expression
+            (identifier)
+            (argument_list
+              (identifier)
+              (literal_value
+                (keyed_element
+                  (literal_element
+                    (interpreted_string_literal
+                      (interpreted_string_literal_content)))
+                  (literal_element
+                    (literal_value
+                      (literal_element
+                        (interpreted_string_literal
+                          (interpreted_string_literal_content))))))))))
+        (return_statement
+          (expression_list
+            (literal_value
+              (keyed_element
+                (literal_element
+                  (interpreted_string_literal
+                    (interpreted_string_literal_content)))
+                (literal_element
+                  (literal_value
+                    (literal_element
+                      (identifier)))))))))))
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (parameter_list
+      (parameter_declaration
+        (pointer_type
+          (type_identifier)))
+      (parameter_declaration
+        (type_identifier))
+      (parameter_declaration
+        (type_identifier)))
+    (block
+      (statement_list
+        (return_statement
+          (expression_list
+            (nil)
+            (literal_value)
+            (identifier)))))))
+
+================================================================================
+fork.14: variadic argument of a function named new
+================================================================================
+
+package p
+
+func f() {
+	_ = new(iface, nil, opts...)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (block
+      (statement_list
+        (assignment_statement
+          (expression_list
+            (identifier))
+          (expression_list
+            (call_expression
+              (identifier)
+              (argument_list
+                (type_identifier)
+                (nil)
+                (variadic_argument
+                  (identifier))))))))))
+
+================================================================================
+fork.14: empty initializer statements
+================================================================================
+
+package p
+
+func f() {
+	if ; ok {
+	}
+	switch ; {
+	}
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (block
+      (statement_list
+        (if_statement
+          (identifier)
+          (block))
+        (expression_switch_statement)))))
+
+================================================================================
+fork.14: last declaration without a final newline
+================================================================================
+
+package p
+
+type T struct {
+	X int
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (type_declaration
+    (type_spec
+      (type_identifier)
+      (struct_type
+        (field_declaration_list
+          (field_declaration
+            (field_identifier)
+            (type_identifier)))))))

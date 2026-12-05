@@ -10,12 +10,31 @@ namespace my.plugin example
 (document
   (namespace_declaration
     (namespace_scope)
-    type: (namespace)
-    (namespace
-      (identifier)))
+    (namespace))
   (namespace_declaration
     (namespace_scope)
-    type: (namespace)))
+    (namespace)))
+
+================================================================================
+Dotted namespace
+================================================================================
+
+namespace java org.example.gen
+namespace py.twisted shared.v1;
+namespace * Single
+
+--------------------------------------------------------------------------------
+
+(document
+  (namespace_declaration
+    (namespace_scope)
+    (namespace))
+  (namespace_declaration
+    (namespace_scope)
+    (namespace))
+  (namespace_declaration
+    (namespace_scope)
+    (namespace)))
 
 ================================================================================
 Annotations on a senum

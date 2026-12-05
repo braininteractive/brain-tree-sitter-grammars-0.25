@@ -1742,6 +1742,50 @@
     }
   },
   {
+    "type": "default_function_signature",
+    "named": true,
+    "fields": {
+      "parameters": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "formal_parameters",
+            "named": true
+          }
+        ]
+      },
+      "return_type": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "asserts_annotation",
+            "named": true
+          },
+          {
+            "type": "type_annotation",
+            "named": true
+          },
+          {
+            "type": "type_predicate_annotation",
+            "named": true
+          }
+        ]
+      },
+      "type_parameters": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_parameters",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "default_type",
     "named": true,
     "fields": {},
@@ -1976,6 +2020,10 @@
         "types": [
           {
             "type": "declaration",
+            "named": true
+          },
+          {
+            "type": "default_function_signature",
             "named": true
           }
         ]
@@ -3027,6 +3075,10 @@
       "types": [
         {
           "type": "primary_type",
+          "named": true
+        },
+        {
+          "type": "readonly_type",
           "named": true
         }
       ]
@@ -5020,6 +5072,10 @@
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "escape_sequence",
+          "named": true
+        },
         {
           "type": "string_fragment",
           "named": true

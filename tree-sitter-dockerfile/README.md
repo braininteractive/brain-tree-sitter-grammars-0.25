@@ -30,6 +30,10 @@ tree-sitter-dockerfile
 > nodejs/docker-node 24/110 → 110/110; docker-library/python + redis + nginx 7/52 → 52/52.
 > Remaining known gaps: `test/corpus_gaps/`.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
+> **fork.14 node-types completeness:** the external `error_sentinel` (valid only in error recovery, checked by the scanner) is hidden as `_error_sentinel`:
+> it was a visible named symbol with no `node-types.json` entry. Only its name and visibility change
+> in `parser.c` (same symbol id, same tables); node-types.json unchanged. Local corpus (4,041 files)
+> against fork.13: 0 regressions, 0 changed trees. Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
 
 Dockerfile grammar for [tree-sitter][].
 

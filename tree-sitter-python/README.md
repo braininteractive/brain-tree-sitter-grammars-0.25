@@ -35,6 +35,43 @@
 >   The scanner now narrows the level that would be closed to that column and returns a new hidden
 >   external token, `_dedent_mismatch`, that no rule accepts: a zero-width ERROR at the start of the
 >   offending line; the lines around it keep their blocks. Corpus: `fork_indentation_slices.txt`.
+> - **fork.14 serialization overrun:** `serialize` wrote the indentation stack two bytes at a time
+>   while fewer than 1,024 bytes were written; with an odd number of bytes before it (one open string
+>   delimiter) the last entry ran one byte past the runtime's buffer (abort on its length assertion,
+>   memory corruption without assertions) — about 511 nested blocks around a string. An entry is now
+>   written only if both bytes fit. Test: `tests/hostile.rs`.
+> - **fork.14 real-code fixes** (corpus: `test/corpus/fork_additions.txt`, one case each;
+>   node-types additive only: `dictionary_comprehension.body` +`dictionary_splat`,
+>   `exec_statement.code` +`call`/`attribute`/`subscript`, token `lazy`):
+>   1. `async` / `await` are no longer reserved words (like `print` / `exec`): Python ≤ 3.6 code
+>      using them as names (`asyncio.async(f)`, `def f(async=False)`, `from x.async import y`)
+>      parsed as `ERROR`. Valid 3.7+ code is unchanged (the keywords win wherever they are valid).
+>   2. Any starred expression is an item of an expression list (`x = 1, *"ab"`,
+>      `yield a, *[b for b in c]`, `return a, *(b, c)`); upstream only took `*name`, `*a.b`, `*a[i]`, and read
+>      `*a.b` / `*a[1:]` as an attribute / subscript of `*a` (now `list_splat` of the attribute /
+>      subscript). An assignment's right side keeps `expression_list` over `pattern_list` when both
+>      readings succeed (`a = b, *c`: lower dynamic precedence on `pattern_list`).
+>   3. Python 3.15: `lazy import a` / `lazy from a import b` (PEP 810; `lazy` stays a name
+>      elsewhere) and `{**m for m in ms}` (PEP 798; `[*x for x in y]` already parsed).
+>   4. Python 2 `exec <expression>` (`exec open(f).read()`, `exec code.co in env`); `exec(...)`
+>      stays a call (declared conflict, lower dynamic precedence).
+>   5. Scanner: a whole-line comment between a decorator and its definition, at a lower column
+>      than the block (`    @property` / `# note` / `    def f`), was taken for a dedent and
+>      closed the block (`ERROR`).
+>   Real code (fork.14): the full local corpus, 129,248 files: 129,174 → 129,198 clean against
+>   fork.13 (24 fixed, 0 regressions; 4 clean files changed, all `*a.b` / `*a[i]` items of an
+>   expression list now read as `list_splat` of the attribute / subscript). The 47 files outside the
+>   fixture cause that still fail are not Python: ASN.1 modules named `.py` (29), templates (10),
+>   Sage (4), deliberate syntax-error fixtures and a missing comma (4, rejected by CPython).
+> - **fork.14 `as_pattern_target` node-types entry:** the `alias` field of `as_pattern`
+>   (`with open(p) as f`) held an `as_pattern_target` node that had no entry of its own in
+>   `src/node-types.json` (the generator writes none for an alias of a supertype, here
+>   `expression`). `as_pattern_target` is now a rule of its own (`prec.left($.expression)`, the
+>   precedence the alias shared with `as_pattern`), so it gets an entry listing its child
+>   (`expression`). Additive: one kind added. Trees unchanged: the full local corpus (129,248
+>   files) gives 0 changed trees against the pre-change parser (0 regressions, 0 fixed); parse
+>   table 2,896 → 2,904 states. Corpus: `fork_additions.txt` (`With statement as targets`); test:
+>   `tests/node_types.rs` (every visible named kind has a node-types entry).
 > - **fork.13 slice fields:** `slice` gains the optional fields `start`, `stop`, `step` (`a[1:]`,
 >   `a[:1]`, `a[::2]`, `a[1:2:3]`). Additive: the pre-field rule is kept behind a second external
 >   token the scanner never returns (`_node_types_compat`), so `slice` still lists `expression` as

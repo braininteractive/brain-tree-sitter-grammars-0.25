@@ -211,6 +211,8 @@ module.exports = grammar({
      * `async(...)`/`try(1,2,3)`/`try => 1` parse as calls/terms. */
     $._KW_ASYNC,
     $._KW_TRY,
+    /* `&` followed by `~`: always the bit-and operator (`A & ~B`) */
+    $._bitand_before_tilde,
     /* error condition must always be last; we don't use this in the grammar */
     $._ERROR
   ],
@@ -260,7 +262,12 @@ module.exports = grammar({
     _fullstmt: $ => choice($._barestmt, $.statement_label),
 
     // perly.y calls this labfullstmt
-    statement_label: $ => seq(field('label', choice($.identifier, alias($._PHASE_NAME, $.identifier))), ':', field('statement', $._fullstmt)),
+    statement_label: $ => seq(
+      field('label', choice($.identifier, alias($._PHASE_NAME, $.identifier))),
+      ':',
+      // a label right before the closing brace labels an empty statement (`L: }`)
+      field('statement', choice($._fullstmt, alias($._PERLY_SEMICOLON, ';'))),
+    ),
     _semicolon: $ => choice(';', $._PERLY_SEMICOLON),
 
     _barestmt: $ => choice(
@@ -418,7 +425,12 @@ module.exports = grammar({
         optional($._else)
       ),
     _loop_body: $ => seq(field('block', alias($._body_block, $.block)), optseq('continue', field('continue', alias($._body_block, $.block)))),
-    loop_statement: $ => seq($._loops, '(', field('condition', $._expr), ')', $._loop_body),
+    loop_statement: $ => choice(
+      seq($._loops, '(', field('condition', $._expr), ')', $._loop_body),
+      // `while () { ... }`: an empty condition is true (perlsyn)
+      seq($._loops, field('condition', alias($._empty_condition, $.empty_condition)), $._loop_body),
+    ),
+    _empty_condition: _ => seq('(', ')'),
     cstyle_for_statement: $ =>
       seq($._KW_FOR,
         '(',
@@ -445,7 +457,12 @@ module.exports = grammar({
       field('try_block', alias($._body_block, $.block)),
       // regular perl only permits catch(VAR) but we get easy compatibility
       // with Syntax::Keyword::Try too by being a bit more flexible
-      optseq('catch', optseq('(', field('catch_expr', $._expr), ')'),
+      optseq('catch',
+        optional(choice(
+          seq('(', field('catch_expr', $._expr), ')'),
+          // Error.pm: try { ... } catch CLASS with { ... };
+          seq(field('catch_class', $.package), 'with'),
+        )),
         field('catch_block', alias($._body_block, $.block))),
       optseq('finally',
         field('finally_block', alias($._body_block, $.block))),
@@ -703,7 +720,7 @@ module.exports = grammar({
         // a sub-call sigil (which orphaned the trailing `& 1` into an ERROR).
         [prec.left, binop, token(prec(2, '&&')), TERMPREC.ANDAND], // _ANDAND
         [prec.left, binop, choice('|', '^'), TERMPREC.BITOROP], // _BITORDOP
-        [prec.left, binop, '&', TERMPREC.BITANDOP], // _BITANDOP
+        [prec.left, binop, choice('&', alias($._bitand_before_tilde, '&')), TERMPREC.BITANDOP], // _BITANDOP
         [prec.left, binop, choice('<<', '>>'), TERMPREC.SHIFTOP], // _SHIFTOP
         [prec.left, binop, choice('+', '-', '.'), TERMPREC.ADDOP], // _ADDOP
         [prec.left, binop, choice('*', '/', '%', 'x', alias($._x_op, 'x')), TERMPREC.MULOP], // _MULOP
@@ -1475,7 +1492,7 @@ module.exports = grammar({
       choice(
         $._qq_string_content,
         $._nonvar_interpolation_fallbacks,
-        seq(choice('$', '@'), /./), // no variables interpolate AT ALL
+        seq(choice('$', '@'), optional(/./)), // no variables interpolate AT ALL (tr/ /@/)
         $.escape_sequence,
         $.escaped_delimiter,
       )

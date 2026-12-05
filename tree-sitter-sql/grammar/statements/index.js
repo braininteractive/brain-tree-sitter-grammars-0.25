@@ -1,4 +1,4 @@
-import { optional_parenthesis, wrapped_in_parenthesis } from "../helpers.js";
+import { comma_list, optional_parenthesis, wrapped_in_parenthesis } from "../helpers.js";
 
 import create_rules from "./create.js";
 import alter_rules from "./alter.js";
@@ -15,6 +15,7 @@ import copy_rules from "./copy.js";
 import select_rules from "./select.js";
 import set_rules from "./set.js";
 import refresh_rules from "./refresh.js";
+import misc_rules from "./misc.js";
 
 export default {
 
@@ -23,8 +24,8 @@ export default {
     optional(';'),
     repeat(
       seq(
-        $.statement,
-        ';'
+        $._any_statement,
+        ';',
       ),
     ),
     $.keyword_end,
@@ -42,6 +43,13 @@ export default {
       optional_parenthesis($._dml_read),
       $.while_statement,
     ),
+  ),
+
+  // A statement in a `;`-separated list. Statements that would be ambiguous
+  // in the T-SQL bodies that have no separators are only allowed here.
+  _any_statement: $ => choice(
+    $.statement,
+    alias($._misc_statement, $.statement),
   ),
 
   while_statement: $ => prec.left(seq(
@@ -94,6 +102,7 @@ export default {
   ...merge_rules,
   ...refresh_rules,
   ...comment_rules,
+  ...misc_rules,
 
   _dml_write: $ => seq(
     seq(

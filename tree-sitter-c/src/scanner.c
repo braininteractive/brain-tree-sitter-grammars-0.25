@@ -1,34 +1,50 @@
+#include "tree_sitter/alloc.h"
 #include "tree_sitter/parser.h"
 
 #include "macro_line.h"
+#include "preproc.h"
+#include "known_macros.h"
 
-// fork: the only external tokens are the whole-line macro tokens of macro_line.h.
+// fork: the whole-line macro tokens of macro_line.h, the conditional groups read with their first
+// branch active of preproc.h, and the well-known macros of known_macros.h.
 enum TokenType {
     MACRO_LINE_NAME,
     MACRO_LINE_CALL_NAME,
     MACRO_LINE_ARGUMENTS,
     MACRO_LINE_STATEMENT_NAME,
     MACRO_LINE_STATEMENT_ARGUMENTS,
+    PREPROC_GROUP_START,
+    PREPROC_GROUP_OPEN,
+    PREPROC_LINE_END,
+    PREPROC_IF_DIRECTIVE,
+    PREPROC_INACTIVE_BRANCH,
+    PREPROC_ENDIF_DIRECTIVE,
+    KNOWN_MACRO_NAME,
 };
 
-void *tree_sitter_c_external_scanner_create(void) { return NULL; }
+static const PPSymbols PP_SYMBOLS = {
+    PREPROC_GROUP_START, PREPROC_GROUP_OPEN, PREPROC_IF_DIRECTIVE, PREPROC_INACTIVE_BRANCH, PREPROC_ENDIF_DIRECTIVE,
+};
 
-void tree_sitter_c_external_scanner_destroy(void *payload) { (void)payload; }
+// The state is the number of open groups read with their first branch active (preproc.h).
+void *tree_sitter_c_external_scanner_create(void) { return ts_calloc(1, sizeof(uint8_t)); }
 
+void tree_sitter_c_external_scanner_destroy(void *payload) { ts_free(payload); }
+
+// Nothing when no group is open, so that parse versions can still merge.
 unsigned tree_sitter_c_external_scanner_serialize(void *payload, char *buffer) {
-    (void)payload;
-    (void)buffer;
-    return 0;
+    uint8_t depth = *(uint8_t *)payload;
+    if (depth == 0) return 0;
+    buffer[0] = (char)depth;
+    return 1;
 }
 
 void tree_sitter_c_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {
-    (void)payload;
-    (void)buffer;
-    (void)length;
+    *(uint8_t *)payload = length > 0 ? (uint8_t)buffer[0] : 0;
 }
 
 bool tree_sitter_c_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
-    (void)payload;
+    uint8_t *depth = (uint8_t *)payload;
     if (valid_symbols[MACRO_LINE_NAME] && valid_symbols[MACRO_LINE_ARGUMENTS]) {
         // error recovery
         return false;
@@ -41,8 +57,21 @@ bool tree_sitter_c_external_scanner_scan(void *payload, TSLexer *lexer, const bo
         lexer->result_symbol = MACRO_LINE_ARGUMENTS;
         return ml_scan_arguments(lexer, false);
     }
+    bool newline = false;
+    uint32_t skipped = ml_skip_blanks(lexer, &newline);
+    if (lexer->lookahead == '#') {
+        // not where a directive line has yet to end
+        if (valid_symbols[PREPROC_LINE_END] || !valid_symbols[PREPROC_INACTIVE_BRANCH]) return false;
+        return ml_line_start(lexer, newline, skipped) && pp_scan(lexer, valid_symbols, depth, PP_SYMBOLS);
+    }
+    // fork: an annotation macro that takes arguments, inside a declaration (known_macros.h); a
+    // macro line starts its line, this never does
+    if (valid_symbols[KNOWN_MACRO_NAME] && lexer->lookahead == '_' && !ml_line_start(lexer, newline, skipped)) {
+        lexer->result_symbol = KNOWN_MACRO_NAME;
+        return km_scan_annotation(lexer);
+    }
     if (valid_symbols[MACRO_LINE_NAME]) {
-        int found = ml_scan(lexer, valid_symbols[MACRO_LINE_STATEMENT_NAME], false);
+        int found = ml_scan(lexer, valid_symbols[MACRO_LINE_STATEMENT_NAME], false, newline, skipped);
         if (found == 0) return false;
         lexer->result_symbol = found == 1 ? MACRO_LINE_NAME : found == 2 ? MACRO_LINE_CALL_NAME : MACRO_LINE_STATEMENT_NAME;
         return true;

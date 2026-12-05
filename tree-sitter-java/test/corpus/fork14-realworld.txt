@@ -1,0 +1,434 @@
+================================================================================
+fork.14: when as an identifier
+================================================================================
+
+import static org.example.Stubbing.when;
+
+class Clauses {
+  void run(java.util.List<Clause> clauses, Object o) {
+    for (Clause when : clauses) {
+      use(when);
+    }
+    for (Clause when = first; when != null; when = when.next) {}
+    var r = switch (o) {
+      case String s when s.isEmpty() -> 0;
+      default -> 1;
+    };
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (import_declaration
+    (scoped_identifier
+      (scoped_identifier
+        (scoped_identifier
+          (identifier)
+          (identifier))
+        (identifier))
+      (identifier)))
+  (class_declaration
+    (identifier)
+    (class_body
+      (method_declaration
+        (void_type)
+        (identifier)
+        (formal_parameters
+          (formal_parameter
+            (generic_type
+              (scoped_type_identifier
+                (scoped_type_identifier
+                  (type_identifier)
+                  (type_identifier))
+                (type_identifier))
+              (type_arguments
+                (type_identifier)))
+            (identifier))
+          (formal_parameter
+            (type_identifier)
+            (identifier)))
+        (block
+          (enhanced_for_statement
+            (type_identifier)
+            (identifier)
+            (identifier)
+            (block
+              (expression_statement
+                (method_invocation
+                  (identifier)
+                  (argument_list
+                    (identifier))))))
+          (for_statement
+            (local_variable_declaration
+              (type_identifier)
+              (variable_declarator
+                (identifier)
+                (identifier)))
+            (binary_expression
+              (identifier)
+              (null_literal))
+            (assignment_expression
+              (identifier)
+              (field_access
+                (identifier)
+                (identifier)))
+            (block))
+          (local_variable_declaration
+            (type_identifier)
+            (variable_declarator
+              (identifier)
+              (switch_expression
+                (parenthesized_expression
+                  (identifier))
+                (switch_block
+                  (switch_rule
+                    (switch_label
+                      (pattern
+                        (type_pattern
+                          (type_identifier)
+                          (identifier)))
+                      (guard
+                        (method_invocation
+                          (identifier)
+                          (identifier)
+                          (argument_list))))
+                    (expression_statement
+                      (decimal_integer_literal)))
+                  (switch_rule
+                    (switch_label)
+                    (expression_statement
+                      (decimal_integer_literal))))))))))))
+
+================================================================================
+fork.14: Java identifier characters
+================================================================================
+
+class Prices {
+  int €price = 1;
+  String ¢¥£ = "";
+  int bﱑﱒ = 2;
+  void _B\u8001$() {}
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    (identifier)
+    (class_body
+      (field_declaration
+        (integral_type)
+        (variable_declarator
+          (identifier)
+          (decimal_integer_literal)))
+      (field_declaration
+        (type_identifier)
+        (variable_declarator
+          (identifier)
+          (string_literal)))
+      (field_declaration
+        (integral_type)
+        (variable_declarator
+          (identifier)
+          (decimal_integer_literal)))
+      (method_declaration
+        (void_type)
+        (identifier)
+        (formal_parameters)
+        (block)))))
+
+================================================================================
+fork.14: numeric and escape literals
+================================================================================
+
+class Literals {
+  int a = 0x1___A_F, b = 0b1__0, c = 0_1__7, d = 1__000;
+  float e = 0__2_4__324f, f = 012e3f;
+  double g = 0x2__3.4___AFP00_00, h = 1__0.5e1__0;
+  char i = '\u005c\u0027', j = '\u005c\';
+  String k = "t\uuuu0041", l = "\u005c\u0022";
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    (identifier)
+    (class_body
+      (field_declaration
+        (integral_type)
+        (variable_declarator
+          (identifier)
+          (hex_integer_literal))
+        (variable_declarator
+          (identifier)
+          (binary_integer_literal))
+        (variable_declarator
+          (identifier)
+          (octal_integer_literal))
+        (variable_declarator
+          (identifier)
+          (decimal_integer_literal)))
+      (field_declaration
+        (floating_point_type)
+        (variable_declarator
+          (identifier)
+          (decimal_floating_point_literal))
+        (variable_declarator
+          (identifier)
+          (decimal_floating_point_literal)))
+      (field_declaration
+        (floating_point_type)
+        (variable_declarator
+          (identifier)
+          (hex_floating_point_literal))
+        (variable_declarator
+          (identifier)
+          (decimal_floating_point_literal)))
+      (field_declaration
+        (integral_type)
+        (variable_declarator
+          (identifier)
+          (character_literal))
+        (variable_declarator
+          (identifier)
+          (character_literal)))
+      (field_declaration
+        (type_identifier)
+        (variable_declarator
+          (identifier)
+          (string_literal
+            (string_fragment)
+            (escape_sequence)))
+        (variable_declarator
+          (identifier)
+          (string_literal
+            (escape_sequence)))))))
+
+================================================================================
+fork.14: final and annotated pattern variables, qualified record patterns
+================================================================================
+
+class Patterns {
+  Object f(Object o) {
+    if (o instanceof Point(final int x, @Deprecated int y)) {}
+    if (o instanceof Outer.Inner(Object owner)) {}
+    return switch (o) {
+      case final String _ -> 1;
+      case Shape.Circle(var r) when r > 0 -> 2;
+      default -> 0;
+    };
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    (identifier)
+    (class_body
+      (method_declaration
+        (type_identifier)
+        (identifier)
+        (formal_parameters
+          (formal_parameter
+            (type_identifier)
+            (identifier)))
+        (block
+          (if_statement
+            (parenthesized_expression
+              (instanceof_expression
+                (identifier)
+                (record_pattern
+                  (identifier)
+                  (record_pattern_body
+                    (record_pattern_component
+                      (modifiers)
+                      (integral_type)
+                      (identifier))
+                    (record_pattern_component
+                      (modifiers
+                        (marker_annotation
+                          (identifier)))
+                      (integral_type)
+                      (identifier))))))
+            (block))
+          (if_statement
+            (parenthesized_expression
+              (instanceof_expression
+                (identifier)
+                (record_pattern
+                  (scoped_type_identifier
+                    (type_identifier)
+                    (type_identifier))
+                  (record_pattern_body
+                    (record_pattern_component
+                      (type_identifier)
+                      (identifier))))))
+            (block))
+          (return_statement
+            (switch_expression
+              (parenthesized_expression
+                (identifier))
+              (switch_block
+                (switch_rule
+                  (switch_label
+                    (pattern
+                      (type_pattern
+                        (modifiers)
+                        (type_identifier)
+                        (identifier))))
+                  (expression_statement
+                    (decimal_integer_literal)))
+                (switch_rule
+                  (switch_label
+                    (pattern
+                      (record_pattern
+                        (scoped_type_identifier
+                          (type_identifier)
+                          (type_identifier))
+                        (record_pattern_body
+                          (record_pattern_component
+                            (type_identifier)
+                            (identifier)))))
+                    (guard
+                      (binary_expression
+                        (identifier)
+                        (decimal_integer_literal))))
+                  (expression_statement
+                    (decimal_integer_literal)))
+                (switch_rule
+                  (switch_label)
+                  (expression_statement
+                    (decimal_integer_literal)))))))))))
+
+================================================================================
+fork.14: parenthesized assignment target, keyword labels, try (this)
+================================================================================
+
+class Statements implements AutoCloseable {
+  void f(int x) throws Exception {
+    (x) += 1;
+    open: for (;;) { break open; }
+    try (this) {}
+  }
+  public void close() {}
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    (identifier)
+    (super_interfaces
+      (type_list
+        (type_identifier)))
+    (class_body
+      (method_declaration
+        (void_type)
+        (identifier)
+        (formal_parameters
+          (formal_parameter
+            (integral_type)
+            (identifier)))
+        (throws
+          (type_identifier))
+        (block
+          (expression_statement
+            (assignment_expression
+              (parenthesized_expression
+                (identifier))
+              (decimal_integer_literal)))
+          (labeled_statement
+            (identifier)
+            (for_statement
+              (block
+                (break_statement
+                  (identifier)))))
+          (try_with_resources_statement
+            (resource_specification
+              (resource
+                (this)))
+            (block))))
+      (method_declaration
+        (modifiers)
+        (void_type)
+        (identifier)
+        (formal_parameters)
+        (block)))))
+
+================================================================================
+fork.14: annotated array dimensions before a varargs ellipsis
+================================================================================
+
+class Varargs {
+  void a(String @A [] @B ... args) {}
+  void b(int[] @C ... values) {}
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    (identifier)
+    (class_body
+      (method_declaration
+        (void_type)
+        (identifier)
+        (formal_parameters
+          (spread_parameter
+            (array_type
+              (type_identifier)
+              (dimensions
+                (marker_annotation
+                  (identifier))
+                (marker_annotation
+                  (identifier))))
+            (variable_declarator
+              (identifier))))
+        (block))
+      (method_declaration
+        (void_type)
+        (identifier)
+        (formal_parameters
+          (spread_parameter
+            (array_type
+              (integral_type)
+              (dimensions
+                (marker_annotation
+                  (identifier))))
+            (variable_declarator
+              (identifier))))
+        (block)))))
+
+================================================================================
+fork.14: comments between @ and interface, records in annotation types
+================================================================================
+
+@ // the annotation
+interface Marker {
+  record Pair(int a, int b) {}
+  int value() default 0;
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (annotation_type_declaration
+    (identifier)
+    (annotation_type_body
+      (record_declaration
+        (identifier)
+        (formal_parameters
+          (formal_parameter
+            (integral_type)
+            (identifier))
+          (formal_parameter
+            (integral_type)
+            (identifier)))
+        (class_body))
+      (annotation_type_element_declaration
+        (integral_type)
+        (identifier)
+        (decimal_integer_literal)))))

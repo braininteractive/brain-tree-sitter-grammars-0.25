@@ -9,9 +9,10 @@
 /// <reference types="tree-sitter-cli/dsl" />
 // @ts-check
 
-const DIGITS = token(choice('0', seq(/[1-9]/, optional(seq(optional('_'), sep1(/[0-9]+/, /_+/))))));
-const DECIMAL_DIGITS = token(sep1(/[0-9]+/, '_'));
-const HEX_DIGITS = token(sep1(/[A-Fa-f0-9]+/, '_'));
+const DIGITS = token(choice('0', seq(/[1-9]/, optional(seq(optional(/_+/), sep1(/[0-9]+/, /_+/))))));
+// fork.14: several underscores in a row are allowed between digits (JLS 3.10.1), `0x1___A_F`.
+const DECIMAL_DIGITS = token(sep1(/[0-9]+/, /_+/));
+const HEX_DIGITS = token(sep1(/[A-Fa-f0-9]+/, /_+/));
 
 /* eslint-disable no-multi-spaces */
 
@@ -87,6 +88,8 @@ module.exports = grammar({
     [$.inferred_parameters, $.primary_expression],
     [$.argument_list, $.record_pattern_body],
     [$.yield_statement, $._reserved_identifier],
+    // fork.14: trailing annotations of `dimensions` (before a varargs ellipsis) vs `@a.b.C`.
+    [$.marker_annotation, $.scoped_identifier],
   ],
 
   word: $ => $.identifier,
@@ -129,21 +132,22 @@ module.exports = grammar({
     octal_integer_literal: _ => token(seq(
       // JLS 3.10.1: `0 Underscores OctalDigits` is also valid, e.g. `0_17`.
       choice('0o', '0O', seq('0', optional(/_+/))),
-      sep1(/[0-7]+/, '_'),
+      sep1(/[0-7]+/, /_+/),
       optional(choice('l', 'L')),
     )),
 
     binary_integer_literal: _ => token(seq(
       choice('0b', '0B'),
-      sep1(/[01]+/, '_'),
+      sep1(/[01]+/, /_+/),
       optional(choice('l', 'L')),
     )),
 
     decimal_floating_point_literal: _ => token(choice(
       seq(DECIMAL_DIGITS, '.', optional(DECIMAL_DIGITS), optional(seq((/[eE]/), optional(choice('-', '+')), DECIMAL_DIGITS)), optional(/[fFdD]/)),
       seq('.', DECIMAL_DIGITS, optional(seq((/[eE]/), optional(choice('-', '+')), DECIMAL_DIGITS)), optional(/[fFdD]/)),
-      seq(DIGITS, /[eE]/, optional(choice('-', '+')), DECIMAL_DIGITS, optional(/[fFdD]/)),
-      seq(DIGITS, optional(seq((/[eE]/), optional(choice('-', '+')), DECIMAL_DIGITS)), (/[fFdD]/)),
+      // fork.14: the digits of a floating-point literal may start with `0`, `0__2_4f`, `012e3`.
+      seq(DECIMAL_DIGITS, /[eE]/, optional(choice('-', '+')), DECIMAL_DIGITS, optional(/[fFdD]/)),
+      seq(DECIMAL_DIGITS, optional(seq((/[eE]/), optional(choice('-', '+')), DECIMAL_DIGITS)), (/[fFdD]/)),
     )),
 
     hex_floating_point_literal: _ => token(seq(
@@ -155,7 +159,8 @@ module.exports = grammar({
       optional(seq(
         /[pP]/,
         optional(choice('-', '+')),
-        DIGITS,
+        // fork.14: `0x1.8P00_00f` (JLS 3.10.2: the exponent is any decimal digits)
+        DECIMAL_DIGITS,
         optional(/[fFdD]/),
       )),
     )),
@@ -172,8 +177,9 @@ module.exports = grammar({
         /\\\n/,
         // a unicode escape other than `\u005c` (a backslash, below)
         /\\u+([1-9a-fA-F][0-9a-fA-F]{3}|0[1-9a-fA-F][0-9a-fA-F]{2}|00[0-46-9a-fA-F][0-9a-fA-F]|005[0-9abd-fABD-F])/,
-        // `'\u005c''` is `'\''` and `'\u005c\u005c'` is `'\\'` (JLS 3.3)
-        /\\u+005[cC](\\u+005[cC]|[^\\])/,
+        // `'\u005c''` is `'\''` and `'\u005c\u005c'` is `'\\'` (JLS 3.3); fork.14: also with an
+        // escaped or a raw second character, `'\u005c\u0027'`, `'\u005c\'`
+        /\\u+005[cC](\\u+[0-9a-fA-F]{4}|.)/,
       )),
       '\'',
     )),
@@ -223,12 +229,13 @@ module.exports = grammar({
         /[^xu0-7]/,
         /[0-7]{1,3}/,
         /x[0-9a-fA-F]{2}/,
-        /u[0-9a-fA-F]{4}/,
+        // fork.14: any number of `u`, `"\uuuu0041"` (JLS 3.3)
+        /u+[0-9a-fA-F]{4}/,
         /u\{[0-9a-fA-F]+\}/,
         // JLS 3.3: `\u005c` is a backslash, so with the next character (or a
         // second `\u005c`) it is one escape: `"\u005c""` is `"\""`. Common in
         // generated parsers (JavaCC).
-        /u+005[cC](\\u+005[cC]|[^\\])/,
+        /u+005[cC](\\u+[0-9a-fA-F]{4}|.)/,
       ))),
 
     null_literal: _ => 'null',
@@ -269,6 +276,8 @@ module.exports = grammar({
         $._reserved_identifier,
         $.field_access,
         $.array_access,
+        // fork.14: a parenthesized variable is a variable (JLS 15.26), `(x) += 1`.
+        $.parenthesized_expression,
       )),
       field('operator', choice('=', '+=', '-=', '*=', '/=', '&=', '|=', '^=', '%=', '<<=', '>>=', '>>>=')),
       field('right', $.expression),
@@ -304,7 +313,9 @@ module.exports = grammar({
         )),
       )),
 
-    instanceof_expression: $ => prec(PREC.REL, seq(
+    // fork.14: left-associative so that `case x instanceof T when ...` keeps `when` as the guard
+    // now that `when` may also be an identifier.
+    instanceof_expression: $ => prec.left(PREC.REL, seq(
       field('left', $.expression),
       'instanceof',
       optional('final'),
@@ -484,8 +495,11 @@ module.exports = grammar({
       seq($.super, $._type),
     ),
 
-    dimensions: $ => prec.right(repeat1(
-      seq(repeat($._annotation), '[', ']'),
+    dimensions: $ => prec.right(seq(
+      repeat1(seq(repeat($._annotation), '[', ']')),
+      // fork.14: the annotations of a variable-arity parameter's ellipsis after array
+      // dimensions, `String @A [] @B ... args`, `int[] @A ... xs` (JLS 8.4.1).
+      optional(prec(-1, repeat1($._annotation))),
     )),
 
     switch_expression: $ => seq(
@@ -530,12 +544,15 @@ module.exports = grammar({
       $.type_pattern,
       $.record_pattern,
     ),
-    type_pattern: $ => seq($._unannotated_type, choice($.identifier, $._reserved_identifier)),
-    record_pattern: $ => seq(choice($.identifier, $._reserved_identifier, $.generic_type), $.record_pattern_body),
+    // fork.14: a pattern variable may be `final` or annotated (JLS 14.30.1), `case final String s`,
+    // `Point(final int x, @A int y)`; a record pattern may name a nested record, `Outer.Inner(...)`.
+    type_pattern: $ => seq(optional($.modifiers), $._unannotated_type, choice($.identifier, $._reserved_identifier)),
+    record_pattern: $ => seq(choice($.identifier, $._reserved_identifier, $.scoped_type_identifier, $.generic_type), $.record_pattern_body),
     record_pattern_body: $ => seq('(', commaSep(choice($.record_pattern_component, $.record_pattern)), ')'),
     record_pattern_component: $ => choice(
       $.underscore_pattern,
       seq(
+        optional($.modifiers),
         $._unannotated_type,
         choice($.identifier, $._reserved_identifier),
       ),
@@ -581,7 +598,8 @@ module.exports = grammar({
     ),
 
     labeled_statement: $ => seq(
-      $.identifier, ':', $.statement,
+      // fork.14: a contextual keyword is a valid label, `open: for (...)`.
+      choice($.identifier, $._reserved_identifier), ':', $.statement,
     ),
 
     assert_statement: $ => choice(
@@ -670,6 +688,8 @@ module.exports = grammar({
       ),
       $.identifier,
       $.field_access,
+      // fork.14: `try (this) { ... }` (an AutoCloseable `this`, Java 9 resource).
+      $.this,
     ),
 
     if_statement: $ => prec.right(seq(
@@ -1047,8 +1067,13 @@ module.exports = grammar({
 
     annotation_type_declaration: $ => seq(
       optional($.modifiers),
-      // `@` and `interface` are two tokens: `public @ interface A {}` is valid.
-      choice('@interface', alias(token(seq('@', /[ \t\r\n]+/, 'interface')), '@interface')),
+      // `@` and `interface` are two tokens: `public @ interface A {}` is valid; fork.14: so are
+      // comments between them, `@ // note` + newline + `interface A {}`.
+      choice('@interface', alias(token(seq(
+        '@',
+        repeat1(choice(/[ \t\r\n]/, /\/\/[^\n]*/, seq('/*', /[^*]*\*+([^/*][^*]*\*+)*/, '/'))),
+        'interface',
+      )), '@interface')),
       field('name', $.identifier),
       field('body', $.annotation_type_body),
     ),
@@ -1062,6 +1087,8 @@ module.exports = grammar({
         $.interface_declaration,
         $.enum_declaration,
         $.annotation_type_declaration,
+        // fork.14: an annotation type may declare a nested record (JLS 9.6)
+        $.record_declaration,
         ';',
       )),
       '}',
@@ -1295,6 +1322,9 @@ module.exports = grammar({
           'record',
           'with',
           'sealed',
+          // fork.14: `when` is a contextual keyword (pattern guards only):
+          // `for (Clause when : clauses)`, `import static ...RestAssured.when;`.
+          'when',
         ),
         $.identifier,
       )),
@@ -1306,7 +1336,11 @@ module.exports = grammar({
     super: _ => 'super',
 
     // https://docs.oracle.com/javase/specs/jls/se8/html/jls-3.html#jls-IdentifierChars
-    identifier: _ => /[\p{XID_Start}_$][\p{XID_Continue}\u00A2_$]*/,
+    // fork.14: the characters of `Character.isJavaIdentifierStart/Part` (letters, letter numbers,
+    // currency symbols and connector punctuation; then also digits, marks and format characters),
+    // so `€price`, `¢¥£` and every letter (not only XID ones) are accepted, and a `\uXXXX` escape
+    // (JLS 3.3) may stand for any of them (`_B\u8001$`).
+    identifier: _ => /([\p{L}\p{Nl}\p{Sc}\p{Pc}]|\\u+[0-9a-fA-F]{4})([\p{L}\p{Nl}\p{Sc}\p{Pc}\p{Nd}\p{Mn}\p{Mc}\p{Cf}]|\\u+[0-9a-fA-F]{4})*/,
 
     line_comment: _ => token(prec(PREC.COMMENT, seq('//', /[^\n]*/))),
 

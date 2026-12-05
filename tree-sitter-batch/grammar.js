@@ -227,6 +227,13 @@ module.exports = grammar({
     $.body_boundary_again,
     $._block_body_boundary,
     $._command_start,
+    $._foreign_line,
+    $._line_mark,
+    $._jump_mark,
+    $._macro_newline_variable,
+    $._macro_newline,
+    $._stray_rparen,
+    $._macro_block_open,
     // Tree-sitter marks every external token valid during error recovery. Keep
     // this unused token last so the scanner can detect that state and decline
     // zero-width tokens that would otherwise prevent recovery from advancing.
@@ -259,20 +266,66 @@ module.exports = grammar({
     [$.set_quoted, $.set_display],
     [$.set_display, $._set_binding],
     [$.label_reference],
+    [$._line, $._jump_body],
   ],
 
   rules: {
     // A batch file is a sequence of physical lines. Every line is terminated by
     // a newline except, optionally, the last one.
-    program: ($) => seq(repeat($._line), optional($._line_content)),
+    program: ($) =>
+      seq(
+        repeat(choice($._line, $._unreachable_lines)),
+        optional(
+          seq(
+            optional(choice($._line_mark, $._jump_mark)),
+            $._line_content,
+          ),
+        ),
+      ),
 
-    _line: ($) => seq(optional($._line_content), $._newline),
+    _line: ($) =>
+      seq(
+        optional(choice($._line_mark, $._jump_mark)),
+        optional($._line_content),
+        $._newline,
+      ),
+
+    // `_line_mark` and `_jump_mark` are zero-width scanner marks at the start
+    // of a top-level line. `_jump_mark` marks a line with an `&` segment that
+    // starts with GOTO with a target or EXIT outside a pipeline. The scanner
+    // emits it at most once between two label lines.
+
+    // A top-level line that always leaves the script position (GOTO or EXIT,
+    // possibly after `@` or `cmd &`) makes the following lines unreachable
+    // until the next label. cmd never reads them, so hybrid scripts keep code
+    // in another language there. The scanner marks such a line, and the lines
+    // after it get two readings: ordinary batch lines, and one `foreign_code`
+    // node. The batch reading wins whenever it has no error (dynamic
+    // precedence), so `foreign_code` only replaces text that is not batch.
+    _unreachable_lines: ($) =>
+      seq($._jump_mark, $._jump_body, $._newline, $.foreign_code),
+    _jump_body: ($) => prec.dynamic(-1, $._line_content),
+    // One physical line per token keeps both readings advancing together.
+    // The reduction at the jump line already lowers the dynamic precedence.
+    foreign_code: ($) => repeat1($._foreign_line),
 
     // Parser comments are recognized only at the lowest `&` precedence. They
     // may begin a physical line or follow `&`. The low-precedence `@` prefix
     // also recurses into this level. Direct IF/FOR bodies and operands of
     // `||`, `&&`, or `|` cannot consume a colon comment.
-    _line_content: ($) => choice($._statement, $.label, $.colon_comment),
+    _line_content: ($) =>
+      choice(
+        $._statement,
+        $.label,
+        $.colon_comment,
+        $.paren_comment,
+        // cmd skips leading separators, so a line may hold only separators
+        // or put them before a label or comment.
+        seq(
+          $._standard_separator,
+          optional(choice($.label, $.colon_comment, $.paren_comment)),
+        ),
+      ),
 
     _newline: ($) => token(/\r?\n/),
 
@@ -332,6 +385,7 @@ module.exports = grammar({
           $.goto_statement,
           $.call_statement,
           $.set_statement,
+          $.macro_block_statement,
         ),
       ),
 
@@ -374,7 +428,17 @@ module.exports = grammar({
               optional($._block_body),
               alias($._block_close, ')'),
             ),
+            // `(goto)` ends the current call frame and `(call)` / `(call )`
+            // set ERRORLEVEL. A target-less GOTO or CALL is accepted only as
+            // the whole body of a block.
+            seq(
+              alias($._block_open, '('),
+              choice($.bare_goto, $.bare_call),
+              alias($._block_close, ')'),
+            ),
           ),
+          // cmd skips separators after the closing parenthesis.
+          optional($._standard_separator),
           repeat(redirected($)),
         ),
       ),
@@ -447,6 +511,34 @@ module.exports = grammar({
             ),
           ),
         ),
+      ),
+
+    // A variable that expands to an IF prefix, such as `%IF_DEBUG% (`, takes a
+    // block when its `(` ends the line. The ELSE branch follows as for IF.
+    macro_block_statement: ($) =>
+      prec.right(
+        seq(
+          field('macro', $.variable),
+          field('consequence', alias($._macro_block, $.block)),
+          optional(
+            seq(
+              alias(token(prec(-1, new RegExp(ciSource('else')))), $.keyword),
+              $._keyword_boundary,
+              choice(
+                field('alternative', $._statement),
+                $._missing_alternative,
+              ),
+            ),
+          ),
+        ),
+      ),
+
+    _macro_block: ($) =>
+      seq(
+        alias($._macro_block_open, '('),
+        optional($._block_body),
+        alias($._block_close, ')'),
+        repeat(redirected($)),
       ),
 
     _if_condition: ($) => choice($.comparison, $.unary_condition),
@@ -570,9 +662,16 @@ module.exports = grammar({
           kw($, 'in'),
           $._keyword_boundary,
           optional($._standard_separator),
-          alias($._block_open, '('),
-          field('set', optional($.for_set)),
-          alias($._block_close, ')'),
+          choice(
+            seq(
+              alias($._block_open, '('),
+              field('set', optional($.for_set)),
+              alias($._block_close, ')'),
+            ),
+            // Percent expansion runs before FOR is parsed, so a variable can
+            // supply the whole parenthesized set: `for %%a in %list% do`.
+            field('set', alias($._for_set_expansion, $.for_set)),
+          ),
           optional($._standard_separator),
           kw($, 'do'),
           $._keyword_boundary,
@@ -686,6 +785,10 @@ module.exports = grammar({
     _for_arg_text: ($) =>
       token(/[^/,;= \t\r\n&|<>()^"%!][^,;= \t\r\n&|<>()^"%!]*/),
 
+    _for_set_expansion: ($) => alias($._for_set_expansion_word, $.argument),
+    _for_set_expansion_word: ($) =>
+      seq($.variable, repeat(seq($._standard_concat, $._standard_fragment))),
+
     // Keep apostrophes and backticks in ordinary arguments. Their /F roles
     // depend on the complete option payload and the reconstructed whole set;
     // recognizing them here would invent quote syntax for plain FOR forms and
@@ -718,6 +821,10 @@ module.exports = grammar({
           repeat(redirected($)),
         ),
       ),
+
+    bare_goto: ($) => kw($, 'goto'),
+
+    bare_call: ($) => kw($, 'call'),
 
     label_reference: ($) =>
       choice(
@@ -818,6 +925,7 @@ module.exports = grammar({
       ),
     _label_reference_ignored_text: ($) =>
       repeat1($._label_reference_ignored_word),
+    // With no block open, a `)` is ordinary ignored text.
     _label_reference_ignored_word: ($) =>
       choice(
         token(/[^ \t\r\n,;=&|<>)^"]+/),
@@ -825,6 +933,7 @@ module.exports = grammar({
         $.string,
         $._escape_fragment,
         alias($._caret_escape, $.escape_sequence),
+        $._rparen,
       ),
 
     // CALL :label args  /  CALL file args  /  CALL command. Redirections may
@@ -955,9 +1064,15 @@ module.exports = grammar({
           choice(
             $._fragment,
             alias($._set_unquoted_space, $.text),
+            $._macro_line_break,
           ),
         ),
       ),
+    // A `%\n%` reference at the end of a line holds an escaped line feed in
+    // the common macro idiom. Its expansion continues the SET value on the
+    // next physical line, so multi-line macro definitions stay one value.
+    _macro_line_break: ($) =>
+      seq(alias($._macro_newline_variable, $.variable), $._macro_newline),
 
     // SET /A expression. Keep the arithmetic language opaque, but require at
     // least one expression. cmd rejects an empty payload after redirections are
@@ -1493,10 +1608,14 @@ module.exports = grammar({
         alias($._rem, $.keyword),
         optional(alias($._rem_text, $.comment_text)),
       ),
+    // Leading redirections are parsed but never performed: cmd ignores the
+    // whole line. Hybrid scripts rely on this for headers such as `<# :` and
+    // `<!-- :`, which open a comment in the other language.
     colon_comment: ($) =>
       prec(
         1,
         seq(
+          repeat(redirected($)),
           choice(
             seq(token(/::/), optional(alias($._line_text, $.comment_text))),
             // A colon at command position consumes the rest of that physical
@@ -1506,6 +1625,10 @@ module.exports = grammar({
           ),
         ),
       ),
+    // With no block open, cmd ignores a command line that starts with `)`
+    // followed by more text, such as a stray `) else (` line.
+    paren_comment: ($) =>
+      seq(alias($._stray_rparen, ')'), alias($._line_text, $.comment_text)),
     _line_text: ($) => token(/[^\r\n]+/),
   },
 });

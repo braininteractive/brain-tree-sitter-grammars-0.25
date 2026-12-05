@@ -419,6 +419,21 @@
     }
   },
   {
+    "type": "as_pattern_target",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "assert_statement",
     "named": true,
     "fields": {},
@@ -1413,6 +1428,10 @@
         "required": true,
         "types": [
           {
+            "type": "dictionary_splat",
+            "named": true
+          },
+          {
             "type": "pair",
             "named": true
           }
@@ -1574,11 +1593,23 @@
         "required": true,
         "types": [
           {
+            "type": "attribute",
+            "named": true
+          },
+          {
+            "type": "call",
+            "named": true
+          },
+          {
             "type": "identifier",
             "named": true
           },
           {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "subscript",
             "named": true
           }
         ]
@@ -1605,6 +1636,10 @@
       "types": [
         {
           "type": "expression",
+          "named": true
+        },
+        {
+          "type": "list_splat",
           "named": true
         }
       ]
@@ -3709,6 +3744,10 @@
   },
   {
     "type": "lambda",
+    "named": false
+  },
+  {
+    "type": "lazy",
     "named": false
   },
   {

@@ -1,4 +1,4 @@
-import { paren_list } from "../helpers.js";
+import { paren_list, wrapped_in_parenthesis } from "../helpers.js";
 
 export default {
 
@@ -14,8 +14,25 @@ export default {
       $.alter_role,
       $.alter_sequence,
       $.alter_policy,
+      $.alter_function,
     ),
   ),
+
+  // PostgreSQL: ALTER FUNCTION / PROCEDURE f(args) OWNER TO r | SET ... | RENAME TO g
+  alter_function: $ => prec.right(seq(
+    $.keyword_alter,
+    choice($.keyword_function, $.keyword_procedure, $.keyword_routine),
+    optional($._if_exists),
+    $.object_reference,
+    optional($.function_arguments),
+    choice(
+      $.rename_object,
+      $.set_schema,
+      $.change_ownership,
+      seq($.keyword_reset, choice($.keyword_all, $.identifier)),
+      repeat1($._function_characteristic),
+    ),
+  )),
 
   alter_table: $ => seq(
     $.keyword_alter,
@@ -58,6 +75,44 @@ export default {
     $.rename_column,
     $.set_schema,
     $.change_ownership,
+    // MySQL: ENGINE=InnoDB, AUTO_INCREMENT=10, DEFAULT CHARSET=utf8mb4
+    $.table_option,
+    seq(
+      $.keyword_convert,
+      $.keyword_to,
+      choice(seq($.keyword_character, $.keyword_set), $.keyword_charset),
+      $.identifier,
+      optional(seq($.keyword_collate, $.identifier)),
+    ),
+    // PostgreSQL
+    seq(
+      $.keyword_replica,
+      $.keyword_identity,
+      choice(
+        $.keyword_default,
+        $.keyword_full,
+        $.keyword_nothing,
+        seq($.keyword_using, $.keyword_index, $.identifier),
+      ),
+    ),
+    seq(
+      choice($.keyword_enable, $.keyword_disable),
+      optional(choice($.keyword_always, $.keyword_replica)),
+      $.keyword_trigger,
+      choice($.keyword_all, $.keyword_user, $.identifier),
+    ),
+    seq($.keyword_validate, $.keyword_constraint, $.identifier),
+    seq(
+      $.keyword_rename,
+      choice($.keyword_constraint, $.keyword_index, $.keyword_key),
+      $.identifier,
+      $.keyword_to,
+      $.identifier,
+    ),
+    seq($.keyword_set, choice($.keyword_logged, $.keyword_unlogged, $.storage_parameters, $.tablespace)),
+    seq($.keyword_set, $.keyword_without, choice($.keyword_oids, $.keyword_cluster)),
+    seq($.keyword_cluster, $.keyword_on, $.identifier),
+    seq(optional($.keyword_no), $.keyword_inherit, $.object_reference),
   ),
 
   // TODO: optional `keyword_add` is necessary to allow for chained alter statements in t-sql
@@ -74,20 +129,44 @@ export default {
 
   add_constraint: $ => seq(
     $.keyword_add,
-    optional($.keyword_constraint),
-    $.identifier,
-    $.constraint,
+    choice(
+      seq(
+        optional($.keyword_constraint),
+        $.identifier,
+        $.constraint,
+      ),
+      // ADD PRIMARY KEY (id) / ADD INDEX idx (a) / ADD CONSTRAINT FOREIGN KEY ...
+      seq(
+        optional($.keyword_constraint),
+        alias($._unnamed_constraint, $.constraint),
+      ),
+    ),
+    optional(seq($.keyword_not, $.keyword_valid)),
   ),
 
-  drop_constraint: $ => seq(
-    $.keyword_drop,
-    $.keyword_constraint,
-    optional($._if_exists),
-    $.identifier,
-    optional($._drop_behavior),
+  drop_constraint: $ => choice(
+    seq(
+      $.keyword_drop,
+      $.keyword_constraint,
+      optional($._if_exists),
+      $.identifier,
+      optional($._drop_behavior),
+    ),
+    // MySQL: DROP INDEX i / DROP KEY i / DROP FOREIGN KEY fk / DROP PRIMARY KEY / DROP CHECK c
+    seq(
+      $.keyword_drop,
+      choice(
+        seq(
+          choice($.keyword_index, $.keyword_key, seq($.keyword_foreign, $.keyword_key), $.keyword_check),
+          optional($._if_exists),
+          $.identifier,
+        ),
+        $._primary_key,
+      ),
+    ),
   ),
 
-  alter_column: $ => seq(
+  alter_column: $ => prec.right(seq(
     // TODO constraint management
     $.keyword_alter,
     optional(
@@ -112,6 +191,9 @@ export default {
         ),
         $.keyword_type,
         field('type', $._type),
+        optional(seq($.keyword_collate, $.identifier)),
+        // USING expression converting the old value
+        optional(seq($.keyword_using, $._expression)),
       ),
       seq(
         $.keyword_set,
@@ -148,7 +230,7 @@ export default {
         $.keyword_default,
       ),
     ),
-  ),
+  )),
 
   modify_column: $ => seq(
     $.keyword_modify,

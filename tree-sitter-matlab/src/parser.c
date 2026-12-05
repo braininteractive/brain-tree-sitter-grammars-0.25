@@ -115,7 +115,7 @@ enum ts_symbol_identifiers {
   sym__transpose = 93,
   sym__ctranspose = 94,
   sym__eof = 95,
-  sym_error_sentinel = 96,
+  sym__error_sentinel = 96,
   sym_source_file = 97,
   aux_sym__block = 98,
   sym__functionless_block = 99,
@@ -348,7 +348,7 @@ static const char * const ts_symbol_names[] = {
   [sym__transpose] = "'",
   [sym__ctranspose] = ".'",
   [sym__eof] = "_eof",
-  [sym_error_sentinel] = "error_sentinel",
+  [sym__error_sentinel] = "_error_sentinel",
   [sym_source_file] = "source_file",
   [aux_sym__block] = "_block",
   [sym__functionless_block] = "block",
@@ -581,7 +581,7 @@ static const TSSymbol ts_symbol_map[] = {
   [sym__transpose] = sym__single_quote_string_start,
   [sym__ctranspose] = sym__ctranspose,
   [sym__eof] = sym__eof,
-  [sym_error_sentinel] = sym_error_sentinel,
+  [sym__error_sentinel] = sym__error_sentinel,
   [sym_source_file] = sym_source_file,
   [aux_sym__block] = aux_sym__block,
   [sym__functionless_block] = sym_block,
@@ -1102,8 +1102,8 @@ static const TSSymbolMetadata ts_symbol_metadata[] = {
     .visible = false,
     .named = true,
   },
-  [sym_error_sentinel] = {
-    .visible = true,
+  [sym__error_sentinel] = {
+    .visible = false,
     .named = true,
   },
   [sym_source_file] = {
@@ -9168,7 +9168,7 @@ static const uint16_t ts_parse_table[LARGE_STATE_COUNT][SYMBOL_COUNT] = {
     [sym__transpose] = ACTIONS(1),
     [sym__ctranspose] = ACTIONS(1),
     [sym__eof] = ACTIONS(1),
-    [sym_error_sentinel] = ACTIONS(1),
+    [sym__error_sentinel] = ACTIONS(1),
   },
   [STATE(1)] = {
     [sym_source_file] = STATE(2835),
@@ -120747,7 +120747,7 @@ enum ts_external_scanner_symbol_identifiers {
   ts_external_token__transpose = 15,
   ts_external_token__ctranspose = 16,
   ts_external_token__eof = 17,
-  ts_external_token_error_sentinel = 18,
+  ts_external_token__error_sentinel = 18,
 };
 
 static const TSSymbol ts_external_scanner_symbol_map[EXTERNAL_TOKEN_COUNT] = {
@@ -120769,7 +120769,7 @@ static const TSSymbol ts_external_scanner_symbol_map[EXTERNAL_TOKEN_COUNT] = {
   [ts_external_token__transpose] = sym__transpose,
   [ts_external_token__ctranspose] = sym__ctranspose,
   [ts_external_token__eof] = sym__eof,
-  [ts_external_token_error_sentinel] = sym_error_sentinel,
+  [ts_external_token__error_sentinel] = sym__error_sentinel,
 };
 
 static const bool ts_external_scanner_states[20][EXTERNAL_TOKEN_COUNT] = {
@@ -120792,7 +120792,7 @@ static const bool ts_external_scanner_states[20][EXTERNAL_TOKEN_COUNT] = {
     [ts_external_token__transpose] = true,
     [ts_external_token__ctranspose] = true,
     [ts_external_token__eof] = true,
-    [ts_external_token_error_sentinel] = true,
+    [ts_external_token__error_sentinel] = true,
   },
   [2] = {
     [ts_external_token_comment] = true,

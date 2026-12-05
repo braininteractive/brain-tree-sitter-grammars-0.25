@@ -1,0 +1,218 @@
+================================================================================
+fork.14: extra dollars before a multi-dollar interpolation
+================================================================================
+
+val signature = $$"$$parent$$$name"
+val raw = $$$"""$$$$value $${not}"""
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (string_literal
+      (interpolation
+        (identifier))
+      (interpolation
+        (identifier))))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (multiline_string_literal
+      (interpolation
+        (identifier))
+      (string_content)
+      (string_content)
+      (string_content)
+      (string_content))))
+
+================================================================================
+fork.14: class parameters named like modifiers
+================================================================================
+
+class Rule(vararg data: Pair<String, Any>) : Base(Config(*data), "description")
+class Wrapper(@Field value: Int, private vararg open: String)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    (identifier)
+    (primary_constructor
+      (class_parameters
+        (class_parameter
+          (modifiers
+            (parameter_modifier))
+          (identifier)
+          (user_type
+            (identifier)
+            (type_arguments
+              (type_projection
+                (user_type
+                  (identifier)))
+              (type_projection
+                (user_type
+                  (identifier))))))))
+    (delegation_specifiers
+      (delegation_specifier
+        (constructor_invocation
+          (user_type
+            (identifier))
+          (value_arguments
+            (value_argument
+              (call_expression
+                (identifier)
+                (value_arguments
+                  (value_argument
+                    (spread_expression
+                      (identifier))))))
+            (value_argument
+              (string_literal
+                (string_content))))))))
+  (class_declaration
+    (identifier)
+    (primary_constructor
+      (class_parameters
+        (class_parameter
+          (modifiers
+            (annotation
+              (user_type
+                (identifier))))
+          (identifier)
+          (user_type
+            (identifier)))
+        (class_parameter
+          (modifiers
+            (visibility_modifier)
+            (parameter_modifier))
+          (identifier)
+          (user_type
+            (identifier)))))))
+
+================================================================================
+fork.14: annotated class with annotated parameters
+================================================================================
+
+@Serializable
+data class Message(@ProtoNumber(id) @ProtoType(kind) val a: Int)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    (modifiers
+      (annotation
+        (user_type
+          (identifier)))
+      (class_modifier))
+    (identifier)
+    (primary_constructor
+      (class_parameters
+        (class_parameter
+          (modifiers
+            (annotation
+              (constructor_invocation
+                (user_type
+                  (identifier))
+                (value_arguments
+                  (value_argument
+                    (identifier)))))
+            (annotation
+              (constructor_invocation
+                (user_type
+                  (identifier))
+                (value_arguments
+                  (value_argument
+                    (identifier))))))
+          (identifier)
+          (user_type
+            (identifier)))))))
+
+================================================================================
+fork.14: comment between an accessor's annotation and the accessor
+================================================================================
+
+class Probe {
+    var sanitize: Boolean
+        get() = impl.sanitize
+        @Suppress("INVISIBLE_SETTER") // keep
+        set(value) {
+            impl.sanitize = value
+        }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    (identifier)
+    (class_body
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (user_type
+            (identifier)))
+        (getter
+          (function_body
+            (navigation_expression
+              (identifier)
+              (identifier))))
+        (setter
+          (modifiers
+            (annotation
+              (constructor_invocation
+                (user_type
+                  (identifier))
+                (value_arguments
+                  (value_argument
+                    (string_literal
+                      (string_content)))))))
+          (line_comment)
+          (identifier)
+          (function_body
+            (block
+              (assignment
+                (navigation_expression
+                  (identifier)
+                  (identifier))
+                (identifier)))))))))
+
+================================================================================
+fork.14: a line starting with a variable named like a modifier
+================================================================================
+
+fun cast(serializer: Any): Strategy {
+    val actual = find(serializer)
+    actual as Strategy
+    return actual
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters
+      (parameter
+        (identifier)
+        (user_type
+          (identifier))))
+    (user_type
+      (identifier))
+    (function_body
+      (block
+        (property_declaration
+          (variable_declaration
+            (identifier))
+          (call_expression
+            (identifier)
+            (value_arguments
+              (value_argument
+                (identifier)))))
+        (as_expression
+          (identifier)
+          (user_type
+            (identifier)))
+        (return_expression
+          (identifier))))))

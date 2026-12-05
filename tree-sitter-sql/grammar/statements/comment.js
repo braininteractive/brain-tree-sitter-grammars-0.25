@@ -47,8 +47,12 @@ export default {
     // TODO: text search (configuration|dictionary|parser|template)
     // TODO: transform for
     seq($.keyword_trigger, $.identifier, $.keyword_on, $.object_reference),
-    seq($.keyword_type, $.identifier),
+    seq($.keyword_type, optional(seq($.identifier, '.')), $.identifier),
     seq($.keyword_view, $.object_reference),
+    seq($.keyword_constraint, $.identifier, $.keyword_on, optional($.keyword_domain), $.object_reference),
+    seq($.keyword_policy, $.identifier, $.keyword_on, $.object_reference),
+    seq($.keyword_domain, $.object_reference),
+    seq($.keyword_foreign, $.keyword_table, $.object_reference),
   ),
 
 };

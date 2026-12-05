@@ -19,7 +19,9 @@ module.exports = grammar({
     $.not_in,
     $.not_is,
     $._after_eof,
-    $.error_sentinel,
+    // Fork change (fork.14): hidden (`_error_sentinel`); only the scanner sees
+    // it (valid in error recovery only), no rule uses it, so node-types has no entry.
+    $._error_sentinel,
   ],
 
   extras: ($) => [/[ \t\r\n\u2028\u2029]/, $.comment, $.directive],

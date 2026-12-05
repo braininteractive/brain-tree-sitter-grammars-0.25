@@ -1,0 +1,110 @@
+================================================================================
+Macro members of an implementation
+================================================================================
+
+@implementation Thing
+RCT_EXPORT_MODULE()
+RCT_NOT_IMPLEMENTED(- (instancetype)init)
+RCT_EXPORT_METHOD(run:(NSString *)name callback:(id)cb)
+{
+  [self go];
+}
+RCT_EXPORT_VIEW_PROPERTY(selectable, BOOL)
+@end
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (class_implementation
+    (identifier)
+    (implementation_definition
+      (macro_member
+        (identifier)))
+    (implementation_definition
+      (macro_member
+        (identifier)))
+    (implementation_definition
+      (macro_member
+        (identifier)
+        (compound_statement
+          (expression_statement
+            (message_expression
+              (identifier)
+              (identifier))))))
+    (implementation_definition
+      (macro_member
+        (identifier)))))
+
+================================================================================
+Macro member of an interface
+================================================================================
+
+@interface Thing : NSObject
+RCT_EXTERN_METHOD(run:(NSString *)name)
+@end
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (class_interface
+    (identifier)
+    (identifier)
+    (macro_member
+      (identifier))))
+
+================================================================================
+Enum and option macros
+================================================================================
+
+typedef NS_ENUM(NSInteger, Mode) {
+  ModeA,
+  ModeB = 2,
+};
+typedef NS_OPTIONS(NSUInteger, Opts) { OptA = 1 << 0 };
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (macro_enum_definition
+    (identifier)
+    (type_descriptor
+      (type_identifier))
+    (type_identifier)
+    (enumerator_list
+      (enumerator
+        (identifier))
+      (enumerator
+        (identifier)
+        (number_literal))))
+  (macro_enum_definition
+    (identifier)
+    (type_descriptor
+      (type_identifier))
+    (type_identifier)
+    (enumerator_list
+      (enumerator
+        (identifier)
+        (binary_expression
+          (number_literal)
+          (number_literal))))))
+
+================================================================================
+Export macros as storage class
+================================================================================
+
+RCT_EXTERN NSString *const Name;
+FOUNDATION_EXPORT double Version;
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (storage_class_specifier)
+    (type_identifier)
+    (pointer_declarator
+      (type_qualifier)
+      (identifier)))
+  (declaration
+    (storage_class_specifier)
+    (primitive_type)
+    (identifier)))

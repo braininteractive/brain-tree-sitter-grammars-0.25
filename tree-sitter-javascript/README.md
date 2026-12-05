@@ -57,12 +57,21 @@
 > release: 1,544); next.js (packages/next/src + 3 examples), webpack (lib, hot, bin), MUI (mui-material),
 > react (react, react-dom, fixtures/dom): **2,429/2,429 valid files clean**, the other 57 files are Flow.
 >
+> **fork.14 (real code):** full local corpus of 241,611 JS/JSX/MJS/CJS files: 224,435 → **224,491 clean**,
+> 0 regressions and 0 changed trees against fork.13 (`src/scanner.c`, `grammar.js`; node-types unchanged).
+> Fixes: a line starting with `(` or `[` after an import, an export clause or a declaration without
+> initializer starts a new statement (new external `_automatic_semicolon_before_bracket`, valid only at
+> those ends, so `a\n(b)` stays a call); `export` + line break + `default` (no semicolon is inserted after
+> `export` there); a member named `in` after a line break; a bare `>` in JSX text (`<p>a > b</p>`).
+> Corpus cases `test/corpus/realworld.txt` (4). Fresh downloads, not in the corpus: chart.js,
+> webtorrent, svelte (4,676/4,676 clean), eslint (1,453/1,461; the 8 left are its broken-syntax fixtures).
+>
 > **Known gaps** (snippets in `test/corpus_gaps/`, not read by the smoke test): post-ES2025 proposals --
 > source phase imports (`import source m from "./m.wasm"`, `import.source()`) and `import.defer()`.
-> Valid code still failing in the corpus above (each < 0.02% of files): a `(` / `[` / `/` line after a
-> declaration without initializer, an import or import attributes (9 files; the scanner cannot tell it from
-> a call/subscript continuation); parenthesized destructuring targets `[(x)] = v` (8); `yield` as an
-> identifier in sloppy code (7); `export` + line break + `default` (4); class members split across lines
+> Valid code still failing in the corpus above (each < 0.02% of files): a `/` line after a declaration
+> without initializer or an import (the scanner cannot tell it from a division; `(` / `[` handled since
+> fork.14); parenthesized destructuring targets `[(x)] = v` (8); `yield` as an
+> identifier in sloppy code (7); class members split across lines
 > (`get\n*a(){}`, 3); the Annex B `for (var x = a in b)` initializer (2); a call as `for-in` target (1).
 >
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.

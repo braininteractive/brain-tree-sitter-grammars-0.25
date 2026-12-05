@@ -44,12 +44,21 @@ added. No commit/tag is made here; publishing happens separately.
 
 KNOWN GAPS (pre-existing, out of scope for this fix)
 ----------------------------------------------------
-`typedef NS_ENUM(Type, Name) { ... }` macro-based enums and preprocessor
-conditionals around declarations (`#if`/`#ifdef ... #endif`, `__has_warning`
-in `#if` conditions) are still not modeled and remain a separate error class.
+Preprocessor conditionals around declarations (`#if`/`#ifdef ... #endif`,
+`__has_warning` in `#if` conditions) are still not modeled and remain a
+separate error class. Objective-C++ (`.mm` and headers with C++ code) is out
+of scope for this grammar: it is the main remaining error class.
 
 fork.13: licence only (no grammar change). Licence: MIT, (c) 2026 braininteractive;
 the upstream notice is kept in LICENSE.
+
+fork.14: `typedef NS_ENUM/NS_OPTIONS/CF_ENUM/... (Type, Name) { ... };` parses as the
+new `macro_enum_definition`; all-caps function-like macros used as members of an
+`@implementation`/`@interface` (`RCT_EXPORT_MODULE()`, `RCT_EXPORT_METHOD(...) { }`,
+`RCT_NOT_IMPLEMENTED(-...)`, `RCT_EXTERN_METHOD(...)`) parse as the new `macro_member`;
+`*_EXTERN` / `*_EXPORT` macros (`FOUNDATION_EXPORT`, `UIKIT_EXTERN`) are storage class
+specifiers. node-types additive. Local `.m`/`.mm`: 178 -> 257 of 390 files clean (121 of
+the 133 left are Objective-C++); headers: 326 -> 377 of 455.
 
 REBASE POLICY: re-apply the two grammar.js additions above onto upstream, then
 `tree-sitter generate`. As-is, no support (see "Maintenance & support" below).

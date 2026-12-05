@@ -12,6 +12,19 @@ export default {
       $.keyword_insert,
       $.keyword_replace
     ),
+    // SQLite: INSERT OR REPLACE / IGNORE / ABORT / FAIL / ROLLBACK
+    optional(
+      seq(
+        $.keyword_or,
+        choice(
+          $.keyword_replace,
+          $.keyword_ignore,
+          $.keyword_abort,
+          $.keyword_fail,
+          $.keyword_rollback,
+        ),
+      ),
+    ),
     optional(
       choice(
         $.keyword_low_priority,
@@ -50,6 +63,12 @@ export default {
   _on_conflict: $ => seq(
     $.keyword_on,
     $.keyword_conflict,
+    optional(
+      choice(
+        alias($._column_list, $.list),
+        seq($.keyword_on, $.keyword_constraint, $.identifier),
+      ),
+    ),
     seq(
       $.keyword_do,
       choice(
@@ -87,15 +106,18 @@ export default {
     field('right', $._expression),
   ),
 
-  _insert_values: $ => seq(
-    optional(alias($._column_list, $.list)),
-    choice(
-      seq(
-        $.keyword_values,
-        comma_list($.list, true),
+  _insert_values: $ => choice(
+    seq(
+      optional(alias($._column_list, $.list)),
+      choice(
+        seq(
+          $.keyword_values,
+          comma_list($.list, true),
+        ),
+        $._dml_read,
       ),
-      $._dml_read,
     ),
+    seq($.keyword_default, $.keyword_values),
   ),
 
   _set_values: $ => seq(

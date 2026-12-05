@@ -270,7 +270,13 @@ module.exports = grammar({
     namespace_declaration: $ => seq(
       'namespace',
       $.namespace_scope,
-      choice(alias($._type_identifier, $.namespace), $.string),
+      // Fork change (fork.14): the namespace is one token, Thrift's
+      // Identifier (dots included), instead of `alias($._type_identifier,
+      // $.namespace)`. `_type_identifier` is inlined, so the alias fell on
+      // each of its parts: `a.b.c` gave two `namespace` nodes (`a`, then
+      // `.b.c` holding two identifiers, the first one under a stray `type`
+      // field), and node-types had no `namespace` entry. `a` stays `(namespace)`.
+      choice(alias(/[A-Za-z_][A-Za-z0-9_.]*/, $.namespace), $.string),
       optional($.namespace_uri),
       optional(';'),
     ),

@@ -7,10 +7,13 @@ export default {
   // context is done by _dollar_string.
   dollar_quote: () => /\$[^\$]*\$/,
 
-  create_function: $ => seq(
+  create_function: $ => prec.right(seq(
     $.keyword_create,
     optional($._or_replace),
+    // MySQL: DEFINER = user
+    optional(seq($.keyword_definer, '=', $._account)),
     $.keyword_function,
+    optional($._if_not_exists),
     $.object_reference,
     $.function_arguments,
     $.keyword_returns,
@@ -21,34 +24,30 @@ export default {
       $.keyword_trigger,
     ),
     repeat(
-      choice(
-        $.function_language,
-        $.function_volatility,
-        $.function_leakproof,
-        $.function_security,
-        $.function_safety,
-        $.function_strictness,
-        $.function_cost,
-        $.function_rows,
-        $.function_support,
-      ),
+      $._function_characteristic,
     ),
     // ensure that there's only one function body -- other specifiers are less
     // variable but the body can have all manner of conflicting stuff
     $.function_body,
     repeat(
-      choice(
-        $.function_language,
-        $.function_volatility,
-        $.function_leakproof,
-        $.function_security,
-        $.function_safety,
-        $.function_strictness,
-        $.function_cost,
-        $.function_rows,
-        $.function_support,
-      ),
+      $._function_characteristic,
     ),
+  )),
+
+  _function_characteristic: $ => choice(
+    $.function_language,
+    $.function_volatility,
+    $.function_leakproof,
+    $.function_security,
+    $.function_safety,
+    $.function_strictness,
+    $.function_cost,
+    $.function_rows,
+    $.function_support,
+    // PostgreSQL: SET search_path = public
+    seq($.keyword_set, $.set_configuration),
+    // MySQL: COMMENT 'text'
+    seq($.keyword_comment, alias($._literal_string, $.literal)),
   ),
 
   _argmode: $ => choice(
@@ -62,7 +61,7 @@ export default {
   function_argument: $ => seq(
     optional($._argmode),
     optional($.identifier),
-    $._type,
+    choice($._type, $._parametric_custom_type),
     optional(
       seq(
         choice($.keyword_default, '='),
@@ -122,7 +121,7 @@ export default {
   function_body: $ => choice(
     seq(
       $._function_return,
-      ';'
+      ';',
     ),
     seq(
       $.keyword_begin,
@@ -163,6 +162,8 @@ export default {
         choice(
           $._single_quote_string,
           $._double_quote_string,
+          // a procedural-language (PL/pgSQL) body, kept as one string
+          $._dollar_quoted_string,
         ),
         $.literal
       ),
@@ -175,6 +176,8 @@ export default {
       alias($._dollar_quoted_string_end_tag, $.dollar_quote),
     ),
     $._tsql_function_body_statement,
+    // MySQL/MariaDB: BEGIN ... END
+    $.compound_statement,
   ),
 
   function_language: $ => seq(
@@ -183,13 +186,18 @@ export default {
     // regard to the defined language to match either sql, plsql or
     // plpgsql. Currently the function_body_statement support only sql.  And
     // maybe for other language the function_body should be a string.
-    $.identifier
+    choice($.identifier, alias($._single_quote_string, $.literal)),
   ),
 
   function_volatility: $ => choice(
     $.keyword_immutable,
     $.keyword_stable,
     $.keyword_volatile,
+    // MySQL
+    seq(optional($.keyword_not), $.keyword_deterministic),
+    seq($.keyword_contains, $.keyword_sql),
+    seq($.keyword_no, $.keyword_sql),
+    seq(choice($.keyword_reads, $.keyword_modifies), $.keyword_sql, $.keyword_data),
   ),
 
   function_leakproof: $ => seq(
@@ -198,7 +206,7 @@ export default {
   ),
 
   function_security: $ => seq(
-    optional($.keyword_external),
+    optional(choice($.keyword_external, $.keyword_sql)),
     $.keyword_security,
     choice($.keyword_invoker, $.keyword_definer),
   ),

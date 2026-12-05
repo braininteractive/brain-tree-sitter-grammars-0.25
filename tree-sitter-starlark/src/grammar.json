@@ -3317,13 +3317,8 @@
             "type": "FIELD",
             "name": "alias",
             "content": {
-              "type": "ALIAS",
-              "content": {
-                "type": "SYMBOL",
-                "name": "expression"
-              },
-              "named": true,
-              "value": "as_pattern_target"
+              "type": "SYMBOL",
+              "name": "as_pattern_target"
             }
           }
         ]
@@ -6171,6 +6166,14 @@
     "keyword_separator": {
       "type": "STRING",
       "value": "*"
+    },
+    "as_pattern_target": {
+      "type": "PREC_LEFT",
+      "value": 0,
+      "content": {
+        "type": "SYMBOL",
+        "name": "expression"
+      }
     }
   },
   "extras": [

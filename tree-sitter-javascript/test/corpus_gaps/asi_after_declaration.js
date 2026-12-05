@@ -1,10 +1,5 @@
-// Not fixed: a line starting with `(`, `[` or `/` after a declaration without initializer, an
-// import, or import attributes. ECMAScript inserts a semicolon there (the token cannot continue
-// the statement), but the scanner cannot tell this apart from `a\n(b)` (a call), so it does not.
+// Not fixed: a line starting with `/` after a declaration without initializer or an import.
+// ECMAScript inserts a semicolon there (a regex cannot continue the statement), but the scanner
+// cannot tell it apart from a division, so it does not. Lines starting with `(` or `[` are handled.
 let pair
-[pair] = split(input)
-var frameId
-
-(function () {
-  frameId = 1
-}())
+/,/.test(input)

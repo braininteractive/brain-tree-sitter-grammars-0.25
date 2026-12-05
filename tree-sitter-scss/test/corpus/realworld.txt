@@ -1218,3 +1218,130 @@ Logging statements ending a block, strings with interpolations over lines
             (string_value))))
       (error_statement
         (string_value)))))
+
+====================================
+Selector lists with a trailing comma
+====================================
+
+.menu,
+.toolbar, {
+  color: red;
+}
+.panel {
+  .title,
+  .subtitle, {
+    margin: 0;
+  }
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name))
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (rule_set
+        (selectors
+          (class_selector
+            (class_name))
+          (class_selector
+            (class_name)))
+        (block
+          (declaration
+            (property_name)
+            (integer_value)))))))
+
+=============================================================
+Deep combinators and a nesting selector with a numeric suffix
+=============================================================
+
+.card >>> .icon { width: 1rem; }
+.card /deep/ .label { color: gray; }
+.h {
+  &1 { font-size: 2rem; }
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (descendant_selector
+        (class_selector
+          (class_name))
+        (class_selector
+          (class_name))))
+    (block
+      (declaration
+        (property_name)
+        (integer_value
+          (unit)))))
+  (rule_set
+    (selectors
+      (descendant_selector
+        (class_selector
+          (class_name))
+        (class_selector
+          (class_name))))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (rule_set
+        (selectors
+          (class_selector
+            (nesting_selector)
+            (class_name)))
+        (block
+          (declaration
+            (property_name)
+            (integer_value
+              (unit))))))))
+
+=========================================
+Map keys directly followed by their colon
+=========================================
+
+$palette: (
+  primary:map.get($tokens, accent),
+  muted:gray,
+  spacing: 4px,
+);
+
+---
+
+(stylesheet
+  (declaration
+    (property_name)
+    (map_value
+      (map_pair
+        key: (plain_value)
+        value: (call_expression
+          (function_name)
+          (arguments
+            (variable)
+            (plain_value))))
+      (map_pair
+        key: (plain_value)
+        value: (plain_value))
+      (map_pair
+        key: (plain_value)
+        value: (integer_value
+          (unit))))))

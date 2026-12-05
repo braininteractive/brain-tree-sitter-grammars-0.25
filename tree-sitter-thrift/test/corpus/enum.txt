@@ -55,10 +55,7 @@ const set<GreekGodGoddessType> BEAUTY = [ GreekGodGoddess.APHRODITE, GreekGodGod
 (document
   (namespace_declaration
     (namespace_scope)
-    (namespace)
-    (namespace
-      (identifier)
-      (identifier)))
+    (namespace))
   (enum_definition
     (identifier)
     (identifier)

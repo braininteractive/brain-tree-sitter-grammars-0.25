@@ -836,3 +836,138 @@ void f(void)
           (identifier)
           (argument_list
             (identifier)))))))
+
+================================================================================
+Annotation macros with arguments inside a declaration (fork)
+================================================================================
+
+static __printf(2, 3) void log_event(int level, const char *fmt, ...);
+static inline __printf(1, 2) __cold void warn_event(const char *fmt, ...);
+void __printf(3, 4) report_event(struct device *dev, int code, const char *fmt, ...);
+struct sample_ctx {
+	u8 __aligned(8) block[16];
+};
+extern char __section(".sample") sample_buffer[64];
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (storage_class_specifier)
+    (macro_modifier
+      name: (identifier)
+      arguments: (argument_list
+        (number_literal)
+        (number_literal)))
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          type: (primitive_type)
+          declarator: (identifier))
+        (parameter_declaration
+          (type_qualifier)
+          type: (primitive_type)
+          declarator: (pointer_declarator
+            declarator: (identifier)))
+        (variadic_parameter))))
+  (declaration
+    (storage_class_specifier)
+    (storage_class_specifier)
+    (macro_modifier
+      name: (identifier)
+      arguments: (argument_list
+        (number_literal)
+        (number_literal)))
+    (macro_modifier
+      name: (identifier))
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          (type_qualifier)
+          type: (primitive_type)
+          declarator: (pointer_declarator
+            declarator: (identifier)))
+        (variadic_parameter))))
+  (declaration
+    type: (primitive_type)
+    declarator: (macro_declarator
+      (macro_modifier
+        name: (identifier)
+        arguments: (argument_list
+          (number_literal)
+          (number_literal)))
+      declarator: (function_declarator
+        declarator: (identifier)
+        parameters: (parameter_list
+          (parameter_declaration
+            type: (struct_specifier
+              name: (type_identifier))
+            declarator: (pointer_declarator
+              declarator: (identifier)))
+          (parameter_declaration
+            type: (primitive_type)
+            declarator: (identifier))
+          (parameter_declaration
+            (type_qualifier)
+            type: (primitive_type)
+            declarator: (pointer_declarator
+              declarator: (identifier)))
+          (variadic_parameter)))))
+  (struct_specifier
+    name: (type_identifier)
+    body: (field_declaration_list
+      (field_declaration
+        type: (type_identifier)
+        declarator: (macro_declarator
+          (macro_modifier
+            name: (identifier)
+            arguments: (argument_list
+              (number_literal)))
+          declarator: (array_declarator
+            declarator: (field_identifier)
+            size: (number_literal))))))
+  (declaration
+    (storage_class_specifier)
+    type: (primitive_type)
+    declarator: (macro_declarator
+      (macro_modifier
+        name: (identifier)
+        arguments: (argument_list
+          (string_literal
+            (string_content))))
+      declarator: (array_declarator
+        declarator: (identifier)
+        size: (number_literal)))))
+
+================================================================================
+__declspec with arguments (fork)
+================================================================================
+
+struct __declspec(align(16)) aligned_box {
+  int value;
+};
+__declspec(dllexport) int exported_value;
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (struct_specifier
+    (ms_declspec_modifier
+      (call_expression
+        function: (identifier)
+        arguments: (argument_list
+          (number_literal))))
+    name: (type_identifier)
+    body: (field_declaration_list
+      (field_declaration
+        type: (primitive_type)
+        declarator: (field_identifier))))
+  (declaration
+    (ms_declspec_modifier
+      (identifier))
+    type: (primitive_type)
+    declarator: (identifier)))

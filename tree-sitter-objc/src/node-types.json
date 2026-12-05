@@ -1700,6 +1700,14 @@
           "named": true
         },
         {
+          "type": "macro_enum_definition",
+          "named": true
+        },
+        {
+          "type": "macro_member",
+          "named": true
+        },
+        {
           "type": "method_declaration",
           "named": true
         },
@@ -1870,6 +1878,10 @@
         },
         {
           "type": "linkage_specification",
+          "named": true
+        },
+        {
+          "type": "macro_enum_definition",
           "named": true
         },
         {
@@ -2105,6 +2117,10 @@
         },
         {
           "type": "linkage_specification",
+          "named": true
+        },
+        {
+          "type": "macro_enum_definition",
           "named": true
         },
         {
@@ -3237,6 +3253,14 @@
           "named": true
         },
         {
+          "type": "macro_enum_definition",
+          "named": true
+        },
+        {
+          "type": "macro_member",
+          "named": true
+        },
+        {
           "type": "macro_type_specifier",
           "named": true
         },
@@ -3519,6 +3543,92 @@
         "types": [
           {
             "type": "string_literal",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "macro_enum_definition",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "enumerator_list",
+            "named": true
+          }
+        ]
+      },
+      "macro": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_identifier",
+            "named": true
+          }
+        ]
+      },
+      "type": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "type_descriptor",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "attribute_macro",
+          "named": true
+        },
+        {
+          "type": "availability_attribute_specifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "macro_member",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "compound_statement",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
             "named": true
           }
         ]
@@ -4444,6 +4554,14 @@
           "named": true
         },
         {
+          "type": "macro_enum_definition",
+          "named": true
+        },
+        {
+          "type": "macro_member",
+          "named": true
+        },
+        {
           "type": "method_declaration",
           "named": true
         },
@@ -4596,6 +4714,10 @@
           "named": true
         },
         {
+          "type": "macro_enum_definition",
+          "named": true
+        },
+        {
           "type": "module_import",
           "named": true
         },
@@ -4716,6 +4838,14 @@
         },
         {
           "type": "linkage_specification",
+          "named": true
+        },
+        {
+          "type": "macro_enum_definition",
+          "named": true
+        },
+        {
+          "type": "macro_member",
           "named": true
         },
         {
@@ -4943,6 +5073,14 @@
           "named": true
         },
         {
+          "type": "macro_enum_definition",
+          "named": true
+        },
+        {
+          "type": "macro_member",
+          "named": true
+        },
+        {
           "type": "method_declaration",
           "named": true
         },
@@ -5096,6 +5234,10 @@
         },
         {
           "type": "linkage_specification",
+          "named": true
+        },
+        {
+          "type": "macro_enum_definition",
           "named": true
         },
         {
@@ -5409,6 +5551,14 @@
           "named": true
         },
         {
+          "type": "macro_enum_definition",
+          "named": true
+        },
+        {
+          "type": "macro_member",
+          "named": true
+        },
+        {
           "type": "method_declaration",
           "named": true
         },
@@ -5540,6 +5690,14 @@
         },
         {
           "type": "function_definition",
+          "named": true
+        },
+        {
+          "type": "macro_enum_definition",
+          "named": true
+        },
+        {
+          "type": "macro_member",
           "named": true
         },
         {
@@ -6022,6 +6180,10 @@
         },
         {
           "type": "linkage_specification",
+          "named": true
+        },
+        {
+          "type": "macro_enum_definition",
           "named": true
         },
         {

@@ -1,5 +1,2 @@
-// Not fixed (rare): a space inside `?:` of a mapped type, static index signatures,
-// an anonymous abstract default class.
-type Events = { [K in PluginEvent]? : any };
-class Store { static [key: string]: any }
+// Not fixed (rare): an anonymous abstract default class.
 export default abstract class {}

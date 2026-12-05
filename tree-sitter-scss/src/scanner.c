@@ -12,6 +12,7 @@ enum TokenType {
     LEADING_CHILD_COMBINATOR,
     LEADING_SIBLING_COMBINATOR,
     LEADING_ADJACENT_SIBLING_COMBINATOR,
+    MAP_KEY,
 };
 
 static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
@@ -267,6 +268,30 @@ bool tree_sitter_scss_external_scanner_scan(void *payload, TSLexer *lexer, const
             return colon_starts_selector(lexer);
         }
         return false;
+    }
+
+    // `(key:value)`: a name directly followed by one colon and the value.
+    if (valid_symbols[MAP_KEY] && !valid_symbols[DESCENDANT_OP]) {
+        while (iswspace(lexer->lookahead)) {
+            skip(lexer);
+        }
+        int32_t c = lexer->lookahead;
+        if (iswalpha(c) || c == '-' || c == '_' || c >= 0x80) {
+            while (iswalnum(lexer->lookahead) || lexer->lookahead == '-' || lexer->lookahead == '_' ||
+                   lexer->lookahead >= 0x80) {
+                advance(lexer);
+            }
+            lexer->mark_end(lexer);
+            if (lexer->lookahead == ':') {
+                advance(lexer);
+                c = lexer->lookahead;
+                if (c != ':' && c != '/' && c != 0 && !iswspace(c)) {
+                    lexer->result_symbol = MAP_KEY;
+                    return true;
+                }
+            }
+            return false;
+        }
     }
 
     if (valid_symbols[URL_NAME] && !valid_symbols[DESCENDANT_OP] && !valid_symbols[PSEUDO_CLASS_SELECTOR_COLON]) {

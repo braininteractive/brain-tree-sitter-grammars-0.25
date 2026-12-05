@@ -5267,6 +5267,10 @@
     "named": false
   },
   {
+    "type": "/deep/",
+    "named": false
+  },
+  {
     "type": ":",
     "named": false
   },
@@ -5300,6 +5304,10 @@
   },
   {
     "type": ">=",
+    "named": false
+  },
+  {
+    "type": ">>>",
     "named": false
   },
   {

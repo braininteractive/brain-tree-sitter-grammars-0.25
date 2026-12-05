@@ -230,6 +230,10 @@
           "named": true
         },
         {
+          "type": "translated_string",
+          "named": true
+        },
+        {
           "type": "unary_expression",
           "named": true
         },
@@ -297,6 +301,10 @@
           },
           {
             "type": "subscript",
+            "named": true
+          },
+          {
+            "type": "translated_string",
             "named": true
           },
           {
@@ -426,6 +434,14 @@
             "named": false
           },
           {
+            "type": "\\<",
+            "named": false
+          },
+          {
+            "type": "\\>",
+            "named": false
+          },
+          {
             "type": "^",
             "named": false
           },
@@ -509,6 +525,10 @@
           },
           {
             "type": "subscript",
+            "named": true
+          },
+          {
+            "type": "translated_string",
             "named": true
           },
           {
@@ -869,6 +889,10 @@
           {
             "type": "regex",
             "named": true
+          },
+          {
+            "type": "variable_assignment",
+            "named": true
           }
         ]
       },
@@ -901,6 +925,10 @@
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "compound_statement",
+          "named": true
+        },
         {
           "type": "subshell",
           "named": true
@@ -1011,6 +1039,10 @@
         },
         {
           "type": "ternary_expression",
+          "named": true
+        },
+        {
+          "type": "translated_string",
           "named": true
         },
         {
@@ -1320,6 +1352,14 @@
           {
             "type": "u",
             "named": false
+          },
+          {
+            "type": "~",
+            "named": false
+          },
+          {
+            "type": "~~",
+            "named": false
           }
         ]
       }
@@ -1446,7 +1486,19 @@
         "required": true,
         "types": [
           {
+            "type": "c_style_for_statement",
+            "named": true
+          },
+          {
+            "type": "case_statement",
+            "named": true
+          },
+          {
             "type": "compound_statement",
+            "named": true
+          },
+          {
+            "type": "for_statement",
             "named": true
           },
           {
@@ -1459,6 +1511,10 @@
           },
           {
             "type": "test_command",
+            "named": true
+          },
+          {
+            "type": "while_statement",
             "named": true
           }
         ]
@@ -1718,6 +1774,10 @@
           "named": true
         },
         {
+          "type": "compound_statement",
+          "named": true
+        },
+        {
           "type": "subshell",
           "named": true
         },
@@ -1727,6 +1787,10 @@
         },
         {
           "type": "variable_assignment",
+          "named": true
+        },
+        {
+          "type": "variable_assignments",
           "named": true
         }
       ]
@@ -1793,6 +1857,10 @@
         },
         {
           "type": "subscript",
+          "named": true
+        },
+        {
+          "type": "translated_string",
           "named": true
         },
         {
@@ -1874,6 +1942,10 @@
         },
         {
           "type": "subscript",
+          "named": true
+        },
+        {
+          "type": "translated_string",
           "named": true
         },
         {
@@ -2126,6 +2198,10 @@
             "named": true
           },
           {
+            "type": "translated_string",
+            "named": true
+          },
+          {
             "type": "variable_name",
             "named": true
           }
@@ -2168,6 +2244,10 @@
             "named": true
           },
           {
+            "type": "translated_string",
+            "named": true
+          },
+          {
             "type": "variable_name",
             "named": true
           }
@@ -2207,6 +2287,10 @@
           },
           {
             "type": "subscript",
+            "named": true
+          },
+          {
+            "type": "translated_string",
             "named": true
           },
           {
@@ -2340,6 +2424,10 @@
         },
         {
           "type": "subscript",
+          "named": true
+        },
+        {
+          "type": "translated_string",
           "named": true
         },
         {
@@ -2837,6 +2925,14 @@
     "named": false
   },
   {
+    "type": "\\<",
+    "named": false
+  },
+  {
+    "type": "\\>",
+    "named": false
+  },
+  {
     "type": "]",
     "named": false
   },
@@ -3047,6 +3143,10 @@
   },
   {
     "type": "~",
+    "named": false
+  },
+  {
+    "type": "~~",
     "named": false
   }
 ]

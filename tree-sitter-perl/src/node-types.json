@@ -7153,6 +7153,11 @@
     }
   },
   {
+    "type": "empty_condition",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "equality_expression",
     "named": true,
     "fields": {
@@ -13368,6 +13373,10 @@
           },
           {
             "type": "do_expression",
+            "named": true
+          },
+          {
+            "type": "empty_condition",
             "named": true
           },
           {
@@ -21895,6 +21904,16 @@
           }
         ]
       },
+      "catch_class": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "package",
+            "named": true
+          }
+        ]
+      },
       "catch_expr": {
         "multiple": true,
         "required": false,
@@ -24461,6 +24480,10 @@
   },
   {
     "type": "while",
+    "named": false
+  },
+  {
+    "type": "with",
     "named": false
   },
   {

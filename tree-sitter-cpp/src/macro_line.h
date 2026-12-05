@@ -424,19 +424,31 @@ static int ml_scan_line_rest(TSLexer *lexer, unsigned depth, bool scope_name, bo
 }
 
 // result: see ml_scan_line_rest
-static int ml_scan(TSLexer *lexer, bool statement, bool cpp) {
-    bool line_start = false;
+// Skip the blanks and newlines before a token. Returns how many were skipped; `*newline` is set
+// when one of them was a newline.
+static uint32_t ml_skip_blanks(TSLexer *lexer, bool *newline) {
     uint32_t skipped = 0;
     while (lexer->lookahead == ' ' || lexer->lookahead == '\t' || lexer->lookahead == '\n' ||
            lexer->lookahead == '\r' || lexer->lookahead == '\f' || lexer->lookahead == '\v') {
-        if (lexer->lookahead == '\n') line_start = true;
+        if (lexer->lookahead == '\n') *newline = true;
         skipped++;
         lexer->advance(lexer, true);
     }
+    return skipped;
+}
+
+// Whether the lookahead starts its line, `skipped` blanks after the previous token: a directive's
+// own newline may already be consumed, so count from the column.
+static bool ml_line_start(TSLexer *lexer, bool newline, uint32_t skipped) {
+    return newline || lexer->get_column(lexer) == skipped;
+}
+
+// After ml_skip_blanks.
+static int ml_scan(TSLexer *lexer, bool statement, bool cpp, bool newline, uint32_t skipped) {
     if (!ml_is_upper(lexer->lookahead)) return 0;
     // the macro must start its line (only indentation before it): `UBool NAME(UErrorCode err);` is a
-    // declaration. A directive's own newline may already be consumed, so count from the column.
-    if (!line_start && lexer->get_column(lexer) != skipped) return 0;
+    // declaration.
+    if (!ml_line_start(lexer, newline, skipped)) return 0;
     char word[48];
     bool upper;
     unsigned n = ml_read_word(lexer, word, sizeof word, &upper);

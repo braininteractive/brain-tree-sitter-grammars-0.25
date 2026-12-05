@@ -8,8 +8,8 @@ export default {
     optional(';'),
     repeat(
       seq(
-        $.statement,
-        ';'
+        $._any_statement,
+        ';',
       ),
     ),
     choice(
@@ -18,18 +18,20 @@ export default {
     ),
   ),
 
-  _commit: $ => seq(
+  // a COMMIT / ROLLBACK after BEGIN closes the transaction rather than being
+  // a statement inside it
+  _commit: $ => prec(1, seq(
     $.keyword_commit,
     optional(
       $.keyword_transaction,
     ),
-  ),
+  )),
 
-  _rollback: $ => seq(
+  _rollback: $ => prec(1, seq(
     $.keyword_rollback,
     optional(
       $.keyword_transaction,
     ),
-  ),
+  )),
 
 };

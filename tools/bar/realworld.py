@@ -100,6 +100,7 @@ FILE_TYPES = {
     "tree-sitter-fsharp/fsharp": ["fs", "fsx"],
     "tree-sitter-fsharp/fsharp_signature": ["fsi"],
     "tree-sitter-powershell": ["ps1", "psm1", "psd1"],
+    "tree-sitter-batch": ["bat", "cmd"],
     "tree-sitter-fish": ["fish"],
     "tree-sitter-nix": ["nix"],
     "tree-sitter-latex": ["tex", "sty", "cls"],
@@ -300,10 +301,35 @@ FIXTURE_PATH = re.compile(
     r"(^|/)(fixtures?|testdata|invalids?|fail(ing|ures?)?|malformed|bad|negative|reject(ed)?|broken|"
     r"syntax[-_]?errors?|parse[-_]?errors?|error[-_]?recovery|expected[-_]?errors?)([/_.-]|$)", re.I)
 TEMPLATE_MARKERS = (b"{{", b"{%", b"<%", b"{#")
+# template sources named after their output (Quarkus `X.tpl.qute.kt`, Go text/template `templates/x.templ.go`)
+TEMPLATE_PATH = re.compile(r"\.(tpl|qute)\.[^/]*$|(^|/)templates?/(.*/)?[^/]*\.templ\.go$", re.I)
+C_TRACEPOINT = re.compile(rb"^\s*(TRACE_EVENT|DECLARE_EVENT_CLASS|DEFINE_EVENT|TRACE_EVENT_CONDITION|TRACE_EVENT_FN)\s*\(|"
+                          rb"^#\s*define\s+TRACE_SYSTEM\b", re.M)
+C_ASM_HEADER = re.compile(rb"^\s*\.(macro|endm|globl|global|section|long|quad|align|type|size)\b(?!.*\\$)", re.M)
+C_OBJC = re.compile(rb"^\s*@(interface|implementation|protocol|end|property|class)\b|^\s*#import\b", re.M)
+C_FRAGMENT = re.compile(rb"\A(?:\s|//[^\n]*\n|/\*.*?\*/)*(?:[{},.\[]|\.\.\.)", re.S)
 CPP_MARKERS = re.compile(rb"^\s*(class|namespace|template\s*<|public:|private:|protected:|using\s+namespace)\b|::", re.M)
 TEMPLATE_LANGS = {"tree-sitter-html", "tree-sitter-css", "tree-sitter-scss", "tree-sitter-less", "tree-sitter-sass",
                   "tree-sitter-yaml", "tree-sitter-json", "tree-sitter-toml", "tree-sitter-dockerfile",
                   "tree-sitter-md/tree-sitter-markdown"}
+
+
+INVALID_LIST = Path(__file__).resolve().parents[2] / "target" / "realworld" / "invalid-inputs.tsv"
+_invalid: dict[tuple[str, str], str] | None = None
+
+
+def listed_invalid(label: str, path: str) -> str | None:
+    """Files checked by hand (or by the language's reference parser) and found not valid
+    for the language: label<TAB>path<TAB>reason lines in a local, git-ignored list."""
+    global _invalid
+    if _invalid is None:
+        _invalid = {}
+        if INVALID_LIST.exists():
+            for line in INVALID_LIST.read_text(errors="replace").splitlines():
+                f = line.split("\t")
+                if len(f) >= 2 and not line.startswith("#"):
+                    _invalid[(f[0], f[1].removeprefix("./"))] = f[2] if len(f) > 2 else ""
+    return _invalid.get((label, path.removeprefix("./")))
 
 
 def categorize(label: str, path: str, data: bytes) -> str:
@@ -318,7 +344,11 @@ def categorize(label: str, path: str, data: bytes) -> str:
         return "encoding"
     if FIXTURE_PATH.search(path):
         return "fixture"
+    if listed_invalid(label, path) is not None:
+        return "invalid"
     if label in TEMPLATE_LANGS and any(m in data for m in TEMPLATE_MARKERS):
+        return "template"
+    if TEMPLATE_PATH.search(path):
         return "template"
     if label == "tree-sitter-ini" and not re.search(rb"^\s*\[[^\]\n]+\]\s*$", data, re.M) and \
             not re.search(rb"^\s*[^#;\s\[][^=:\n]*[=:]", data, re.M):
@@ -330,6 +360,15 @@ def categorize(label: str, path: str, data: bytes) -> str:
         return "template"  # configure_file() input, not CMake code
     if label == "tree-sitter-c" and path.endswith(".h") and CPP_MARKERS.search(data):
         return "c++-header"
+    if label in ("tree-sitter-c", "tree-sitter-cpp"):
+        if C_TRACEPOINT.search(data):
+            return "other-format"  # Linux tracepoint headers: TRACE_EVENT() bodies are macro DSL, not C
+        if C_ASM_HEADER.search(data):
+            return "other-format"  # assembler included by .S files
+        if label == "tree-sitter-cpp" and C_OBJC.search(data):
+            return "other-format"  # Objective-C(++)
+        if C_FRAGMENT.match(data):
+            return "fragment"  # starts mid-construct: a snippet included or pasted into another file
     if label in ("tree-sitter-javascript",) and (b"@flow" in head or b"@noflow" in head):
         return "flow"
     if label == "tree-sitter-css" and re.search(rb"^\s*(@include|@mixin|@extend|\$[\w-]+\s*:|@[\w-]+\s*:)", data, re.M):
@@ -383,6 +422,7 @@ def summarize(rows: list[dict]) -> dict:
         "clean": sum(1 for r in ok if not r["has_error"]),
         "with_errors": sum(1 for r in ok if r["has_error"]),
         "error_node_pct": round(100 * errs / nodes, 3) if nodes else 0.0,
+        "error_nodes": errs,
         "timeouts": sum(1 for r in rows if r.get("status") == "timeout"),
         "crashes": sum(1 for r in rows if r.get("status") == "crash"),
         "hangs": sum(1 for r in rows if r.get("status") == "hang"),
@@ -423,6 +463,10 @@ def main() -> int:
     missing = [l for l in labels if l not in parsers]
     if missing:
         sys.exit(f"unknown parser labels: {missing}")
+    unused = [b for b in baselines if b not in labels]
+    if unused:
+        sys.exit(f"--baseline label(s) {unused} match no parser being run {labels}; "
+                 "use the parser label, e.g. --baseline tree-sitter-bash=SRC_DIR")
 
     rt = bc.runtime_dir(args.runtime)
     bc.BUILD.mkdir(parents=True, exist_ok=True)

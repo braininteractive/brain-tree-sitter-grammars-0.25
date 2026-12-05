@@ -3,6 +3,8 @@
 target/
 node_modules/
 build/
+__pycache__/
+*.pyc
 prebuilds/
 
 # local dev config, never published

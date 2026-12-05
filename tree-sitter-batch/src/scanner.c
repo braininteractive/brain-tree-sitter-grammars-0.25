@@ -82,6 +82,27 @@
 //   COMMAND_START
 //                - deliberately declined after BODY_BOUNDARY, so Tree-sitter
 //                  records a genuine anonymous MISSING command for the body.
+//   FOREIGN_LINE - one physical line after a top-level GOTO or EXIT line,
+//                  before the next label definition. cmd never reaches these
+//                  lines. The grammar offers them as a second reading of that
+//                  region, used only when the batch reading fails.
+//   LINE_MARK / JUMP_MARK
+//                - zero-width marks at the start of a top-level line that
+//                  begins with a letter, `@`, `;`, `,` or `=`, and before a
+//                  label line that ends a region. JUMP_MARK means the line
+//                  always leaves the script position: one of its `&` segments
+//                  starts with GOTO with a target or EXIT outside a pipeline,
+//                  and it has no line continuation. It is emitted at most once
+//                  between two label lines. Only a JUMP_MARK line can precede
+//                  FOREIGN_LINE.
+//   MACRO_NEWLINE_VARIABLE / MACRO_NEWLINE
+//                - a `%\n%` reference that ends a line inside an unquoted SET
+//                  value, then that line ending. The macro idiom stores an
+//                  escaped line feed in `\n`, so the value continues.
+//   STRAY_RPAREN - a `)` that starts a command line with no block open and has
+//                  more text after it on the line. cmd ignores such a line.
+//   MACRO_BLOCK_OPEN - a `(` that ends the line after a leading variable, as
+//                  in `%IF_DEBUG% (`. It opens a block like BLOCK_OPEN.
 //   ERROR_SENTINEL - unused final token that detects Tree-sitter's all-symbol
 //                    error-recovery state. The scanner declines in that state so
 //                    zero-width CONCAT / STANDARD_CONCAT / REDIRECT_CONCAT /
@@ -141,6 +162,13 @@ enum TokenType {
     BODY_BOUNDARY_AGAIN,
     BLOCK_BODY_BOUNDARY,
     COMMAND_START,
+    FOREIGN_LINE,
+    LINE_MARK,
+    JUMP_MARK,
+    MACRO_NEWLINE_VARIABLE,
+    MACRO_NEWLINE,
+    STRAY_RPAREN,
+    MACRO_BLOCK_OPEN,
     ERROR_SENTINEL,
 };
 
@@ -153,6 +181,10 @@ typedef struct {
     // paired bang or a later expansion can make changed_ranges skip the rest
     // of an old delayed_variable that overlaps the string's literal suffix.
     bool delayed_literal_seen;
+    // Set by a JUMP_MARK and cleared by the next label line. Later jump lines
+    // in the same stretch get a plain LINE_MARK, so only one alternative
+    // reading starts per stretch and readings never tie.
+    bool in_region;
 } Scanner;
 
 void *tree_sitter_cmd_external_scanner_create(void) {
@@ -172,7 +204,8 @@ unsigned tree_sitter_cmd_external_scanner_serialize(void *payload,
     buffer[sizeof(s->depth) + 1] = (char)s->set_in_quote;
     buffer[sizeof(s->depth) + 2] = (char)s->delayed_literal;
     buffer[sizeof(s->depth) + 3] = (char)s->delayed_literal_seen;
-    return sizeof(s->depth) + 4;
+    buffer[sizeof(s->depth) + 4] = (char)s->in_region;
+    return sizeof(s->depth) + 5;
 }
 
 void tree_sitter_cmd_external_scanner_deserialize(void *payload,
@@ -184,6 +217,7 @@ void tree_sitter_cmd_external_scanner_deserialize(void *payload,
     s->set_in_quote = false;
     s->delayed_literal = false;
     s->delayed_literal_seen = false;
+    s->in_region = false;
     if (length >= sizeof(s->depth)) {
         memcpy(&s->depth, buffer, sizeof(s->depth));
     }
@@ -198,6 +232,9 @@ void tree_sitter_cmd_external_scanner_deserialize(void *payload,
     }
     if (length > sizeof(s->depth) + 3) {
         s->delayed_literal_seen = buffer[sizeof(s->depth) + 3] != 0;
+    }
+    if (length > sizeof(s->depth) + 4) {
+        s->in_region = buffer[sizeof(s->depth) + 4] != 0;
     }
 }
 
@@ -447,8 +484,14 @@ static bool scan_delayed_variable(Scanner *s, TSLexer *lexer, bool quoted,
         if (c == '\r' || c == '\n')
             return false;
         if (c == '!') {
-            if (!has_content)
-                return false;
+            // `!!` is an empty reference that expands to nothing, so the
+            // second bang never opens a reference with a later bang.
+            if (!has_content) {
+                lexer->advance(lexer, false);
+                lexer->mark_end(lexer);
+                lexer->result_symbol = DELAYED_VARIABLE;
+                return true;
+            }
             lexer->advance(lexer, false);
             // A delayed reference can open a quote in an otherwise unquoted
             // fragment. Keep that reference and its protected suffix as source text
@@ -719,6 +762,189 @@ static bool scan_empty_or_block_open(Scanner *s, TSLexer *lexer,
     return true;
 }
 
+
+static bool is_ascii_letter(int32_t c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+}
+
+typedef enum {
+    JUMP_SEGMENT_START,
+    JUMP_SEGMENT_WORD,
+    JUMP_SEGMENT_GOTO,
+    JUMP_SEGMENT_JUMP,
+    JUMP_SEGMENT_OTHER,
+} JumpSegment;
+
+// Classify the first word of a command once the byte after it is known.
+static JumpSegment classify_jump_word(const char *word, size_t length,
+                                      int32_t next) {
+    bool separator = next == ' ' || next == '\t' || next == ',' ||
+                     next == ';' || next == '=';
+    if (length == 4 && memcmp(word, "goto", 4) == 0 &&
+        (separator || next == ':'))
+        return JUMP_SEGMENT_GOTO;
+    if (length == 4 && memcmp(word, "exit", 4) == 0 &&
+        (separator || next == '/' || next == '&' || next == '\r' ||
+         next == '\n' || next == 0))
+        return JUMP_SEGMENT_JUMP;
+    return JUMP_SEGMENT_OTHER;
+}
+
+// Read the rest of the physical line and report whether it always jumps. A
+// `&`-separated segment jumps when its first command is GOTO with a target or
+// EXIT, and that command is not part of a pipeline. `&&` / `||` after it do
+// not matter: the jump runs first. The caller has already marked a zero-width
+// token end.
+static bool line_is_jump(TSLexer *lexer) {
+    JumpSegment state = JUMP_SEGMENT_START;
+    bool frozen = false;
+    bool piped = false;
+    char word[5];
+    size_t length = 0;
+    bool quoted = false;
+    while (true) {
+        int32_t c = lexer->eof(lexer) ? 0 : lexer->lookahead;
+        if (c == '\r') {
+            lexer->advance(lexer, false);
+            if (lexer->eof(lexer) || lexer->lookahead == '\n')
+                c = '\n';
+            else
+                continue;
+        }
+        bool end = c == 0 || c == '\n';
+        if (end || (!quoted && (c == '&' || c == '|'))) {
+            if (state == JUMP_SEGMENT_WORD)
+                state = classify_jump_word(word, length, c);
+            if (end)
+                return state == JUMP_SEGMENT_JUMP && !piped;
+            lexer->advance(lexer, false);
+            bool doubled = lexer->lookahead == c;
+            if (doubled) {
+                lexer->advance(lexer, false);
+                frozen = true;
+                if (state != JUMP_SEGMENT_JUMP)
+                    state = JUMP_SEGMENT_OTHER;
+                continue;
+            }
+            if (c == '|') {
+                if (!frozen)
+                    piped = true;
+                continue;
+            }
+            if (state == JUMP_SEGMENT_JUMP && !piped)
+                return true;
+            state = JUMP_SEGMENT_START;
+            frozen = false;
+            piped = false;
+            continue;
+        }
+        bool escaped = false;
+        if (!quoted && c == '^') {
+            lexer->advance(lexer, false);
+            if (lexer->lookahead == '\r')
+                lexer->advance(lexer, false);
+            if (lexer->eof(lexer) || lexer->lookahead == '\n')
+                return false;
+            escaped = true;
+        }
+        if (c == '"')
+            quoted = !quoted;
+        switch (frozen ? JUMP_SEGMENT_OTHER : state) {
+        case JUMP_SEGMENT_START:
+            if (!escaped && (c == ' ' || c == '\t' || c == ',' || c == ';' ||
+                             c == '=' || c == '@'))
+                break;
+            if (!escaped && is_ascii_letter(c)) {
+                word[0] = (char)(c | 0x20);
+                length = 1;
+                state = JUMP_SEGMENT_WORD;
+            } else {
+                state = JUMP_SEGMENT_OTHER;
+            }
+            break;
+        case JUMP_SEGMENT_WORD:
+            if (!escaped && is_ascii_letter(c) && length < sizeof(word)) {
+                word[length++] = (char)(c | 0x20);
+            } else {
+                state = escaped ? JUMP_SEGMENT_OTHER
+                                : classify_jump_word(word, length, c);
+            }
+            break;
+        case JUMP_SEGMENT_GOTO:
+            if (!escaped && (c == '<' || c == '>'))
+                state = JUMP_SEGMENT_OTHER;
+            else if (escaped || (c != ' ' && c != '\t' && c != ',' &&
+                                 c != ';' && c != '=' && c != ':'))
+                state = JUMP_SEGMENT_JUMP;
+            break;
+        default:
+            break;
+        }
+        lexer->advance(lexer, false);
+    }
+}
+
+static bool is_region_label_char(int32_t c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+           (c >= '0' && c <= '9') || c == '_' || c == '.' || c == '-';
+}
+
+// A label definition that can end an unreachable region: optional horizontal
+// space, `:`, then a name character. `::` comment lines and `:#` style
+// comment lines do not end the region. Neither does a `:name:` marker line:
+// hybrid scripts use such markers to delimit embedded data that another
+// interpreter extracts from the file.
+static bool at_region_label(TSLexer *lexer) {
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t')
+        lexer->advance(lexer, false);
+    if (lexer->lookahead != ':')
+        return false;
+    lexer->advance(lexer, false);
+    int32_t c = lexer->lookahead;
+    if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+          (c >= '0' && c <= '9') || c == '_'))
+        return false;
+    while (!lexer->eof(lexer) && is_region_label_char(lexer->lookahead))
+        lexer->advance(lexer, false);
+    return lexer->eof(lexer) || lexer->lookahead != ':';
+}
+
+static void reset_line_state(Scanner *s) {
+    s->depth = 0;
+    s->body_boundaries = 0;
+    s->set_in_quote = false;
+    s->delayed_literal = false;
+    s->delayed_literal_seen = false;
+}
+
+// A zero-width LINE_MARK before a label line ends the stretch after a jump.
+// Every reading emits it with the same state, so they merge there.
+static bool scan_region_label_mark(Scanner *s, TSLexer *lexer) {
+    reset_line_state(s);
+    s->in_region = false;
+    lexer->result_symbol = LINE_MARK;
+    return true;
+}
+
+// Consume one physical line, including its newline, unless it starts a label
+// definition.
+static bool scan_foreign_line(Scanner *s, TSLexer *lexer,
+                              const bool *valid_symbols) {
+    if (lexer->eof(lexer))
+        return false;
+    lexer->mark_end(lexer);
+    if (at_region_label(lexer))
+        return valid_symbols[LINE_MARK] && scan_region_label_mark(s, lexer);
+    while (!lexer->eof(lexer) && lexer->lookahead != '\n')
+        lexer->advance(lexer, false);
+    if (!lexer->eof(lexer))
+        lexer->advance(lexer, false);
+    lexer->mark_end(lexer);
+    reset_line_state(s);
+    lexer->result_symbol = FOREIGN_LINE;
+    return true;
+}
+
 bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
                                            const bool *valid_symbols) {
     Scanner *s = payload;
@@ -749,6 +975,37 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
         return false;
     }
 
+    // A label line ends the region. No other external token starts there.
+    if (valid_symbols[FOREIGN_LINE] && s->depth == 0)
+        return scan_foreign_line(s, lexer, valid_symbols);
+
+    // Leading horizontal space is skipped by every token that can start a
+    // top-level line, so skipping it here keeps the later checks unchanged.
+    if (valid_symbols[LINE_MARK]) {
+        skip_ws(lexer);
+        if (!lexer->eof(lexer) && lexer->lookahead == ':' && s->in_region) {
+            lexer->mark_end(lexer);
+            if (at_region_label(lexer))
+                return scan_region_label_mark(s, lexer);
+            lexer->result_symbol = LINE_MARK;
+            return true;
+        }
+        if (!lexer->eof(lexer) &&
+            (lexer->lookahead == '@' || lexer->lookahead == ';' ||
+             lexer->lookahead == ',' || lexer->lookahead == '=' ||
+             is_ascii_letter(lexer->lookahead))) {
+            lexer->mark_end(lexer);
+            if (line_is_jump(lexer) && valid_symbols[JUMP_MARK] &&
+                !s->in_region) {
+                s->in_region = true;
+                lexer->result_symbol = JUMP_MARK;
+            } else {
+                lexer->result_symbol = LINE_MARK;
+            }
+            return true;
+        }
+    }
+
     if (s->delayed_literal && valid_symbols[DELAYED_LITERAL] &&
         lexer->lookahead == '!') {
         if (valid_symbols[REDIRECT_CONCAT] || valid_symbols[STANDARD_CONCAT] ||
@@ -764,6 +1021,37 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
         s->delayed_literal = false;
         s->delayed_literal_seen = true;
         lexer->result_symbol = DELAYED_LITERAL;
+        return true;
+    }
+
+    if (valid_symbols[MACRO_NEWLINE]) {
+        skip_ws(lexer);
+        if (lexer->lookahead == '\r')
+            lexer->advance(lexer, false);
+        if (lexer->lookahead == '\n') {
+            lexer->advance(lexer, false);
+            lexer->mark_end(lexer);
+            lexer->result_symbol = MACRO_NEWLINE;
+            return true;
+        }
+        return false;
+    }
+
+    if (valid_symbols[MACRO_NEWLINE_VARIABLE] && lexer->lookahead == '%') {
+        static const char spelling[] = "%\\n%";
+        for (size_t i = 0; spelling[i] != '\0'; i++) {
+            if (lexer->lookahead != spelling[i])
+                return false;
+            lexer->advance(lexer, false);
+        }
+        lexer->mark_end(lexer);
+        while (lexer->lookahead == ' ' || lexer->lookahead == '\t')
+            lexer->advance(lexer, false);
+        if (lexer->lookahead == '\r')
+            lexer->advance(lexer, false);
+        if (lexer->lookahead != '\n')
+            return false;
+        lexer->result_symbol = MACRO_NEWLINE_VARIABLE;
         return true;
     }
 
@@ -1309,6 +1597,18 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
     // REM text is opaque. Consume it before operator and parenthesis tokens can
     // compete with a one-character comment body.
     if (valid_symbols[REM_TEXT]) {
+        // `rem.` is not the comment form that hides a closing parenthesis.
+        // Inside a block its first `)` still closes the block, as in
+        // `if errorlevel 1 (exit) else (rem.)`.
+        bool stop_at_close = lexer->lookahead == '.' && s->depth > 0;
+        if (stop_at_close) {
+            while (!lexer->eof(lexer) && lexer->lookahead != '\r' &&
+                   lexer->lookahead != '\n' && lexer->lookahead != ')')
+                lexer->advance(lexer, false);
+            lexer->mark_end(lexer);
+            lexer->result_symbol = REM_TEXT;
+            return true;
+        }
         skip_ws(lexer);
         if (lexer->eof(lexer) || lexer->lookahead == '\r' ||
             lexer->lookahead == '\n') {
@@ -1406,6 +1706,26 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
         return false;
     }
 
+    if (c == '(' && valid_symbols[MACRO_BLOCK_OPEN]) {
+        lexer->advance(lexer, false);
+        lexer->mark_end(lexer);
+        while (!lexer->eof(lexer) &&
+               (lexer->lookahead == ' ' || lexer->lookahead == '\t')) {
+            lexer->advance(lexer, false);
+        }
+        if (lexer->eof(lexer) || lexer->lookahead == '\r' ||
+            lexer->lookahead == '\n' || lexer->lookahead == ':') {
+            s->depth++;
+            lexer->result_symbol = MACRO_BLOCK_OPEN;
+            return true;
+        }
+        if (valid_symbols[LPAREN]) {
+            lexer->result_symbol = LPAREN;
+            return true;
+        }
+        return false;
+    }
+
     if (c == '(') {
         // Select the error-preserving empty-block branch before returning the
         // opening token. Looking ahead only across whitespace keeps this decision
@@ -1431,6 +1751,21 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
     }
 
     if (c == ')') {
+        if (s->depth == 0 && valid_symbols[STRAY_RPAREN]) {
+            lexer->advance(lexer, false);
+            lexer->mark_end(lexer);
+            while (!lexer->eof(lexer) &&
+                   (lexer->lookahead == ' ' || lexer->lookahead == '\t')) {
+                lexer->advance(lexer, false);
+            }
+            if (!lexer->eof(lexer) && lexer->lookahead != '\r' &&
+                lexer->lookahead != '\n') {
+                lexer->result_symbol = STRAY_RPAREN;
+                return true;
+            }
+            lexer->result_symbol = RPAREN;
+            return valid_symbols[RPAREN];
+        }
         // While a block is open, the first unescaped `)` closes it — prefer
         // BLOCK_CLOSE over a literal RPAREN so literal `(` in arguments never
         // protect a later `)` inside a block (matching cmd).

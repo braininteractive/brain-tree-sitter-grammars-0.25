@@ -13,6 +13,8 @@ Gates, on every grammar changed since the previous release tag:
   - node-types changes since the previous tag are additive, or listed (with the
     reason) in tools/release-accepted-changes.txt
   - no C symbol is defined by two parsers of the collection (bar_check symbols)
+  - every named type in node-types.json, and every visible named symbol of
+    parser.c, has its own node-types entry (tools/node_types_complete.py)
 
 The tag `latest` always points at the newest release, so a consumer can follow
 it; a consumer that wants a fixed version pins the fork tag.
@@ -156,10 +158,18 @@ def main() -> int:
     if "every global symbol is defined by exactly one parser" not in sym.stdout:
         problems.append("symbols: collisions found (see target/release-bar/report.md)")
     print("symbols: done", flush=True)
+    nt = subprocess.run([sys.executable, str(REPO / "tools/node_types_complete.py")], capture_output=True, text=True)
+    problems += [f"node-types incomplete: {l}" for l in nt.stdout.splitlines()]
+    print("node-types completeness: done", flush=True)
 
     notes = REPO / "census" / "_releases" / tag
     notes.mkdir(parents=True, exist_ok=True)
     (notes / "NODE-TYPES-CHANGES.md").write_text(report + "\n")
+    if args.commit:
+        link = notes.parent / "latest"
+        if link.is_symlink() or link.exists():
+            link.unlink()
+        link.symlink_to(tag)
 
     if problems:
         print("\nGATES FAILED:")

@@ -9,6 +9,13 @@
 > under the cargo <5% gate.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25-line release.
+> **fork.14 `as_pattern_target` node-types entry:** `as_pattern` is overridden so that its `alias` field
+> holds the rule `as_pattern_target: $ => prec.left($.expression)` instead of tree-sitter-python's
+> `alias($.expression, $.as_pattern_target)`, for which the generator writes no node-types entry (alias
+> of a supertype). Additive: one kind added. Same tree; parse table 2,260 → 2,267 states. Local corpus
+> (29,957 files) against fork.13: 0 regressions, 0 changed trees. Corpus: existing `statements.txt`
+> cases. Test: `tests/node_types.rs` (every visible named kind has a node-types entry). Regenerate with `tree-sitter-python@0.23.5` in `node_modules`.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE (now packaged).
 
 # tree-sitter-starlark
 

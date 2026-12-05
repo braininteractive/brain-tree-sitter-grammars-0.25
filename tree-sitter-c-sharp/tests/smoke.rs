@@ -115,3 +115,62 @@ fn expected_node_kinds_are_present() {
         assert!(seen[i], "no `{kind}` node found anywhere in the corpus");
     }
 }
+
+/// Every `identifier` and `implicit_parameter` is a leaf, also a contextual
+/// keyword used as a name, while the same words still read as keywords.
+#[test]
+fn names_are_leaves() {
+    let source = r#"
+using alias = System.Text;
+class C {
+  void M(int type, string field, object with, int notnull, int scoped, int file, int required) {
+    var var = 1;
+    int from = 2, where = 3, select = 4, group = 5, into = 6, orderby = 7, join = 8, let = 9;
+    var names = types.Select(type => type.Name);
+    var ok = async;
+    F(async: true, from, equals, by, on);
+    var q = from c in cs where c.A orderby c.B descending select c into d select d;
+    var p2 = p with { X = 1 };
+    scoped ref int y = ref r;
+  }
+  int V { get => field; set => field = value; }
+}
+file class F<T> where T : notnull { required public int R { get; init; } }
+"#;
+    let mut parser = parser();
+    let tree = parser.parse(source, None).unwrap();
+    assert!(
+        !tree.root_node().has_error(),
+        "{}",
+        tree.root_node().to_sexp()
+    );
+
+    let mut names = 0;
+    let mut kinds = Vec::new();
+    let mut stack = vec![tree.root_node()];
+    while let Some(node) = stack.pop() {
+        if node.kind() == "identifier" || node.kind() == "implicit_parameter" {
+            assert_eq!(
+                node.child_count(),
+                0,
+                "`{}` at {:?} has children",
+                node.kind(),
+                node.start_position()
+            );
+            names += 1;
+        }
+        kinds.push(node.kind());
+        let mut cursor = node.walk();
+        stack.extend(node.children(&mut cursor));
+    }
+    assert!(names > 50, "only {names} names");
+    for kind in [
+        "implicit_type",
+        "query_expression",
+        "with_expression",
+        "scoped_type",
+        "type_parameter_constraint",
+    ] {
+        assert!(kinds.contains(&kind), "no `{kind}` node");
+    }
+}

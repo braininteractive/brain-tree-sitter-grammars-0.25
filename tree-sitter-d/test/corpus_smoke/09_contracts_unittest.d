@@ -5,7 +5,8 @@ out (r; r * b <= a)
     return a / b;
 }
 
-invariant_demo: unittest
+// invariant demo (a label is a statement: not valid before a module-level unittest)
+unittest
 {
     assert(divide(10, 2) == 5);
 }

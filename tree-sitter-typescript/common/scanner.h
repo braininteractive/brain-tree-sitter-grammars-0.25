@@ -11,8 +11,12 @@ enum TokenType {
     ESCAPE_SEQUENCE,
     REGEX_PATTERN,
     JSX_TEXT,
+    // Declared by the JavaScript grammar; never produced here: before a '(' or '[' that cannot
+    // continue an expression, this scanner already inserts an AUTOMATIC_SEMICOLON.
+    AUTOMATIC_SEMICOLON_BEFORE_BRACKET,
     FUNCTION_SIGNATURE_AUTOMATIC_SEMICOLON,
     ERROR_RECOVERY,
+    LESS_THAN,
 };
 
 static void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
@@ -191,8 +195,10 @@ static bool scan_automatic_semicolon(TSLexer *lexer, const bool *valid_symbols, 
             }
             skip(lexer);
 
+            // The `in` operator can only follow an expression; elsewhere `in` is a member name
+            // (`in?: string` in an interface after a type).
             if (!is_identifier_part(lexer->lookahead)) {
-                return false;
+                return !valid_symbols[LOGICAL_OR];
             }
 
             for (unsigned i = 0; i < 8; i++) {
@@ -206,6 +212,43 @@ static bool scan_automatic_semicolon(TSLexer *lexer, const bool *valid_symbols, 
                 return false;
             }
             break;
+
+            // `export` + line break + `default`: after an expression (`export` is also a
+            // reserved identifier), `default` followed by an expression or a declaration
+            // continues the line; it starts a statement only as a switch label (`default:`) or a
+            // member name (`default() {}`, `default = 1`, `default?: T`).
+        case 'd':
+            skip(lexer);
+            if (!valid_symbols[LOGICAL_OR]) {
+                return true;
+            }
+            for (unsigned i = 0; i < 6; i++) {
+                if (lexer->lookahead != "efault"[i]) {
+                    return true;
+                }
+                skip(lexer);
+            }
+            if (is_identifier_part(lexer->lookahead)) {
+                return true;
+            }
+            bool skipped_comment = false;
+            if (!scan_whitespace_and_comments(lexer, &skipped_comment)) {
+                return true;
+            }
+            switch (lexer->lookahead) {
+                case ':':
+                case '?':
+                case '(':
+                case '<':
+                case '=':
+                case ';':
+                case ',':
+                case '}':
+                case '!':
+                    return true;
+                default:
+                    return false;
+            }
 
             // `export { a }` + `from "./a"`: a module specifier continues the clause. An
             // identifier `from` followed by a string literal can never start a statement.
@@ -257,7 +300,9 @@ static bool scan_ternary_qmark(TSLexer *lexer) {
             advance(lexer);
         }
 
-        if (lexer->lookahead == ':' || lexer->lookahead == ')' || lexer->lookahead == ',') {
+        // ... and so do optional tuple elements: `f<[string?]>()`.
+        if (lexer->lookahead == ':' || lexer->lookahead == ')' || lexer->lookahead == ',' ||
+            lexer->lookahead == ']') {
             return false;
         }
 
@@ -271,6 +316,81 @@ static bool scan_ternary_qmark(TSLexer *lexer) {
         return true;
     }
     return false;
+}
+
+// `f<<T>(x: T) => T>()`: type arguments whose first type is a generic function type, which the
+// lexer would read as a `<<` shift. Only the first `<` is taken, when a type parameter list, a
+// parameter list and `=>` follow the second one.
+static bool scan_less_than_before_generic_function(TSLexer *lexer) {
+    advance(lexer);
+    lexer->mark_end(lexer);
+    if (lexer->lookahead != '<') {
+        return false;
+    }
+    advance(lexer);
+    unsigned depth = 0;
+    for (;;) {
+        int32_t c = lexer->lookahead;
+        if (lexer->eof(lexer) || c == ';') {
+            return false;
+        }
+        if (c == '=') {
+            advance(lexer);
+            if (lexer->lookahead == '>') {
+                advance(lexer);
+            }
+            continue;
+        }
+        if (c == '<' || c == '(' || c == '[' || c == '{') {
+            depth++;
+        } else if (c == '>' || c == ')' || c == ']' || c == '}') {
+            if (depth == 0) {
+                if (c != '>') {
+                    return false;
+                }
+                advance(lexer);
+                break;
+            }
+            depth--;
+        }
+        advance(lexer);
+    }
+    while (iswspace(lexer->lookahead)) {
+        advance(lexer);
+    }
+    if (lexer->lookahead != '(') {
+        return false;
+    }
+    advance(lexer);
+    depth = 0;
+    for (;;) {
+        int32_t c = lexer->lookahead;
+        if (lexer->eof(lexer)) {
+            return false;
+        }
+        if (c == '(') {
+            depth++;
+        } else if (c == ')') {
+            if (depth == 0) {
+                advance(lexer);
+                break;
+            }
+            depth--;
+        }
+        advance(lexer);
+    }
+    while (iswspace(lexer->lookahead)) {
+        advance(lexer);
+    }
+    if (lexer->lookahead != '=') {
+        return false;
+    }
+    advance(lexer);
+    if (lexer->lookahead != '>') {
+        return false;
+    }
+    lexer->result_symbol = LESS_THAN;
+    return true;
 }
 
 static bool scan_closing_comment(TSLexer *lexer) {
@@ -357,8 +477,8 @@ static bool scan_jsx_text(TSLexer *lexer) {
 
     lexer->result_symbol = JSX_TEXT;
 
-    while (lexer->lookahead != 0 && lexer->lookahead != '<' && lexer->lookahead != '>' && lexer->lookahead != '{' &&
-           lexer->lookahead != '}') {
+    // A bare `>` is text, as Babel 7 accepts it (`<p>a > b</p>`); JSX text never ends at it.
+    while (lexer->lookahead != 0 && lexer->lookahead != '<' && lexer->lookahead != '{' && lexer->lookahead != '}') {
         if (lexer->lookahead == '&') {
             // A complete character reference is lexed as its own `html_character_reference` token, so the text ends
             // before it. Any other `&` (e.g. `Tom & Jerry`, `R&D`) is plain JSX text.
@@ -412,6 +532,12 @@ static inline bool external_scanner_scan(void *payload, TSLexer *lexer, const bo
 
     if (valid_symbols[JSX_TEXT] && scan_jsx_text(lexer)) {
         return true;
+    }
+
+    // Where `<<` may follow (a binary operator is valid), no other token here starts with `<`.
+    if (valid_symbols[LESS_THAN] && valid_symbols[LOGICAL_OR] && !valid_symbols[ERROR_RECOVERY] &&
+        lexer->lookahead == '<') {
+        return scan_less_than_before_generic_function(lexer);
     }
 
     if (valid_symbols[AUTOMATIC_SEMICOLON] || valid_symbols[FUNCTION_SIGNATURE_AUTOMATIC_SEMICOLON]) {

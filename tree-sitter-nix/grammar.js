@@ -37,7 +37,7 @@ module.exports = grammar({
     $._indented_dollar_escape,
   ],
 
-  word: ($) => $.keyword,
+  word: ($) => $._keyword,
 
   conflicts: ($) => [],
 
@@ -47,7 +47,10 @@ module.exports = grammar({
 
     // Keywords go before identifiers to let them take precedence when both are expected.
     // Workaround before https://github.com/tree-sitter/tree-sitter/pull/246
-    keyword: ($) => /if|then|else|let|inherit|in|rec|with|assert/,
+    // Fork change (fork.14): hidden (`_keyword`). It is only the `word` token
+    // (every match is one of the keywords) and no rule uses it, so it never
+    // appears in a tree and node-types has no entry for it.
+    _keyword: ($) => /if|then|else|let|inherit|in|rec|with|assert/,
     identifier: ($) => /[a-zA-Z_][a-zA-Z0-9_\'\-]*/,
 
     variable_expression: ($) => field("name", $.identifier),

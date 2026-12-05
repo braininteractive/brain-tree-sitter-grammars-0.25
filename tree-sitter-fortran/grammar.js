@@ -1270,7 +1270,14 @@ module.exports = grammar({
 
     statement_label: $ => prec(1, alias($._integer_literal, 'statement_label')),
 
-    statement_label_reference: $ => alias($.statement_label, 'statement_label_reference'),
+    // Fork change (fork.14): the label is aliased directly, as in
+    // `statement_label`, instead of `alias($.statement_label,
+    // 'statement_label_reference')`. That anonymous alias of a rule shared its
+    // node-types entry (keyed by name) with this named rule, which so had none,
+    // and it put an anonymous node with a child into the tree. Now the named
+    // node holds one anonymous `"statement_label_reference"` token, as before
+    // minus the anonymous `"statement_label"` below it.
+    statement_label_reference: $ => prec(1, alias($._integer_literal, 'statement_label_reference')),
 
     stop_statement: $ => seq(
       optional(caseInsensitive("error")),
@@ -1479,9 +1486,15 @@ module.exports = grammar({
         '::'
       )),
       commaSep1($.concurrent_control),
-      optional(seq(',', alias($._expression, $.concurrent_mask))),
+      optional(seq(',', $.concurrent_mask)),
       ')'
     ),
+
+    // Fork change (fork.14): a rule of its own instead of
+    // `alias($._expression, $.concurrent_mask)`. The generator writes no
+    // node-types entry for an alias of a supertype, so `concurrent_mask`
+    // appeared in trees with no entry; the tree is unchanged.
+    concurrent_mask: $ => $._expression,
 
     concurrent_control: $ => seq(
       $.identifier,

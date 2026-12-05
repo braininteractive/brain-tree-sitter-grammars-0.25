@@ -1841,7 +1841,7 @@
     },
     {
       "type": "SYMBOL",
-      "name": "error_recovery"
+      "name": "_error_recovery"
     }
   ],
   "inline": [

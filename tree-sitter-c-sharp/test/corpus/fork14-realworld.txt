@@ -1,0 +1,269 @@
+================================================================================
+fork.14: async as a named argument and an untyped lambda parameter
+================================================================================
+
+class C {
+  void M() {
+    F(async: true);
+    var ids = xs.Select(async => async.Id);
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    (identifier)
+    (declaration_list
+      (method_declaration
+        (predefined_type)
+        (identifier)
+        (parameter_list)
+        (block
+          (expression_statement
+            (invocation_expression
+              (identifier)
+              (argument_list
+                (argument
+                  (identifier)
+                  (boolean_literal)))))
+          (local_declaration_statement
+            (variable_declaration
+              (implicit_type)
+              (variable_declarator
+                (identifier)
+                (invocation_expression
+                  (member_access_expression
+                    (identifier)
+                    (identifier))
+                  (argument_list
+                    (argument
+                      (lambda_expression
+                        (implicit_parameter)
+                        (member_access_expression
+                          (identifier)
+                          (identifier))))))))))))))
+
+================================================================================
+fork.14: query from a discard
+================================================================================
+
+class C {
+  object M() => from _ in xs select 1;
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    (identifier)
+    (declaration_list
+      (method_declaration
+        (predefined_type)
+        (identifier)
+        (parameter_list)
+        (arrow_expression_clause
+          (query_expression
+            (from_clause
+              (identifier)
+              (identifier))
+            (select_clause
+              (integer_literal))))))))
+
+================================================================================
+fork.14: escaped characters in an interpolation format clause
+================================================================================
+
+class C {
+  string M(System.TimeSpan t) => $"{t:hh\"h\"}";
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    (identifier)
+    (declaration_list
+      (method_declaration
+        (predefined_type)
+        (identifier)
+        (parameter_list
+          (parameter
+            (qualified_name
+              (identifier)
+              (identifier))
+            (identifier)))
+        (arrow_expression_clause
+          (interpolated_string_expression
+            (interpolation_start)
+            (interpolation
+              (interpolation_brace)
+              (identifier)
+              (interpolation_format_clause)
+              (interpolation_brace))))))))
+
+================================================================================
+fork.14: binary expression ending in a preprocessor block
+================================================================================
+
+class C {
+  bool ok = a &&
+#if X
+    b;
+#else
+    c;
+#endif
+
+  bool M() {
+    return a ||
+#if X
+      b;
+#else
+      c;
+#endif
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    (identifier)
+    (declaration_list
+      (field_declaration
+        (variable_declaration
+          (predefined_type)
+          (variable_declarator
+            (identifier)
+            (binary_expression
+              (identifier)
+              (preproc_if
+                (identifier)
+                (identifier)
+                (preproc_else
+                  (identifier)))))))
+      (method_declaration
+        (predefined_type)
+        (identifier)
+        (parameter_list)
+        (block
+          (return_statement
+            (binary_expression
+              (identifier)
+              (preproc_if
+                (identifier)
+                (identifier)
+                (preproc_else
+                  (identifier))))))))))
+
+================================================================================
+fork.14: null reference and parenthesized ref conditional
+================================================================================
+
+class C {
+  unsafe void M(bool c) {
+    ref int r = ref *(int*)0;
+    (c ? ref a : ref b) = 1;
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    (identifier)
+    (declaration_list
+      (method_declaration
+        (modifier)
+        (predefined_type)
+        (identifier)
+        (parameter_list
+          (parameter
+            (predefined_type)
+            (identifier)))
+        (block
+          (local_declaration_statement
+            (variable_declaration
+              (ref_type
+                (predefined_type))
+              (variable_declarator
+                (identifier)
+                (ref_expression
+                  (prefix_unary_expression
+                    (cast_expression
+                      (pointer_type
+                        (predefined_type))
+                      (integer_literal)))))))
+          (expression_statement
+            (assignment_expression
+              (parenthesized_expression
+                (conditional_expression
+                  (identifier)
+                  (ref_expression
+                    (identifier))
+                  (ref_expression
+                    (identifier))))
+              (integer_literal))))))))
+
+================================================================================
+fork.14: unsafe destructor
+================================================================================
+
+class C {
+  unsafe ~C() { }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    (identifier)
+    (declaration_list
+      (destructor_declaration
+        (identifier)
+        (parameter_list)
+        (block)))))
+
+================================================================================
+fork.14: accessors inside a preprocessor block
+================================================================================
+
+class C {
+  static int P
+  {
+#if X
+    [NonVersionable]
+    get => 1;
+#else
+    [NonVersionable]
+    get => 2;
+#endif
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    (identifier)
+    (declaration_list
+      (property_declaration
+        (modifier)
+        (predefined_type)
+        (identifier)
+        (accessor_list
+          (preproc_if
+            (identifier)
+            (accessor_declaration
+              (attribute_list
+                (attribute
+                  (identifier)))
+              (arrow_expression_clause
+                (integer_literal)))
+            (preproc_else
+              (accessor_declaration
+                (attribute_list
+                  (attribute
+                    (identifier)))
+                (arrow_expression_clause
+                  (integer_literal))))))))))

@@ -37,6 +37,8 @@ enum TokenType {
     ESAC,
     ERROR_RECOVERY,
     LINE_CONTINUATION_AT_EOF,
+    DOLLAR_PAREN_SUBSHELL,
+    PAREN_SUBSHELL,
 };
 
 typedef Array(char) String;
@@ -272,6 +274,52 @@ static bool advance_word(TSLexer *lexer, String *unquoted_word) {
 // Fork change: `consumed_dollar` tells the caller that a `$` was consumed but is
 // not a bare dollar; the caller must then stop (upstream went on scanning after
 // the `$`, so `x=$$` could become one bare-dollar token).
+// Fork addition (fork.14): after `$((` or `((`, whether the text up to the
+// parenthesis that closes the inner one is followed by a second `)` (an
+// arithmetic expansion or command) or by anything else (a substitution or
+// subshell whose first command is a subshell: `$((cmd) | x)`), as bash decides.
+// Quoted parts and escapes are skipped; an unclosed group counts as arithmetic.
+static bool double_paren_opens_subshell(TSLexer *lexer) {
+    uint32_t depth = 0;
+    while (!lexer->eof(lexer)) {
+        int32_t c = lexer->lookahead;
+        if (c == '\\') {
+            advance(lexer);
+            if (!lexer->eof(lexer)) {
+                advance(lexer);
+            }
+            continue;
+        }
+        if (c == '\'' || c == '"') {
+            advance(lexer);
+            while (!lexer->eof(lexer) && lexer->lookahead != c) {
+                if (c == '"' && lexer->lookahead == '\\') {
+                    advance(lexer);
+                    if (lexer->eof(lexer)) {
+                        break;
+                    }
+                }
+                advance(lexer);
+            }
+            if (!lexer->eof(lexer)) {
+                advance(lexer);
+            }
+            continue;
+        }
+        if (c == '(') {
+            depth++;
+        } else if (c == ')') {
+            if (depth == 0) {
+                advance(lexer);
+                return lexer->lookahead != ')';
+            }
+            depth--;
+        }
+        advance(lexer);
+    }
+    return false;
+}
+
 static inline bool scan_bare_dollar(TSLexer *lexer, const bool *valid_symbols, bool *consumed_dollar) {
     while (iswspace(lexer->lookahead) && lexer->lookahead != '\n' && !lexer->eof(lexer)) {
         skip(lexer);
@@ -292,6 +340,19 @@ static inline bool scan_bare_dollar(TSLexer *lexer, const bool *valid_symbols, b
                      !(iswalnum(c) || c == '_' || c == '{' || c == '(' || c == '[' || c == '\'' || c == '*' ||
                        c == '@' || c == '#' || c == '?' || c == '$' || c == '!' || c == '-'));
         *consumed_dollar = !bare;
+        // Fork addition (fork.14): `$((cmd) | x)` (see `double_paren_opens_subshell`).
+        if (c == '(' && valid_symbols[DOLLAR_PAREN_SUBSHELL]) {
+            advance(lexer);
+            lexer->mark_end(lexer);
+            if (lexer->lookahead == '(') {
+                advance(lexer);
+                if (double_paren_opens_subshell(lexer)) {
+                    lexer->result_symbol = DOLLAR_PAREN_SUBSHELL;
+                    return true;
+                }
+            }
+            return false;
+        }
         return bare;
     }
 
@@ -329,6 +390,11 @@ static bool scan_heredoc_end_identifier(Heredoc *heredoc, TSLexer *lexer) {
         }
     }
     array_push(&heredoc->current_leading_word, '\0');
+    // Fork change (fork.14): the delimiter must be the whole word: a line
+    // `EOF2` does not end a here-document opened with `<<EOF`.
+    if (iswalnum(lexer->lookahead) || lexer->lookahead == '_') {
+        return false;
+    }
     return heredoc->delimiter.size == 0
                ? false
                : strcmp(heredoc->current_leading_word.contents, heredoc->delimiter.contents) == 0;
@@ -343,7 +409,18 @@ static bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer, enum TokenTyp
         switch (lexer->lookahead) {
             case '\0': {
                 if (lexer->eof(lexer) && did_advance) {
+                    // Fork change (fork.14): the body runs to the end of the input
+                    // when its last line has no newline; upstream ended it at the
+                    // start of that line, which then read as a command.
+                    lexer->mark_end(lexer);
                     reset_heredoc(heredoc);
+                    lexer->result_symbol = end_type;
+                    return true;
+                }
+                // Fork addition (fork.14): an empty body at the end of the input
+                // (`cat <<EOF` on the last line); the end follows, zero-width.
+                if (lexer->eof(lexer) && end_type == SIMPLE_HEREDOC_BODY) {
+                    lexer->mark_end(lexer);
                     lexer->result_symbol = end_type;
                     return true;
                 }
@@ -472,6 +549,15 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
                 lexer->mark_end(lexer);
                 advance(lexer);
                 while (lexer->lookahead != '`' && !lexer->eof(lexer)) {
+                    // Fork change (fork.14): an escaped backtick (`\``) delimits
+                    // nothing; upstream took it for the end of a substitution
+                    // concatenated here (`x=`a`` then `echo \`` on a later line).
+                    if (lexer->lookahead == '\\') {
+                        advance(lexer);
+                        if (lexer->eof(lexer)) {
+                            break;
+                        }
+                    }
                     advance(lexer);
                 }
                 if (lexer->eof(lexer)) {
@@ -551,6 +637,22 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
         }
     }
 
+    // Fork addition (fork.14): the newline that starts a pending here-document
+    // body. Left to the internal lexer, a body line starting with `\` or a
+    // backtick was read as a word after the newline (`cat <<E`, then `\$x (`).
+    if (valid_symbols[NEWLINE] && scanner->heredocs.size > 0 && !current_heredoc(scanner)->started &&
+        !in_error_recovery(valid_symbols)) {
+        while (lexer->lookahead == ' ' || lexer->lookahead == '\t' || lexer->lookahead == '\r') {
+            skip(lexer);
+        }
+        if (lexer->lookahead == '\n') {
+            advance(lexer);
+            lexer->mark_end(lexer);
+            lexer->result_symbol = NEWLINE;
+            return true;
+        }
+    }
+
     if ((valid_symbols[HEREDOC_BODY_BEGINNING] || valid_symbols[SIMPLE_HEREDOC_BODY]) && scanner->heredocs.size > 0 &&
         !current_heredoc(scanner)->started && !in_error_recovery(valid_symbols)) {
         return scan_heredoc_content(scanner, lexer, HEREDOC_BODY_BEGINNING, SIMPLE_HEREDOC_BODY);
@@ -560,6 +662,14 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
         Heredoc *heredoc = current_heredoc(scanner);
         if (scan_heredoc_end_identifier(heredoc, lexer)) {
             remove_current_heredoc(scanner);
+            lexer->result_symbol = HEREDOC_END;
+            return true;
+        }
+        // Fork addition (fork.14): a here-document left open at the end of the
+        // input ends there (bash warns "delimited by end-of-file" and runs it).
+        if (lexer->eof(lexer) && !in_error_recovery(valid_symbols)) {
+            remove_current_heredoc(scanner);
+            lexer->mark_end(lexer);
             lexer->result_symbol = HEREDOC_END;
             return true;
         }
@@ -580,6 +690,35 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
         array_delete(&heredoc->delimiter);
         array_pop(&scanner->heredocs);
         return false;
+    }
+
+    // Fork addition (fork.14): `$((cmd) | x)` and `((a) | b)`. Only where no
+    // other external token may start with `$` or `(` (with `_bare_dollar` valid,
+    // `scan_bare_dollar` handles `$((`).
+    if ((valid_symbols[DOLLAR_PAREN_SUBSHELL] || valid_symbols[PAREN_SUBSHELL]) && !in_error_recovery(valid_symbols) &&
+        !valid_symbols[EXPANSION_WORD] && !valid_symbols[CLOSING_BRACE] && !valid_symbols[REGEX] &&
+        !valid_symbols[REGEX_NO_SPACE] && !valid_symbols[REGEX_NO_SLASH]) {
+        while (iswspace(lexer->lookahead) && (lexer->lookahead != '\n' || !valid_symbols[NEWLINE])) {
+            skip(lexer);
+        }
+        bool dollar = lexer->lookahead == '$' && valid_symbols[DOLLAR_PAREN_SUBSHELL] && !valid_symbols[BARE_DOLLAR];
+        if (dollar || (lexer->lookahead == '(' && valid_symbols[PAREN_SUBSHELL])) {
+            if (dollar) {
+                advance(lexer);
+            }
+            if (lexer->lookahead == '(') {
+                advance(lexer);
+                lexer->mark_end(lexer);
+                if (lexer->lookahead == '(') {
+                    advance(lexer);
+                    if (double_paren_opens_subshell(lexer)) {
+                        lexer->result_symbol = dollar ? DOLLAR_PAREN_SUBSHELL : PAREN_SUBSHELL;
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
     }
 
     if (valid_symbols[TEST_OPERATOR] && !valid_symbols[EXPANSION_WORD]) {
@@ -813,7 +952,12 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
                  !valid_symbols[OPENING_PAREN]) || // TODO(amaanq): more cases for regular word chars but not variable
                                                    // names for function words, only handling : for now? #235
                 lexer->lookahead == '%' ||
-                (lexer->lookahead == '#' && !is_number) || lexer->lookahead == '@' ||
+                // Fork change (fork.14): `@` ends a name inside `${...}` (`${v@Q}`)
+                // and after `$` (`$user@host`), not where a command name or an
+                // argument may start (`@DIFF@ -u`, `v=1 @SHELL@ -c`: words).
+                (lexer->lookahead == '#' && !is_number) ||
+                (lexer->lookahead == '@' &&
+                 (valid_symbols[CLOSING_BRACE] || valid_symbols[BARE_DOLLAR] || !valid_symbols[FILE_DESCRIPTOR])) ||
                 (lexer->lookahead == '-' && valid_symbols[CLOSING_BRACE])) {
                 lexer->mark_end(lexer);
                 lexer->result_symbol = VARIABLE_NAME;
@@ -866,6 +1010,32 @@ regex:
             }
         }
 
+        // Fork addition (fork.14): a `=~` pattern that starts with a quoted
+        // part followed by a group (`=~ "v "([0-9.]+)`) is one regex; a lone
+        // quoted string stays a `string`.
+        bool quoted_prefix = false;
+        if (lexer->lookahead == '"' && valid_symbols[REGEX_NO_SPACE] && !valid_symbols[REGEX] &&
+            !valid_symbols[REGEX_NO_SLASH]) {
+            advance(lexer);
+            while (lexer->lookahead != '"') {
+                if (lexer->eof(lexer)) {
+                    return false;
+                }
+                if (lexer->lookahead == '\\') {
+                    advance(lexer);
+                    if (lexer->eof(lexer)) {
+                        return false;
+                    }
+                }
+                advance(lexer);
+            }
+            advance(lexer);
+            if (lexer->lookahead != '(') {
+                return false;
+            }
+            quoted_prefix = true;
+        }
+
         if ((lexer->lookahead != '"' && lexer->lookahead != '\'') ||
             ((lexer->lookahead == '$' || lexer->lookahead == '\'') && valid_symbols[REGEX_NO_SLASH]) ||
             (lexer->lookahead == '\'' && valid_symbols[REGEX_NO_SPACE])) {
@@ -875,9 +1045,12 @@ regex:
                 bool found_non_alnumdollarunderdash;
                 bool last_was_escape;
                 bool in_single_quote;
+                bool in_double_quote;
                 uint32_t paren_depth;
                 uint32_t bracket_depth;
                 uint32_t brace_depth;
+                // 1 right after `[`, 2 right after `[^`: a `]` there is literal.
+                uint8_t bracket_first;
             } State;
 
             if (lexer->lookahead == '$' && valid_symbols[REGEX_NO_SLASH]) {
@@ -890,8 +1063,32 @@ regex:
 
             lexer->mark_end(lexer);
 
-            State state = {false, false, false, false, false, 0, 0, 0};
+            State state = {false, quoted_prefix, quoted_prefix, false, false, false, 0, 0, 0, 0};
+            int32_t last_char = 0;
             while (!state.done) {
+                bool after_dollar = last_char == '$';
+                last_char = lexer->lookahead;
+                bool prev_was_escape = state.last_was_escape;
+                uint8_t bracket_first = state.bracket_first;
+                state.bracket_first = 0;
+                // Fork addition (fork.14): a double-quoted part of a `=` / `=~`
+                // pattern (`[[ $s = *"a b"* ]]`) is taken whole; upstream ended
+                // the pattern at its first blank.
+                if (state.in_double_quote) {
+                    if (lexer->eof(lexer)) {
+                        return false;
+                    }
+                    if (lexer->lookahead == '\\') {
+                        advance(lexer);
+                        if (lexer->eof(lexer)) {
+                            return false;
+                        }
+                    } else if (lexer->lookahead == '"') {
+                        state.in_double_quote = false;
+                    }
+                    advance(lexer);
+                    continue;
+                }
                 if (state.in_single_quote) {
                     if (lexer->lookahead == '\'') {
                         state.in_single_quote = false;
@@ -911,10 +1108,23 @@ regex:
                         break;
                     case '[':
                         state.bracket_depth++;
+                        state.bracket_first = 1;
                         state.last_was_escape = false;
                         break;
+                    // Fork change (fork.14): a `]` first in a bracket expression
+                    // is literal (`[^]]+`, `[]a]`); upstream closed the bracket
+                    // there and ended the regex at the next `]`.
+                    case '^':
+                        if (bracket_first == 1) {
+                            state.bracket_first = 2;
+                        }
+                        state.last_was_escape = false;
+                        break;
+                    // Fork change (fork.14): inside `${...}` only a `${` nests; the
+                    // first other unquoted `}` closes the expansion, as in bash
+                    // (`${v#*{\"k\":}`).
                     case '{':
-                        if (!state.last_was_escape) {
+                        if (!state.last_was_escape && (after_dollar || !valid_symbols[CLOSING_BRACE])) {
                             state.brace_depth++;
                         }
                         state.last_was_escape = false;
@@ -934,6 +1144,10 @@ regex:
                         state.last_was_escape = false;
                         break;
                     case ']':
+                        if (bracket_first != 0) {
+                            state.last_was_escape = false;
+                            break;
+                        }
                         if (state.bracket_depth == 0) {
                             if (valid_symbols[CLOSING_BRACE]) {
                                 state.last_was_escape = false;
@@ -963,6 +1177,18 @@ regex:
                         break;
                 }
 
+                // Fork change (fork.14): a command argument after `==` or `=~`
+                // (`test $c == 1`) is one word: it ends at an unquoted blank or
+                // control operator. Upstream read on to the next unmatched `)`,
+                // `]` or `}`, so inside a group or function body (`{ test $c ==
+                // 1; }`) the closing brace was swallowed. Inside `${...}`
+                // (a removal or replacement pattern) nothing changes.
+                if (!state.done && valid_symbols[REGEX] && !valid_symbols[CLOSING_BRACE] &&
+                    !state.in_single_quote && !prev_was_escape && state.paren_depth == 0 &&
+                    (iswspace(lexer->lookahead) || lexer->lookahead == ';' || lexer->lookahead == '&' ||
+                     lexer->lookahead == '|' || lexer->lookahead == '<' || lexer->lookahead == '>')) {
+                    state.done = true;
+                }
                 if (!state.done) {
                     if (valid_symbols[REGEX]) {
                         bool was_space = !state.in_single_quote && iswspace(lexer->lookahead);
@@ -997,11 +1223,20 @@ regex:
                     } else if (valid_symbols[REGEX_NO_SPACE]) {
                         if (lexer->lookahead == '\\') {
                             state.found_non_alnumdollarunderdash = true;
+                            bool at_start = !state.advanced_once;
                             advance(lexer);
+                            state.advanced_once = true;
+                            // Fork change (fork.14): a line continuation before the
+                            // pattern (`[[ $r =~ \` newline `"text" ]]`) is not part
+                            // of it; leave it to the extras.
+                            if (at_start && (lexer->lookahead == '\n' || lexer->lookahead == '\r')) {
+                                return false;
+                            }
                             if (!lexer->eof(lexer)) {
                                 advance(lexer);
                             }
                         } else if (lexer->lookahead == '$') {
+                            state.advanced_once = true;
                             lexer->mark_end(lexer);
                             advance(lexer);
                             // do not parse a command
@@ -1016,6 +1251,11 @@ regex:
                                 lexer->mark_end(lexer);
                                 return true;
                             }
+                        } else if (lexer->lookahead == '"' && !state.in_single_quote && !prev_was_escape) {
+                            state.in_double_quote = true;
+                            state.found_non_alnumdollarunderdash = true;
+                            advance(lexer);
+                            state.advanced_once = true;
                         } else {
                             bool was_space = !state.in_single_quote && iswspace(lexer->lookahead);
                             if (was_space && state.paren_depth == 0) {
@@ -1028,6 +1268,7 @@ regex:
                                 state.found_non_alnumdollarunderdash = true;
                             }
                             advance(lexer);
+                            state.advanced_once = true;
                         }
                     }
                 }
@@ -1046,13 +1287,18 @@ regex:
 extglob_pattern:
     if (valid_symbols[EXTGLOB_PATTERN] && !in_error_recovery(valid_symbols)) {
         // first skip ws, then check for ? * + @ !
+        bool skipped_space = false;
         while (iswspace(lexer->lookahead)) {
             skip(lexer);
+            skipped_space = true;
         }
 
+        // Fork addition (fork.14): the `]` closing a bracket expression right
+        // after a quoted part (`["$chars"])`).
         if (lexer->lookahead == '?' || lexer->lookahead == '*' || lexer->lookahead == '+' || lexer->lookahead == '@' ||
             lexer->lookahead == '!' || lexer->lookahead == '-' || lexer->lookahead == ')' || lexer->lookahead == '\\' ||
-            lexer->lookahead == '.' || lexer->lookahead == '[' || (iswalpha(lexer->lookahead))) {
+            lexer->lookahead == '.' || lexer->lookahead == '[' || (iswalpha(lexer->lookahead)) ||
+            (lexer->lookahead == ']' && !skipped_space)) {
             if (lexer->lookahead == '\\') {
                 advance(lexer);
                 if ((iswspace(lexer->lookahead) || lexer->lookahead == '"') && lexer->lookahead != '\r' &&
@@ -1214,7 +1460,10 @@ extglob_pattern:
                             return state.saw_non_alphadot;
                         }
                     }
-                    if (was_space) {
+                    // Fork change (fork.14): inside an extglob group a blank or a
+                    // line break does not end the pattern (`@(kvm|kmem|` newline
+                    // `|data)` in `[[ ]]`).
+                    if (was_space && state.paren_depth == 0) {
                         lexer->mark_end(lexer);
                         lexer->result_symbol = EXTGLOB_PATTERN;
                         scanner->last_glob_paren_depth = 0;
@@ -1252,7 +1501,9 @@ extglob_pattern:
                             state.saw_non_alphadot = true;
                         }
                         advance(lexer);
-                        if (iswspace(lexer->lookahead) || lexer->lookahead == '"' || lexer->lookahead == '\'') {
+                        // Fork change (fork.14): any escaped character is literal
+                        // (`*\]`, `\[*`); upstream only kept blanks and quotes.
+                        if (!lexer->eof(lexer) && lexer->lookahead != '\n' && lexer->lookahead != '\r') {
                             advance(lexer);
                         }
                     } else {

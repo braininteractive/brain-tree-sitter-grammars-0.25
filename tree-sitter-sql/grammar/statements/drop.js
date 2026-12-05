@@ -16,24 +16,40 @@ export default {
       $.drop_extension,
       $.drop_function,
       $.drop_procedure,
+      $.drop_trigger,
+      $.drop_policy,
     ),
   ),
 
-  drop_table: $ => seq(
+  drop_policy: $ => prec.right(seq(
     $.keyword_drop,
-    $.keyword_table,
+    $.keyword_policy,
     optional($._if_exists),
+    $.identifier,
+    $.keyword_on,
     $.object_reference,
     optional($._drop_behavior),
-  ),
+  )),
 
-  drop_view: $ => seq(
+  drop_table: $ => prec.right(seq(
+    $.keyword_drop,
+    optional($._temporary),
+    $.keyword_table,
+    optional($._if_exists),
+    comma_list($.object_reference, true),
+    // H2/HSQLDB: DROP TABLE t IF EXISTS
+    optional($._if_exists),
+    optional($._drop_behavior),
+  )),
+
+  drop_view: $ => prec.right(seq(
     $.keyword_drop,
     $.keyword_view,
     optional($._if_exists),
-    $.object_reference,
+    comma_list($.object_reference, true),
+    optional($._if_exists),
     optional($._drop_behavior),
-  ),
+  )),
 
   drop_materialized_view: $ => seq(
     $.keyword_drop,
@@ -61,7 +77,7 @@ export default {
     optional($.keyword_force),
   )),
 
-  drop_role: $ => seq(
+  drop_role: $ => prec.right(seq(
     $.keyword_drop,
     choice(
       $.keyword_group,
@@ -69,8 +85,9 @@ export default {
       $.keyword_user,
     ),
     optional($._if_exists),
-    $.identifier,
-  ),
+    $._account,
+    repeat(seq(',', $._account)),
+  )),
 
   drop_type: $ => seq(
     $.keyword_drop,
@@ -88,11 +105,12 @@ export default {
     optional($._drop_behavior),
   ),
 
-  drop_index: $ => seq(
+  drop_index: $ => prec.right(seq(
     $.keyword_drop,
     $.keyword_index,
     optional($.keyword_concurrently),
     optional($._if_exists),
+    optional(seq($.identifier, '.')),
     field("name", $.identifier),
     optional($._drop_behavior),
     optional(
@@ -101,7 +119,7 @@ export default {
           $.object_reference,
       ),
     ),
-  ),
+  )),
 
   drop_extension: $ => seq(
     $.keyword_drop,
@@ -111,20 +129,33 @@ export default {
     optional(choice($.keyword_cascade, $.keyword_restrict)),
   ),
 
-  drop_function: $ => seq(
+  drop_function: $ => prec.right(seq(
     $.keyword_drop,
     $.keyword_function,
     optional($._if_exists),
     $.object_reference,
+    optional($.function_arguments),
+    repeat(seq(',', $.object_reference, optional($.function_arguments))),
     optional($._drop_behavior),
-  ),
+  )),
 
-  drop_procedure: $ => seq(
+  drop_procedure: $ => prec.right(seq(
     $.keyword_drop,
     $.keyword_procedure,
     optional($._if_exists),
     $.object_reference,
+    optional($.function_arguments),
+    repeat(seq(',', $.object_reference, optional($.function_arguments))),
     optional($._drop_behavior),
-  ),
+  )),
+
+  drop_trigger: $ => prec.right(seq(
+    $.keyword_drop,
+    $.keyword_trigger,
+    optional($._if_exists),
+    $.object_reference,
+    optional(seq($.keyword_on, $.object_reference)),
+    optional($._drop_behavior),
+  )),
 
 };

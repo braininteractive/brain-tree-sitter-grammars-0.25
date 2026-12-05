@@ -1404,6 +1404,10 @@
     "named": false
   },
   {
+    "type": "namespace",
+    "named": true
+  },
+  {
     "type": "netcore",
     "named": false
   },

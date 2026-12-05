@@ -10007,7 +10007,7 @@
     },
     {
       "type": "SYMBOL",
-      "name": "sentinel_error"
+      "name": "_sentinel_error"
     }
   ],
   "inline": [

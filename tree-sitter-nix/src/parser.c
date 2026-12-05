@@ -20,7 +20,7 @@
 #define SUPERTYPE_COUNT 1
 
 enum ts_symbol_identifiers {
-  sym_keyword = 1,
+  sym__keyword = 1,
   sym_identifier = 2,
   sym_integer_expression = 3,
   sym_float_expression = 4,
@@ -131,7 +131,7 @@ enum ts_symbol_identifiers {
 
 static const char * const ts_symbol_names[] = {
   [ts_builtin_sym_end] = "end",
-  [sym_keyword] = "keyword",
+  [sym__keyword] = "_keyword",
   [sym_identifier] = "identifier",
   [sym_integer_expression] = "integer_expression",
   [sym_float_expression] = "float_expression",
@@ -242,7 +242,7 @@ static const char * const ts_symbol_names[] = {
 
 static const TSSymbol ts_symbol_map[] = {
   [ts_builtin_sym_end] = ts_builtin_sym_end,
-  [sym_keyword] = sym_keyword,
+  [sym__keyword] = sym__keyword,
   [sym_identifier] = sym_identifier,
   [sym_integer_expression] = sym_integer_expression,
   [sym_float_expression] = sym_float_expression,
@@ -356,8 +356,8 @@ static const TSSymbolMetadata ts_symbol_metadata[] = {
     .visible = false,
     .named = true,
   },
-  [sym_keyword] = {
-    .visible = true,
+  [sym__keyword] = {
+    .visible = false,
     .named = true,
   },
   [sym_identifier] = {
@@ -2225,10 +2225,10 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
       ACCEPT_TOKEN(ts_builtin_sym_end);
       END_STATE();
     case 59:
-      ACCEPT_TOKEN(sym_keyword);
+      ACCEPT_TOKEN(sym__keyword);
       END_STATE();
     case 60:
-      ACCEPT_TOKEN(sym_keyword);
+      ACCEPT_TOKEN(sym__keyword);
       if (lookahead == ':') ADVANCE(47);
       if (lookahead == 'h') ADVANCE(71);
       if (lookahead == '\'' ||
@@ -2241,7 +2241,7 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
           ('a' <= lookahead && lookahead <= 'z')) ADVANCE(87);
       END_STATE();
     case 61:
-      ACCEPT_TOKEN(sym_keyword);
+      ACCEPT_TOKEN(sym__keyword);
       if (lookahead == ':') ADVANCE(47);
       if (lookahead == '\'' ||
           lookahead == '_') ADVANCE(110);
@@ -2253,7 +2253,7 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
           ('a' <= lookahead && lookahead <= 'z')) ADVANCE(87);
       END_STATE();
     case 62:
-      ACCEPT_TOKEN(sym_keyword);
+      ACCEPT_TOKEN(sym__keyword);
       if (lookahead == 'h') ADVANCE(94);
       if (lookahead == '\'' ||
           lookahead == '-' ||
@@ -2263,11 +2263,11 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
           ('a' <= lookahead && lookahead <= 'z')) ADVANCE(110);
       END_STATE();
     case 63:
-      ACCEPT_TOKEN(sym_keyword);
+      ACCEPT_TOKEN(sym__keyword);
       if (lookahead == 'h') ADVANCE(24);
       END_STATE();
     case 64:
-      ACCEPT_TOKEN(sym_keyword);
+      ACCEPT_TOKEN(sym__keyword);
       if (lookahead == '\'' ||
           lookahead == '-' ||
           ('0' <= lookahead && lookahead <= '9') ||
@@ -3710,7 +3710,7 @@ static const TSLexerMode ts_lex_modes[STATE_COUNT] = {
 static const uint16_t ts_parse_table[LARGE_STATE_COUNT][SYMBOL_COUNT] = {
   [STATE(0)] = {
     [ts_builtin_sym_end] = ACTIONS(1),
-    [sym_keyword] = ACTIONS(1),
+    [sym__keyword] = ACTIONS(1),
     [sym_identifier] = ACTIONS(1),
     [sym_integer_expression] = ACTIONS(1),
     [sym_float_expression] = ACTIONS(1),
@@ -22937,7 +22937,7 @@ TS_PUBLIC const TSLanguage *tree_sitter_nix(void) {
     .lex_modes = (const void*)ts_lex_modes,
     .lex_fn = ts_lex,
     .keyword_lex_fn = ts_lex_keywords,
-    .keyword_capture_token = sym_keyword,
+    .keyword_capture_token = sym__keyword,
     .external_scanner = {
       &ts_external_scanner_states[0][0],
       ts_external_scanner_symbol_map,

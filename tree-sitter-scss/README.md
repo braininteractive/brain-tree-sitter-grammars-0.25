@@ -37,6 +37,15 @@
 > matter, Less code and other files Sass rejects); twbs/bootstrap + primer/css + bourbon +
 > foundation-sites 156/340 → 340/340; bulma + materialize + uswds + NES.css + pico 399/1025 →
 > 1025/1025.
+> **fork.14 (real code):** full local corpus: 7,511 → **7,531/7,584 clean**, 0 regressions and 0
+> changed trees against fork.13; every file left is not Sass (ERB/EJS templates 24, Jekyll front
+> matter 11, Less `@import (less)` 6, broken vendored mixins 12). `grammar.js`, `src/scanner.c`;
+> node-types additive only (tokens `>>>`, `/deep/`). Fixes: a trailing comma in a selector list
+> (`.a, .b, { }`, also nested); the deep combinators `>>>` and `/deep/`; `&` + digits (`&1 { }`);
+> a map key glued to its value (`(key:map.get($m, k))`, new external `_map_key`, valid only where a
+> map key starts, so `dark:bg-x` elsewhere stays one `plain_value`). Corpus cases
+> `test/corpus/realworld.txt` (3). Fresh downloads, not in the corpus: angular/components 434/434
+> (fork.13: 431), carbon-design-system styles 297/297, element-plus 172/172.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-scss

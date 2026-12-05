@@ -1,4 +1,0 @@
-/* Not native CSS: Tailwind `@apply` with arbitrary variants. */
-.btn {
-  @apply hover:bg-accent data-[disabled]:pointer-events-none;
-}

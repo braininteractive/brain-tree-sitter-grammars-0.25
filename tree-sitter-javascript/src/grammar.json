@@ -127,7 +127,7 @@
             },
             {
               "type": "SYMBOL",
-              "name": "_semicolon"
+              "name": "_declaration_semicolon"
             }
           ]
         },
@@ -444,7 +444,7 @@
         },
         {
           "type": "SYMBOL",
-          "name": "_semicolon"
+          "name": "_declaration_semicolon"
         }
       ]
     },
@@ -802,7 +802,7 @@
         },
         {
           "type": "SYMBOL",
-          "name": "_semicolon"
+          "name": "_declaration_semicolon"
         }
       ]
     },
@@ -853,7 +853,7 @@
         },
         {
           "type": "SYMBOL",
-          "name": "_semicolon"
+          "name": "_declaration_semicolon"
         }
       ]
     },
@@ -913,7 +913,7 @@
         },
         {
           "type": "SYMBOL",
-          "name": "_semicolon"
+          "name": "_declaration_semicolon"
         }
       ]
     },
@@ -6979,6 +6979,23 @@
           "value": ";"
         }
       ]
+    },
+    "_declaration_semicolon": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_automatic_semicolon"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "_automatic_semicolon_before_bracket"
+        },
+        {
+          "type": "STRING",
+          "value": ";"
+        }
+      ]
     }
   },
   "extras": [
@@ -7287,6 +7304,10 @@
     {
       "type": "SYMBOL",
       "name": "jsx_text"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_automatic_semicolon_before_bracket"
     }
   ],
   "inline": [

@@ -100,9 +100,14 @@ module.exports = grammar({
       ),
     // Starts with %
     tag_name: () => /%[-:\w]+/,
-    class_or_id_value: () => /[-:_a-zA-Z0-9\@]+/,
     // Starts with #
-    id: ($) => seq("#", alias($.class_or_id_value, "id")),
+    // Fork change (fork.14): the value is the `class_name` token aliased to
+    // `"id"`, instead of the rule `class_or_id_value` (used only here). That
+    // rule had the same pattern as `class_name`, so the generator made it a
+    // rule wrapping the `class_name` token; node-types entries of rules are
+    // keyed by name, so its anonymous alias `"id"` took the entry of the
+    // named rule `id`, which had none. Same tree: `(id)` holding `#`, `"id"`.
+    id: ($) => seq("#", alias($.class_name, "id")),
     // Starts with `.` (dot)
     class: ($) => seq(".", $.class_name),
     class_name: () => /[-:_a-zA-Z0-9\@]+/,

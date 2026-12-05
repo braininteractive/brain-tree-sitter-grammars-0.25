@@ -966,7 +966,19 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
 
     bool has_nwl = scanner->cur_row > scanner->row;
     bool is_r = !has_nwl;
-    bool is_br = has_nwl && leading_spaces > cur_ind;
+    // Fork addition (fork.14): inside a flow collection or a quoted scalar only
+    // the closing delimiter ends the construct, so a continuation row may be
+    // indented less than YAML 1.2 asks (more than the enclosing block). libyaml,
+    // go-yaml and SnakeYAML accept any indentation there, and generated files
+    // rely on it (Kubernetes CRDs with multi-line single-quoted descriptions,
+    // `args: ["` ... `"]` blocks). Not during error recovery, and never where the
+    // enclosing block may end.
+    bool in_flw_or_qt = !valid_symbols[ERR_REC] && !valid_symbols[BL] &&
+                        (valid_symbols[R_FLW_SEQ_END] || valid_symbols[BR_FLW_SEQ_END] ||
+                         valid_symbols[R_FLW_MAP_END] || valid_symbols[BR_FLW_MAP_END] ||
+                         valid_symbols[R_FLW_SEP_BGN] || valid_symbols[BR_FLW_SEP_BGN] ||
+                         valid_symbols[BR_DQT_STR_CTN] || valid_symbols[BR_SQT_STR_CTN]);
+    bool is_br = has_nwl && (leading_spaces > cur_ind || in_flw_or_qt);
     bool is_b = has_nwl && leading_spaces == cur_ind && !has_tab_ind;
     bool is_s = bgn_col == 0;
 

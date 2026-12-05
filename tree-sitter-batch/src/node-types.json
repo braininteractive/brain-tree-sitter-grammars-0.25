@@ -84,6 +84,10 @@
             "named": true
           },
           {
+            "type": "macro_block_statement",
+            "named": true
+          },
+          {
             "type": "or_list",
             "named": true
           },
@@ -142,6 +146,10 @@
             "named": true
           },
           {
+            "type": "macro_block_statement",
+            "named": true
+          },
+          {
             "type": "or_list",
             "named": true
           },
@@ -197,6 +205,36 @@
     }
   },
   {
+    "type": "bare_call",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "keyword",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "bare_goto",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "keyword",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "block",
     "named": true,
     "fields": {
@@ -217,6 +255,14 @@
       "types": [
         {
           "type": "and_list",
+          "named": true
+        },
+        {
+          "type": "bare_call",
+          "named": true
+        },
+        {
+          "type": "bare_goto",
           "named": true
         },
         {
@@ -256,7 +302,15 @@
           "named": true
         },
         {
+          "type": "macro_block_statement",
+          "named": true
+        },
+        {
           "type": "or_list",
+          "named": true
+        },
+        {
+          "type": "paren_comment",
           "named": true
         },
         {
@@ -331,7 +385,18 @@
   {
     "type": "colon_comment",
     "named": true,
-    "fields": {},
+    "fields": {
+      "redirect": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "_redirection",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": false,
       "required": false,
@@ -529,6 +594,10 @@
             "named": true
           },
           {
+            "type": "macro_block_statement",
+            "named": true
+          },
+          {
             "type": "or_list",
             "named": true
           },
@@ -595,6 +664,11 @@
         }
       ]
     }
+  },
+  {
+    "type": "foreign_code",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "goto_statement",
@@ -673,6 +747,10 @@
             "named": true
           },
           {
+            "type": "macro_block_statement",
+            "named": true
+          },
+          {
             "type": "or_list",
             "named": true
           },
@@ -746,6 +824,10 @@
           },
           {
             "type": "if_statement",
+            "named": true
+          },
+          {
+            "type": "macro_block_statement",
             "named": true
           },
           {
@@ -921,6 +1003,108 @@
     }
   },
   {
+    "type": "macro_block_statement",
+    "named": true,
+    "fields": {
+      "alternative": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "and_list",
+            "named": true
+          },
+          {
+            "type": "block",
+            "named": true
+          },
+          {
+            "type": "call_statement",
+            "named": true
+          },
+          {
+            "type": "command",
+            "named": false
+          },
+          {
+            "type": "command",
+            "named": true
+          },
+          {
+            "type": "for_statement",
+            "named": true
+          },
+          {
+            "type": "goto_statement",
+            "named": true
+          },
+          {
+            "type": "if_statement",
+            "named": true
+          },
+          {
+            "type": "macro_block_statement",
+            "named": true
+          },
+          {
+            "type": "or_list",
+            "named": true
+          },
+          {
+            "type": "pipeline",
+            "named": true
+          },
+          {
+            "type": "quiet_statement",
+            "named": true
+          },
+          {
+            "type": "rem_comment",
+            "named": true
+          },
+          {
+            "type": "seq_list",
+            "named": true
+          },
+          {
+            "type": "set_statement",
+            "named": true
+          }
+        ]
+      },
+      "consequence": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "block",
+            "named": true
+          }
+        ]
+      },
+      "macro": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "variable",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "keyword",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "or_list",
     "named": true,
     "fields": {
@@ -954,6 +1138,10 @@
           },
           {
             "type": "if_statement",
+            "named": true
+          },
+          {
+            "type": "macro_block_statement",
             "named": true
           },
           {
@@ -1015,6 +1203,10 @@
             "named": true
           },
           {
+            "type": "macro_block_statement",
+            "named": true
+          },
+          {
             "type": "or_list",
             "named": true
           },
@@ -1040,6 +1232,21 @@
           }
         ]
       }
+    }
+  },
+  {
+    "type": "paren_comment",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "comment_text",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -1079,6 +1286,10 @@
             "named": true
           },
           {
+            "type": "macro_block_statement",
+            "named": true
+          },
+          {
             "type": "or_list",
             "named": true
           },
@@ -1134,6 +1345,10 @@
           },
           {
             "type": "if_statement",
+            "named": true
+          },
+          {
+            "type": "macro_block_statement",
             "named": true
           },
           {
@@ -1198,6 +1413,10 @@
           "named": true
         },
         {
+          "type": "foreign_code",
+          "named": true
+        },
+        {
           "type": "goto_statement",
           "named": true
         },
@@ -1210,7 +1429,15 @@
           "named": true
         },
         {
+          "type": "macro_block_statement",
+          "named": true
+        },
+        {
           "type": "or_list",
+          "named": true
+        },
+        {
+          "type": "paren_comment",
           "named": true
         },
         {
@@ -1278,6 +1505,10 @@
           },
           {
             "type": "if_statement",
+            "named": true
+          },
+          {
+            "type": "macro_block_statement",
             "named": true
           },
           {
@@ -1473,6 +1704,10 @@
             "named": true
           },
           {
+            "type": "macro_block_statement",
+            "named": true
+          },
+          {
             "type": "or_list",
             "named": true
           },
@@ -1532,6 +1767,10 @@
           },
           {
             "type": "if_statement",
+            "named": true
+          },
+          {
+            "type": "macro_block_statement",
             "named": true
           },
           {

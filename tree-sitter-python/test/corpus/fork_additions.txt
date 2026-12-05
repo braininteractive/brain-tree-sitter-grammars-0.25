@@ -1,0 +1,314 @@
+================================================================================
+async and await as names (Python <= 3.6, fork)
+================================================================================
+
+from tasks.async import Runner
+import pkg.await
+loop.async(job())
+def async(data, async=False, await=None):
+    return call(async=async)
+
+--------------------------------------------------------------------------------
+
+(module
+  (import_from_statement
+    (dotted_name
+      (identifier)
+      (identifier))
+    (dotted_name
+      (identifier)))
+  (import_statement
+    (dotted_name
+      (identifier)
+      (identifier)))
+  (expression_statement
+    (call
+      (attribute
+        (identifier)
+        (identifier))
+      (argument_list
+        (call
+          (identifier)
+          (argument_list)))))
+  (function_definition
+    (identifier)
+    (parameters
+      (identifier)
+      (default_parameter
+        (identifier)
+        (false))
+      (default_parameter
+        (identifier)
+        (none)))
+    (block
+      (return_statement
+        (call
+          (identifier)
+          (argument_list
+            (keyword_argument
+              (identifier)
+              (identifier))))))))
+
+================================================================================
+exec statement with an expression (Python 2, fork)
+================================================================================
+
+exec open(path).read()
+exec compiled.code in env, local_env
+exec("x = 1", scope)
+
+--------------------------------------------------------------------------------
+
+(module
+  (exec_statement
+    (call
+      (attribute
+        (call
+          (identifier)
+          (argument_list
+            (identifier)))
+        (identifier))
+      (argument_list)))
+  (exec_statement
+    (attribute
+      (identifier)
+      (identifier))
+    (identifier)
+    (identifier))
+  (expression_statement
+    (call
+      (identifier)
+      (argument_list
+        (string
+          (string_start)
+          (string_content)
+          (string_end))
+        (identifier)))))
+
+================================================================================
+Starred items in expression lists (fork)
+================================================================================
+
+pair = 1, *"ab"
+items = head, *[a, b], *(c, d)
+def gen():
+    yield first, *[x for x in rest]
+    return first, *rest
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (assignment
+      (identifier)
+      (expression_list
+        (integer)
+        (list_splat
+          (string
+            (string_start)
+            (string_content)
+            (string_end))))))
+  (expression_statement
+    (assignment
+      (identifier)
+      (expression_list
+        (identifier)
+        (list_splat
+          (list
+            (identifier)
+            (identifier)))
+        (list_splat
+          (tuple
+            (identifier)
+            (identifier))))))
+  (function_definition
+    (identifier)
+    (parameters)
+    (block
+      (expression_statement
+        (yield
+          (expression_list
+            (identifier)
+            (list_splat
+              (list_comprehension
+                (identifier)
+                (for_in_clause
+                  (identifier)
+                  (identifier)))))))
+      (return_statement
+        (expression_list
+          (identifier)
+          (list_splat
+            (identifier)))))))
+
+================================================================================
+Lazy imports (Python 3.15, fork)
+================================================================================
+
+lazy import json
+lazy from pkg.sub import (
+    alpha,
+    beta,
+)
+from .lazy import thing
+lazy = "still a name"
+lazy.attr = lazy(1)
+
+--------------------------------------------------------------------------------
+
+(module
+  (import_statement
+    (dotted_name
+      (identifier)))
+  (import_from_statement
+    (dotted_name
+      (identifier)
+      (identifier))
+    (dotted_name
+      (identifier))
+    (dotted_name
+      (identifier)))
+  (import_from_statement
+    (relative_import
+      (import_prefix)
+      (dotted_name
+        (identifier)))
+    (dotted_name
+      (identifier)))
+  (expression_statement
+    (assignment
+      (identifier)
+      (string
+        (string_start)
+        (string_content)
+        (string_end))))
+  (expression_statement
+    (assignment
+      (attribute
+        (identifier)
+        (identifier))
+      (call
+        (identifier)
+        (argument_list
+          (integer))))))
+
+================================================================================
+Unpacking in comprehensions (Python 3.15, fork)
+================================================================================
+
+flat = [*row for row in rows]
+merged = {**part for part in parts}
+members = {*group for group in groups}
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (assignment
+      (identifier)
+      (list_comprehension
+        (list_splat
+          (identifier))
+        (for_in_clause
+          (identifier)
+          (identifier)))))
+  (expression_statement
+    (assignment
+      (identifier)
+      (dictionary_comprehension
+        (dictionary_splat
+          (identifier))
+        (for_in_clause
+          (identifier)
+          (identifier)))))
+  (expression_statement
+    (assignment
+      (identifier)
+      (set_comprehension
+        (list_splat
+          (identifier))
+        (for_in_clause
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Comment at a lower column between a decorator and its definition (fork)
+================================================================================
+
+class Child(Base):
+    attr = 1
+
+    @property
+# note at column 0
+    def name(self):
+  # note at column 2
+        return self.attr
+
+--------------------------------------------------------------------------------
+
+(module
+  (class_definition
+    (identifier)
+    (argument_list
+      (identifier))
+    (block
+      (expression_statement
+        (assignment
+          (identifier)
+          (integer)))
+      (decorated_definition
+        (decorator
+          (identifier))
+        (comment)
+        (function_definition
+          (identifier)
+          (parameters
+            (identifier))
+          (comment)
+          (block
+            (return_statement
+              (attribute
+                (identifier)
+                (identifier)))))))))
+
+================================================================================
+With statement as targets (as_pattern_target has a node-types entry, fork)
+================================================================================
+
+with open(p) as f:
+    pass
+
+with a as b, c as self.d:
+    pass
+
+--------------------------------------------------------------------------------
+
+(module
+  (with_statement
+    (with_clause
+      (with_item
+        value: (as_pattern
+          (call
+            function: (identifier)
+            arguments: (argument_list
+              (identifier)))
+          alias: (as_pattern_target
+            (identifier)))))
+    body: (block
+      (pass_statement)))
+  (with_statement
+    (with_clause
+      (with_item
+        value: (as_pattern
+          (identifier)
+          alias: (as_pattern_target
+            (identifier))))
+      (with_item
+        value: (as_pattern
+          (identifier)
+          alias: (as_pattern_target
+            (attribute
+              object: (identifier)
+              attribute: (identifier))))))
+    body: (block
+      (pass_statement))))

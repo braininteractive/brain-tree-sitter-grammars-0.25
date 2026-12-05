@@ -900,3 +900,611 @@ x="${x%%]*}" y=${y/)*}
       (expansion
         (variable_name)
         (regex)))))
+
+================================================================================
+A stray closing brace at top level is an error (fork)
+:error
+================================================================================
+
+a() { echo 1; }
+f() { a; }
+}
+g() { a; }
+
+--------------------------------------------------------------------------------
+
+
+
+================================================================================
+Closing braces that are words or close a group (fork)
+================================================================================
+
+{ echo }; }
+f() { { a; }; }
+echo a }
+}x
+] ]
+x=${ b; }
+
+--------------------------------------------------------------------------------
+
+(program
+  (compound_statement
+    (command
+      (command_name
+        (word))
+      (word)))
+  (function_definition
+    (word)
+    (compound_statement
+      (compound_statement
+        (command
+          (command_name
+            (word))))))
+  (command
+    (command_name
+      (word))
+    (word)
+    (word))
+  (command
+    (command_name
+      (concatenation
+        (word)
+        (word))))
+  (command
+    (command_name
+      (word)))
+  (variable_assignment
+    (variable_name)
+    (command_substitution
+      (command
+        (command_name
+          (word))))))
+
+================================================================================
+A timed or negated group (fork)
+================================================================================
+
+f() {
+  time {
+    a
+  }
+  if ! { [ -f x ] && b; }; then c; fi
+}
+time a b
+time ( a )
+
+--------------------------------------------------------------------------------
+
+(program
+  (function_definition
+    (word)
+    (compound_statement
+      (command
+        (command_name
+          (word))
+        (compound_statement
+          (command
+            (command_name
+              (word)))))
+      (if_statement
+        (negated_command
+          (compound_statement
+            (list
+              (test_command
+                (unary_expression
+                  (test_operator)
+                  (word)))
+              (command
+                (command_name
+                  (word))))))
+        (command
+          (command_name
+            (word))))))
+  (command
+    (command_name
+      (word))
+    (word)
+    (word))
+  (command
+    (command_name
+      (word))
+    (subshell
+      (command
+        (command_name
+          (word))))))
+
+================================================================================
+Assignments with redirections and no command (fork.14)
+================================================================================
+
+if out=$(cmd) >/dev/null 2>&1; then echo ok; fi
+a=1 b=2 2>/dev/null
+v=x >f cmd arg
+! a=1
+
+--------------------------------------------------------------------------------
+
+(program
+  (if_statement
+    (redirected_statement
+      (variable_assignment
+        (variable_name)
+        (command_substitution
+          (command
+            (command_name
+              (word)))))
+      (file_redirect
+        (word))
+      (file_redirect
+        (file_descriptor)
+        (number)))
+    (command
+      (command_name
+        (word))
+      (word)))
+  (redirected_statement
+    (variable_assignments
+      (variable_assignment
+        (variable_name)
+        (number))
+      (variable_assignment
+        (variable_name)
+        (number)))
+    (file_redirect
+      (file_descriptor)
+      (word)))
+  (command
+    (variable_assignment
+      (variable_name)
+      (word))
+    (file_redirect
+      (word))
+    (command_name
+      (word))
+    (word))
+  (negated_command
+    (variable_assignment
+      (variable_name)
+      (number))))
+
+================================================================================
+Arithmetic with an expanded operator or glued operands (fork.14)
+================================================================================
+
+((pct $cond))
+(( $count $op 2 ))
+sum=$((0${a} + 0${b}))
+n=$(( $"1" + 2 ))
+
+--------------------------------------------------------------------------------
+
+(program
+  (compound_statement
+    (binary_expression
+      (variable_name)
+      (simple_expansion
+        (variable_name))))
+  (compound_statement
+    (binary_expression
+      (simple_expansion
+        (variable_name))
+      (simple_expansion
+        (variable_name))
+      (number)))
+  (variable_assignment
+    (variable_name)
+    (arithmetic_expansion
+      (binary_expression
+        (binary_expression
+          (number)
+          (expansion
+            (variable_name))
+          (unary_expression
+            (number)))
+        (expansion
+          (variable_name)))))
+  (variable_assignment
+    (variable_name)
+    (arithmetic_expansion
+      (binary_expression
+        (translated_string
+          (string
+            (string_content)))
+        (number)))))
+
+================================================================================
+Here-documents before the right side of an operator (fork.14)
+================================================================================
+
+cat <<EOF |
+a
+EOF
+grep a
+cat <<EOF ||
+b
+EOF2
+EOF
+echo failed
+
+--------------------------------------------------------------------------------
+
+(program
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body)
+      (heredoc_end)
+      (pipeline
+        (command
+          (command_name
+            (word))
+          (word)))))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body)
+      (heredoc_end)
+      (command
+        (command_name
+          (word))
+        (word)))))
+
+================================================================================
+Substitutions and subshells that start with a subshell (fork.14)
+================================================================================
+
+x=$((cmd -v) 2>&1)
+if true; then
+  $((cmd) >/dev/null)
+fi
+((a) | b)
+y=$() z=``
+echo $(( (1 + 2) * 3 ))
+((i++))
+
+--------------------------------------------------------------------------------
+
+(program
+  (variable_assignment
+    (variable_name)
+    (command_substitution
+      (redirected_statement
+        (subshell
+          (command
+            (command_name
+              (word))
+            (word)))
+        (file_redirect
+          (file_descriptor)
+          (number)))))
+  (if_statement
+    (command
+      (command_name
+        (word)))
+    (command
+      (command_name
+        (command_substitution
+          (redirected_statement
+            (subshell
+              (command
+                (command_name
+                  (word))))
+            (file_redirect
+              (word)))))))
+  (subshell
+    (pipeline
+      (subshell
+        (command
+          (command_name
+            (word))))
+      (command
+        (command_name
+          (word)))))
+  (command
+    (variable_assignment
+      (variable_name)
+      (command_substitution))
+    (variable_assignment
+      (variable_name)
+      (command_substitution))
+    (command_name
+      (word))
+    (arithmetic_expansion
+      (binary_expression
+        (parenthesized_expression
+          (binary_expression
+            (number)
+            (number)))
+        (number))))
+  (compound_statement
+    (postfix_expression
+      (variable_name))))
+
+================================================================================
+Patterns and regular expressions with brackets, quotes and continuations (fork.14)
+================================================================================
+
+[[ $l =~ ^[^]]+$ ]]
+[[ $s = *"a b"* ]]
+[[ $v =~ "v "([0-9.]+) ]]
+[[ $r =~ \
+  "x" ]]
+{ test $c == 1; }
+[ "$a" \< "$b" ]
+
+--------------------------------------------------------------------------------
+
+(program
+  (test_command
+    (binary_expression
+      (simple_expansion
+        (variable_name))
+      (regex)))
+  (test_command
+    (binary_expression
+      (simple_expansion
+        (variable_name))
+      (regex)))
+  (test_command
+    (binary_expression
+      (simple_expansion
+        (variable_name))
+      (regex)))
+  (test_command
+    (binary_expression
+      (simple_expansion
+        (variable_name))
+      (string
+        (string_content))))
+  (compound_statement
+    (command
+      (command_name
+        (word))
+      (simple_expansion
+        (variable_name))
+      (regex)))
+  (test_command
+    (binary_expression
+      (string
+        (simple_expansion
+          (variable_name)))
+      (string
+        (simple_expansion
+          (variable_name))))))
+
+================================================================================
+Function bodies and eval arguments (fork.14)
+================================================================================
+
+f() for i in 1 2; do :; done
+g() while :; do break; done
+h() case $1 in a) :;; esac
+eval local a=($b)
+eval() { :; }
+
+--------------------------------------------------------------------------------
+
+(program
+  (function_definition
+    (word)
+    (for_statement
+      (variable_name)
+      (number)
+      (number)
+      (do_group
+        (command
+          (command_name
+            (word))))))
+  (function_definition
+    (word)
+    (while_statement
+      (command
+        (command_name
+          (word)))
+      (do_group
+        (command
+          (command_name
+            (word))))))
+  (function_definition
+    (word)
+    (case_statement
+      (simple_expansion
+        (variable_name))
+      (case_item
+        (word)
+        (command
+          (command_name
+            (word))))))
+  (command
+    (command_name
+      (word))
+    (word)
+    (variable_assignment
+      (variable_name)
+      (array
+        (simple_expansion
+          (variable_name)))))
+  (function_definition
+    (word)
+    (compound_statement
+      (command
+        (command_name
+          (word))))))
+
+================================================================================
+Words, case patterns and redirections (fork.14)
+================================================================================
+
+x=a`echo \`b\``
+echo $v@x@ $user@host
+@DIFF@ -u a b
+v=1 @SHELL@ -c x
+case $o in
+  ["$chars"]) a ;;
+  !(*.txt | *.md)) b ;;
+  *\ x) c ;;
+esac
+echo "${v~}" ${v~~}
+cat >out <<<"x"
+
+--------------------------------------------------------------------------------
+
+(program
+  (variable_assignment
+    (variable_name)
+    (concatenation
+      (word)
+      (command_substitution
+        (command
+          (command_name
+            (word))
+          (word)))))
+  (command
+    (command_name
+      (word))
+    (concatenation
+      (simple_expansion
+        (variable_name))
+      (word))
+    (concatenation
+      (simple_expansion
+        (variable_name))
+      (word)))
+  (command
+    (command_name
+      (word))
+    (word)
+    (word)
+    (word))
+  (command
+    (variable_assignment
+      (variable_name)
+      (number))
+    (command_name
+      (word))
+    (word)
+    (word))
+  (case_statement
+    (simple_expansion
+      (variable_name))
+    (case_item
+      (extglob_pattern)
+      (string
+        (simple_expansion
+          (variable_name)))
+      (extglob_pattern)
+      (command
+        (command_name
+          (word))))
+    (case_item
+      (extglob_pattern)
+      (command
+        (command_name
+          (word))))
+    (case_item
+      (extglob_pattern)
+      (command
+        (command_name
+          (word)))))
+  (command
+    (command_name
+      (word))
+    (string
+      (expansion
+        (variable_name)))
+    (expansion
+      (variable_name)))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (file_redirect
+      (word))
+    (herestring_redirect
+      (string
+        (string_content)))))
+
+================================================================================
+Here-document bodies starting with an escape, braces in patterns, here-strings after groups (fork.14)
+================================================================================
+
+cat <<E
+\$a = f('${b}')
+`c`
+E
+x=${r#*{\"k\":}
+( a ) <<< "$y"
+{ b; } <<<x
+
+--------------------------------------------------------------------------------
+
+(program
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body
+        (expansion
+          (variable_name))
+        (heredoc_content))
+      (heredoc_end)))
+  (variable_assignment
+    (variable_name)
+    (expansion
+      (variable_name)
+      (regex)))
+  (redirected_statement
+    (subshell
+      (command
+        (command_name
+          (word))))
+    (herestring_redirect
+      (string
+        (simple_expansion
+          (variable_name)))))
+  (redirected_statement
+    (compound_statement
+      (command
+        (command_name
+          (word))))
+    (herestring_redirect
+      (word))))
+
+================================================================================
+A here-document closed by the end of the input (fork.14)
+================================================================================
+
+cat <<EOF
+text
+--------------------------------------------------------------------------------
+
+(program
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body)
+      (heredoc_end))))
+
+===============================
+Stray closing brace between two functions (fork)
+:error
+===============================
+
+f() { :; }
+}
+g() { :; }
+
+---
+

@@ -22,6 +22,7 @@ module.exports = grammar({
     $.escape_sequence,
     $.regex_pattern,
     $.jsx_text,
+    $._automatic_semicolon_before_bracket,
   ],
 
   extras: $ => [
@@ -175,7 +176,7 @@ module.exports = grammar({
           seq($.export_clause, $._from_clause, optional($.import_attribute)),
           $.export_clause,
         ),
-        $._semicolon,
+        $._declaration_semicolon,
       ),
       seq(
         repeat(field('decorator', $.decorator)),
@@ -247,7 +248,7 @@ module.exports = grammar({
         field('source', $.string),
       ),
       optional($.import_attribute),
-      $._semicolon,
+      $._declaration_semicolon,
     ),
 
     // `import defer * as ns from "mod"` only allows a namespace import.
@@ -332,13 +333,13 @@ module.exports = grammar({
     variable_declaration: $ => seq(
       'var',
       commaSep1($.variable_declarator),
-      $._semicolon,
+      $._declaration_semicolon,
     ),
 
     lexical_declaration: $ => seq(
       field('kind', choice('let', 'const')),
       commaSep1($.variable_declarator),
-      $._semicolon,
+      $._declaration_semicolon,
     ),
 
     using_declaration: $ => seq(
@@ -347,7 +348,7 @@ module.exports = grammar({
         seq('await', 'using'),
       )),
       commaSep1($.variable_declarator),
-      $._semicolon,
+      $._declaration_semicolon,
     ),
 
     variable_declarator: $ => seq(
@@ -1332,6 +1333,10 @@ module.exports = grammar({
     ),
 
     _semicolon: $ => choice($._automatic_semicolon, ';'),
+
+    // The end of an import, an export clause or a declaration: when no expression ends there
+    // (`import a from "a"`, `var x`), a line starting with `(` or `[` is the next statement.
+    _declaration_semicolon: $ => choice($._automatic_semicolon, $._automatic_semicolon_before_bracket, ';'),
   },
 });
 

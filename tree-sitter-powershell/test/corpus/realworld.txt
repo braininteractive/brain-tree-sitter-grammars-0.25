@@ -1535,3 +1535,48 @@ function Test-It { param() return $true }
                                 (array_literal_expression
                                   (unary_expression
                                     (variable)))))))))))))))))))
+
+===============
+Comment-only script
+===============
+
+#requires -Version 5.1
+<#
+.SYNOPSIS
+  Nothing to run.
+#>
+
+---
+
+(program
+  (comment)
+  (comment))
+
+===============
+Param-only script
+===============
+
+# Options
+[CmdletBinding()]
+param([string] $Name)
+
+---
+
+(program
+  (comment)
+  (param_block
+    (attribute_list
+      (attribute
+        (attribute_name
+          (type_spec
+            (type_name
+              (type_identifier))))))
+    (parameter_list
+      (script_parameter
+        (attribute_list
+          (attribute
+            (type_literal
+              (type_spec
+                (type_name
+                  (type_identifier))))))
+        (variable)))))

@@ -15853,13 +15853,17 @@
       }
     },
     "statement_label_reference": {
-      "type": "ALIAS",
+      "type": "PREC",
+      "value": 1,
       "content": {
-        "type": "SYMBOL",
-        "name": "statement_label"
-      },
-      "named": false,
-      "value": "statement_label_reference"
+        "type": "ALIAS",
+        "content": {
+          "type": "SYMBOL",
+          "name": "_integer_literal"
+        },
+        "named": false,
+        "value": "statement_label_reference"
+      }
     },
     "stop_statement": {
       "type": "SEQ",
@@ -17223,13 +17227,8 @@
                   "value": ","
                 },
                 {
-                  "type": "ALIAS",
-                  "content": {
-                    "type": "SYMBOL",
-                    "name": "_expression"
-                  },
-                  "named": true,
-                  "value": "concurrent_mask"
+                  "type": "SYMBOL",
+                  "name": "concurrent_mask"
                 }
               ]
             },
@@ -17243,6 +17242,10 @@
           "value": ")"
         }
       ]
+    },
+    "concurrent_mask": {
+      "type": "SYMBOL",
+      "name": "_expression"
     },
     "concurrent_control": {
       "type": "SEQ",

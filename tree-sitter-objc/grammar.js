@@ -60,6 +60,7 @@ module.exports = grammar(C, {
       $.preproc_undef,
       $.preproc_linemarker,
       $.nullability_region,
+      $.macro_enum_definition,
     ),
 
     _block_item: ($, original) => choice(
@@ -74,6 +75,7 @@ module.exports = grammar(C, {
       $.preproc_undef,
       $.preproc_linemarker,
       $.nullability_region,
+      $.macro_enum_definition,
     ),
 
     // Bare nullability-audit region markers that wrap most modern ObjC
@@ -134,7 +136,11 @@ module.exports = grammar(C, {
       original,
       $.availability_attribute_specifier,
       $.attribute_declaration,
+      // export / linkage macros: RCT_EXTERN, FOUNDATION_EXPORT, UIKIT_EXTERN
+      alias($._storage_class_macro, $.storage_class_specifier),
     ),
+
+    _storage_class_macro: _ => token(prec(2, /[A-Z][A-Z0-9]*_([A-Z0-9]+_)*(EXTERN|EXPORT)/)),
 
     // Trailing declaration modifiers: everything a leading modifier may be,
     // plus availability-style attribute macros with a user-defined
@@ -660,6 +666,8 @@ module.exports = grammar(C, {
     ),
 
     interface_declaration: $ => choice(
+      $.macro_member,
+      $.macro_enum_definition,
       $.declaration,
       $.property_declaration,
       $.method_declaration,
@@ -679,6 +687,8 @@ module.exports = grammar(C, {
     ),
 
     implementation_definition: $ => prec(1, choice(
+      $.macro_member,
+      $.macro_enum_definition,
       $.function_definition,
       $.declaration,
       $.property_implementation,
@@ -693,6 +703,41 @@ module.exports = grammar(C, {
       $.preproc_def,
       $.preproc_call,
     )),
+
+    // A function-like macro used as a member of an @interface / @implementation,
+    // whose arguments are not C expressions: RCT_EXPORT_MODULE(),
+    // RCT_NOT_IMPLEMENTED(- (instancetype)init), RCT_EXPORT_METHOD(run:(id)x) { … }.
+    // Only an ALL_CAPS name with an underscore starts one.
+    macro_member: $ => prec.right(seq(
+      field('name', alias($._macro_member_name, $.identifier)),
+      '(',
+      repeat($._macro_member_argument),
+      ')',
+      optional(choice(';', field('body', $.compound_statement))),
+    )),
+
+    _macro_member_name: _ => token(prec(1, /[A-Z][A-Z0-9]*_[A-Z0-9_]*/)),
+
+    _macro_member_argument: $ => choice(
+      /[^()]+/,
+      seq('(', repeat($._macro_member_argument), ')'),
+    ),
+
+    // typedef NS_ENUM(NSInteger, Name) { … };  typedef NS_OPTIONS(NSUInteger, Name) { … };
+    macro_enum_definition: $ => seq(
+      'typedef',
+      field('macro', alias(choice(
+        'NS_ENUM', 'NS_OPTIONS', 'NS_CLOSED_ENUM', 'NS_ERROR_ENUM',
+        'CF_ENUM', 'CF_OPTIONS', 'CF_CLOSED_ENUM',
+      ), $.identifier)),
+      '(',
+      field('type', $.type_descriptor),
+      optional(seq(',', field('name', $._type_identifier))),
+      ')',
+      field('body', $.enumerator_list),
+      repeat(choice($.attribute_macro, $.availability_attribute_specifier)),
+      ';',
+    ),
 
     property_implementation: $ => choice(
       seq(

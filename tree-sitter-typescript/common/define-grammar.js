@@ -4,9 +4,18 @@ module.exports = function defineGrammar(dialect) {
   return grammar(JavaScript, {
     name: dialect,
 
-    externals: ($, previous) => previous.concat([
+    // Fork change (fork.14): in the typescript dialect, which has no JSX, the
+    // JSX text token is hidden (`_jsx_text`, same slot for the scanner). No
+    // reachable rule used it, so it was a visible named symbol with no
+    // node-types entry; the scanner never produces it there.
+    externals: ($, previous) => previous.map((token) =>
+      dialect === 'typescript' && token.name === 'jsx_text' ? $._jsx_text : token,
+    ).concat([
       $._function_signature_automatic_semicolon,
       $.__error_recovery,
+      // Only produced before a second `<` that opens a generic function type
+      // (`f<<T>(x: T) => T>()`), which the lexer would otherwise read as `<<`.
+      '<',
     ]),
 
     supertypes: ($, previous) => previous.concat([
@@ -104,6 +113,7 @@ module.exports = function defineGrammar(dialect) {
       [$.pattern, $.primary_type],
 
       [$.optional_tuple_parameter, $.primary_type],
+      [$.optional_tuple_parameter, $.predefined_type],
       [$.rest_pattern, $.primary_type, $.primary_expression],
 
       [$.object, $.object_type],
@@ -249,6 +259,13 @@ module.exports = function defineGrammar(dialect) {
         return choice(...choices);
       },
 
+      // See `externals`: JSX text is `_jsx_text` in the typescript dialect.
+      _jsx_child: ($, previous) => dialect === 'typescript' ?
+        choice(...previous.members.map((member) =>
+          member.name === 'jsx_text' ? $._jsx_text : member,
+        )) :
+        previous,
+
       _jsx_start_opening_element: $ => seq(
         '<',
         optional(
@@ -339,9 +356,22 @@ module.exports = function defineGrammar(dialect) {
         ')',
       ),
 
-      export_specifier: (_, previous) => seq(
-        optional(choice('type', 'typeof')),
-        previous,
+      export_specifier: ($, previous) => choice(
+        seq(
+          optional(choice('type', 'typeof')),
+          previous,
+        ),
+        // `export { a, type }`, `export { type as t }`: `type` is the exported name.
+        seq(
+          field('name', alias('type', $.identifier)),
+          optional(seq('as', field('alias', $._module_export_name))),
+        ),
+        // ... and `export { type as }`, `export { type as as t }`: a type-only export of `as`.
+        seq(
+          'type',
+          field('name', alias('as', $.identifier)),
+          optional(seq('as', field('alias', $._module_export_name))),
+        ),
       ),
 
       _import_identifier: $ => choice($.identifier, alias('type', $.identifier)),
@@ -406,6 +436,9 @@ module.exports = function defineGrammar(dialect) {
         ),
         seq('export', '=', $.expression, $._semicolon),
         seq('export', 'as', 'namespace', $.identifier, $._semicolon),
+        // `export default function (a: string): T;` -- an anonymous default-export overload or
+        // ambient declaration (`.d.ts`); a named one is a `function_signature`.
+        seq('export', 'default', field('declaration', $.default_function_signature)),
       ),
 
       non_null_expression: $ => prec.left('unary', seq(
@@ -465,6 +498,13 @@ module.exports = function defineGrammar(dialect) {
         optional('async'),
         'function',
         field('name', $.identifier),
+        $._call_signature,
+        choice($._semicolon, $._function_signature_automatic_semicolon),
+      ),
+
+      default_function_signature: $ => seq(
+        optional('async'),
+        'function',
         $._call_signature,
         choice($._semicolon, $._function_signature_automatic_semicolon),
       ),
@@ -766,7 +806,9 @@ module.exports = function defineGrammar(dialect) {
 
       omitting_type_annotation: $ => seq('-?:', $.type),
       adding_type_annotation: $ => seq('+?:', $.type),
-      opting_type_annotation: $ => seq('?:', $.type),
+      // `[K in T]? : V` -- tsc allows whitespace between `?` and `:`; still one `?:` token.
+      // `[K in T]? : V` -- tsc allows whitespace between `?` and `:`.
+      opting_type_annotation: $ => seq(choice('?:', seq('?', ':')), $.type),
       type_annotation: $ => seq(
         ':',
         $.type,
@@ -817,13 +859,14 @@ module.exports = function defineGrammar(dialect) {
         prec(-1, alias($._type_query_call_expression_in_type_annotation, $.call_expression)),
       ),
 
+      // A member name may be a type keyword: `[string: string, radix?: number]`.
       tuple_parameter: $ => seq(
-        field('name', choice($.identifier, $.rest_pattern)),
+        field('name', choice($.identifier, alias($._reserved_identifier, $.identifier), $.rest_pattern)),
         field('type', $.type_annotation),
       ),
 
       optional_tuple_parameter: $ => seq(
-        field('name', $.identifier),
+        field('name', choice($.identifier, alias($._reserved_identifier, $.identifier))),
         '?',
         field('type', $.type_annotation),
       ),
@@ -877,6 +920,8 @@ module.exports = function defineGrammar(dialect) {
         '`',
         repeat(choice(
           alias($._template_chars, $.string_fragment),
+          // `\r\n${number}`
+          $.escape_sequence,
           $.template_type,
         )),
         '`',
@@ -1002,7 +1047,8 @@ module.exports = function defineGrammar(dialect) {
 
       index_type_query: $ => seq(
         'keyof',
-        $.primary_type,
+        // `keyof readonly string[]`
+        choice($.primary_type, $.readonly_type),
       ),
 
       lookup_type: $ => seq(
@@ -1137,6 +1183,8 @@ module.exports = function defineGrammar(dialect) {
       ),
 
       index_signature: $ => seq(
+        // `static` only in a class body: `class C { static [key: string]: T }`.
+        optional('static'),
         optional(
           seq(
             field('sign', optional(choice('-', '+'))),

@@ -61,6 +61,11 @@ tools/bar/realworld.py --root ~/code tree-sitter-json \
 
 Nothing from the corpus is copied: results hold paths and numbers only.
 
+Files that are not valid input for the language (checked by hand or by the
+language's own parser) can be listed in `target/realworld/invalid-inputs.tsv`
+(`label<TAB>path<TAB>reason`, local and git-ignored); they are reported under the
+cause `invalid` and left out of the "of valid" rate.
+
 ## `census.py` — what each grammar meets in a corpus (counts only)
 
 Run after every tag. For each grammar it parses a fixed sample of a local corpus
@@ -85,4 +90,21 @@ grammar each by their content and their project (details in the script).
 
 ```sh
 tools/census.py --root ~/corpus --files-list target/realworld/all_files.txt
+```
+
+## `release.py` and `release_figures.py` — cutting a release
+
+`release.py` runs the gates on every grammar changed since the previous fork tag,
+then (with `--commit [--push]`) commits, tags `v0.25.0-fork.<N+1>` and moves
+`latest`. `release_figures.py` gives the figures behind "no file parses worse":
+for each changed parser, both builds parse every matching file of a corpus, and
+`census/_releases/<tag>/FIGURES.md` (local) lists files compared, clean files
+before and after, regressions, fixes, clean trees that changed, ERROR/MISSING
+nodes before and after, and the tree changes named in each grammar's README.
+`--reuse` rebuilds FIGURES.md from the last run without parsing again (after a
+README edit). The tools need Python 3.11 or newer (`tomllib`).
+
+```sh
+tools/release_figures.py --root ~/corpus --files-list target/realworld/all_files.txt
+tools/release.py --commit --push
 ```

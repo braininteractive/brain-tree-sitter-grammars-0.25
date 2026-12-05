@@ -27,6 +27,10 @@
 > `base_constructor_call`, `empty_script_block` (`{}`), `null_coalescing_expression`,
 > `ternary_expression`, `using_statement`. Known gap: a script with no statement (only
 > comments or only `param()`) still errors, as `program` requires its `statement_list`.
+> **fork.14:** that gap is closed: a script with only comments (`#requires`, help-only
+> files), only a `param()` block or only `using` statements parses clean; `program` gains
+> `comment` children and still requires `statement_list` whenever a statement is present
+> (node-types additive). Local corpus unchanged at 98.7% (0 regressions, 0 trees changed).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-powershell

@@ -2,7 +2,9 @@ import { make_keyword, comma_list, paren_list, wrapped_in_parenthesis } from "./
 
 export default {
 
-  _type: $ => prec.left(
+  // right-associative: in `x::text[]` the `[]` belongs to the type, not to a
+  // subscript of the cast
+  _type: $ => prec.right(
     seq(
       choice(
         $.keyword_boolean,
@@ -48,7 +50,7 @@ export default {
         $.enum,
 
         $.keyword_date,
-        $.keyword_datetime,
+        seq($.keyword_datetime, optional(wrapped_in_parenthesis(field('precision', alias($._natural_number, $.literal))))),
         $.keyword_datetime2,
         $.datetimeoffset,
         $.keyword_smalldatetime,
@@ -69,10 +71,31 @@ export default {
         $.keyword_regproc,
         $.keyword_regtype,
 
-        field("custom_type", $.object_reference)
+        field("custom_type", $.object_reference),
       ),
       optional($.array_size_definition)
     ),
+  ),
+
+  // a column or argument type with modifiers: geometry(Point, 4326), vector(1536)
+  _parametric_custom_type: $ => seq(
+    choice(
+      field("custom_type", $.object_reference),
+      // PostGIS: geometry(Point, 4326)
+      $.keyword_geometry,
+      $.keyword_geography,
+      // MySQL: SET('a', 'b')
+      $.keyword_set,
+    ),
+    paren_list(
+      choice(
+        alias($._natural_number, $.literal),
+        alias($._literal_string, $.literal),
+        $.identifier,
+      ),
+      true,
+    ),
+    optional($.array_size_definition),
   ),
 
   array_size_definition: $ => prec.left(

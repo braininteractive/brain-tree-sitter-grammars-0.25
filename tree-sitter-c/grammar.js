@@ -8,6 +8,9 @@
 /// <reference types="tree-sitter-cli/dsl" />
 // @ts-check
 
+// fork: the dynamic precedence of a structural conditional group (see the externals)
+const PREC_STRUCTURAL_GROUP = 1000;
+
 const PREC = {
   PAREN_DECLARATOR: -10,
   ASSIGNMENT: -2,
@@ -92,11 +95,31 @@ module.exports = grammar({
     $._macro_line_arguments,
     $._macro_line_statement_name,
     $._macro_line_statement_arguments,
+    // fork: a conditional group the grammar cannot take where it stands (`#if X` / `b_(x),` /
+    // `#endif` in an initializer, half a parameter list or an expression) is read as the compiler
+    // reads it with its first branch active: `preproc_if_directive` (the `#if` line), the code,
+    // then `preproc_inactive_branch` (`#elif` / `#else` to the `#endif`) or
+    // `preproc_endif_directive`, all extras read by src/scanner.c (see src/preproc.h). Wherever a
+    // structural `preproc_if` / `preproc_ifdef` is valid it is lexed and parsed as upstream does:
+    // the three markers, never produced, tell the scanner where a structural group may start, is
+    // open, or a directive line has yet to end.
+    $._preproc_group_start,
+    $._preproc_group_open,
+    $._preproc_line_end,
+    $.preproc_if_directive,
+    $.preproc_inactive_branch,
+    $.preproc_endif_directive,
+    // fork: a well-known annotation macro that takes arguments, `__printf(1, 2)`, `__aligned(8)`,
+    // recognised by name by src/scanner.c (see src/known_macros.h)
+    $._known_macro_name,
   ],
 
   extras: $ => [
     /\s|\\\r?\n/,
     $.comment,
+    $.preproc_if_directive,
+    $.preproc_inactive_branch,
+    $.preproc_endif_directive,
   ],
 
   inline: $ => [
@@ -164,35 +187,42 @@ module.exports = grammar({
     // fork: the C++ guard split across two conditionals,
     // `#ifdef __cplusplus` / `extern "C" {` / `#endif` ... `#ifdef __cplusplus` / `}` / `#endif`
     _extern_c_open: $ => seq(
-      choice(preprocessor('ifdef'), preprocessor('ifndef')),
-      field('name', $.identifier),
+      $._preproc_ifdef_head,
       'extern',
       $.string_literal,
       '{',
-      preprocessor('endif'),
+      endifDirective($),
     ),
     _extern_c_close: $ => seq(
-      choice(preprocessor('ifdef'), preprocessor('ifndef')),
-      field('name', $.identifier),
+      $._preproc_ifdef_head,
       '}',
-      preprocessor('endif'),
+      endifDirective($),
     ),
     _extern_c_open_if: $ => seq(
-      preprocessor('if'),
-      field('condition', $._preproc_expression),
-      '\n',
+      $._preproc_if_head,
       'extern',
       $.string_literal,
       '{',
-      preprocessor('endif'),
+      endifDirective($),
     ),
     _extern_c_close_if: $ => seq(
-      preprocessor('if'),
-      field('condition', $._preproc_expression),
-      '\n',
+      $._preproc_if_head,
       '}',
-      preprocessor('endif'),
+      endifDirective($),
     ),
+
+    // fork: the opening line of a structural conditional group. Its dynamic precedence makes a
+    // parse version that takes the group structurally win, from that line on, over one that reads it
+    // with the first branch active (see the externals).
+    _preproc_if_head: $ => prec.dynamic(PREC_STRUCTURAL_GROUP, seq(
+      ifDirective($),
+      field('condition', $._preproc_expression),
+      conditionEnd($),
+    )),
+    _preproc_ifdef_head: $ => prec.dynamic(PREC_STRUCTURAL_GROUP, seq(
+      choice(preprocessor('ifdef'), preprocessor('ifndef')),
+      field('name', $.identifier),
+    )),
 
     // fork: a macro invocation line with no `;` (the macro supplies it, or expands to nothing):
     // `__SC_COMP(nr, sys_x, compat_x)`, `EXPORT_SYMBOL(f)`, `BEGIN_NAMESPACE`. Read as an
@@ -264,14 +294,14 @@ module.exports = grammar({
         $.identifier,
         alias($.preproc_call_expression, $.call_expression),
       )),
-      token.immediate(/\r?\n/),
+      directiveEnd($),
     ),
 
     preproc_def: $ => seq(
       preprocessor('define'),
       field('name', $.identifier),
       field('value', optional($.preproc_arg)),
-      token.immediate(/\r?\n/),
+      directiveEnd($),
     ),
 
     preproc_function_def: $ => seq(
@@ -279,7 +309,7 @@ module.exports = grammar({
       field('name', $.identifier),
       field('parameters', $.preproc_params),
       field('value', optional($.preproc_arg)),
-      token.immediate(/\r?\n/),
+      directiveEnd($),
     ),
 
     preproc_params: $ => seq(
@@ -290,7 +320,7 @@ module.exports = grammar({
     preproc_call: $ => seq(
       field('directive', $.preproc_directive),
       field('argument', optional($.preproc_arg)),
-      token.immediate(/\r?\n/),
+      directiveEnd($),
     ),
 
     ...preprocIf('', $ => $._block_item),
@@ -474,7 +504,18 @@ module.exports = grammar({
       optional(field('arguments', $.argument_list)),
     ),
     _leading_macro_modifier: $ => alias($._macro_modifier_name, $.macro_modifier),
-    _macro_modifier_name: $ => field('name', $.identifier),
+    _macro_modifier_name: $ => choice(
+      field('name', $.identifier),
+      // fork: a well-known annotation macro with its arguments, `static __printf(1, 2) void f(...)`,
+      // `u8 __aligned(8) buf[16]`, decided by name (see the externals)
+      $._known_macro_call,
+    ),
+    // (a rule of its own: as a second production of `_macro_modifier_name` it would change how
+    // ambiguous declarations elsewhere resolve)
+    _known_macro_call: $ => seq(
+      field('name', alias($._known_macro_name, $.identifier)),
+      field('arguments', $.argument_list),
+    ),
     // `static struct device *devs[] __initdata = {`: a pointer to a plain or array declarator only
     _annotated_pointer_declarator: $ => seq(
       '*',
@@ -539,9 +580,11 @@ module.exports = grammar({
     ms_declspec_modifier: $ => seq(
       '__declspec',
       '(',
-      $.identifier,
+      // fork: also with arguments, `__declspec(align(16))`, `__declspec(uuid("..."))`
+      choice($.identifier, alias($._declspec_call, $.call_expression)),
       ')',
     ),
+    _declspec_call: $ => seq(field('function', $.identifier), field('arguments', $.argument_list)),
 
     ms_based_modifier: $ => seq(
       '__based',
@@ -778,6 +821,13 @@ module.exports = grammar({
         '=',
         field('value', choice($.initializer_list, $.expression)),
       )),
+      // fork: a register variable's assembler name, `register long a0 asm("a0") = x;`
+      seq(
+        field('declarator', $._declaration_declarator),
+        $.gnu_asm_expression,
+        '=',
+        field('value', choice($.initializer_list, $.expression)),
+      ),
     ),
 
     compound_statement: $ => seq(
@@ -1407,7 +1457,12 @@ module.exports = grammar({
 
     offsetof_expression: $ => prec(PREC.OFFSETOF, seq(
       'offsetof',
-      seq('(', field('type', $.type_descriptor), ',', field('member', $._field_identifier), ')'),
+      // fork: also a member designator, `offsetof(struct s, a.b)`, `offsetof(struct s, regs[0])`
+      seq('(', field('type', $.type_descriptor), ',', field('member', choice(
+        $._field_identifier,
+        $.field_expression,
+        $.subscript_expression,
+      )), ')'),
     )),
 
     generic_expression: $ => prec(PREC.CALL, seq(
@@ -1611,13 +1666,13 @@ module.exports = grammar({
     _preproc_embed: $ => seq(
       field('directive', alias(token(/#[ \t]*embed/), $.preproc_directive)),
       field('argument', optional($.preproc_arg)),
-      token.immediate(/\r?\n/),
+      directiveEnd($),
     ),
     // fork: `#undef NAME` between initializer elements (no other generic directive is accepted there)
     _preproc_undef: $ => seq(
       field('directive', alias(token(/#[ \t]*undef/), $.preproc_directive)),
       field('argument', optional($.preproc_arg)),
-      token.immediate(/\r?\n/),
+      directiveEnd($),
     ),
 
     initializer_pair: $ => choice(
@@ -1776,6 +1831,25 @@ module.exports = grammar({
   },
 });
 
+// fork: beside the structural `#if` and `#endif`, a marker token that src/scanner.c never produces
+// (`#ifdef` / `#ifndef` are valid where `#if` is)
+function ifDirective($) {
+  return choice(preprocessor('if'), $._preproc_group_start);
+}
+
+function endifDirective($) {
+  return choice(preprocessor('endif'), $._preproc_group_open);
+}
+
+// fork: and beside the newline that ends a directive line
+function directiveEnd($) {
+  return choice(token.immediate(/\r?\n/), $._preproc_line_end);
+}
+
+function conditionEnd($) {
+  return choice('\n', $._preproc_line_end);
+}
+
 /**
  *
  * @param {string} suffix
@@ -1808,20 +1882,17 @@ function preprocIf(suffix, content, precedence = 0, repeated = true) {
 
   return {
     ['preproc_if' + suffix]: $ => prec(precedence, seq(
-      preprocessor('if'),
-      field('condition', $._preproc_expression),
-      '\n',
+      $._preproc_if_head,
       body($),
       field('alternative', optional(alternativeBlock($))),
-      preprocessor('endif'),
+      endifDirective($),
     )),
 
     ['preproc_ifdef' + suffix]: $ => prec(precedence, seq(
-      choice(preprocessor('ifdef'), preprocessor('ifndef')),
-      field('name', $.identifier),
+      $._preproc_ifdef_head,
       body($),
       field('alternative', optional(alternativeBlock($))),
-      preprocessor('endif'),
+      endifDirective($),
     )),
 
     ['preproc_else' + suffix]: $ => prec(precedence, seq(
@@ -1832,7 +1903,7 @@ function preprocIf(suffix, content, precedence = 0, repeated = true) {
     ['preproc_elif' + suffix]: $ => prec(precedence, seq(
       preprocessor('elif'),
       field('condition', $._preproc_expression),
-      '\n',
+      conditionEnd($),
       body($),
       field('alternative', optional(alternativeBlock($))),
     )),

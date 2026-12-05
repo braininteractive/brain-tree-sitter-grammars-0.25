@@ -82,6 +82,7 @@ fn expected_node_kinds_are_present() {
         "rem_comment",
         "colon_comment",
         "quiet_statement",
+        "foreign_code",
     ];
     let mut seen = std::collections::HashSet::new();
 

@@ -4,7 +4,8 @@
 > (commit `c009222808634c1014f82438d4883753516a2c24`, 2026-09-17; upstream crate 0.23.4).
 > Regenerated with tree-sitter CLI 0.25.10 → **ABI 15** (`src/parser.c`, `src/grammar.json`,
 > `src/node-types.json`, `src/tree_sitter/*.h` committed; external scanner `src/scanner.c` is C,
-> upstream's raw-string scanner plus the fork's whole-line macro tokens from `src/macro_line.h`).
+> upstream's raw-string scanner plus the fork's whole-line macro tokens from `src/macro_line.h` and
+> conditional-group tokens from `src/preproc.h`).
 > **Base grammar:** `grammar.js` extends tree-sitter-c. It was generated against **this monorepo's
 > `tree-sitter-c` fork** (crate 0.25.0: upstream tree-sitter-c `b780e47fc780ddc8da13afa35a3f4ed5c157823d`
 > plus the C23 fixes listed in its README), not the npm `tree-sitter-c` 0.24.1 that upstream's lockfile
@@ -78,9 +79,9 @@
 > **Known gaps** (parked in `test/corpus_gaps/`, not read by the smoke test): `auto(x).f();` at the
 > very start of an expression statement is read as a declaration and gives an ERROR, as at upstream
 > (`decay_copy_statement.cpp`); elsewhere `auto(x)` / `auto{x}` parse without error but, as upstream,
-> as a call / compound literal of a name spelled `auto`. Directives between brace-initializer
-> elements (`initializer_conditionals.cpp`) and a label ending a block (`label_at_block_end.cpp`)
-> parse in the C fork but not here (see above). C++26 syntax beyond what upstream already has
+> as a call / compound literal of a name spelled `auto`. A label ending a block
+> (`label_at_block_end.cpp`) parses in the C fork but not here (see above); conditional groups between
+> brace-initializer elements parse since fork.14 (below). C++26 syntax beyond what upstream already has
 > (reflection, annotations, expansion statements) is not targeted.
 > **fork.13 real-code pass** (50,000 real C++ files incl. `.h`, crates.io tree-sitter-cpp 0.23.4 as
 > baseline): clean files 66.0% → 85.7% of all; of the files that are C++ (C++ endings, and `.h` assigned
@@ -111,13 +112,50 @@
 > versions that crowded out correct parses of template-heavy C++: the grammar-level (dynamic-precedence)
 > macro lines in function bodies, `MACRO(args)` member lines with full expressions, `unsigned`/`long` as
 > macro arguments.
+> **fork.14 conditional groups read with their first branch active**, from the C fork (see its README;
+> tokens appended to `externals`, the scanner state gains one byte while such a group is open): a group the
+> grammar cannot take where it stands, `#if X` / `y_(x),` / `#else` / `y_(0),` / `#endif` in a constructor
+> initializer list, half a parameter list, between brace-initializer elements or inside an expression,
+> becomes the extras `preproc_if_directive`, `preproc_inactive_branch`, `preproc_endif_directive` around
+> its first branch; structural groups stay as they are. Against fork.13 on the full corpus (54,774 files):
+> clean files 46,959 → 47,226 (+267; C++ files under the census rule 82.17% → 83.09%), 0 regressions,
+> 0 other clean trees changed; 137 files that already failed get more error nodes. Cases in
+> `test/corpus/fork_conditionals.txt`.
+> **fork.14 well-known macros** (`src/known_macros.h`): Qt's access words in a class body, `signals:`,
+> `public slots:`, `Q_SIGNALS:`, `private Q_SLOTS:`, are an `access_specifier` holding an `identifier`
+> (additive); gMock's `MOCK_METHOD(int, F, (int a, int b), (const, override));` in a class body is an
+> `expression_statement` whose `call_expression` has an `argument_list` holding the return type
+> (`type_descriptor`), the name (`identifier`), the parameters (`parameter_list`) and the qualifiers (an
+> `argument_list` of `type_qualifier`, `virtual_specifier`, `noexcept`, `ref_qualifier` or `call_expression`;
+> all additive), named only where the grammar has no other reading (a parenthesized argument that is
+> empty or holds more than one word, a return type with `::`, `<`, `*` or `&`); `__declspec(align(16))`
+> from the C grammar. Left out: the C grammar's annotation macros
+> with arguments (`_macro_modifier_name` keeps its upstream shape here: the extra form changes how
+> ambiguous template arguments resolve, 28 changed trees), and the families the grammar already reads by
+> their shape, so naming them changes trees that parse today: `V8_*` (157 files gained, 188 clean trees
+> changed), `*_API` / `*_EXPORT` (61 / 244), Linux annotations (172 / 526), `WINAPI` / `CALLBACK` (0 / 3).
+> Against fork.13 on the full corpus, with the entry above: clean files 46,959 → 47,290 (+331, +64 from
+> this entry: gMock 59, Qt 4, `__declspec` 1; C++ files under the census rule 82.17% → 83.41%),
+> 0 regressions, 0 other clean trees changed. Cases in `test/corpus/fork_cpp23.txt`.
+> **fork.14 member designators in `offsetof`**, from the C fork (`offsetof(struct s, regs[0])`,
+> `offsetof(struct s, u.s.flags)`; additive): +33 clean files (with the entries above 46,959 → 47,323;
+> C++ files under the census rule 82.17% → 83.49%), 0 regressions, 0 other clean trees changed; case in
+> `test/corpus/fork_cpp23.txt`. The C fork's `register long a0 asm("a0") = x;` is left out: it conflicts
+> with C++ declarators. Also left out, `new const char*[n]` (9 files): a qualifier before the allocated
+> type adds 238 parse states (+1.7%).
+> **fork.14 `typedef int C::*p;`**: a typedef of a pointer to member, shaped like the declaration
+> `int C::*p;` (`type_definition`'s `declarator` gains `qualified_identifier`, whose `name` is a
+> `pointer_type_declarator`); +5 clean files, 0 regressions, 0 other clean trees changed; case in
+> `test/corpus/fork_cpp23.txt`. The unnamed `int C::*` outside parentheses (a template argument,
+> `using P = int C::*;`) is still not read: accepting it as an abstract declarator cost 1 regression
+> and 30 changed trees.
 > **Ceiling:** without macro expansion the rest stays out of reach: upper-case macros inside expressions
 > or declarations, or standing for members or statements in forms a lexical rule cannot tell apart from
-> code (5.3% of the sample), conditionals splitting a construct (1.2%), other preprocessor lines (0.9%),
+> code (5.3% of the sample), conditionals splitting a construct where a structural group is valid (0.2% after fork.14), other preprocessor lines (0.9%),
 > Linux tracepoint headers (0.7%), Objective-C headers named `.h` (0.7%).
 > The remaining 5.7% is mostly lower-case macros (`__malloc`, `__TBB_override`), doc snippets that are not
 > whole files, C headers using C++ keywords as names, assembly headers, plus a small tail of real gaps
-> (`typedef int T::*p;`, `int C::*` as a template argument). Expect about 80–85% of valid C++ on
+> (`int C::*` as a template argument). Expect about 80–85% of valid C++ on
 > macro-heavy code.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** grammar fixes + conform/tests diff, rebased onto upstream (and onto this

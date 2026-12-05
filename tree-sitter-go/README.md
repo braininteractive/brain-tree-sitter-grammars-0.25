@@ -18,6 +18,18 @@
 >   fresh clones: hugo, prometheus, kubernetes subset 3,767 -> 3,846 of 3,846; caddy, fzf,
 >   GitHub CLI, etcd and terraform subsets 3,063 -> 3,101 of 3,101. 0 regressions against
 >   crates.io 0.25.0.
+> - fork.14 grammar fixes for real code (corpus: `test/corpus/fork14-realworld.txt`, 5 cases;
+>   node-types additive: `method_declaration` gains the optional field `type_parameters`;
+>   `argument_list` and `expression_list` children gain `literal_value`), from Go tip:
+>   generic methods (`func (r *Rand) N[Int intType](n Int) Int`); composite literals whose type is
+>   inferred (`x.Addrs = {nil}`, `return {"k": {v}}`, `send(ctx, {...})`) in value positions only;
+>   a variadic argument after the type in `new(T, xs...)`; empty `if ; ok {` / `switch ; {`
+>   initializers; a last declaration or statement without a final newline.
+>   Local corpus (1,027,185 files): 16 → 4 files with errors, all 4 deliberately invalid
+>   (CodeQL extractor tests); 12 fixed, 0 regressions vs fork.13; 93 files ending without a
+>   newline lose a zero-width anonymous node at the end (no kind or field changes). Fresh repos
+>   golang/go (incl. `test/`), minio and traefik: every file the Go compiler accepts parses clean,
+>   except three compiler-test corners listed under Known gaps.
 > - Crate: version 0.25.0 (unchanged), `links = "tree_sitter_go"`, dev-dependency
 >   `tree-sitter = "0.25"`, licence/authors/repository per the fork. Rust binding keeps
 >   upstream's `LANGUAGE`, `NODE_TYPES`, `HIGHLIGHTS_QUERY`, `TAGS_QUERY`; doc example now uses
@@ -30,9 +42,11 @@
 >   and expressions, type switches, `defer`/`recover`, `iota`, variadics) and `tests/smoke.rs`
 >   (zero ERROR / zero MISSING per file, plus expected node kinds).
 >
-> **Upstream corpus:** 67/67 (69/69 with the 2 fork cases). **Smoke corpus:** 13 files,
+> **Upstream corpus:** 67/67 (74/74 with the 7 fork cases). **Smoke corpus:** 13 files,
 > 0 ERROR / 0 MISSING nodes.
-> **Known gaps:** none found.
+> **Known gaps:** only in Go compiler tests: a method expression on a type literal
+> (`interface{ m() }.m`), two consecutive labels before `}` (`L:\nM:\n}`), and explicit
+> instantiation with several type arguments on a composite-literal operand (`S[T]{}.f[A, B]`).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** conform/tests diff plus the grammar fixes above, rebased onto upstream
 > when it moves; each fix is dropped once upstream ships an equivalent.

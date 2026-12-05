@@ -684,6 +684,10 @@
         {
           "type": "accessor_declaration",
           "named": true
+        },
+        {
+          "type": "preproc_if",
+          "named": true
         }
       ]
     }
@@ -1404,6 +1408,10 @@
             "named": true
           },
           {
+            "type": "preproc_if",
+            "named": true
+          },
+          {
             "type": "unary_expression",
             "named": true
           }
@@ -1534,6 +1542,10 @@
           },
           {
             "type": "expression",
+            "named": true
+          },
+          {
+            "type": "integer_literal",
             "named": true
           }
         ]
@@ -1851,6 +1863,10 @@
           {
             "type": "preproc_if",
             "named": true
+          },
+          {
+            "type": "ref_expression",
+            "named": true
           }
         ]
       },
@@ -1870,6 +1886,10 @@
         "types": [
           {
             "type": "expression",
+            "named": true
+          },
+          {
+            "type": "ref_expression",
             "named": true
           }
         ]
@@ -3157,11 +3177,6 @@
     }
   },
   {
-    "type": "identifier",
-    "named": true,
-    "fields": {}
-  },
-  {
     "type": "if_statement",
     "named": true,
     "fields": {
@@ -3287,11 +3302,6 @@
         }
       ]
     }
-  },
-  {
-    "type": "implicit_parameter",
-    "named": true,
-    "fields": {}
   },
   {
     "type": "implicit_stackalloc_expression",
@@ -4916,6 +4926,10 @@
       "required": false,
       "types": [
         {
+          "type": "accessor_declaration",
+          "named": true
+        },
+        {
           "type": "argument",
           "named": true
         },
@@ -4993,6 +5007,10 @@
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "accessor_declaration",
+          "named": true
+        },
         {
           "type": "argument",
           "named": true
@@ -5152,6 +5170,10 @@
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "accessor_declaration",
+          "named": true
+        },
         {
           "type": "argument",
           "named": true
@@ -5906,6 +5928,10 @@
       "multiple": false,
       "required": false,
       "types": [
+        {
+          "type": "binary_expression",
+          "named": true
+        },
         {
           "type": "conditional_expression",
           "named": true
@@ -6740,6 +6766,10 @@
       "required": false,
       "types": [
         {
+          "type": "binary_expression",
+          "named": true
+        },
+        {
           "type": "bracketed_argument_list",
           "named": true
         },
@@ -7365,12 +7395,20 @@
     "named": false
   },
   {
+    "type": "identifier",
+    "named": true
+  },
+  {
     "type": "if",
     "named": false
   },
   {
     "type": "implicit",
     "named": false
+  },
+  {
+    "type": "implicit_parameter",
+    "named": true
   },
   {
     "type": "in",

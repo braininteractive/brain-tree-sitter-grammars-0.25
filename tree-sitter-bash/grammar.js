@@ -54,6 +54,13 @@ module.exports = grammar({
     [$.redirected_statement, $.command],
     [$.redirected_statement, $.command_substitution],
     [$.function_definition, $.command_name],
+    [$.function_definition, $._time_name],
+    [$._redirected_assignments, $.command],
+    [$._redirected_assignments, $.list, $.command],
+    [$.command, $._heredoc_pipeline_tail],
+    [$._redirected_assignments, $._heredoc_pipeline_tail],
+    [$._redirected_assignments, $.command, $._heredoc_pipeline_tail],
+    [$._redirected_assignments, $.command, $.heredoc_redirect],
     [$.pipeline],
     [$.coproc_statement, $.command_name],
     [$._test_dynamic_binary_expression, $.command_name],
@@ -65,6 +72,7 @@ module.exports = grammar({
     $._statement,
     $._terminator,
     $._literal,
+    $._any_special_character,
     $._terminated_statement,
     $._terminated_or_closed_statement,
     $._closed_statement,
@@ -110,6 +118,11 @@ module.exports = grammar({
     $.__error_recovery,
     // Fork addition: a line continuation just before the end of the input.
     $._line_continuation_at_eof,
+    // Fork addition (fork.14): `$(` and `(` when `$((` / `((` open a
+    // substitution or subshell that starts with a subshell (`$((cmd) | x)`),
+    // not an arithmetic expansion or command.
+    $._dollar_paren_subshell,
+    $._paren_subshell,
   ],
 
   extras: $ => [
@@ -216,7 +229,16 @@ module.exports = grammar({
       $.subshell,
     )),
 
-    redirected_statement: $ => prec.dynamic(-1, prec.right(-1, choice(
+    redirected_statement: $ => choice(
+      // Fork addition (fork.14): assignments with redirections and no command
+      // (`v=$(cmd) 2>/dev/null`) end at the end of the line, as in bash;
+      // upstream took the next line's first word for the command name (and
+      // produced an ERROR when there was none).
+      prec.dynamic(1, prec.right(seq(
+        field('body', $._redirected_assignments),
+        field('redirect', repeat1(alias($._assignment_file_redirect, $.file_redirect))),
+      ))),
+      prec.dynamic(-1, prec.right(-1, choice(
       seq(
         field('body', $._statement),
         field('redirect', choice(
@@ -225,9 +247,20 @@ module.exports = grammar({
             $.heredoc_redirect,
           )),
         )),
+        // Fork addition (fork.14): a here-string after another redirection
+        // (`cat >out <<<"x"`).
+        optional(seq(
+          field('redirect', $.herestring_redirect),
+          repeat(field('redirect', choice($.file_redirect, $.heredoc_redirect, $.herestring_redirect))),
+        )),
       ),
       seq(
-        field('body', choice($.if_statement, $.while_statement)),
+        // Fork change (fork.14): any compound command may take a here-string
+        // (`( a ) <<< "$x"`, `{ a; } <<< x`); upstream only `if` and `while`.
+        field('body', choice(
+          $.if_statement, $.while_statement, $.subshell, $.compound_statement,
+          $.for_statement, $.c_style_for_statement, $.case_statement,
+        )),
         $.herestring_redirect,
       ),
       field('redirect', repeat1($._redirect)),
@@ -235,6 +268,25 @@ module.exports = grammar({
       field('redirect', $.heredoc_redirect),
       $.herestring_redirect,
     ))),
+    ),
+
+    _redirected_assignments: $ => choice($.variable_assignment, $.variable_assignments),
+
+    // As `file_redirect`, with a single destination word: the words after it
+    // are a command (`v=1 2>/dev/null cmd arg`).
+    _assignment_file_redirect: $ => prec.left(seq(
+      field('descriptor', optional($.file_descriptor)),
+      choice(
+        seq(
+          choice('<', '>', '>>', '&>', '&>>', '<&', '>&', '>|', '<>'),
+          field('destination', $._literal),
+        ),
+        seq(
+          choice('<&-', '>&-'),
+          optional(field('destination', $._literal)),
+        ),
+      ),
+    )),
 
     for_statement: $ => seq(
       choice('for', 'select'),
@@ -422,7 +474,9 @@ module.exports = grammar({
           optional(seq('(', ')')),
         ),
         seq(
-          field('name', $.word),
+          // Fork change: a function may be named `time` (a reserved word)
+          // or `eval` (fork.14).
+          field('name', choice($.word, alias('time', $.word), alias('eval', $.word))),
           '(', ')',
         ),
       ),
@@ -433,6 +487,12 @@ module.exports = grammar({
           $.subshell,
           $.test_command,
           $.if_statement,
+          // Fork addition (fork.14): any compound command may be the body
+          // (`f() case $1 in ... esac`, `f() while ...; do ...; done`).
+          $.case_statement,
+          $.while_statement,
+          $.for_statement,
+          $.c_style_for_statement,
         ),
       ),
       field('redirect', optional($._redirect)),
@@ -478,7 +538,9 @@ module.exports = grammar({
     ),
 
     subshell: $ => seq(
-      '(',
+      // Fork change (fork.14): `((a) | b)` is two subshells (see
+      // `_paren_subshell`).
+      choice('(', alias($._paren_subshell, '(')),
       $._statements,
       ')',
     ),
@@ -504,8 +566,13 @@ module.exports = grammar({
       choice(
         prec(2, $.command),
         prec(1, $.variable_assignment),
+        // Fork addition (fork.14): `! IFS=x v=($(cmd))` (upstream took the
+        // assignments for a command prefix and reported a missing name).
+        prec(1, $.variable_assignments),
         $.test_command,
         $.subshell,
+        // Fork addition: `! { a && b; }` (upstream: a command named `{`).
+        $.compound_statement,
       ),
     ),
 
@@ -547,7 +614,8 @@ module.exports = grammar({
 
     _test_dynamic_binary_expression: $ => seq(
       field('left', $._test_dynamic_operand),
-      field('operator', choice($.string, $.raw_string, $.simple_expansion, $.expansion)),
+      // Fork change (fork.14): `\<` / `\>` compare strings (`[ "$a" \> "$b" ]`).
+      field('operator', choice($.string, $.raw_string, $.simple_expansion, $.expansion, '\\<', '\\>')),
       field('right', $._test_dynamic_operand),
     ),
 
@@ -585,27 +653,70 @@ module.exports = grammar({
       )),
     )),
 
-    command: $ => prec.left(seq(
-      repeat(choice(
-        $.variable_assignment,
-        field('redirect', $._redirect),
+    command: $ => choice(
+      prec.left(seq(
+        repeat(choice(
+          $.variable_assignment,
+          field('redirect', $._redirect),
+        )),
+        field('name', $.command_name),
+        choice(
+          commandArguments($),
+          $.subshell,
+        ),
       )),
-      field('name', $.command_name),
-      choice(
+      // Fork addition: `time` is a reserved word that may time a group
+      // (`time { a; b; }`); upstream took the `{` for an argument and the
+      // closing `}` for a command. The name and the other forms keep their
+      // tree: `(command name: (command_name (word)) ...)`.
+      prec.left(seq(
+        repeat(choice(
+          $.variable_assignment,
+          field('redirect', $._redirect),
+        )),
+        field('name', alias($._time_name, $.command_name)),
+        choice(
+          commandArguments($),
+          $.subshell,
+          $.compound_statement,
+        ),
+      )),
+      prec.left(seq(
+        repeat(choice(
+          $.variable_assignment,
+          field('redirect', $._redirect),
+        )),
+        field('name', alias($._eval_name, $.command_name)),
         repeat(choice(
           field('argument', $._literal),
           field('argument', alias($._bare_dollar, '$')),
-          field('argument', seq(
-            choice('=~', '=='),
-            choice($._literal, $.regex),
-          )),
+          field('argument', $.variable_assignment),
           field('redirect', $.herestring_redirect),
         )),
-        $.subshell,
-      ),
-    )),
+      )),
+    ),
 
-    command_name: $ => $._literal,
+    _time_name: $ => alias('time', $.word),
+
+    // Fork addition (fork.14): bash parses the arguments of `eval` like
+    // assignments, so a compound array assignment is valid there
+    // (`eval local a=($b)`); upstream stopped at the `(`.
+    _eval_name: $ => alias('eval', $.word),
+
+    // Fork change: as `$._literal`, except that a run of special characters
+    // may not start with `}`: in command position a `}` followed by a blank is
+    // the reserved word, and one that closes nothing is a syntax error in bash
+    // (`}x`, a concatenation, stays a command name).
+    command_name: $ => choice(
+      $.concatenation,
+      $._primary_expression,
+      alias($._command_special_characters, $.word),
+    ),
+
+    _command_special_characters: $ => prec.right(-2, seq(
+      $._special_character,
+      repeat($._any_special_character),
+    )),
 
     variable_assignment: $ => seq(
       field('name', choice(
@@ -655,20 +766,46 @@ module.exports = grammar({
       field('descriptor', optional($.file_descriptor)),
       choice('<<', '<<-'),
       $.heredoc_start,
-      optional(choice(
-        alias($._heredoc_pipeline, $.pipeline),
+      choice(
         seq(
-          // Fork change: a further here-document may follow on the same line
-          // (`cat <<A <<B`); its node nests here, and bodies follow in order.
-          field('redirect', repeat1(choice($._redirect, $.heredoc_redirect))),
-          optional($._heredoc_expression),
+          optional(choice(
+            alias($._heredoc_pipeline, $.pipeline),
+            seq(
+              // Fork change: a further here-document may follow on the same line
+              // (`cat <<A <<B`); its node nests here, and bodies follow in order.
+              field('redirect', repeat1(choice($._redirect, $.heredoc_redirect))),
+              optional($._heredoc_expression),
+            ),
+            $._heredoc_expression,
+            $._heredoc_command,
+          )),
+          /\n/,
+          choice($._heredoc_body, $._simple_heredoc_body),
         ),
-        $._heredoc_expression,
-        $._heredoc_command,
-      )),
-      /\n/,
-      choice($._heredoc_body, $._simple_heredoc_body),
+        // Fork addition (fork.14): a pipe or `&&` / `||` that ends the line
+        // (`cat <<EOF |`, body, `EOF`, then `grep x`): the body comes first,
+        // then the right-hand side. Upstream took the body's first line for it.
+        prec.right(-1, seq(
+          optional(field('redirect', repeat1(choice($._redirect, $.heredoc_redirect)))),
+          choice(
+            seq(
+              choice('|', '|&'),
+              /\n/,
+              choice($._heredoc_body, $._simple_heredoc_body),
+              alias($._heredoc_pipeline_tail, $.pipeline),
+            ),
+            seq(
+              field('operator', choice('||', '&&')),
+              /\n/,
+              choice($._heredoc_body, $._simple_heredoc_body),
+              field('right', $._statement),
+            ),
+          ),
+        )),
+      ),
     ),
+
+    _heredoc_pipeline_tail: $ => $._statement,
 
     _heredoc_pipeline: $ => seq(
       choice('|', '|&'),
@@ -811,7 +948,7 @@ module.exports = grammar({
     _literal: $ => choice(
       $.concatenation,
       $._primary_expression,
-      alias(prec(-2, repeat1($._special_character)), $.word),
+      alias(prec(-2, repeat1($._any_special_character)), $.word),
     ),
 
     _primary_expression: $ => choice(
@@ -854,6 +991,16 @@ module.exports = grammar({
       alias($._arithmetic_postfix_expression, $.postfix_expression),
       alias($._arithmetic_parenthesized_expression, $.parenthesized_expression),
       $.command_substitution,
+      // Fork addition (fork.14): the operator (and right operand) may come from
+      // an expansion (`((pct $cond))`, `(( $a $op 2 ))`): bash expands, then
+      // evaluates.
+      prec.dynamic(-1, alias($._arithmetic_dynamic_binary_expression, $.binary_expression)),
+    )),
+
+    _arithmetic_dynamic_binary_expression: $ => prec.left(seq(
+      field('left', $._arithmetic_expression),
+      field('operator', choice($.simple_expansion, $.expansion)),
+      optional(field('right', $._arithmetic_expression)),
     )),
 
     _arithmetic_literal: $ => prec(1, choice(
@@ -867,6 +1014,8 @@ module.exports = grammar({
       $.variable_name,
       $.string,
       $.raw_string,
+      // Fork addition (fork.14): `$"name"` (`$((1 << $"shift"))`).
+      $.translated_string,
     )),
 
     _arithmetic_hex_expansion: $ => seq(
@@ -940,13 +1089,13 @@ module.exports = grammar({
     concatenation: $ => prec(-1, seq(
       choice(
         $._primary_expression,
-        alias($._special_character, $.word),
+        alias($._any_special_character, $.word),
       ),
       repeat1(seq(
         choice($._concat, alias(/`\s*`/, '``')),
         choice(
           $._primary_expression,
-          alias($._special_character, $.word),
+          alias($._any_special_character, $.word),
           alias($._comment_word, $.word),
           alias($._bare_dollar, '$'),
         ),
@@ -954,7 +1103,15 @@ module.exports = grammar({
       optional(seq($._concat, '$')),
     )),
 
-    _special_character: _ => token(prec(-1, choice('{', '}', '[', ']'))),
+    // Fork change: `}` is its own token, so that a lone `}` can be refused as a
+    // command name (bash: "syntax error near unexpected token `}'"). It has a
+    // lower precedence than the `}` that closes a group, which it used to tie
+    // with (the closing `}` won); everywhere else it is accepted as before.
+    _any_special_character: $ => choice($._special_character, $._special_close_brace),
+
+    _special_character: _ => token(prec(-1, choice('{', '[', ']'))),
+
+    _special_close_brace: _ => token(prec(-2, '}')),
 
     string: $ => seq(
       '"',
@@ -1107,7 +1264,7 @@ module.exports = grammar({
         optional(seq(
           choice(
             $._primary_expression,
-            alias(prec(-2, repeat1($._special_character)), $.word),
+            alias(prec(-2, repeat1($._any_special_character)), $.word),
             seq($.command_substitution, alias($._expansion_word, $.word)),
             alias($._expansion_word, $.word),
             alias($._concatenation_in_expansion, $.concatenation),
@@ -1119,7 +1276,8 @@ module.exports = grammar({
     ),
 
     _expansion_regex_removal: $ => seq(
-      field('operator', choice(',', ',,', '^', '^^')),
+      // Fork change (fork.14): also the case-toggle operators `~` / `~~`.
+      field('operator', choice(',', ',,', '^', '^^', '~', '~~')),
       optional($.regex),
     ),
 
@@ -1216,6 +1374,12 @@ module.exports = grammar({
     command_substitution: $ => choice(
       seq('$(', $._statements, ')'),
       seq('$(', field('redirect', $.file_redirect), ')'),
+      // Fork addition (fork.14): `$((cmd) | x)` (see `_dollar_paren_subshell`).
+      seq(alias($._dollar_paren_subshell, '$('), $._statements, ')'),
+      // Fork addition (fork.14): an empty substitution (`$()`, `$(` newline `)`,
+      // `` echo`` ``) expands to nothing; upstream reported a missing word.
+      seq('$(', ')'),
+      prec.left(1, seq('`', '`')),
       prec(1, seq('`', $._statements, '`')),
       seq('$`', $._statements, '`'),
       // Fork addition (Bash 5.3): `${ command; }` runs in the current shell,
@@ -1345,4 +1509,23 @@ function immediateLiterals(...literals) {
  */
 function tokenLiterals(precedence, ...literals) {
   return choice(...literals.map(l => token(prec(precedence, l))));
+}
+
+/**
+ * The arguments (and here-strings) that follow a command name.
+ *
+ * @param {GrammarSymbols<string>} $
+ *
+ * @returns {RepeatRule}
+ */
+function commandArguments($) {
+  return repeat(choice(
+    field('argument', $._literal),
+    field('argument', alias($._bare_dollar, '$')),
+    field('argument', seq(
+      choice('=~', '=='),
+      choice($._literal, $.regex),
+    )),
+    field('redirect', $.herestring_redirect),
+  ));
 }

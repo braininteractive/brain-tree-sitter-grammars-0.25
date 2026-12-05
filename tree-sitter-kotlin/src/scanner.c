@@ -164,6 +164,33 @@ static void skip_annotations_and_modifiers(TSLexer *lexer, char word[MAX_WORD_SI
         while (iswspace(lexer->lookahead)) {
             skip(lexer);
         }
+        // fork.14: comments between them, `@Suppress("X") // why` + newline + `set(value) {`
+        if (lexer->lookahead == '/') {
+            skip(lexer);
+            if (lexer->lookahead == '/') {
+                while (!lexer->eof(lexer) && lexer->lookahead != '\n') {
+                    skip(lexer);
+                }
+                continue;
+            }
+            if (lexer->lookahead == '*') {
+                skip(lexer);
+                for (unsigned budget = LOOKAHEAD_BUDGET; budget > 0 && !lexer->eof(lexer); budget--) {
+                    if (lexer->lookahead == '*') {
+                        skip(lexer);
+                        if (lexer->lookahead == '/') {
+                            skip(lexer);
+                            break;
+                        }
+                    } else {
+                        skip(lexer);
+                    }
+                }
+                continue;
+            }
+            memset(word, 0, MAX_WORD_SIZE);
+            return;
+        }
         if (lexer->lookahead == '@') {
             skip_annotation(lexer);
             continue;
@@ -411,6 +438,7 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
         }
 
         char scanned_word[MAX_WORD_SIZE] = {0};
+        bool after_modifier = false;
         switch (lexer->lookahead) {
             // A callable reference without receiver starts a statement: `::f.invoke()`
             case ':':
@@ -476,6 +504,7 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
             case 'b':
             case 'w':
                 while (scan_words(lexer, MODIFIER_WORDS, scanned_word, NULL)) {
+                    after_modifier = true;
                     memset(scanned_word, 0, MAX_WORD_SIZE);
                     while (iswspace(lexer->lookahead)) {
                         skip(lexer);
@@ -489,6 +518,13 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
 
                 uint8_t index = -1;
                 bool res = scan_words(lexer, CONTINUATION_WORDS, scanned_word, &index);
+
+                // fork.14: no modifier precedes `as`, `in`, `else`, `by`, `where`, ...: the line
+                // starts with a variable named like a modifier, `actual as T`, `open in xs`.
+                if (after_modifier && res && index != WORD_GET && index != WORD_SET &&
+                    index != WORD_CONSTRUCTOR) {
+                    return true;
+                }
 
                 // If `CLASS_MEMBER_SEMI` is valid, we found a secondary constructor and so we want to insert a semi, OR
                 // we found a variable named constructor whose field is being accessed

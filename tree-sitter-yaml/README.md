@@ -48,7 +48,21 @@
 >      (32,769 LF lines, 16,385 CRLF lines, an indent at column 40,000 with LF and CRLF, 120 levels
 >      300 columns apart); corpus `fork_additions.txt` (LF) and `fork_crlf.txt` (CRLF, kept
 >      byte-exact by `.gitattributes`).
->   New corpus cases: `test/corpus/fork_additions.txt` (3 cases). One upstream corpus expectation
+>   8. (fork.14) Inside a flow collection or a quoted scalar, a continuation row indented no more
+     than the enclosing block (`description: 'text` + a row at the key's column, `args: ["` …
+     `"]`, `enum: [a, b,` + `c]` at the key's column) was an ERROR (single-quoted scalars and flow
+     collections; double-quoted content was already accepted). YAML 1.2 asks for more
+     indentation, but only the closing delimiter can end these constructs, libyaml / go-yaml /
+     SnakeYAML accept any indentation there, and generated files rely on it (Kubernetes CRDs,
+     Argo and docker-compose command blocks). Not applied during error recovery or where the
+     enclosing block may end. Corpus: "Quoted scalars and flow collections continued at a lower
+     indentation (fork)".
+     Real code (fork.14): the full local corpus, 204,265 `.yml`/`.yaml` files: 199,791 → 200,023
+     clean against fork.13 (232 fixed, 0 regressions, 0 changed trees). Of the 245 files outside
+     the template/fixture/encoding causes that still fail, 236 are rejected by libyaml and 9 use
+     YAML 1.1-only forms (`*alias: v` keys, a directive after an unterminated document, a lone
+     `-` in a flow sequence).
+  New corpus cases: `test/corpus/fork_additions.txt` (4 cases). One upstream corpus expectation
 >   changed: spec example "Invalid Tag Shorthands" (an invalid input, `06_structures.txt`) — the
 >   upstream tree ended at the error and dropped the second item; it is now a local ERROR inside
 >   the stream. Regression tests: `tests/hostile.rs` (2,000 nested mappings, the smoke corpus

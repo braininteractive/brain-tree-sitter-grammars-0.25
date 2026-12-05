@@ -28,3 +28,185 @@ m/[@\/]/;
     (match_regexp
       (regexp_content
         (escaped_delimiter)))))
+
+================================================================================
+At sign in a transliteration
+================================================================================
+
+$s =~ tr/ /@/;
+$t = $s =~ tr{a}{@}r;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (expression_statement
+    (binary_expression
+      (scalar
+        (varname))
+      (transliteration_expression
+        (replacement))))
+  (expression_statement
+    (assignment_expression
+      (scalar
+        (varname))
+      (binary_expression
+        (scalar
+          (varname))
+        (transliteration_expression
+          (transliteration_content)
+          (replacement)
+          (transliteration_modifiers))))))
+
+================================================================================
+Braced backreference inside a brace-delimited pattern
+================================================================================
+
+my $re = qr{ (\w) \g{-1} \p{L} };
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (expression_statement
+    (assignment_expression
+      (variable_declaration
+        (scalar
+          (varname)))
+      (quoted_regexp
+        (regexp_content
+          (escape_sequence)
+          (escape_sequence)
+          (escape_sequence))))))
+
+================================================================================
+Label right before a closing brace
+================================================================================
+
+for my $x (@list) {
+  next if $x;
+  DONE:
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (for_statement
+    (scalar
+      (varname))
+    (array
+      (varname))
+    (block
+      (expression_statement
+        (postfix_conditional_expression
+          (loopex_expression)
+          (scalar
+            (varname))))
+      (statement_label
+        (identifier)))))
+
+================================================================================
+Dollar and backslash as quote delimiters
+================================================================================
+
+my @found = $text =~ m$[a-z]+\@[a-z]+$g;
+$name =~ s\.c$\.o\ if $build;
+$path =~ s$/$_$g;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (expression_statement
+    (assignment_expression
+      (variable_declaration
+        (array
+          (varname)))
+      (binary_expression
+        (scalar
+          (varname))
+        (match_regexp
+          (regexp_content
+            (escape_sequence))
+          (match_regexp_modifiers)))))
+  (expression_statement
+    (postfix_conditional_expression
+      (binary_expression
+        (scalar
+          (varname))
+        (substitution_regexp
+          (regexp_content)
+          (replacement)))
+      (scalar
+        (varname))))
+  (expression_statement
+    (binary_expression
+      (scalar
+        (varname))
+      (substitution_regexp
+        (regexp_content)
+        (replacement)
+        (substitution_regexp_modifiers)))))
+
+================================================================================
+Error.pm catch CLASS with BLOCK
+================================================================================
+
+try {
+  run();
+} catch My::Error with {
+  warn "failed";
+};
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (try_statement
+    (block
+      (expression_statement
+        (function_call_expression
+          (function))))
+    (package)
+    (block
+      (expression_statement
+        (ambiguous_function_call_expression
+          (function)
+          (interpolated_string_literal
+            (string_content)))))))
+
+================================================================================
+Loop with an empty condition
+================================================================================
+
+while () {
+  last if done();
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (loop_statement
+    (empty_condition)
+    (block
+      (expression_statement
+        (postfix_conditional_expression
+          (loopex_expression)
+          (function_call_expression
+            (function)))))))
+
+================================================================================
+Bitwise and with a complement after a bareword
+================================================================================
+
+my $mask = Flags::ALL
+  & ~Flags::RESUME;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (expression_statement
+    (assignment_expression
+      (variable_declaration
+        (scalar
+          (varname)))
+      (binary_expression
+        (bareword)
+        (unary_expression
+          (bareword))))))

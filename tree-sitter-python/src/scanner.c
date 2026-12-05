@@ -231,8 +231,12 @@ bool tree_sitter_python_external_scanner_scan(void *payload, TSLexer *lexer, con
         } else if (lexer->lookahead == '\t') {
             indent_length += 8;
             skip(lexer);
-        } else if (lexer->lookahead == '#' && (valid_symbols[INDENT] || valid_symbols[DEDENT] ||
+        } else if (lexer->lookahead == '#' && (found_end_of_line || valid_symbols[INDENT] || valid_symbols[DEDENT] ||
                                                valid_symbols[NEWLINE] || valid_symbols[EXCEPT])) {
+            // Fork change (fork.14): a whole-line comment is skipped also where
+            // no INDENT/DEDENT/NEWLINE is expected (between a decorator and its
+            // definition): its column used to be taken for the next line's
+            // indentation, and a comment at column 0 there closed the block.
             // If we haven't found an EOL yet,
             // then this is a comment after an expression:
             //   foo = bar # comment
@@ -400,8 +404,12 @@ unsigned tree_sitter_python_external_scanner_serialize(void *payload, char *buff
     }
     size += delimiter_count;
 
+    // Fork change: an entry is written only if both of its bytes fit. Upstream
+    // tested `size < TREE_SITTER_SERIALIZATION_BUFFER_SIZE` before writing two
+    // bytes: with an odd number of bytes before the stack (e.g. one open string
+    // delimiter), the last entry ran one byte past the buffer.
     uint32_t iter = 1;
-    for (; iter < scanner->indents.size && size < TREE_SITTER_SERIALIZATION_BUFFER_SIZE; ++iter) {
+    for (; iter < scanner->indents.size && size + 2 <= TREE_SITTER_SERIALIZATION_BUFFER_SIZE; ++iter) {
         uint16_t indent_value = *array_get(&scanner->indents, iter);
         buffer[size++] = (char)(indent_value & 0xFF);
         buffer[size++] = (char)((indent_value >> 8) & 0xFF);

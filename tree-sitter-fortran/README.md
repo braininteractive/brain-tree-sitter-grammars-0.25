@@ -59,6 +59,19 @@
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** grammar fix + crate/test diff, rebased onto upstream when it moves.
 > **Upstream PR:** pending.
+> **fork.14 node-types completeness** (additive: kinds `statement_label_reference`, `concurrent_mask` added):
+> - `statement_label_reference` (`goto 10`, `do 10 i = ...`) had no named entry: the rule was
+>   `alias($.statement_label, 'statement_label_reference')`, an anonymous alias of a rule, whose entry
+>   (entries of rules are keyed by name) took the place of the named rule's. The label is now aliased
+>   directly, as `statement_label` does: `prec(1, alias($._integer_literal, 'statement_label_reference'))`.
+>   The named node keeps its anonymous `"statement_label_reference"` child, now a leaf: the anonymous
+>   `"statement_label"` below it is gone (node-types cannot describe an anonymous node with a child).
+> - `concurrent_mask` (`do concurrent (i = 1:n, a(i) > 0)`) had no entry: it was an alias of the
+>   `_expression` supertype, for which the generator writes none. It is now a rule (`$._expression`); same tree.
+> Parse table 10,062 → 10,063 states. Against fork.13: local corpus (2 files) 0 changed; fpm, json-fortran,
+> minpack, PRIMA, Quantum ESPRESSO (`PW/src`, `Modules`), 1,092 files: 0 regressions, 0 fixed, 108 changed
+> trees, each only by the anonymous `"statement_label"` leaf (no named node differs). Corpus: upstream
+> `statements.txt` cases. Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
 
 # tree-sitter-fortran
 

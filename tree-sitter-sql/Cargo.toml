@@ -2,12 +2,12 @@
 name = "tree-sitter-sequel"
 description = "Tree-sitter Grammar for SQL"
 version = "0.25.0"
-authors = ["derek stride"]
+authors = ["braininteractive", "derek stride"]
 license = "MIT"
 readme = "README.md"
 keywords = ["incremental", "parsing", "tree-sitter", "sql"]
 categories = ["parsing", "text-editors"]
-repository = "https://github.com/derekstride/tree-sitter-sql.git"
+repository = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
 edition = "2021"
 autoexamples = false
 

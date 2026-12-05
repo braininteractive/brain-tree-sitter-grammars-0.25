@@ -70,8 +70,8 @@
 > escape, `//` and `/* */` comments).
 > **Known gaps:** none for the C23 target. Beyond target, parked in `test/corpus_gaps/`: GNU computed
 > goto `goto *p;` / `&&label` (`gnu_computed_goto.c`); comma-less macro rows inside a conditional block of
-> an initializer (`initializer_macro_rows.c`, kept with a MISSING `,`); a conditional that splits an
-> expression or a statement (`conditional_inside_expression.c`, `conditional_splits_statement.c`);
+> an initializer (`initializer_macro_rows.c`, kept with a MISSING `,`); a conditional that opens a
+> statement in one branch and closes it after the `#endif` (`conditional_splits_statement.c`);
 > constructs only macro expansion makes valid (`macro_expansion_needed.c`). `typeof` has no dedicated
 > node: it is a `macro_type_specifier` whose `name` is `typeof`, as upstream.
 > **fork.13 real-code pass** (50,000 real `.c`/`.h` files, crates.io tree-sitter-c 0.24.1 as baseline):
@@ -105,11 +105,51 @@
 >   declaration keep their reading. This step alone: 81.2% → 81.5% (C files 90.0% → 90.3%), 0 regressions
 >   and 160 changed trees against the step before (mostly macro lines that were glued onto the next
 >   declaration or read as a function head); libuv/zlib/stb 85.8% → 86.2%.
+> **fork.14 conditional groups read with their first branch active.** A group the grammar cannot take
+> where it stands (`#if X` / `b,` / `#endif` inside an argument, parameter or initializer list, or
+> splitting an expression) is read as the compiler reads it with its first branch active, through three
+> new extras, all additive to `node-types.json`: **`preproc_if_directive`** (the `#if` / `#ifdef` /
+> `#ifndef` line), the first branch as ordinary code, then **`preproc_inactive_branch`** (from `#elif` /
+> `#else` to the end of the matching `#endif` line, opaque) or **`preproc_endif_directive`**. They are
+> tokens of the external scanner (`src/preproc.h`, its state the number of such open groups). Wherever a
+> structural `preproc_if` / `preproc_ifdef` is valid the group stays one, lexed as upstream: marker tokens
+> the scanner never produces, beside the structural `#if`, `#endif` and directive newlines, tell it where,
+> and the opening line of a structural group carries a dynamic precedence of 1000, so a parse version that
+> reads a group this way never wins over one without more errors. Against fork.13 on the full corpus
+> (86,709 files): clean files 70,750 → 71,030 (+280; C files under the census rule 90.34% → 90.70%),
+> 0 regressions, 0 other clean trees changed; 118 files that already failed get more error nodes (the new
+> extras appear inside existing ERROR regions). Cases in `test/corpus/fork_conditionals.txt`.
+> **fork.14 well-known annotation macros with arguments** (`src/known_macros.h`, one external token): inside
+> a declaration, `static __printf(2, 3) void f(const char *fmt, ...);`, `u8 __aligned(8) buf[16];`,
+> `extern char __section(".x") v[64];` read as a `macro_modifier` with its `argument_list` (`__printf`,
+> `__scanf`, `__aligned`, `__section`, `__acquires`, `__releases`, `__must_hold`, `__counted_by`,
+> `__alloc_size`, `__assume_aligned`, `__cond_acquires`). The scanner names one only where the grammar
+> has no other reading: not at the start of a line, not with a single name as argument
+> (`__aligned(PAGE_SIZE)` may be a type), not when names and then `;`, `=` or `,` follow (annotations after
+> a declarator, `} __packed __aligned(4) req;`). Also `__declspec(align(16))`, `__declspec(uuid("..."))`:
+> `ms_declspec_modifier` may hold a `call_expression` (additive). Families measured one at a time and left
+> out because the grammar already reads them by their shape, so naming them changes trees that parse today
+> (mostly into better ones): Linux annotations everywhere (`__init`, `__always_inline`, `__maybe_unused`,
+> `__packed`: 1,686 changed trees for 151 files gained), `*_API` / `*_EXPORT` (112 changed, 0 gained),
+> `V8_*` (5 changed, 0 gained), `WINAPI` / `CALLBACK` (6 changed, 0 gained). Against fork.13 on the full
+> corpus, with the entry above: clean files 70,750 → 71,138 (+388, +108 from this entry; C files under the
+> census rule 90.34% → 90.84%), 0 regressions, 0 other clean trees changed. Cases in
+> `test/corpus/fork_macros.txt`.
+> **fork.14 member designators in `offsetof`, register variables with an assembler name and an
+> initializer**, found among the unclassified failures: `offsetof(struct s, regs[0])`,
+> `offsetof(struct s, u.s.flags)` (the `member` field may be a `field_expression` or a
+> `subscript_expression`, additive) and `register long a0 asm("a0") = x;` (`init_declarator` may hold a
+> `gnu_asm_expression`, additive). Not taken: a qualifier before a struct type as a macro argument
+> (`container_of(p, const struct s, m)`), which makes `__attribute__((const))` and `((noreturn))` read the
+> attribute as a qualifier (74 regressions). Against fork.13 on the full corpus, with the entries above:
+> clean files 70,750 → 71,422 (+672, +284 from this entry: `offsetof` 251, `asm` 33; C files under the
+> census rule 90.34% → 91.21%), 0 regressions, 0 other clean trees changed. Cases in
+> `test/corpus/fork_gaps.txt`.
 > **Ceiling:** tree-sitter does not expand macros, so the rest of this kernel-heavy sample stays out of
 > reach: macros that only their expansion makes valid (kernel tracepoint headers, macros standing for
 > declarations or statements in unusual places, `__acquires(&x)`-style annotations, `printk(KERN_INFO PFX
-> "...")`), conditionals that split a construct (#if/#else/#endif around half a statement, 1.1% of the
-> sample), Objective-C headers (0.4%). Measured on valid C: 90.3% (sample), 79.9% (redis/zstd/lua/jq),
+> "...")`), conditionals that split a construct where a structural group is valid (#if/#else/#endif around half
+> a statement, 0.4% of the sample after fork.14), Objective-C headers (0.4%). Measured on valid C: 91.2% (full corpus, census rule), 79.9% (redis/zstd/lua/jq),
 > 87.5% (tmux/nginx/raylib), 87.3% (libuv/zlib/stb); synthetic examples of what stays unparsed are in
 > `test/corpus_gaps/`.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.

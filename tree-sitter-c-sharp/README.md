@@ -49,6 +49,33 @@
 >    `preproc_elif` / `preproc_else` children + `argument`, `attribute_argument`. Throughput on the
 >    local corpus: 8.3 MB/s (crates.io 0.23.1: 11.7 MB/s). New corpus cases:
 >    `test/corpus/fork-preprocessor.txt` (14) and 3 more in `fork-modern-csharp.txt`.
+> 5. **fork.14 — valid real code parses clean** (node-types additive: `accessor_list` children +
+>    `preproc_if`; `preproc_if` / `preproc_elif` / `preproc_else` children + `accessor_declaration`):
+>    `async` as a named argument (`F(async: true)`) and as an untyped lambda parameter
+>    (`async => async.Id`); `from _ in xs`; `\"` in an interpolation format clause; a binary
+>    `+`, `&&`, `||` or `??` whose right operand is a statement-ending `#if` block, in a declaration
+>    or a `return`; `ref *(int*)0`; `(c ? ref a : ref b) = v`; `unsafe` / `extern` destructors;
+>    accessors inside `#if` blocks (also with attributes). Cases: `test/corpus/fork14-realworld.txt` (7).
+>    Local corpus (22,500 files): 7 → 6 files with errors, none valid C# (a properties file, a diff
+>    marker in an inactive branch, a UTF-16 file); 0 regressions, 0 trees changed vs fork.13. Fresh
+>    repos EF Core + osu! (10,931 files): 21 fixed, 2 left (`is not (string?, string?)[] x` below,
+>    and C# 15 preview `union`); dotnet/runtime CoreLib + LINQ + System.Text.Json and Bitwarden
+>    (9,257): 6 fixed, 21 left (15 use C# 15 previews `union` / `closed` / `safe`, 2 are not valid
+>    C#, 2 `#error` without a message, 2 `#if` blocks splitting a constructor header or holding dead
+>    code).
+> 6. **fork.14 — every `identifier` is a leaf**: a contextual keyword used as a name (`int type`,
+>    `var var`, `from`, `field`, `with`, `alias`, `notnull`, `scoped`, `file`, `required`, the query
+>    words, `async`) was an `identifier` holding the keyword as an anonymous child; the keyword
+>    token itself is now aliased to `identifier` (and to `implicit_parameter` in `type => …`), the
+>    way tree-sitter-javascript aliases its reserved identifiers. The same words still read as
+>    keywords (`var x`, `from … select`, `with { }`, `scoped ref`, `where T : notnull`). The parse
+>    structure is kept (hidden `_identifier`), so no other tree changes. node-types: no kind or field
+>    changes (`identifier` and `implicit_parameter` are listed as leaves, without the empty
+>    `fields`). Cases: `test/corpus/fork14-contextual-names.txt` (5) and `names_are_leaves` in
+>    `tests/smoke.rs`. Local corpus (22,500 files) vs fork.13: 0 regressions, 2,913 trees changed,
+>    each only by the dropped anonymous child (28,032 identifiers and 643 implicit parameters had
+>    one; now none). Fresh repos Npgsql + StackExchange.Redis (1,333 files): 0 regressions,
+>    0 identifiers with a child (3,776 before). Parse table +8 states (12,825 → 12,833), same speed.
 > - Rust crate: version 0.24.0 → 0.25.0, `links = "tree_sitter_c_sharp"`, `cc` 1.2, dev-dependency
 >   `tree-sitter` 0.27 → 0.25; `bindings/rust/lib.rs` keeps the upstream API (`LANGUAGE`,
 >   `NODE_TYPES`, `HIGHLIGHTS_QUERY`, `TAGS_QUERY`) — its doc example (an empty string upstream) now
@@ -56,7 +83,7 @@
 >   `scanner.c`). Exported symbols: `tree_sitter_c_sharp` and the five
 >   `tree_sitter_c_sharp_external_scanner_*` functions only.
 > - Added a synthetic smoke set (`test/corpus_smoke/`) and `tests/smoke.rs`.
-> **Upstream corpus:** 211/211 (232/232 with the 21 fork cases); highlight tests pass (6 files).
+> **Upstream corpus:** 211/211 (244/244 with the 33 fork cases); highlight tests pass (6 files).
 > **Smoke set:** C# 14, 13 synthetic files covering extension members, the `field` keyword,
 > null-conditional assignment, `nameof(List<>)`, lambda parameter modifiers without types, partial
 > constructors/events, user-defined compound assignment; C# 12/13 primary constructors, collection
@@ -71,9 +98,10 @@
 > (`lambda_scoped_simple_parameter.cs`); a first `#if` branch that is not valid C# (dead code under
 > `#if false`, a configuration nobody builds) is an error, since the first branch is the one read
 > (`preproc_first_branch_invalid.cs`); an attribute list right before a block of whole declarations
-> (`preproc_attribute_before_block.cs`); a block whose branches end the statement after a binary
-> operator (`return a ?? #if X b; #else c; #endif`, `preproc_statement_tail_after_operator.cs`);
-> `await`/`and` naming a pattern variable (`contextual_await_and_as_names.cs`). Not parked: a block
+> (`preproc_attribute_before_block.cs`);
+> `await`/`and` naming a pattern variable (`contextual_await_and_as_names.cs`); a declaration pattern over
+> an array of tuples (`o is (string, int)[] a`: `(` starts a positional pattern); `#error` with no
+> message (its `preproc_arg` is required). Not parked: a block
 > of list elements followed by more elements (`F(a, #if X b, #endif c)`) parses cleanly but with its
 > first branch active rather than as a `preproc_if`. Upstream's note below: `var` and `await` are
 > still not identifiers everywhere they are valid (`async` now is, in expressions).

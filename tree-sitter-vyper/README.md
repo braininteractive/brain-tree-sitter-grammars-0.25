@@ -21,6 +21,12 @@ tree-sitter-vyper
 > **Upstream PR:** pending (link will be added here once opened).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **fork.13 (real-world clean rate):** grammar and scanner fixes for Vyper 0.4 / 0.5 (node-types additive: new kinds `extcall`, `staticcall`, `named_expression`, `error_definition`; `for_statement.type`): typed loop variables (`for i: uint256 in ...`), `extcall` / `staticcall`, `flag` declarations, `initializes: lib[dep := dep]`, `event X():`, `error X:` declarations, `x".."` hex bytes; `flag`, `error`, `extcall`, `staticcall` stay usable as names. Clean files: local corpus 214 → 356 of 356; yearn v3 + stableswap-ng + crvUSD + tricrypto-ng 93 → 143 of 143; vyperlang/vyper + curve-contract + snekmate 103 → 175 of 190 (the 15 left are Vyper 0.1 contracts: `contract X:`, `log.X(...)`).
+> **fork.14 `as_pattern_target` node-types entry:** the `alias` field of `as_pattern` held an
+> `as_pattern_target` node with no `node-types.json` entry (the generator writes none for an alias of a
+> supertype, here `expression`). `as_pattern_target` is now a rule of its own (`prec.left($.expression)`,
+> the precedence the alias shared with `as_pattern`), so it gets an entry. Additive: one kind added. Same
+> tree; parse table 1,809 → 1,817 states. Local corpus (426 files) against fork.13: 0 regressions,
+> 0 changed trees. Corpus: `realworld.txt` (`As pattern target`). Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
 
 [![build](https://github.com/madlabman/tree-sitter-vyper/actions/workflows/ci.yml/badge.svg)](https://github.com/madlabman/tree-sitter-vyper/actions/workflows/ci.yml)
 

@@ -55,13 +55,55 @@
 >      literal no longer turns `$$` into a lone `$`; a backtick substitution holding only a comment
 >      (`` `# note` ``) is a `comment`.
 >   New corpus cases: `test/corpus/fork_additions.txt` (21 more cases).
+> - fork.14: a `}` that closes nothing in command position (`f() { a; }` then a lone `}` line) was
+>   accepted as a command named `}`; bash reports "syntax error near unexpected token `}'". It is
+>   now an ERROR. `}` became its own hidden token (`_special_close_brace`, lower precedence than a
+>   group's closing `}`), and a command name made of special characters may not start with it.
+>   `echo }`, `}x`, `] ]` and every closing brace parse as before. Two constructs whose closing
+>   brace used to come out as a command now parse: `time { a; b; }` (`time` is a reserved word in
+>   command position; `time cmd`, `time ( a )` and a function named `time` keep their trees) and
+>   `! { a && b; }` / `! (( x ))` (`negated_command` takes a `compound_statement`; upstream read
+>   `! ((x))` as two nested subshells). node-types additive: `command` and `negated_command`
+>   gain `compound_statement` among their unnamed children. Corpus:
+>   `test/corpus/fork_additions.txt` (3 cases).
+> - fork.14 (valid Bash that upstream and fork.13 read with an ERROR or MISSING node):
+>   1. Assignments with redirections and no command (`if v=$(cmd) >/dev/null; then`) end at
+>      the end of the line (new `redirected_statement` alternative, one destination word per
+>      redirection); `! a=1` is a `negated_command`.
+>   2. Arithmetic: an operator expanded from a variable (`((pct $cond))`, `(( $a $op 2 ))`, a
+>      `binary_expression` whose operator is the expansion), a number glued to an expansion
+>      (`$((0${a} + 0${b}))`) and `$"…"` operands.
+>   3. `$((cmd) | x)` and `((a) | b)` are a substitution / subshell that starts with a subshell
+>      when the inner `)` is not followed by `)` (two new hidden external tokens); `$()` and an
+>      empty backtick pair are empty substitutions.
+>   4. Here-documents: the body comes before the right side of a `|`, `||` or `&&` that ends the
+>      opening line; the delimiter must match the whole line (`EOF2` does not close `EOF`); a body
+>      left open, or whose last line has no newline, ends at the end of the input; a body whose
+>      first line starts with `\` or a backtick is no longer read as command arguments.
+>   5. Patterns: `[^]]` / `[]a]` in regexes; a `=`/`=~` pattern with double-quoted parts
+>      (`*"a b"*`, `"v "([0-9.]+)`); `=~ \` + newline; a command argument after `==`/`=~` ends at
+>      a blank (`{ test $c == 1; }`); `[ "$a" \< "$b" ]`; a `]` after a quoted part of a case
+>      pattern (`["$chars"])`); blanks inside an extglob group and escaped characters in
+>      patterns; inside `${…}` only `${` nests, so `${v#*{\"k\":}` closes at the first `}`.
+>   6. Function bodies may be `for`, `while`, `case` or `for ((…))`; `eval` takes compound array
+>      assignments (`eval local a=($b)`, the `eval` command keeps its `command` tree, and a
+>      function may be named `eval`).
+>   7. Words and redirections: an escaped backtick inside a backtick word (`` a`echo \`b\`` ``),
+>      `@DIFF@ -u`, `v=1 @SH@ -c` (command words; `$user@host` keeps its expansion), the case-toggle expansions
+>      `${v~}` / `${v~~}`, a here-string after another redirection (`cat >out <<<"x"`) or after
+>      any compound command (`( a ) <<< "$x"`).
+>   node-types additive only: `binary_expression` operator `\<`/`\>`, `command` argument
+>   `variable_assignment`, `expansion` operator `~`/`~~`, `function_definition` body
+>   `for`/`while`/`case`/`c_style_for_statement`, `arithmetic_expansion` and `compound_statement`
+>   `translated_string`, `negated_command` `variable_assignments`. The six snippets parked in
+>   `test/corpus_gaps/` parse and the folder is removed. Corpus: `test/corpus/fork_additions.txt`
+>   (9 cases).
 > - Rust crate: version 0.25.1 kept, `links = "tree_sitter_bash"`, `cc` 1.1 → 1.2;
 >   `bindings/rust/lib.rs` keeps the upstream API (`LANGUAGE`, `NODE_TYPES`, `HIGHLIGHT_QUERY`) —
 >   its doc example now parses Bash 5.3 code; `bindings/rust/build.rs` unchanged (C11, `parser.c`
 >   + `scanner.c`). Only `tree_sitter_bash` and `tree_sitter_bash_external_scanner_*` are exported.
-> - Added a synthetic smoke set (`test/corpus_smoke/`), `tests/smoke.rs` and
->   `test/corpus_gaps/`.
-> **Upstream corpus:** 100/100 (124/124 with the fork cases).
+> - Added a synthetic smoke set (`test/corpus_smoke/`) and `tests/smoke.rs`.
+> **Upstream corpus:** 100/100 (136/136 with the fork cases).
 > **Real code (fork.13):** a local corpus of 29,171 `.sh`/`.bash` files: 28,404 → 28,983 clean
 > (97.37 % → 99.36 % of all files), 0 regressions and 608 fixed against crates.io 0.25.1; clean
 > trees that changed are fixes (`-$$`, backticks in operands, escaped characters, `$$`). Of the
@@ -76,6 +118,16 @@
 > `${(M)…}` and one unisolated case remain) and asdf + docker-install + Homebrew install + pyenv,
 > 119 files, 111 clean (6 here-strings after a redirection in `.bats` tests and 2 pattern
 > comparisons, parked).
+> **Real code (fork.14):** the same corpus as listed today, 29,017 files: 28,829 → 28,890 clean
+> (99.35 % → 99.56 %), 0 regressions and 61 fixed against fork.13; 235 clean trees changed, all
+> fixes (here-document bodies no longer read as arguments, assignments with redirections, `==`
+> arguments that swallowed a group). Of the 127 files that still fail, 119 are not Bash (64
+> Maven-filtered `${a.b}`, 34 Helm/Go/Jinja `{{ }}`, 20 PHP/Tcl/Ruby/Python/Scala files, a
+> `name=<value>` placeholder), one is a zsh-only branch (`${(M)${(k)…}}`) and four are rejected
+> by bash at run time (`[ … ] ]`, `[ -n $x ] y=…`, `${v:%.*}`); 3 are the known gap above (escape
+> levels of a backtick inside double quotes): 28,890 of 28,893 valid files clean (99.99 %).
+> Downloaded checks (deleted after use): neofetch + Bash-it + acme.sh, 651 files: fork.13 4
+> failing, fork.14 0.
 > **Smoke set:** Bash 5.3, 17 synthetic files — indexed/associative arrays, `[[ ]]` with `=~`,
 > `(( ))`/`$(( ))`/`let`, process substitution, heredocs (`<<EOF`, `<<-EOF`, `<<'EOF'`,
 > `<<"EOF"`, piped, inside `$( )`), here-strings, parameter expansions (`${v:-d}`, `${v//a/b}`,
@@ -85,17 +137,11 @@
 > `select`, `trap`, subshells, `|&`, `&>`, `>&2`, `{fd}>`, `<>`, nested command substitution in
 > strings, `set -euo pipefail` scripts, Bash 5.1/5.2 additions and Bash 5.3 `${ …; }` /
 > `${| …; }` — 0 ERROR / 0 MISSING nodes (`cargo test` gate: `!root.has_error()`).
-> **Known gaps** (snippets parked in `test/corpus_gaps/`, not read by the smoke test):
-> - an arithmetic command whose operator is expanded from a variable, `((pct $cond))`
->   (`arithmetic_with_expanded_operator.sh`);
-> - an assignment with redirections and no command, `if x=$(cmd) >/dev/null; then`
->   (`assignment_with_redirection.sh`; static precedence sends it to `command`);
-> - a here-string after another redirection, `cat >out <<<"x"` (`herestring_after_redirection.sh`);
-> - `[[ x = *"a"* ]]` (with `=`, not `==`) and a regex with a quoted part followed by a group,
->   `=~ "v "([^ ]*)` (`pattern_with_quoted_parts_after_equal.sh`);
-> - a number glued to an expansion in arithmetic, `$((0${a} + 1))` (`number_prefix_before_expansion.sh`);
-> - the undocumented case-toggle expansions `${v~}` / `${v~~}` (`case_toggle_expansion.sh`).
-> Several here-documents on one line and extglob arguments, parked in fork.12, are fixed.
+> **Known gaps:** a backtick substitution inside double quotes is lexed once, so its second
+> level of escapes is not undone (`` "`eval echo \"\\${${p}_x}\"`" ``, `` "`find \\( … \\)`" ``);
+> a here-document opened in a pipeline whose line ends with `&&` after a later command
+> (`cat <<E | x &&`). The parked snippets of fork.12 and fork.13 (`test/corpus_gaps/`) are all
+> fixed (fork.14) and the folder is gone.
 > Notes: `{fd}>file` parses without error but the `{fd}` name is a plain `concatenation`
 > argument; only numeric ranges `{1..10}` become `brace_expression` (`{a,b}` stays words).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.

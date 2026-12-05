@@ -56,7 +56,14 @@
 > swift-collections (1,212) 64.03% → 99.92%; RxSwift + swift-async-algorithms + Nuke + SnapKit
 > (1,564) 90.54% → 100%; SwiftLint + Nimble + swift-snapshot-testing (961; 99.48% before the fixes
 > it prompted) 96.36% → 99.90% (100% of valid). Known gaps (`test/corpus_gaps/`):
-> `case (a + 1)...b:`, `\.!`, module selectors `M::T`, a block comment followed by code on its line.
+> `\.!`, module selectors `M::T`, a block comment followed by code on its line.
+> **fork.14:** (node-types unchanged; case in `test/corpus/fork14-realworld.txt`) a parenthesized
+> operand in an expression pattern, `case (lower)...upper:`, `case (base) + 1:`, `case (a).max:`:
+> `(a)` is kept both as a tuple pattern and as a tuple expression until what follows decides
+> (a whole `case (a):` / `case (a, b):` is still a tuple pattern).
+> Local corpus (2,453 files): 2 → 1 files with errors (Swift 2 code); swift-nio + Alamofire +
+> swift-composable-architecture (1,458): 1 fixed, 12 left (11 DocC tutorial snippets, `\.!`);
+> 0 regressions and 0 trees changed on both.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 ![Parse rate badge](https://byob.yarr.is/alex-pinkus/tree-sitter-swift/parse_rate)

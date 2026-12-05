@@ -94,6 +94,8 @@ module.exports = grammar({
     [$.type_parameter_declaration, $._expression],
     [$.type_parameter_declaration, $._simple_type, $.generic_type, $._expression],
     [$.statement_list, $._statement],
+    // fork.14: `func (r T) M[P any]` (a generic method) vs `func(x T) R[P]` (a result type).
+    [$.type_parameter_declaration, $._simple_type],
   ],
 
   reserved: {
@@ -123,7 +125,9 @@ module.exports = grammar({
         seq($._statement, terminator),
         seq($._top_level_declaration, terminator),
       )),
-      optional($._top_level_declaration),
+      // fork.14: the last declaration or statement may end the file with no newline,
+      // `type T struct{ X int }<EOF>`, as the last function already could.
+      optional(choice($._top_level_declaration, $._statement)),
     ),
 
     _top_level_declaration: $ => choice(
@@ -207,9 +211,9 @@ module.exports = grammar({
       choice(
         seq(
           field('type', $._type),
-          optional(seq('=', field('value', $.expression_list))),
+          optional(seq('=', field('value', alias($._value_list, $.expression_list)))),
         ),
-        seq('=', field('value', $.expression_list)),
+        seq('=', field('value', alias($._value_list, $.expression_list))),
       ),
     ),
 
@@ -232,6 +236,8 @@ module.exports = grammar({
       'func',
       field('receiver', $.parameter_list),
       field('name', $._field_identifier),
+      // fork.14: generic methods (Go 1.27), `func (r *Rand) N[Int intType](n Int) Int`.
+      field('type_parameters', optional($.type_parameter_list)),
       field('parameters', $.parameter_list),
       field('result', optional(choice($.parameter_list, $._simple_type))),
       field('body', optional($.block)),
@@ -298,6 +304,11 @@ module.exports = grammar({
     field_name_list: $ => commaSep1($._field_identifier),
 
     expression_list: $ => commaSep1($._expression),
+
+    // fork.14: a composite literal whose type is inferred (Go 1.27), `return {"k": {v}}`,
+    // `x.F = {nil}`, `var p T = {1, 2}`, `f(ctx, {a, b})`: a bare `literal_value` among the
+    // values of an assignment, a `var` or a `return` (an `expression_list`), or as an argument.
+    _value_list: $ => commaSep1(choice($._expression, $.literal_value)),
 
     _type: $ => choice(
       $._simple_type,
@@ -518,7 +529,7 @@ module.exports = grammar({
     assignment_statement: $ => seq(
       field('left', $.expression_list),
       field('operator', choice(...assignmentOperators)),
-      field('right', $.expression_list),
+      field('right', alias($._value_list, $.expression_list)),
     ),
 
     short_var_declaration: $ => seq(
@@ -551,7 +562,7 @@ module.exports = grammar({
 
     goto_statement: $ => seq('goto', alias($.identifier, $.label_name)),
 
-    return_statement: $ => seq('return', optional($.expression_list)),
+    return_statement: $ => seq('return', optional(alias($._value_list, $.expression_list))),
 
     go_statement: $ => seq('go', $._expression),
 
@@ -560,7 +571,8 @@ module.exports = grammar({
     if_statement: $ => seq(
       'if',
       optional(seq(
-        field('initializer', $._simple_statement),
+        // fork.14: the initializer may be the empty statement, `if ; ok {`, `switch ; {`.
+        optional(field('initializer', $._simple_statement)),
         ';',
       )),
       field('condition', $._expression),
@@ -597,7 +609,8 @@ module.exports = grammar({
     expression_switch_statement: $ => seq(
       'switch',
       optional(seq(
-        field('initializer', $._simple_statement),
+        // fork.14: the initializer may be the empty statement, `if ; ok {`, `switch ; {`.
+        optional(field('initializer', $._simple_statement)),
         ';',
       )),
       field('value', optional($._expression)),
@@ -629,7 +642,8 @@ module.exports = grammar({
 
     _type_switch_header: $ => seq(
       optional(seq(
-        field('initializer', $._simple_statement),
+        // fork.14: the initializer may be the empty statement, `if ; ok {`, `switch ; {`.
+        optional(field('initializer', $._simple_statement)),
         ';',
       )),
       optional(seq(field('alias', $.expression_list), ':=')),
@@ -715,7 +729,8 @@ module.exports = grammar({
       optional(seq(
         // Go 1.26: `new(expr)`. A bare name, selector, index or `*x` stays a type.
         choice($._type, $._new_operand),
-        repeat(seq(',', $._expression)),
+        // fork.14: a function that shadows a builtin takes variadic arguments, `new(a, opts...)`.
+        repeat(seq(',', choice($._expression, $.variadic_argument))),
         optional(','),
       )),
       ')',
@@ -752,8 +767,8 @@ module.exports = grammar({
     argument_list: $ => seq(
       '(',
       optional(seq(
-        choice($._expression, $.variadic_argument),
-        repeat(seq(',', choice($._expression, $.variadic_argument))),
+        choice($._expression, $.variadic_argument, $.literal_value),
+        repeat(seq(',', choice($._expression, $.variadic_argument, $.literal_value))),
         optional(','),
       )),
       ')',

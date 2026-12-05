@@ -53,6 +53,7 @@ module.exports = grammar({
     [$.with_item, $._collection_elements],
     [$.named_expression, $.as_pattern],
     [$.print_statement, $.primary_expression],
+    [$.exec_statement, $.primary_expression],
     [$.type_alias_statement, $.primary_expression],
     [$.match_statement, $.primary_expression],
     [$.primary_expression, $.generic_type],
@@ -111,13 +112,16 @@ module.exports = grammar({
   reserved: {
     global: _ => [
       // https://docs.python.org/3/reference/lexical_analysis.html#keywords
-      'False', 'await', 'else', 'import', 'pass',
+      'False', 'else', 'import', 'pass',
       'None', 'break', 'except', 'in', 'raise',
       'True', 'class', 'finally', 'is', 'return',
       'and', 'continue', 'for', 'lambda', 'try',
       'as', 'def', 'from', 'nonlocal', 'while',
       'assert', 'del', 'global', 'not', 'with',
-      'async', 'elif', 'if', 'or', 'yield',
+      'elif', 'if', 'or', 'yield',
+      // Fork change (fork.14): `async` and `await` are not reserved, like
+      // `print` and `exec`: they were identifiers up to Python 3.6
+      // (`asyncio.async(f)`, `def f(async=False)`, `from x.async import y`).
     ],
   },
 
@@ -159,6 +163,8 @@ module.exports = grammar({
     ),
 
     import_statement: $ => seq(
+      // Fork addition (fork.14): `lazy import a` (Python 3.15, PEP 810).
+      optional('lazy'),
       'import',
       $._import_list,
     ),
@@ -181,6 +187,8 @@ module.exports = grammar({
     ),
 
     import_from_statement: $ => seq(
+      // Fork addition (fork.14): `lazy from a import b` (Python 3.15, PEP 810).
+      optional('lazy'),
       'from',
       field('module_name', choice(
         $.relative_import,
@@ -449,15 +457,29 @@ module.exports = grammar({
       commaSep1($.identifier),
     ),
 
-    exec_statement: $ => seq(
-      'exec',
-      field('code', choice($.string, $.identifier)),
-      optional(
-        seq(
-          'in',
-          commaSep1($.expression),
+    exec_statement: $ => choice(
+      seq(
+        'exec',
+        field('code', choice($.string, $.identifier)),
+        optional(
+          seq(
+            'in',
+            commaSep1($.expression),
+          ),
         ),
       ),
+      // Fork addition (fork.14): Python 2 took any expression
+      // (`exec open(f).read()`); `exec(...)` stays a call.
+      prec(-3, prec.dynamic(-1, seq(
+        'exec',
+        field('code', choice($.call, $.attribute, $.subscript)),
+        optional(
+          seq(
+            'in',
+            commaSep1($.expression),
+          ),
+        ),
+      ))),
     ),
 
     type_alias_statement: $ => prec.dynamic(1, seq(
@@ -539,14 +561,17 @@ module.exports = grammar({
       $._dedent,
     ),
 
+    // Fork change (fork.14): an item may be any starred expression
+    // (`x = 1, *"ab"`, `yield a, *[b]`); upstream only took `*name`, `*a.b`
+    // and `*a[i]` there.
     expression_list: $ => prec.right(seq(
-      $.expression,
+      choice($.expression, $.list_splat),
       choice(
         ',',
         seq(
           repeat1(seq(
             ',',
-            $.expression,
+            choice($.expression, $.list_splat),
           )),
           optional(','),
         ),
@@ -714,8 +739,15 @@ module.exports = grammar({
     as_pattern: $ => prec.left(seq(
       $.expression,
       'as',
-      field('alias', alias($.expression, $.as_pattern_target)),
+      field('alias', $.as_pattern_target),
     )),
+
+    // Fork change (fork.14): a rule of its own instead of
+    // `alias($.expression, $.as_pattern_target)`. The generator writes no
+    // node-types entry for an alias of a supertype, so `as_pattern_target`
+    // appeared in trees with no entry; the tree is unchanged. Same precedence
+    // and associativity as `as_pattern`, which the alias used to share.
+    as_pattern_target: $ => prec.left($.expression),
 
     // Expressions
 
@@ -894,7 +926,9 @@ module.exports = grammar({
       $.expression_list,
       $.assignment,
       $.augmented_assignment,
-      $.pattern_list,
+      // Fork change (fork.14): when both readings succeed (`a = b, *c`), the
+      // expression list wins, as it did before starred items were widened.
+      prec.dynamic(-1, $.pattern_list),
       $.yield,
     ),
 
@@ -1034,7 +1068,8 @@ module.exports = grammar({
 
     dictionary_comprehension: $ => seq(
       '{',
-      field('body', $.pair),
+      // Fork change (fork.14): `{**m for m in ms}` (Python 3.15, PEP 798).
+      field('body', choice($.pair, $.dictionary_splat)),
       $._comprehension_clauses,
       '}',
     ),
@@ -1208,7 +1243,8 @@ module.exports = grammar({
         $.identifier,
       )),
       alias(
-        choice('type', 'match'),
+        // Fork change (fork.14): `lazy` is a soft keyword (Python 3.15).
+        choice('type', 'match', 'lazy'),
         $.identifier,
       ),
     ),

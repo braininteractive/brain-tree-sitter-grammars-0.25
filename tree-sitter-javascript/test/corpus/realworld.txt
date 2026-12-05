@@ -1,0 +1,128 @@
+================================================================================
+Automatic semicolon before ( or [ after an import or a declarator without initializer
+================================================================================
+
+import { render } from "./render"
+
+(function () {
+  render()
+})()
+var pending
+
+[1, 2].forEach(run)
+
+--------------------------------------------------------------------------------
+
+(program
+  (import_statement
+    (import_clause
+      (named_imports
+        (import_specifier
+          name: (identifier))))
+    source: (string
+      (string_fragment)))
+  (expression_statement
+    (call_expression
+      function: (parenthesized_expression
+        (function_expression
+          parameters: (formal_parameters)
+          body: (statement_block
+            (expression_statement
+              (call_expression
+                function: (identifier)
+                arguments: (arguments))))))
+      arguments: (arguments)))
+  (variable_declaration
+    (variable_declarator
+      name: (identifier)))
+  (expression_statement
+    (call_expression
+      function: (member_expression
+        object: (array
+          (number)
+          (number))
+        property: (property_identifier))
+      arguments: (arguments
+        (identifier)))))
+
+================================================================================
+No automatic semicolon before ( or [ after an expression
+================================================================================
+
+const total = sum
+(values)
+let item = list
+[0]
+
+--------------------------------------------------------------------------------
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (call_expression
+        function: (identifier)
+        arguments: (arguments
+          (identifier)))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (subscript_expression
+        object: (identifier)
+        index: (number)))))
+
+================================================================================
+JSX text with a bare >
+================================================================================
+
+const crumb = <span>home > docs</span>;
+
+--------------------------------------------------------------------------------
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (jsx_element
+        open_tag: (jsx_opening_element
+          name: (identifier))
+        (jsx_text)
+        close_tag: (jsx_closing_element
+          name: (identifier))))))
+
+================================================================================
+Line break between export and default
+================================================================================
+
+export
+default
+make();
+switch (k) {
+  case 1:
+    stop()
+  default:
+    go()
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (export_statement
+    value: (call_expression
+      function: (identifier)
+      arguments: (arguments)))
+  (switch_statement
+    value: (parenthesized_expression
+      (identifier))
+    body: (switch_body
+      (switch_case
+        value: (number)
+        body: (expression_statement
+          (call_expression
+            function: (identifier)
+            arguments: (arguments))))
+      (switch_default
+        body: (expression_statement
+          (call_expression
+            function: (identifier)
+            arguments: (arguments)))))))

@@ -148,3 +148,23 @@ def f(t: address) -> uint256:
                 (string)))))
         (return_statement
           (identifier))))))
+
+================================================================================
+As pattern target
+================================================================================
+
+x = f(a as b)
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (assignment
+      left: (identifier)
+      right: (call
+        function: (identifier)
+        arguments: (argument_list
+          (as_pattern
+            (identifier)
+            alias: (as_pattern_target
+              (identifier))))))))

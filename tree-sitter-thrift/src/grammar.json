@@ -99,8 +99,8 @@
             {
               "type": "ALIAS",
               "content": {
-                "type": "SYMBOL",
-                "name": "_type_identifier"
+                "type": "PATTERN",
+                "value": "[A-Za-z_][A-Za-z0-9_.]*"
               },
               "named": true,
               "value": "namespace"

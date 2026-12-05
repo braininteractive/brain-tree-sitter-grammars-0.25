@@ -173,6 +173,21 @@ directly satisfy an IF/FOR body or the right side of `&&`, `||`, or `|`.
 Colon comments inside blocks are accepted, although CMD's runtime behavior
 there is unreliable. PowerShell comment markers have no special meaning.
 
+A colon comment may start with redirections, as in the `<# : …` and
+`<!-- : …` headers of hybrid scripts. With no block open, a line whose
+command starts with `)` followed by text is a `paren_comment`.
+
+## Unreachable text
+
+A top-level line always jumps when one of its `&` segments starts with
+`exit` or `goto <label>` outside a pipeline. The lines after it, up to the
+next label line, may be parsed as one opaque `foreign_code` node. The parser
+reads them as batch when that reading has no error, so `foreign_code` only
+appears when the text is not valid batch, such as the PowerShell or JScript
+part of a hybrid script. `::` comments, `:#` comments, and `:name:` marker
+lines do not end the region. A later jump line before the next label does
+not start a second region.
+
 ## Errors and analysis limits
 
 Malformed input retains Tree-sitter `ERROR` or missing nodes. A missing IF,

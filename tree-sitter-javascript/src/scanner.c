@@ -12,6 +12,7 @@ enum TokenType {
     ESCAPE_SEQUENCE,
     REGEX_PATTERN,
     JSX_TEXT,
+    AUTOMATIC_SEMICOLON_BEFORE_BRACKET,
 };
 
 void *tree_sitter_javascript_external_scanner_create() { return NULL; }
@@ -116,7 +117,8 @@ static WhitespaceResult scan_whitespace_and_comments(TSLexer *lexer, bool *scann
     }
 }
 
-static bool scan_automatic_semicolon(TSLexer *lexer, bool comment_condition, bool *scanned_comment) {
+static bool scan_automatic_semicolon(TSLexer *lexer, bool comment_condition, bool bracket_ends_statement,
+                                     bool *scanned_comment) {
     lexer->result_symbol = AUTOMATIC_SEMICOLON;
     lexer->mark_end(lexer);
 
@@ -171,13 +173,24 @@ static bool scan_automatic_semicolon(TSLexer *lexer, bool comment_condition, boo
         case '>':
         case '<':
         case '=':
-        case '[':
-        case '(':
         case '?':
         case '^':
         case '|':
         case '&':
         case '/':
+            return false;
+
+        // Don't insert a semicolon before a '[' or '(' that can continue an expression (a call or
+        // a subscript). At the end of an import, an export clause or a declaration whose last
+        // declarator has no initializer (`var x`), nothing can continue: the bracket starts the
+        // next statement. That position is told by the validity of the dedicated token and the
+        // invalidity of `||` (no expression ends here).
+        case '[':
+        case '(':
+            if (bracket_ends_statement) {
+                lexer->result_symbol = AUTOMATIC_SEMICOLON_BEFORE_BRACKET;
+                return true;
+            }
             return false;
 
         // Insert a semicolon before decimals literals but not otherwise.
@@ -208,8 +221,10 @@ static bool scan_automatic_semicolon(TSLexer *lexer, bool comment_condition, boo
             }
             skip(lexer);
 
+            // The `in` operator can only follow an expression; elsewhere `in` is a member name
+            // (`in?: string` in an interface after a type).
             if (!is_identifier_part(lexer->lookahead)) {
-                return false;
+                return comment_condition;
             }
 
             for (unsigned i = 0; i < 8; i++) {
@@ -223,6 +238,43 @@ static bool scan_automatic_semicolon(TSLexer *lexer, bool comment_condition, boo
                 return false;
             }
             break;
+
+        // `export` + line break + `default`: after an expression (`export` is also a reserved
+        // identifier), `default` followed by an expression or a declaration continues the line;
+        // it starts a statement only as a switch label (`default:`) or a member name
+        // (`default() {}`, `default = 1`, `default?: T`).
+        case 'd':
+            skip(lexer);
+            if (comment_condition) {
+                return true;
+            }
+            for (unsigned i = 0; i < 6; i++) {
+                if (lexer->lookahead != "efault"[i]) {
+                    return true;
+                }
+                skip(lexer);
+            }
+            if (is_identifier_part(lexer->lookahead)) {
+                return true;
+            }
+            bool skipped_comment = false;
+            if (scan_whitespace_and_comments(lexer, &skipped_comment, true) == REJECT) {
+                return true;
+            }
+            switch (lexer->lookahead) {
+                case ':':
+                case '?':
+                case '(':
+                case '<':
+                case '=':
+                case ';':
+                case ',':
+                case '}':
+                case '!':
+                    return true;
+                default:
+                    return false;
+            }
 
         // `export { a }` + `from "./a"`: a module specifier continues the clause. An identifier
         // `from` followed by a string literal can never start a statement.
@@ -363,8 +415,8 @@ static bool scan_jsx_text(TSLexer *lexer) {
 
     lexer->result_symbol = JSX_TEXT;
 
-    while (lexer->lookahead != 0 && lexer->lookahead != '<' && lexer->lookahead != '>' && lexer->lookahead != '{' &&
-           lexer->lookahead != '}') {
+    // A bare `>` is text, as Babel 7 accepts it (`<p>a > b</p>`); JSX text never ends at it.
+    while (lexer->lookahead != 0 && lexer->lookahead != '<' && lexer->lookahead != '{' && lexer->lookahead != '}') {
         if (lexer->lookahead == '&') {
             // A complete character reference is lexed as its own `html_character_reference` token, so the text ends
             // before it. Any other `&` (e.g. `Tom & Jerry`, `R&D`) is plain JSX text.
@@ -422,7 +474,9 @@ bool tree_sitter_javascript_external_scanner_scan(void *payload, TSLexer *lexer,
 
     if (valid_symbols[AUTOMATIC_SEMICOLON]) {
         bool scanned_comment = false;
-        bool ret = scan_automatic_semicolon(lexer, !valid_symbols[LOGICAL_OR], &scanned_comment);
+        bool ret = scan_automatic_semicolon(
+            lexer, !valid_symbols[LOGICAL_OR],
+            valid_symbols[AUTOMATIC_SEMICOLON_BEFORE_BRACKET] && !valid_symbols[LOGICAL_OR], &scanned_comment);
         if (!ret && !scanned_comment && valid_symbols[TERNARY_QMARK] && lexer->lookahead == '?') {
             return scan_ternary_qmark(lexer);
         }

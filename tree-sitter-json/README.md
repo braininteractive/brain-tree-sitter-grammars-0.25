@@ -12,11 +12,19 @@
 >   1. `escape_sequence` lexes `\uXXXX` as one token, hex digits included (upstream stopped after
 >      `\u` and left the four digits in the following `string_content`); a bare `\u` is still
 >      accepted, as upstream does. A surrogate pair is two adjacent `escape_sequence` nodes.
->   2. (fork.13) A trailing comma is accepted after the last member of a non-empty object or array
->      (`{"a": 1,}`, `[1, 2,]`), as JSONC readers (tsconfig, VS Code settings, Docusaurus
->      `_category_.json`) accept it next to the comments this grammar already allows; `[,]` and
->      `{,}` stay errors.
->   New corpus cases: `test/corpus/fork_additions.txt` (2 cases).
+>   2. (fork.13, reverted in fork.14) fork.13 accepted a trailing comma after the last member of an
+>      object or array. Neither RFC 8259 nor upstream accepts it, and it hid the error a strict
+>      JSON reader reports, so fork.14 restores the upstream `object` / `array` rules: `{"a": 1,}`
+>      gives an `ERROR` holding the comma, `[1, 2,]` a `MISSING number` (exactly as upstream).
+>      Comments stay accepted. Use `tree-sitter-jsonc` for JSONC files (tsconfig, VS Code
+>      settings, devcontainer) that rely on trailing commas.
+>   New corpus cases: `test/corpus/fork_additions.txt` (5 cases).
+> - **fork.14 trailing commas are errors again** (see 2. above): node-types unchanged. Real code,
+>   the full local corpus (122,311 `.json` files) against fork.13: 120,770 → 120,434 clean, 0 files
+>   fixed, 0 clean trees changed; the 336 files that now have an error all contain a trailing
+>   comma: 228 JSONC tool configs (`tsconfig*.json`, `.vscode/*.json`, Docusaurus
+>   `_category_.json`, `devcontainer.json`, ...), 55 "must reject" fixtures and 53 data files
+>   read by lenient parsers.
 > - Rust crate: version 0.24.8 → 0.25.0, `links = "tree_sitter_json"`, `cc` 1.2, dev-dependency
 >   `tree-sitter` 0.25; `bindings/rust/lib.rs` keeps the upstream API (`LANGUAGE`, `NODE_TYPES`,
 >   `HIGHLIGHTS_QUERY`) — its doc example now parses a real document (upstream's was empty);
@@ -24,7 +32,7 @@
 >   `tree_sitter_json` is exported from the compiled object (no clash with `tree_sitter_json5` /
 >   `tree_sitter_jsonc` in this repository).
 > - Added a synthetic smoke set (`test/corpus_smoke/`) and `tests/smoke.rs`.
-> **Upstream corpus:** 7/7 (9/9 with the fork cases).
+> **Upstream corpus:** 7/7 (12/12 with the fork cases).
 > **Real code (fork.13):** a local corpus of 50,000 `.json` files: 49,231 → 49,368 clean
 > (98.46 % → 98.74 % of all files), 0 regressions against crates.io 0.24.8. Every one of the 632
 > files that still fail is invalid JSON even for a JSONC reader (checked with a strict parser after
@@ -42,8 +50,9 @@
 > 0 ERROR / 0 MISSING nodes (`cargo test` gate: `!root.has_error()`).
 > **Known gaps:** none. Notes: the grammar is deliberately a superset of RFC 8259 — it accepts
 > `//` and `/* */` comments (`comment`, an extra), several top-level values in one document, an
-> empty document, `1.`, unescaped control characters inside strings and (fork.13) trailing commas;
-> it rejects `NaN`, single quotes, unquoted keys, leading zeros, lone commas and invalid escapes.
+> empty document, `1.` and unescaped control characters inside strings;
+> it rejects trailing commas (as upstream; fork.13 accepted them), `NaN`, single quotes, unquoted
+> keys, leading zeros, lone commas and invalid escapes.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** regenerated sources + grammar fix + Rust binding/test diff, rebased onto
 > upstream when it moves; the fix is dropped once upstream ships an equivalent.

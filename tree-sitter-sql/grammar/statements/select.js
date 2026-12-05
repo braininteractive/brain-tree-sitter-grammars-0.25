@@ -58,14 +58,26 @@ export default {
           $.select_expression,
         ),
       ),
-      optional($.from),
+      optional(
+        choice(
+          $.from,
+          // PostgreSQL: SELECT 1 WHERE NOT EXISTS (...)
+          $.where,
+        ),
+      ),
     ),
   ),
 
   select: $ => seq(
     $.keyword_select,
     seq(
-      optional($.keyword_distinct),
+      optional(
+        seq(
+          $.keyword_distinct,
+          // PostgreSQL: DISTINCT ON (a, b)
+          optional(seq($.keyword_on, $.list)),
+        ),
+      ),
       $.select_expression,
     ),
   ),
@@ -199,9 +211,16 @@ export default {
       ),
   ),
 
-  _alias: $ => seq(
-    optional($.keyword_as),
-    field('alias', $.identifier),
+  _alias: $ => choice(
+    seq(
+      optional($.keyword_as),
+      field('alias', $.identifier),
+    ),
+    // MySQL: SELECT 1 AS 'one'
+    seq(
+      $.keyword_as,
+      field('alias', alias($._single_quote_string, $.identifier)),
+    ),
   ),
 
   from: $ => seq(
@@ -225,6 +244,23 @@ export default {
     optional($.window_clause),
     optional($.order_by),
     optional($.limit),
+    repeat($._locking_clause),
+  ),
+
+  // SELECT ... FOR UPDATE / FOR SHARE / LOCK IN SHARE MODE
+  _locking_clause: $ => choice(
+    seq(
+      $.keyword_for,
+      choice(
+        $.keyword_update,
+        $.keyword_share,
+        seq($.keyword_no, $.keyword_key, $.keyword_update),
+        seq($.keyword_key, $.keyword_share),
+      ),
+      optional(seq($.keyword_of, comma_list($.identifier, true))),
+      optional(choice($.keyword_nowait, seq($.keyword_skip, $.keyword_locked))),
+    ),
+    seq($.keyword_lock, $.keyword_in, $.keyword_share, $.keyword_mode),
   ),
 
   relation: $ => prec.right(
@@ -234,6 +270,20 @@ export default {
         $.invocation,
         $.object_reference,
         wrapped_in_parenthesis($.values),
+        // a parenthesized join tree (as pg_dump writes views): (a JOIN b ON ...)
+        wrapped_in_parenthesis(
+          seq(
+            $.relation,
+            repeat1(
+              choice(
+                $.join,
+                $.cross_join,
+                $.lateral_join,
+                $.lateral_cross_join,
+              ),
+            ),
+          ),
+        ),
       ),
       optional(
         seq(
@@ -424,7 +474,9 @@ export default {
 
   limit: $ => seq(
     $.keyword_limit,
-    $.literal,
+    choice($.literal, $.parameter, $.keyword_all),
+    // MySQL: LIMIT offset, count
+    optional(seq(',', $.literal)),
     optional($.offset),
   ),
 

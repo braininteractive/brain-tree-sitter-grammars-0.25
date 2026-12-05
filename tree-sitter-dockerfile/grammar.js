@@ -66,7 +66,9 @@ module.exports = grammar({
     $.heredoc_line,
     $.heredoc_end,
     $.heredoc_nl,
-    $.error_sentinel,
+    // Fork change (fork.14): hidden (`_error_sentinel`); only the scanner sees
+    // it (valid in error recovery only), no rule uses it, so node-types has no entry.
+    $._error_sentinel,
     $._eof,
     $._shell_bracket,
     $.comment,

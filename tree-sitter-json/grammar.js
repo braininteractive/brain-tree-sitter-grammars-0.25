@@ -33,11 +33,8 @@ module.exports = grammar({
       $.null,
     ),
 
-    // Fork change: a trailing comma is accepted in objects and arrays, as JSONC
-    // (tsconfig.json, VS Code settings, ...) allows next to the comments this
-    // grammar already accepts.
     object: $ => seq(
-      '{', optional(seq(commaSep1($.pair), optional(','))), '}',
+      '{', commaSep($.pair), '}',
     ),
 
     pair: $ => seq(
@@ -47,7 +44,7 @@ module.exports = grammar({
     ),
 
     array: $ => seq(
-      '[', optional(seq(commaSep1($._value), optional(','))), ']',
+      '[', commaSep($._value), ']',
     ),
 
     string: $ => choice(

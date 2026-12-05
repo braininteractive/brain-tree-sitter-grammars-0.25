@@ -104,9 +104,20 @@
 > `media(400px <= width <= 700px)`). `if` is only recognised directly before `(` (external
 > scanner), so `if` stays an ordinary identifier elsewhere. Corpus cases `test/corpus/if.txt` (3),
 > smoke file `17_if_function.css`; local corpus unchanged (0 regressions, 0 changed trees).
+> **fork.14 (real code):** full local corpus of 11,975 `.css` files: 11,480 → **11,484 clean**, 0
+> regressions against fork.13, 1 changed tree (`h-[calc(…)]` in `@apply` is now one `plain_value`).
+> `grammar.js` only, node-types unchanged. Tailwind: `@apply` utilities with arbitrary values and
+> variants (`w-[calc(100%-1px)]`, `data-[state=open]:x`, `[&>svg]:size-4`, `supports-[…]:x`) and
+> Tailwind 4's trailing `!` (`shadow-sm!`), as `plain_value`s (a bracket a `grid_value` reads, such as
+> `left-[11%]`, keeps upstream's tree); `@utility tab-* { … }` (the name is a `keyword_query`);
+> `&[attr]` in `@custom-variant x (&:hover, &[data-on]);` (an `attribute_selector` around the
+> `nesting_selector`). CSS Modules `:global` / `:local`, alone or with a selector argument
+> (`:global(main:not(.wide))`). Corpus cases `test/corpus/realworld.txt` (3). Fresh downloads, not in the
+> corpus: open-props, mdn/css-examples, tailwindcss, mdn/learning-area, GoogleChrome/samples:
+> 370/370 clean; shadcn/ui: 71/71 (fork.13: 60/71).
 > **Known gaps** (parked in `test/corpus_gaps/`): `{}`-block custom property values
-> (`--x: { … }`); `&` after a type/class selector in one compound (`div&`, `.x&`). Not CSS, parked for reference: postcss-nested
-> `&-suffix`, Tailwind `@apply` with arbitrary variants, CSS Modules `:global(a:not(.b))`.
+> (`--x: { … }`); `&` after a type/class selector in one compound (`div&`, `.x&`). Not CSS, parked for
+> reference: postcss-nested `&-suffix`.
 > Notes: the grammar has no fields and no supertypes; `//` line comments are accepted as
 > `js_comment` (non-standard, as upstream).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.

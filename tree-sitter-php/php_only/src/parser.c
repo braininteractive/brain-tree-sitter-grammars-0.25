@@ -213,7 +213,7 @@ enum ts_symbol_identifiers {
   sym_heredoc_start = 191,
   sym_heredoc_end = 192,
   sym_nowdoc_string = 193,
-  sym_sentinel_error = 194,
+  sym__sentinel_error = 194,
   sym_program = 195,
   sym_statement = 196,
   sym_empty_statement = 197,
@@ -653,7 +653,7 @@ static const char * const ts_symbol_names[] = {
   [sym_heredoc_start] = "heredoc_start",
   [sym_heredoc_end] = "heredoc_end",
   [sym_nowdoc_string] = "nowdoc_string",
-  [sym_sentinel_error] = "sentinel_error",
+  [sym__sentinel_error] = "_sentinel_error",
   [sym_program] = "program",
   [sym_statement] = "statement",
   [sym_empty_statement] = "empty_statement",
@@ -1093,7 +1093,7 @@ static const TSSymbol ts_symbol_map[] = {
   [sym_heredoc_start] = sym_heredoc_start,
   [sym_heredoc_end] = sym_heredoc_end,
   [sym_nowdoc_string] = sym_nowdoc_string,
-  [sym_sentinel_error] = sym_sentinel_error,
+  [sym__sentinel_error] = sym__sentinel_error,
   [sym_program] = sym_program,
   [sym_statement] = sym_statement,
   [sym_empty_statement] = sym_empty_statement,
@@ -2115,8 +2115,8 @@ static const TSSymbolMetadata ts_symbol_metadata[] = {
     .visible = true,
     .named = true,
   },
-  [sym_sentinel_error] = {
-    .visible = true,
+  [sym__sentinel_error] = {
+    .visible = false,
     .named = true,
   },
   [sym_program] = {
@@ -16203,7 +16203,7 @@ static const uint16_t ts_parse_table[LARGE_STATE_COUNT][SYMBOL_COUNT] = {
     [sym_heredoc_start] = ACTIONS(1),
     [sym_heredoc_end] = ACTIONS(1),
     [sym_nowdoc_string] = ACTIONS(1),
-    [sym_sentinel_error] = ACTIONS(1),
+    [sym__sentinel_error] = ACTIONS(1),
   },
   [STATE(1)] = {
     [sym_program] = STATE(3254),
@@ -190843,7 +190843,7 @@ enum ts_external_scanner_symbol_identifiers {
   ts_external_token_heredoc_start = 8,
   ts_external_token_heredoc_end = 9,
   ts_external_token_nowdoc_string = 10,
-  ts_external_token_sentinel_error = 11,
+  ts_external_token__sentinel_error = 11,
 };
 
 static const TSSymbol ts_external_scanner_symbol_map[EXTERNAL_TOKEN_COUNT] = {
@@ -190858,7 +190858,7 @@ static const TSSymbol ts_external_scanner_symbol_map[EXTERNAL_TOKEN_COUNT] = {
   [ts_external_token_heredoc_start] = sym_heredoc_start,
   [ts_external_token_heredoc_end] = sym_heredoc_end,
   [ts_external_token_nowdoc_string] = sym_nowdoc_string,
-  [ts_external_token_sentinel_error] = sym_sentinel_error,
+  [ts_external_token__sentinel_error] = sym__sentinel_error,
 };
 
 static const bool ts_external_scanner_states[14][EXTERNAL_TOKEN_COUNT] = {
@@ -190874,7 +190874,7 @@ static const bool ts_external_scanner_states[14][EXTERNAL_TOKEN_COUNT] = {
     [ts_external_token_heredoc_start] = true,
     [ts_external_token_heredoc_end] = true,
     [ts_external_token_nowdoc_string] = true,
-    [ts_external_token_sentinel_error] = true,
+    [ts_external_token__sentinel_error] = true,
   },
   [2] = {
     [ts_external_token__automatic_semicolon] = true,

@@ -28,13 +28,29 @@
 >   Fresh repos (not in the local corpus): Guava, Joda-Time and JavaParser (5,660 files)
 >   5,657 → 5,658 clean (the other 2: a deliberately incomplete fixture and an ISO-8859-1 file);
 >   Mockito, JUnit 5 and HikariCP (2,942 files) 100%. Two cases in `fork-modern-java.txt`.
+> - **fork.14 — valid real code parses clean** (node-types additive: `assignment_expression.left`
+>   + `parenthesized_expression`; `annotation_type_body` + `record_declaration`; `record_pattern` +
+>   `scoped_type_identifier`; `record_pattern_component` and `type_pattern` + `modifiers`;
+>   `resource` + `this`): `when` as a name (`for (Clause when : xs)`, `import static ...when;`);
+>   identifiers with any Java letter or currency sign (`€price`, `¢¥£`) and with `\uuuu0041`
+>   escapes; underscore runs in hex, octal, binary and float digits (`0x1___A`, `0__2_4f`,
+>   `0x2__3.4P0`); `\u005c` before a unicode escape or a quote in character literals;
+>   `final` and annotations on pattern variables; qualified record patterns (`Outer.Inner(...)`);
+>   `(x) += 1`; a label named like a contextual keyword (`open:`); `try (this)`; annotated array
+>   dimensions before `...` (`String @A [] @B ... args`); comments between `@` and `interface`;
+>   records inside annotation types. Cases: `test/corpus/fork14-realworld.txt` (7).
+>   Local corpus (1,165,087 files): files with errors 1,122 → 1,104, none of them valid Java for
+>   tree-sitter (1,093 Qute/Velocity/FreeMarker/PDE templates, doc excerpts, merge conflicts and
+>   deliberately non-compilable tests; 6 text fixtures named `.java`; 5 with NUL bytes inside
+>   string literals, which no generated lexer matches); 18 fixed, 0 regressions, 0 trees changed vs
+>   fork.13. Fresh repos Lucene, Checkstyle and Micronaut (22,563 files): every compilable file clean.
 > - Rust crate: version 0.23.5 → 0.25.0, `links = "tree_sitter_java"`, `cc` 1.2, dev-dependency
 >   `tree-sitter` 0.25; `bindings/rust/lib.rs` keeps the upstream API (`LANGUAGE`, `NODE_TYPES`,
 >   `HIGHLIGHTS_QUERY`, `TAGS_QUERY`) — its doc example now parses a Java 25 snippet;
 >   `bindings/rust/build.rs` unchanged (C11, `parser.c`; no external scanner). Only
 >   `tree_sitter_java` is exported from the compiled object.
 > - Added a synthetic smoke set (`test/corpus_smoke/`) and `tests/smoke.rs`.
-> **Upstream corpus:** 108/108 (117/117 with the 9 fork cases); highlight test 17/17 assertions.
+> **Upstream corpus:** 108/108 (124/124 with the 16 fork cases); highlight test 17/17 assertions.
 > **Smoke set:** Java 25 (final features only, no previews), 16 synthetic files covering compact
 > source files with instance `main` and module imports, flexible constructor bodies, unnamed
 > variables/patterns, nested record patterns, guarded pattern `switch`, sealed hierarchies, records,

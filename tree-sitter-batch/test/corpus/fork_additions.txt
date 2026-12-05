@@ -1,0 +1,653 @@
+=========================================
+PowerShell hybrid header and foreign tail
+=========================================
+
+<# : batch section
+@echo off
+powershell -nop -c "iex (gc '%~f0' -raw)"
+goto :eof
+: end of batch section #>
+$items = @(1, 2) | % { $_ * 2 }
+if ($items) { "done" }
+
+---
+
+(program
+  (colon_comment
+    (redirect_file
+      (redirect_operator)
+      (argument
+        (text)))
+    (comment_text))
+  (quiet_statement
+    (quiet)
+    (command
+      (command_name)
+      (argument
+        (text))))
+  (command
+    (command_name)
+    (argument
+      (text))
+    (argument
+      (text))
+    (argument
+      (string
+        (parameter_tilde))))
+  (goto_statement
+    (keyword)
+    (label_reference
+      (label_name)))
+  (foreign_code))
+
+====================
+HTA hybrid header
+====================
+
+<!-- :
+@echo off
+start "" mshta.exe "%~f0"
+exit /b
+-->
+<html><body onload="close()"></body></html>
+
+---
+
+(program
+  (colon_comment
+    (redirect_file
+      (redirect_operator)
+      (argument
+        (text)
+        (text))))
+  (quiet_statement
+    (quiet)
+    (command
+      (command_name)
+      (argument
+        (text))))
+  (command
+    (command_name)
+    (argument
+      (string))
+    (argument
+      (text))
+    (argument
+      (string
+        (parameter_tilde))))
+  (command
+    (command_name)
+    (argument
+      (text)))
+  (foreign_code))
+
+=====================
+JScript hybrid header
+=====================
+
+@if (true == false) /*
+@echo off
+cscript //nologo //e:jscript "%~f0" %*
+goto :eof */
+if (WScript.Arguments.length) { WScript.Quit(1); }
+
+---
+
+(program
+  (quiet_statement
+    (quiet)
+    (if_statement
+      (keyword)
+      (comparison
+        (argument
+          (text)
+          (text))
+        (comparison_operator)
+        (argument
+          (text)
+          (text)))
+      (command
+        (command_name))))
+  (quiet_statement
+    (quiet)
+    (command
+      (command_name)
+      (argument
+        (text))))
+  (command
+    (command_name)
+    (argument
+      (text))
+    (argument
+      (text))
+    (argument
+      (string
+        (parameter_tilde)))
+    (argument
+      (all_arguments)))
+  (goto_statement
+    (keyword)
+    (label_reference
+      (label_name)))
+  (foreign_code))
+
+============================================
+text after a jump stays batch when it parses
+============================================
+
+exit /b
+echo still batch
+
+---
+
+(program
+  (command
+    (command_name)
+    (argument
+      (text)))
+  (command
+    (command_name)
+    (argument
+      (text))
+    (argument
+      (text))))
+
+=====================================
+foreign tail after a command and exit
+=====================================
+
+set "self=%~f0" & python -x "%self%" & exit /b
+	import sys
+for arg in sys.argv[1:]: print(arg)
+
+---
+
+(program
+  (seq_list
+    (seq_list
+      (set_statement
+        (keyword)
+        (set_quoted
+          (variable_name)
+          (argument
+            (parameter_tilde))))
+      (command
+        (command_name)
+        (argument
+          (text))
+        (argument
+          (string
+            (variable)))))
+    (command
+      (command_name)
+      (argument
+        (text))))
+  (foreign_code))
+
+==============================================
+indented exit and jump with a conditional tail
+==============================================
+
+if 1==1 (
+  echo in
+)
+	exit /b 0
+if ($a) { "after an indented exit" }
+:next
+exit /b || echo never
+if ($b) { "after a conditional tail" }
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    (comparison
+      (argument
+        (text))
+      (comparison_operator)
+      (argument
+        (text)))
+    (block
+      (command
+        (command_name)
+        (argument
+          (text)))))
+  (command
+    (command_name)
+    (argument
+      (text))
+    (argument
+      (text)))
+  (foreign_code)
+  (label
+    (label_name))
+  (or_list
+    (command
+      (command_name)
+      (argument
+        (text)))
+    (command
+      (command_name)
+      (argument
+        (text))))
+  (foreign_code))
+
+===========================
+label ends a foreign region
+===========================
+
+goto :eof
+if ($a) { return }
+:sub
+echo sub
+
+---
+
+(program
+  (goto_statement
+    (keyword)
+    (label_reference
+      (label_name)))
+  (foreign_code)
+  (label
+    (label_name))
+  (command
+    (command_name)
+    (argument
+      (text))))
+
+==========================================
+marker labels stay inside a foreign region
+==========================================
+
+exit /b
+:payload:
+if ($x) { $y = 1 }
+:payload:
+:real
+echo real
+
+---
+
+(program
+  (command
+    (command_name)
+    (argument
+      (text)))
+  (foreign_code)
+  (label
+    (label_name))
+  (command
+    (command_name)
+    (argument
+      (text))))
+
+=======================
+separator-led jump line
+=======================
+
+;@echo off
+;exit /b 0
+[Options]
+Target=<None>
+
+---
+
+(program
+  (quiet_statement
+    (quiet)
+    (command
+      (command_name)
+      (argument
+        (text))))
+  (command
+    (command_name)
+    (argument
+      (text))
+    (argument
+      (text)))
+  (foreign_code))
+
+=======================
+FOR set from a variable
+=======================
+
+for %%x in %list% do echo %%x
+for %%y in %dir%\*.txt do (echo %%y)
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    (loop_variable_declaration)
+    (keyword)
+    (for_set
+      (argument
+        (variable)))
+    (keyword)
+    (command
+      (command_name)
+      (argument
+        (loop_variable))))
+  (for_statement
+    (keyword)
+    (loop_variable_declaration)
+    (keyword)
+    (for_set
+      (argument
+        (variable)
+        (text)))
+    (keyword)
+    (block
+      (command
+        (command_name)
+        (argument
+          (loop_variable))))))
+
+===============================
+REM with a dot closes its block
+===============================
+
+if errorlevel 1 (exit /b) else (rem.)
+echo next
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    (unary_condition
+      (condition_keyword)
+      (argument
+        (text)))
+    (block
+      (command
+        (command_name)
+        (argument
+          (text))))
+    (keyword)
+    (block
+      (rem_comment
+        (keyword)
+        (comment_text))))
+  (command
+    (command_name)
+    (argument
+      (text))))
+
+=========================================
+SET macro continued by a newline variable
+=========================================
+
+set loop=for %%i in (1 2) do (%\n%
+  echo %%i%\n%
+)
+echo after
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_assignment
+      (variable_name)
+      (argument
+        (text)
+        (text)
+        (loop_variable)
+        (text)
+        (text)
+        (text)
+        (text)
+        (text)
+        (text)
+        (text)
+        (text)
+        (text)
+        (text)
+        (text)
+        (text)
+        (variable)
+        (text)
+        (text)
+        (text)
+        (loop_variable)
+        (variable)
+        (text))))
+  (command
+    (command_name)
+    (argument
+      (text))))
+
+=============================================
+separator-only lines and separator-led labels
+=============================================
+
+;
+;:label
+, :: note
+
+---
+
+(program
+  (label
+    (label_name))
+  (colon_comment
+    (comment_text)))
+
+=======================
+separator after a block
+=======================
+
+(echo a);
+(echo b) ,
+
+---
+
+(program
+  (block
+    (command
+      (command_name)
+      (argument
+        (text))))
+  (block
+    (command
+      (command_name)
+      (argument
+        (text)))))
+
+================================
+stray close paren line with text
+================================
+
+if defined x (echo a)
+) else (
+echo b
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    (unary_condition
+      (condition_keyword)
+      (argument
+        (text)))
+    (block
+      (command
+        (command_name)
+        (argument
+          (text)))))
+  (paren_comment
+    (comment_text))
+  (command
+    (command_name)
+    (argument
+      (text))))
+
+===================================
+bare goto and call as a whole block
+===================================
+
+(goto) 2>nul & exit /b
+2>nul (goto) & del "%~f0"
+(call )
+(call)||echo failed
+
+---
+
+(program
+  (seq_list
+    (block
+      (bare_goto
+        (keyword))
+      (redirect_file
+        (file_descriptor)
+        (redirect_operator)
+        (argument
+          (text))))
+    (command
+      (command_name)
+      (argument
+        (text))))
+  (seq_list
+    (block
+      (redirect_file
+        (file_descriptor)
+        (redirect_operator)
+        (argument
+          (text)))
+      (bare_goto
+        (keyword)))
+    (command
+      (command_name)
+      (argument
+        (string
+          (parameter_tilde)))))
+  (block
+    (bare_call
+      (keyword)))
+  (or_list
+    (block
+      (bare_call
+        (keyword)))
+    (command
+      (command_name)
+      (argument
+        (text)))))
+
+=======================
+empty delayed reference
+=======================
+
+if "!!"=="" echo off
+echo done!!
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    (comparison
+      (argument
+        (string
+          (delayed_variable)))
+      (comparison_operator)
+      (argument
+        (string)))
+    (command
+      (command_name)
+      (argument
+        (text))))
+  (command
+    (command_name)
+    (argument
+      (text)
+      (delayed_variable))))
+
+===========================
+macro variable with a block
+===========================
+
+%IF_DEBUG% (
+  echo debug
+) else (
+  echo quiet
+)
+%IF_VERBOSE% ( :# comment
+  echo verbose
+)
+
+---
+
+(program
+  (macro_block_statement
+    (variable)
+    (block
+      (command
+        (command_name)
+        (argument
+          (text))))
+    (keyword)
+    (block
+      (command
+        (command_name)
+        (argument
+          (text)))))
+  (macro_block_statement
+    (variable)
+    (block
+      (label
+        (label_name))
+      (command
+        (command_name)
+        (argument
+          (text))))))
+
+====================================
+GOTO ignored text with a close paren
+====================================
+
+goto end ::# note (see above)
+:end
+
+---
+
+(program
+  (goto_statement
+    (keyword)
+    (label_reference
+      (label_name)
+      (label_text)))
+  (label
+    (label_name)))
+
+==========================================
+a later jump stays inside the first region
+==========================================
+
+exit /b 0
+echo hidden
+goto :eof
+if ($x) { $y }
+:next
+echo next
+
+---
+
+(program
+  (command
+    (command_name)
+    (argument
+      (text))
+    (argument
+      (text)))
+  (foreign_code)
+  (label
+    (label_name))
+  (command
+    (command_name)
+    (argument
+      (text))))

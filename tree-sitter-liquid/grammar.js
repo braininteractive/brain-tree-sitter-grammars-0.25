@@ -25,7 +25,9 @@ module.exports = grammar({
     $.doc_example_content,
 
     // check if scanner is in error recovery mode
-    $.error_sentinel,
+    // Fork change (fork.14): hidden (`_error_sentinel`); only the scanner sees
+    // it, no rule uses it, so node-types has no entry.
+    $._error_sentinel,
   ],
 
   // fork: the keywords that close an `else` / `elsif` / `when` block may not

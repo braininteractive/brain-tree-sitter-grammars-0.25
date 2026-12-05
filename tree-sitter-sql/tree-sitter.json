@@ -19,6 +19,9 @@
     "description": "Tree-sitter Grammar for SQL",
     "authors": [
       {
+        "name": "braininteractive"
+      },
+      {
         "name": "derek stride"
       }
     ],

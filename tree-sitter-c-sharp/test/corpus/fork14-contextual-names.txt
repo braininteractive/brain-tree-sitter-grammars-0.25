@@ -1,0 +1,334 @@
+================================================================================
+Contextual keywords as parameter names
+================================================================================
+
+class C {
+  void M(int type, string field, object with, int alias, int notnull, int scoped, int file, int required) { }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (predefined_type)
+            name: (identifier))
+          (parameter
+            type: (predefined_type)
+            name: (identifier))
+          (parameter
+            type: (predefined_type)
+            name: (identifier))
+          (parameter
+            type: (predefined_type)
+            name: (identifier))
+          (parameter
+            type: (predefined_type)
+            name: (identifier))
+          (parameter
+            type: (predefined_type)
+            name: (identifier))
+          (parameter
+            type: (predefined_type)
+            name: (identifier))
+          (parameter
+            type: (predefined_type)
+            name: (identifier)))
+        body: (block)))))
+
+================================================================================
+Contextual keywords as local names
+================================================================================
+
+using alias = System.Text;
+var var = 1;
+var from = 2;
+int where = 1, select = 2, group = 3, into = 4, orderby = 5, join = 6, let = 7, on = 8, equals = 9, by = 10, ascending = 11, descending = 12;
+var total = var + from;
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (using_directive
+    name: (identifier)
+    (qualified_name
+      qualifier: (identifier)
+      name: (identifier)))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (integer_literal)))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (integer_literal)))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (predefined_type)
+        (variable_declarator
+          name: (identifier)
+          (integer_literal))
+        (variable_declarator
+          name: (identifier)
+          (integer_literal))
+        (variable_declarator
+          name: (identifier)
+          (integer_literal))
+        (variable_declarator
+          name: (identifier)
+          (integer_literal))
+        (variable_declarator
+          name: (identifier)
+          (integer_literal))
+        (variable_declarator
+          name: (identifier)
+          (integer_literal))
+        (variable_declarator
+          name: (identifier)
+          (integer_literal))
+        (variable_declarator
+          name: (identifier)
+          (integer_literal))
+        (variable_declarator
+          name: (identifier)
+          (integer_literal))
+        (variable_declarator
+          name: (identifier)
+          (integer_literal))
+        (variable_declarator
+          name: (identifier)
+          (integer_literal))
+        (variable_declarator
+          name: (identifier)
+          (integer_literal)))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (binary_expression
+            left: (identifier)
+            right: (identifier)))))))
+
+================================================================================
+Contextual keywords as lambda parameter names
+================================================================================
+
+var names = types.Select(type => type.Name);
+var positive = xs.Where(from => from > 0);
+xs.ForEach(alias => alias.Run());
+var q = from _ in xs select _;
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (invocation_expression
+            function: (member_access_expression
+              expression: (identifier)
+              name: (identifier))
+            arguments: (argument_list
+              (argument
+                (lambda_expression
+                  parameters: (implicit_parameter)
+                  body: (member_access_expression
+                    expression: (identifier)
+                    name: (identifier))))))))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (invocation_expression
+            function: (member_access_expression
+              expression: (identifier)
+              name: (identifier))
+            arguments: (argument_list
+              (argument
+                (lambda_expression
+                  parameters: (implicit_parameter)
+                  body: (binary_expression
+                    left: (identifier)
+                    right: (integer_literal))))))))))
+  (global_statement
+    (expression_statement
+      (invocation_expression
+        function: (member_access_expression
+          expression: (identifier)
+          name: (identifier))
+        arguments: (argument_list
+          (argument
+            (lambda_expression
+              parameters: (implicit_parameter)
+              body: (invocation_expression
+                function: (member_access_expression
+                  expression: (identifier)
+                  name: (identifier))
+                arguments: (argument_list))))))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (query_expression
+            (from_clause
+              name: (identifier)
+              (identifier))
+            (select_clause
+              (identifier))))))))
+
+================================================================================
+Contextual keywords as arguments and receivers
+================================================================================
+
+var r = file.Method(alias, notnull, scoped, required, with, field);
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (invocation_expression
+            function: (member_access_expression
+              expression: (identifier)
+              name: (identifier))
+            arguments: (argument_list
+              (argument
+                (identifier))
+              (argument
+                (identifier))
+              (argument
+                (identifier))
+              (argument
+                (identifier))
+              (argument
+                (identifier))
+              (argument
+                (identifier)))))))))
+
+================================================================================
+Contextual keywords still read as keywords
+================================================================================
+
+var x = from c in cs where c.A orderby c.B descending select c into d select d;
+var p2 = p with { X = 1 };
+class P {
+  int V { get => field; set => field = value; }
+  void M(scoped ref int r) { scoped ref int y = ref r; }
+}
+file class F<T> where T : notnull { required public int R { get; init; } }
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (query_expression
+            (from_clause
+              name: (identifier)
+              (identifier))
+            (where_clause
+              (member_access_expression
+                expression: (identifier)
+                name: (identifier)))
+            (order_by_clause
+              (member_access_expression
+                expression: (identifier)
+                name: (identifier)))
+            (select_clause
+              (identifier))
+            (identifier)
+            (select_clause
+              (identifier)))))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (with_expression
+            (identifier)
+            (with_initializer
+              (identifier)
+              (integer_literal)))))))
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (property_declaration
+        type: (predefined_type)
+        name: (identifier)
+        accessors: (accessor_list
+          (accessor_declaration
+            body: (arrow_expression_clause
+              (identifier)))
+          (accessor_declaration
+            body: (arrow_expression_clause
+              (assignment_expression
+                left: (identifier)
+                right: (identifier))))))
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            (modifier)
+            (modifier)
+            type: (predefined_type)
+            name: (identifier)))
+        body: (block
+          (local_declaration_statement
+            (variable_declaration
+              type: (scoped_type
+                type: (ref_type
+                  type: (predefined_type)))
+              (variable_declarator
+                name: (identifier)
+                (ref_expression
+                  (identifier)))))))))
+  (class_declaration
+    (modifier)
+    name: (identifier)
+    (type_parameter_list
+      (type_parameter
+        name: (identifier)))
+    (type_parameter_constraints_clause
+      (identifier)
+      (type_parameter_constraint))
+    body: (declaration_list
+      (property_declaration
+        (modifier)
+        (modifier)
+        type: (predefined_type)
+        name: (identifier)
+        accessors: (accessor_list
+          (accessor_declaration)
+          (accessor_declaration))))))

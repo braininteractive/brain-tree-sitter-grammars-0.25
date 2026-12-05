@@ -164,6 +164,20 @@ module.exports = grammar({
 
   word: $ => $.identifier,
 
+  // fork.14: hard keywords (Kotlin spec, "Keywords and operators"; not yet the loop keywords,
+  // whose statements this grammar does not accept everywhere Kotlin does) are never names, so that a
+  // keyword is not read as an identifier where it is not valid: without this, after
+  // `@Ann data` the parser kept `class` as the name of an infix call and could prefer it to
+  // the declaration `@Ann data class T(@A(x) @B(y) val a: Int)`.
+  reserved: {
+    global: _ => [
+      'as', 'class', 'else', 'fun', 'if', 'in', 'interface', 'is', 'object', 'package', 'return',
+      'super', 'this', 'throw', 'try', 'typealias', 'val', 'var', 'when',
+    ],
+    // after `.`, `?.` and `::` every word is a name, as before (`Type::class` keeps its tree)
+    properties: _ => [],
+  },
+
   rules: {
     source_file: $ => seq(
       optional($.shebang),
@@ -315,7 +329,7 @@ module.exports = grammar({
     ),
 
     class_parameter: $ => seq(
-      optional($.modifiers),
+      optional(alias($._class_parameter_modifiers, $.modifiers)),
       optional(choice('val', 'var')),
       $._identifier,
       ':', $.type,
@@ -517,6 +531,20 @@ module.exports = grammar({
       $.do_while_statement,
       $.expression,
     ),
+
+    // fork.14: the modifiers of a class parameter. Unlike `modifiers`, the last soft keyword may
+    // turn out to be the parameter's name, `class A(vararg value: Int)`, `class B(@Ann data: T)`.
+    _class_parameter_modifiers: $ => repeat1(choice(
+      $.annotation,
+      $.class_modifier,
+      $.member_modifier,
+      $.function_modifier,
+      $.property_modifier,
+      $.visibility_modifier,
+      $.inheritance_modifier,
+      $.parameter_modifier,
+      $.platform_modifier,
+    )),
 
     modifiers: $ => prec.right(repeat1(choice(
       $.annotation,
@@ -1043,7 +1071,7 @@ module.exports = grammar({
     navigation_expression: $ => prec(PREC.CALL, seq(
       $.expression,
       choice('.', alias($._q_dot, '?.'), '::'),
-      $.identifier,
+      reserved('properties', $.identifier),
     )),
 
     object_literal: $ => seq(
@@ -1104,9 +1132,11 @@ module.exports = grammar({
 
     ...Object.fromEntries(MULTI_DOLLAR.map(n => [
       `_interpolation_${n}`,
+      // fork.14: extra leading dollars are text, `$$"$$a$$$b"` is a, `$`, b: they are kept in the
+      // opening token (still the anonymous `$$` / `$${`).
       $ => choice(
-        seq('$'.repeat(n), $._identifier),
-        seq('$'.repeat(n) + '{', $.expression, '}'),
+        seq(alias(token(new RegExp('\\$'.repeat(n) + '\\$*')), '$'.repeat(n)), $._identifier),
+        seq(alias(token(new RegExp('\\$'.repeat(n) + '\\$*\\{')), '$'.repeat(n) + '{'), $.expression, '}'),
       ),
     ])),
 

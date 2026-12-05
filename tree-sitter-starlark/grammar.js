@@ -186,6 +186,20 @@ module.exports = grammar(Python, {
       )),
       alias('type', $.identifier),
     ),
+
+    // Fork change (fork.14): `as_pattern_target` is a rule of its own instead
+    // of Python's `alias($.expression, $.as_pattern_target)`. The generator
+    // writes no node-types entry for an alias of a supertype, so
+    // `as_pattern_target` appeared in trees with no entry; the tree is
+    // unchanged. Same precedence and associativity as `as_pattern`, which the
+    // alias used to share.
+    as_pattern: $ => prec.left(seq(
+      $.expression,
+      'as',
+      field('alias', $.as_pattern_target),
+    )),
+
+    as_pattern_target: $ => prec.left($.expression),
   },
 });
 

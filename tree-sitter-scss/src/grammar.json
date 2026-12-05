@@ -560,88 +560,105 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
+          "type": "SEQ",
           "members": [
             {
-              "type": "SYMBOL",
-              "name": "_selector"
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "_selector"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_trailing_child_selector"
+                  },
+                  "named": true,
+                  "value": "child_selector"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_trailing_sibling_selector"
+                  },
+                  "named": true,
+                  "value": "sibling_selector"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_trailing_adjacent_sibling_selector"
+                  },
+                  "named": true,
+                  "value": "adjacent_sibling_selector"
+                }
+              ]
             },
             {
-              "type": "ALIAS",
+              "type": "REPEAT",
               "content": {
-                "type": "SYMBOL",
-                "name": "_trailing_child_selector"
-              },
-              "named": true,
-              "value": "child_selector"
-            },
-            {
-              "type": "ALIAS",
-              "content": {
-                "type": "SYMBOL",
-                "name": "_trailing_sibling_selector"
-              },
-              "named": true,
-              "value": "sibling_selector"
-            },
-            {
-              "type": "ALIAS",
-              "content": {
-                "type": "SYMBOL",
-                "name": "_trailing_adjacent_sibling_selector"
-              },
-              "named": true,
-              "value": "adjacent_sibling_selector"
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "STRING",
+                    "value": ","
+                  },
+                  {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "SYMBOL",
+                        "name": "_selector"
+                      },
+                      {
+                        "type": "ALIAS",
+                        "content": {
+                          "type": "SYMBOL",
+                          "name": "_trailing_child_selector"
+                        },
+                        "named": true,
+                        "value": "child_selector"
+                      },
+                      {
+                        "type": "ALIAS",
+                        "content": {
+                          "type": "SYMBOL",
+                          "name": "_trailing_sibling_selector"
+                        },
+                        "named": true,
+                        "value": "sibling_selector"
+                      },
+                      {
+                        "type": "ALIAS",
+                        "content": {
+                          "type": "SYMBOL",
+                          "name": "_trailing_adjacent_sibling_selector"
+                        },
+                        "named": true,
+                        "value": "adjacent_sibling_selector"
+                      }
+                    ]
+                  }
+                ]
+              }
             }
           ]
         },
         {
-          "type": "REPEAT",
-          "content": {
-            "type": "SEQ",
-            "members": [
-              {
-                "type": "STRING",
-                "value": ","
-              },
-              {
-                "type": "CHOICE",
-                "members": [
-                  {
-                    "type": "SYMBOL",
-                    "name": "_selector"
-                  },
-                  {
-                    "type": "ALIAS",
-                    "content": {
-                      "type": "SYMBOL",
-                      "name": "_trailing_child_selector"
-                    },
-                    "named": true,
-                    "value": "child_selector"
-                  },
-                  {
-                    "type": "ALIAS",
-                    "content": {
-                      "type": "SYMBOL",
-                      "name": "_trailing_sibling_selector"
-                    },
-                    "named": true,
-                    "value": "sibling_selector"
-                  },
-                  {
-                    "type": "ALIAS",
-                    "content": {
-                      "type": "SYMBOL",
-                      "name": "_trailing_adjacent_sibling_selector"
-                    },
-                    "named": true,
-                    "value": "adjacent_sibling_selector"
-                  }
-                ]
-              }
-            ]
-          }
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "STRING",
+              "value": ","
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
         }
       ]
     },
@@ -994,54 +1011,92 @@
       "type": "PREC",
       "value": 1,
       "content": {
-        "type": "SEQ",
+        "type": "CHOICE",
         "members": [
           {
-            "type": "CHOICE",
+            "type": "SEQ",
             "members": [
               {
-                "type": "SYMBOL",
-                "name": "_selector"
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "SYMBOL",
+                    "name": "_selector"
+                  },
+                  {
+                    "type": "BLANK"
+                  }
+                ]
               },
               {
-                "type": "BLANK"
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "STRING",
+                    "value": "."
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "nesting_selector"
+                  }
+                ]
+              },
+              {
+                "type": "ALIAS",
+                "content": {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "identifier"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "_concatenated_identifier"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "_dash_concatenated_identifier"
+                    }
+                  ]
+                },
+                "named": true,
+                "value": "class_name"
               }
             ]
           },
           {
-            "type": "CHOICE",
+            "type": "SEQ",
             "members": [
               {
-                "type": "STRING",
-                "value": "."
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "SYMBOL",
+                    "name": "_selector"
+                  },
+                  {
+                    "type": "BLANK"
+                  }
+                ]
               },
               {
                 "type": "SYMBOL",
                 "name": "nesting_selector"
+              },
+              {
+                "type": "ALIAS",
+                "content": {
+                  "type": "IMMEDIATE_TOKEN",
+                  "content": {
+                    "type": "PATTERN",
+                    "value": "[0-9][a-zA-Z0-9_-]*"
+                  }
+                },
+                "named": true,
+                "value": "class_name"
               }
             ]
-          },
-          {
-            "type": "ALIAS",
-            "content": {
-              "type": "CHOICE",
-              "members": [
-                {
-                  "type": "SYMBOL",
-                  "name": "identifier"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "_concatenated_identifier"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "_dash_concatenated_identifier"
-                }
-              ]
-            },
-            "named": true,
-            "value": "class_name"
           }
         ]
       }
@@ -1341,25 +1396,60 @@
       }
     },
     "descendant_selector": {
-      "type": "PREC_LEFT",
-      "value": 0,
-      "content": {
-        "type": "SEQ",
-        "members": [
-          {
-            "type": "SYMBOL",
-            "name": "_selector"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "_descendant_operator"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "_selector"
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "PREC_LEFT",
+          "value": 0,
+          "content": {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "_selector"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_descendant_operator"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_selector"
+              }
+            ]
           }
-        ]
-      }
+        },
+        {
+          "type": "PREC_LEFT",
+          "value": 0,
+          "content": {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "_selector"
+              },
+              {
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "STRING",
+                    "value": ">>>"
+                  },
+                  {
+                    "type": "STRING",
+                    "value": "/deep/"
+                  }
+                ]
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_selector"
+              }
+            ]
+          }
+        }
+      ]
     },
     "sibling_selector": {
       "type": "PREC_LEFT",
@@ -2982,96 +3072,113 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "CHOICE",
+          "type": "SEQ",
           "members": [
             {
-              "type": "SYMBOL",
-              "name": "_selector"
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "_selector"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_relative_selector"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_trailing_child_selector"
+                  },
+                  "named": true,
+                  "value": "child_selector"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_trailing_sibling_selector"
+                  },
+                  "named": true,
+                  "value": "sibling_selector"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_trailing_adjacent_sibling_selector"
+                  },
+                  "named": true,
+                  "value": "adjacent_sibling_selector"
+                }
+              ]
             },
             {
-              "type": "SYMBOL",
-              "name": "_relative_selector"
-            },
-            {
-              "type": "ALIAS",
+              "type": "REPEAT",
               "content": {
-                "type": "SYMBOL",
-                "name": "_trailing_child_selector"
-              },
-              "named": true,
-              "value": "child_selector"
-            },
-            {
-              "type": "ALIAS",
-              "content": {
-                "type": "SYMBOL",
-                "name": "_trailing_sibling_selector"
-              },
-              "named": true,
-              "value": "sibling_selector"
-            },
-            {
-              "type": "ALIAS",
-              "content": {
-                "type": "SYMBOL",
-                "name": "_trailing_adjacent_sibling_selector"
-              },
-              "named": true,
-              "value": "adjacent_sibling_selector"
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "STRING",
+                    "value": ","
+                  },
+                  {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "SYMBOL",
+                        "name": "_selector"
+                      },
+                      {
+                        "type": "SYMBOL",
+                        "name": "_relative_selector"
+                      },
+                      {
+                        "type": "ALIAS",
+                        "content": {
+                          "type": "SYMBOL",
+                          "name": "_trailing_child_selector"
+                        },
+                        "named": true,
+                        "value": "child_selector"
+                      },
+                      {
+                        "type": "ALIAS",
+                        "content": {
+                          "type": "SYMBOL",
+                          "name": "_trailing_sibling_selector"
+                        },
+                        "named": true,
+                        "value": "sibling_selector"
+                      },
+                      {
+                        "type": "ALIAS",
+                        "content": {
+                          "type": "SYMBOL",
+                          "name": "_trailing_adjacent_sibling_selector"
+                        },
+                        "named": true,
+                        "value": "adjacent_sibling_selector"
+                      }
+                    ]
+                  }
+                ]
+              }
             }
           ]
         },
         {
-          "type": "REPEAT",
-          "content": {
-            "type": "SEQ",
-            "members": [
-              {
-                "type": "STRING",
-                "value": ","
-              },
-              {
-                "type": "CHOICE",
-                "members": [
-                  {
-                    "type": "SYMBOL",
-                    "name": "_selector"
-                  },
-                  {
-                    "type": "SYMBOL",
-                    "name": "_relative_selector"
-                  },
-                  {
-                    "type": "ALIAS",
-                    "content": {
-                      "type": "SYMBOL",
-                      "name": "_trailing_child_selector"
-                    },
-                    "named": true,
-                    "value": "child_selector"
-                  },
-                  {
-                    "type": "ALIAS",
-                    "content": {
-                      "type": "SYMBOL",
-                      "name": "_trailing_sibling_selector"
-                    },
-                    "named": true,
-                    "value": "sibling_selector"
-                  },
-                  {
-                    "type": "ALIAS",
-                    "content": {
-                      "type": "SYMBOL",
-                      "name": "_trailing_adjacent_sibling_selector"
-                    },
-                    "named": true,
-                    "value": "adjacent_sibling_selector"
-                  }
-                ]
-              }
-            ]
-          }
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "STRING",
+              "value": ","
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
         }
       ]
     },
@@ -3619,8 +3726,22 @@
           "type": "FIELD",
           "name": "key",
           "content": {
-            "type": "SYMBOL",
-            "name": "_value"
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "_value"
+              },
+              {
+                "type": "ALIAS",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_map_key"
+                },
+                "named": true,
+                "value": "plain_value"
+              }
+            ]
           }
         },
         {
@@ -5587,6 +5708,10 @@
     {
       "type": "SYMBOL",
       "name": "_leading_adjacent_sibling_combinator"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_map_key"
     }
   ],
   "inline": [

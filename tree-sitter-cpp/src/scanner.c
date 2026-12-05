@@ -6,6 +6,8 @@
 #include <wctype.h>
 
 #include "macro_line.h"
+#include "preproc.h"
+#include "known_macros.h"
 
 enum TokenType {
     RAW_STRING_DELIMITER,
@@ -15,6 +17,19 @@ enum TokenType {
     MACRO_LINE_ARGUMENTS,
     MACRO_LINE_STATEMENT_NAME,
     MACRO_LINE_STATEMENT_ARGUMENTS,
+    PREPROC_GROUP_START,
+    PREPROC_GROUP_OPEN,
+    PREPROC_LINE_END,
+    PREPROC_IF_DIRECTIVE,
+    PREPROC_INACTIVE_BRANCH,
+    PREPROC_ENDIF_DIRECTIVE,
+    KNOWN_MACRO_NAME,
+    QT_ACCESS_WORD,
+    MOCK_METHOD_NAME,
+};
+
+static const PPSymbols PP_SYMBOLS = {
+    PREPROC_GROUP_START, PREPROC_GROUP_OPEN, PREPROC_IF_DIRECTIVE, PREPROC_INACTIVE_BRANCH, PREPROC_ENDIF_DIRECTIVE,
 };
 
 /// The spec limits delimiters to 16 chars
@@ -23,6 +38,8 @@ enum TokenType {
 typedef struct {
     uint8_t delimiter_length;
     wchar_t delimiter[MAX_DELIMITER_LENGTH];
+    // fork: open conditional groups read with their first branch active (preproc.h)
+    uint8_t preproc_depth;
 } Scanner;
 
 static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
@@ -133,13 +150,6 @@ bool tree_sitter_cpp_external_scanner_scan(void *payload, TSLexer *lexer, const 
         return ml_scan_arguments(lexer, true);
     }
 
-    if (valid_symbols[MACRO_LINE_NAME]) {
-        int found = ml_scan(lexer, valid_symbols[MACRO_LINE_STATEMENT_NAME], true);
-        if (found == 0) return false;
-        lexer->result_symbol = found == 1 ? MACRO_LINE_NAME : found == 2 ? MACRO_LINE_CALL_NAME : MACRO_LINE_STATEMENT_NAME;
-        return true;
-    }
-
     // No skipping leading whitespace: raw-string grammar is space-sensitive.
     if (valid_symbols[RAW_STRING_DELIMITER]) {
         lexer->result_symbol = RAW_STRING_DELIMITER;
@@ -151,23 +161,79 @@ bool tree_sitter_cpp_external_scanner_scan(void *payload, TSLexer *lexer, const 
         return scan_raw_string_content(scanner, lexer);
     }
 
+    bool newline = false;
+    uint32_t skipped = ml_skip_blanks(lexer, &newline);
+    // fork: conditional groups the grammar cannot take where they stand (preproc.h)
+    if (lexer->lookahead == '#') {
+        // not where a directive line has yet to end
+        if (valid_symbols[PREPROC_LINE_END] || !valid_symbols[PREPROC_INACTIVE_BRANCH]) return false;
+        return ml_line_start(lexer, newline, skipped) &&
+               pp_scan(lexer, valid_symbols, &scanner->preproc_depth, PP_SYMBOLS);
+    }
+
+    // fork: an annotation macro that takes arguments, inside a declaration (known_macros.h); a
+    // macro line starts its line, this never does
+    if (valid_symbols[KNOWN_MACRO_NAME] && lexer->lookahead == '_' && !ml_line_start(lexer, newline, skipped)) {
+        lexer->result_symbol = KNOWN_MACRO_NAME;
+        return km_scan_annotation(lexer);
+    }
+    // fork: Qt's access words in a class body and gMock's `MOCK_METHOD(...)` (known_macros.h); any
+    // other word may still start a macro line, as below
+    bool qt = valid_symbols[QT_ACCESS_WORD] && (lexer->lookahead == 's' || lexer->lookahead == 'Q');
+    bool mock = valid_symbols[MOCK_METHOD_NAME] && lexer->lookahead == 'M' &&
+                ml_line_start(lexer, newline, skipped);
+    if (qt || mock) {
+        bool macro_line = valid_symbols[MACRO_LINE_NAME] && ml_is_upper(lexer->lookahead) &&
+                          ml_line_start(lexer, newline, skipped);
+        char word[49];
+        bool upper;
+        unsigned n = ml_read_word(lexer, word, 48, &upper);
+        lexer->mark_end(lexer);
+        word[n < 48 ? n : 48] = 0;
+        if (qt && n <= 48 && km_qt_access_word(lexer, word)) {
+            lexer->result_symbol = QT_ACCESS_WORD;
+            return true;
+        }
+        if (mock && strcmp(word, "MOCK_METHOD") == 0) {
+            lexer->result_symbol = MOCK_METHOD_NAME;
+            return km_mock_method(lexer);
+        }
+        if (!macro_line || !upper) return false;
+        int found = ml_scan_line_rest(lexer, 0, n <= 48 && ml_scope_name(word, n),
+                                      valid_symbols[MACRO_LINE_STATEMENT_NAME], true);
+        if (found == 0) return false;
+        lexer->result_symbol = found == 1 ? MACRO_LINE_NAME : found == 2 ? MACRO_LINE_CALL_NAME : MACRO_LINE_STATEMENT_NAME;
+        return true;
+    }
+
+    if (valid_symbols[MACRO_LINE_NAME]) {
+        int found = ml_scan(lexer, valid_symbols[MACRO_LINE_STATEMENT_NAME], true, newline, skipped);
+        if (found == 0) return false;
+        lexer->result_symbol = found == 1 ? MACRO_LINE_NAME : found == 2 ? MACRO_LINE_CALL_NAME : MACRO_LINE_STATEMENT_NAME;
+        return true;
+    }
+
     return false;
 }
 
 unsigned tree_sitter_cpp_external_scanner_serialize(void *payload, char *buffer) {
-    static_assert(MAX_DELIMITER_LENGTH * sizeof(wchar_t) < TREE_SITTER_SERIALIZATION_BUFFER_SIZE,
+    static_assert(MAX_DELIMITER_LENGTH * sizeof(wchar_t) + 1 < TREE_SITTER_SERIALIZATION_BUFFER_SIZE,
                   "Serialized delimiter is too long!");
 
     Scanner *scanner = (Scanner *)payload;
     size_t size = scanner->delimiter_length * sizeof(wchar_t);
     memcpy(buffer, scanner->delimiter, size);
+    // fork: one more byte (not a whole wchar_t) when a group read with its first branch active is
+    // open; nothing otherwise, so that parse versions can still merge
+    if (scanner->preproc_depth > 0) buffer[size++] = (char)scanner->preproc_depth;
     return (unsigned)size;
 }
 
 void tree_sitter_cpp_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {
-    assert(length % sizeof(wchar_t) == 0 && "Can't decode serialized delimiter!");
+    assert(length % sizeof(wchar_t) <= 1 && "Can't decode serialized delimiter!");
 
     Scanner *scanner = (Scanner *)payload;
+    scanner->preproc_depth = length % sizeof(wchar_t) == 1 ? (uint8_t)buffer[--length] : 0;
     scanner->delimiter_length = length / sizeof(wchar_t);
     if (length > 0) {
         memcpy(&scanner->delimiter[0], buffer, length);

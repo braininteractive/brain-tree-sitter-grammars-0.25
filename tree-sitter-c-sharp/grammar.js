@@ -98,6 +98,8 @@ export default grammar({
     [$.preproc_if_in_argument_list, $.preproc_if_in_attribute_argument_list],
     [$._reserved_identifier, $.scoped_type],
     [$._reserved_identifier, $.implicit_type],
+    // `x switch { var => …`: the lambda reading already loses on precedence.
+    [$._reserved_identifier, $._implicit_parameter, $.implicit_type],
     [$._reserved_identifier, $.from_clause],
     [$._reserved_identifier, $.implicit_type, $.var_pattern],
     [$._reserved_identifier, $.type_parameter_constraint],
@@ -182,6 +184,7 @@ export default grammar({
   ],
 
   inline: $ => [
+    $._contextual_keyword,
     $._namespace_member_declaration,
     $._object_creation_type,
     $._nullable_base_type,
@@ -230,7 +233,7 @@ export default grammar({
 
     global_statement: $ => prec(1, $.statement),
 
-    extern_alias_directive: $ => seq('extern', 'alias', field('name', $.identifier), ';'),
+    extern_alias_directive: $ => seq('extern', 'alias', field('name', $._identifier), ';'),
 
     using_directive: $ => seq(
       optional('global'),
@@ -238,7 +241,7 @@ export default grammar({
       choice(
         seq(
           optional('unsafe'),
-          field('name', $.identifier),
+          field('name', $._identifier),
           '=',
           $.type,
         ),
@@ -283,7 +286,7 @@ export default grammar({
     ),
 
     attribute_argument: $ => prec(-1, seq(
-      optional(prec(1, seq(field('name', $.identifier), choice(':', '=')))),
+      optional(prec(1, seq(field('name', $._identifier), choice(':', '=')))),
       $.expression,
     )),
 
@@ -343,7 +346,7 @@ export default grammar({
       repeat($._attribute_list),
       repeat($.modifier),
       'class',
-      field('name', $.identifier),
+      field('name', $._identifier),
       repeat(choice($.type_parameter_list, $.parameter_list, $.base_list)),
       repeat($.type_parameter_constraints_clause),
     ),
@@ -361,7 +364,7 @@ export default grammar({
       // `modifier` node, like the ones before it.
       optional(seq('ref', repeat($.modifier))),
       'struct',
-      field('name', $.identifier),
+      field('name', $._identifier),
       repeat(choice($.type_parameter_list, $.parameter_list, $.base_list)),
       repeat($.type_parameter_constraints_clause),
     ),
@@ -378,7 +381,7 @@ export default grammar({
       repeat($._attribute_list),
       repeat($.modifier),
       'enum',
-      field('name', $.identifier),
+      field('name', $._identifier),
       optional($.base_list),
     ),
 
@@ -394,7 +397,7 @@ export default grammar({
 
     enum_member_declaration: $ => seq(
       repeat($._attribute_list),
-      field('name', $.identifier),
+      field('name', $._identifier),
       optional(seq('=', field('value', $.expression))),
     ),
 
@@ -407,7 +410,7 @@ export default grammar({
       repeat($._attribute_list),
       repeat($.modifier),
       'interface',
-      field('name', $.identifier),
+      field('name', $._identifier),
       field('type_parameters', optional($.type_parameter_list)),
       optional($.base_list),
       repeat($.type_parameter_constraints_clause),
@@ -424,7 +427,7 @@ export default grammar({
       repeat($.modifier),
       'delegate',
       field('type', $.type),
-      field('name', $.identifier),
+      field('name', $._identifier),
       field('type_parameters', optional($.type_parameter_list)),
       field('parameters', $.parameter_list),
     ),
@@ -439,7 +442,7 @@ export default grammar({
       repeat($.modifier),
       'record',
       optional(choice('class', 'struct')),
-      field('name', $.identifier),
+      field('name', $._identifier),
       repeat(choice($.type_parameter_list, $.parameter_list)),
       optional(alias($.record_base, $.base_list)),
       repeat($.type_parameter_constraints_clause),
@@ -491,14 +494,14 @@ export default grammar({
     type_parameter: $ => seq(
       repeat($._attribute_list),
       optional(choice('in', 'out')),
-      field('name', $.identifier),
+      field('name', $._identifier),
     ),
 
     base_list: $ => seq(':', commaSep1(seq($.type, optional($.argument_list)))),
 
     type_parameter_constraints_clause: $ => seq(
       'where',
-      $.identifier,
+      $._identifier,
       ':',
       commaSep1($.type_parameter_constraint),
     ),
@@ -626,7 +629,7 @@ export default grammar({
     receiver_parameter: $ => seq(
       repeat($._attribute_list),
       $._parameter_type_with_modifiers,
-      optional(field('name', $.identifier)),
+      optional(field('name', $._identifier)),
     ),
 
     extension_body: $ => seq(
@@ -662,16 +665,17 @@ export default grammar({
     _constructor_declaration_initializer: $ => seq(
       repeat($._attribute_list),
       repeat($.modifier),
-      field('name', $.identifier),
+      field('name', $._identifier),
       field('parameters', $.parameter_list),
       optional($.constructor_initializer),
     ),
 
     destructor_declaration: $ => seq(
       repeat($._attribute_list),
-      optional('extern'),
+      // fork.14: `unsafe ~T()` (C# spec: destructor modifiers are `extern` and `unsafe`)
+      optional(choice('extern', 'unsafe', seq('extern', 'unsafe'), seq('unsafe', 'extern'))),
       '~',
-      field('name', $.identifier),
+      field('name', $._identifier),
       field('parameters', $.parameter_list),
       $._function_body,
     ),
@@ -681,7 +685,7 @@ export default grammar({
       repeat($.modifier),
       field('returns', $.type),
       optional($.explicit_interface_specifier),
-      field('name', $.identifier),
+      field('name', $._identifier),
       field('type_parameters', optional($.type_parameter_list)),
       field('parameters', $.parameter_list),
       repeat($.type_parameter_constraints_clause),
@@ -694,7 +698,7 @@ export default grammar({
       'event',
       field('type', $.type),
       optional($.explicit_interface_specifier),
-      field('name', $.identifier),
+      field('name', $._identifier),
       choice(
         field('accessors', $.accessor_list),
         ';',
@@ -711,14 +715,15 @@ export default grammar({
 
     accessor_list: $ => seq(
       '{',
-      repeat($.accessor_declaration),
+      // fork.14: accessors inside `#if`, `{ #if X [A] get => a; #else [A] get => b; #endif }`
+      repeat(choice($.accessor_declaration, alias($.preproc_if_in_accessor_list, $.preproc_if))),
       '}',
     ),
 
     accessor_declaration: $ => seq(
       repeat($._attribute_list),
       repeat($.modifier),
-      field('name', choice('get', 'set', 'add', 'remove', 'init', $.identifier)),
+      field('name', choice('get', 'set', 'add', 'remove', 'init', $._identifier)),
       $._function_body,
     ),
 
@@ -747,7 +752,7 @@ export default grammar({
       repeat($.modifier),
       field('type', $.type),
       optional($.explicit_interface_specifier),
-      field('name', $.identifier),
+      field('name', $._identifier),
       choice(
         seq(
           field('accessors', $.accessor_list),
@@ -791,7 +796,7 @@ export default grammar({
     parameter: $ => seq(
       repeat($._attribute_list),
       optional($._parameter_type_with_modifiers),
-      field('name', $.identifier),
+      field('name', $._identifier),
       optional(seq('=', $.expression)),
     ),
 
@@ -799,7 +804,7 @@ export default grammar({
       repeat($._attribute_list),
       'params',
       field('type', $.type),
-      field('name', $.identifier),
+      field('name', $._identifier),
     ),
 
     constructor_initializer: $ => seq(
@@ -826,7 +831,7 @@ export default grammar({
     tuple_pattern: $ => seq(
       '(',
       commaSep1(choice(
-        field('name', $.identifier),
+        field('name', $._identifier),
         $.discard,
         $.tuple_pattern,
       )),
@@ -873,7 +878,7 @@ export default grammar({
     ),
 
     variable_declarator: $ => seq(
-      choice(field('name', $.identifier), $.tuple_pattern),
+      choice(field('name', $._identifier), $.tuple_pattern),
       optional($.bracketed_argument_list),
       optional(seq('=', $.expression)),
     ),
@@ -885,13 +890,30 @@ export default grammar({
     ),
 
     _variable_declarator_in_preproc: $ => seq(
-      field('name', $.identifier),
+      field('name', $._identifier),
       '=',
-      alias($.preproc_if_in_statement_tail, $.preproc_if),
+      choice(
+        alias($.preproc_if_in_statement_tail, $.preproc_if),
+        // fork.14: `var t = "net48" + #if X86 "/x86"; #else "/AnyCPU"; #endif`
+        alias($._binary_ending_in_preproc, $.binary_expression),
+      ),
+    ),
+
+    _binary_ending_in_preproc: $ => choice(
+      ...[
+        ['+', PREC.ADD],
+        ['&&', PREC.LOGICAL_AND],
+        ['||', PREC.LOGICAL_OR],
+        ['??', PREC.COALESCING],
+      ].map(([operator, precedence]) => prec.left(precedence, seq(
+        field('left', $.expression),
+        field('operator', operator),
+        field('right', alias($.preproc_if_in_statement_tail, $.preproc_if)),
+      ))),
     ),
 
     using_variable_declarator: $ => seq(
-      field('name', $.identifier),
+      field('name', $._identifier),
       optional(seq('=', $.expression)),
     ),
 
@@ -902,7 +924,7 @@ export default grammar({
       ']',
     ),
 
-    qualified_identifier: $ => sep1($.identifier, '.'),
+    qualified_identifier: $ => sep1($._identifier, '.'),
 
     _name: $ => choice(
       $.alias_qualified_name,
@@ -911,13 +933,13 @@ export default grammar({
     ),
 
     alias_qualified_name: $ => seq(
-      field('alias', $.identifier),
+      field('alias', $._identifier),
       '::',
       field('name', $._simple_name),
     ),
 
     _simple_name: $ => choice(
-      $.identifier,
+      $._identifier,
       $.generic_name,
     ),
 
@@ -927,7 +949,7 @@ export default grammar({
       field('name', $._simple_name),
     )),
 
-    generic_name: $ => prec.dynamic(PREC.GENERIC, seq($.identifier, $.type_argument_list)),
+    generic_name: $ => prec.dynamic(PREC.GENERIC, seq($._identifier, $.type_argument_list)),
 
     type_argument_list: $ => seq(
       '<',
@@ -1015,7 +1037,7 @@ export default grammar({
             'Stdcall',
             'Thiscall',
             'Fastcall',
-            $.identifier,
+            $._identifier,
           )),
           ']',
         )),
@@ -1083,7 +1105,7 @@ export default grammar({
 
     tuple_element: $ => seq(
       field('type', $.type),
-      field('name', optional($.identifier)),
+      field('name', optional($._identifier)),
     ),
 
     statement: $ => prec(1, choice(
@@ -1162,6 +1184,8 @@ export default grammar({
         alias($._conditional_ending_in_preproc, $.conditional_expression),
         // `return #if X b; #else d; #endif`
         alias($.preproc_if_in_statement_tail, $.preproc_if),
+        // fork.14: `return a && #if X b; #else d; #endif`
+        alias($._binary_ending_in_preproc, $.binary_expression),
       ),
     ),
 
@@ -1232,7 +1256,7 @@ export default grammar({
     catch_declaration: $ => seq(
       '(',
       field('type', $.type),
-      optional(field('name', $.identifier)),
+      optional(field('name', $._identifier)),
       ')',
     ),
 
@@ -1266,7 +1290,7 @@ export default grammar({
       choice(
         seq(
           field('type', $.type),
-          field('left', choice($.identifier, $.tuple_pattern)),
+          field('left', choice($._identifier, $.tuple_pattern)),
         ),
         field('left', $.expression),
       ),
@@ -1283,7 +1307,7 @@ export default grammar({
     ),
 
     labeled_statement: $ => seq(
-      $.identifier,
+      $._identifier,
       ':',
       $.statement,
     ),
@@ -1339,7 +1363,7 @@ export default grammar({
       repeat($._attribute_list),
       repeat($.modifier),
       field('type', $.type),
-      field('name', $.identifier),
+      field('name', $._identifier),
       field('type_parameters', optional($.type_parameter_list)),
       field('parameters', $.parameter_list),
     ),
@@ -1505,7 +1529,7 @@ export default grammar({
       optional(
         choice(
           seq($.expression, ':'),
-          seq($.identifier, ':'),
+          seq($._identifier, ':'),
         ),
       ),
       $.pattern,
@@ -1540,7 +1564,7 @@ export default grammar({
     _variable_designation: $ => prec(1, choice(
       $.discard,
       $.parenthesized_variable_designation,
-      field('name', $.identifier),
+      field('name', $._identifier),
     )),
 
     parenthesized_variable_designation: $ => seq(
@@ -1612,10 +1636,12 @@ export default grammar({
       // A variable named `async` where an expression starts and the keyword
       // could open a lambda: `F(a, async)`, `if (async)`, `await async`. The
       // lambda reading wins where both parse.
-      alias($._async_identifier, $.identifier),
+      $._async_identifier,
     ),
 
-    _async_identifier: _ => prec(-2, prec.dynamic(-10, 'async')),
+    _async_identifier: $ => prec(-2, prec.dynamic(-10, alias('async', $.identifier))),
+    // Below `_async_identifier`: in a switch arm, `< async =>` ends the pattern.
+    _async_implicit_parameter: $ => prec(-3, prec.dynamic(-10, alias('async', $.implicit_parameter))),
 
     // Covers error CS0201: Only assignment, call, increment, decrement, await, and new object expressions can be used as a statement
     _expression_statement_expression: $ => choice(
@@ -1730,6 +1756,8 @@ export default grammar({
       field('value', choice(
         $.lvalue_expression,
         $.parenthesized_expression,
+        // fork.14: `ref *(int*)0` (a null reference)
+        $.integer_literal,
         alias($._address_of_expression, $.prefix_unary_expression),
         // `*(ulong*)(void*)p = v`
         alias($._pointer_cast_expression, $.cast_expression),
@@ -1757,7 +1785,8 @@ export default grammar({
     from_clause: $ => seq(
       'from',
       optional(field('type', $.type)),
-      field('name', $.identifier),
+      // fork.14: a range variable named `_`, `from _ in xs select _`
+      field('name', choice($._identifier, alias($.discard, $.identifier))),
       'in',
       $.expression,
     ),
@@ -1767,7 +1796,7 @@ export default grammar({
         repeat($._query_clause),
         $._select_or_group_clause,
       ),
-      seq('into', $.identifier),
+      seq('into', $._identifier),
     )),
 
     _query_clause: $ => choice(
@@ -1785,15 +1814,15 @@ export default grammar({
       optional($.join_into_clause),
     ),
 
-    _join_header: $ => seq(optional(field('type', $.type)), $.identifier, 'in', $.expression),
+    _join_header: $ => seq(optional(field('type', $.type)), $._identifier, 'in', $.expression),
 
     _join_body: $ => seq('on', $.expression, 'equals', $.expression),
 
-    join_into_clause: $ => seq('into', $.identifier),
+    join_into_clause: $ => seq('into', $._identifier),
 
     let_clause: $ => seq(
       'let',
-      $.identifier,
+      $._identifier,
       '=',
       $.expression,
     ),
@@ -1961,7 +1990,9 @@ export default grammar({
 
     interpolation_alignment_clause: $ => seq(',', $.expression),
 
-    interpolation_format_clause: _ => seq(':', /[^}"]+/),
+    // fork.14: an escaped quote in the format of a regular interpolated string,
+    // `$"{d:HH:mm \"UTC\"z}"`.
+    interpolation_format_clause: _ => seq(':', /([^}"\\]|\\["\\]?)+/),
 
     member_access_expression: $ => prec(PREC.DOT, seq(
       field('expression', choice($.expression, $.predefined_type, $._name)),
@@ -1994,7 +2025,23 @@ export default grammar({
       ')',
     ),
 
-    _parenthesized_lvalue_expression: $ => seq('(', $.lvalue_expression, ')'),
+    _parenthesized_lvalue_expression: $ => seq(
+      '(',
+      choice(
+        $.lvalue_expression,
+        // fork.14: a ref conditional is a variable, `(c ? ref a : ref b) = v` (C# 7.2)
+        alias($._ref_conditional_expression, $.conditional_expression),
+      ),
+      ')',
+    ),
+
+    _ref_conditional_expression: $ => prec.right(PREC.CONDITIONAL, seq(
+      field('condition', $.expression),
+      '?',
+      field('consequence', $.ref_expression),
+      ':',
+      field('alternative', $.ref_expression),
+    )),
 
     lambda_expression: $ => prec(-1, seq(
       $._lambda_expression_init,
@@ -2002,17 +2049,25 @@ export default grammar({
       field('body', choice($.block, $.expression)),
     )),
 
-    _lambda_expression_init: $ => prec(-1, seq(
-      repeat($._attribute_list),
-      repeat(prec(-1, alias(choice('static', 'async'), $.modifier))),
-      optional(field('type', $.type)),
-      field('parameters', $._lambda_parameters),
+    _lambda_expression_init: $ => prec(-1, choice(
+      seq(
+        repeat($._attribute_list),
+        repeat(prec(-1, alias(choice('static', 'async'), $.modifier))),
+        optional(field('type', $.type)),
+        field('parameters', $._lambda_parameters),
+      ),
+      // fork.14: a parameter named `async` (no return type), `async async => await Run(async)`
+      seq(
+        repeat($._attribute_list),
+        repeat(prec(-1, alias(choice('static', 'async'), $.modifier))),
+        field('parameters', $._async_implicit_parameter),
+      ),
     ),
     ),
 
     _lambda_parameters: $ => prec(-1, choice(
       $.parameter_list,
-      alias($.identifier, $.implicit_parameter),
+      $._implicit_parameter,
       // C# 14: `(ref x) => x`, `(out y) => ...`, `(text, out result) => ...`
       // The opening '(' is recognized via the external _lambda_paren_open
       // token, which the scanner only emits when it can confirm a closing
@@ -2032,9 +2087,9 @@ export default grammar({
             choice('scoped', 'ref', 'out', 'in', 'readonly'),
             $.modifier,
           )),
-          alias($.identifier, $.implicit_parameter),
+          $._implicit_parameter,
         ),
-        alias($.identifier, $.implicit_parameter),
+        $._implicit_parameter,
       )),
       ')',
     ),
@@ -2061,7 +2116,7 @@ export default grammar({
     ),
 
     _anonymous_object_member_declarator: $ => choice(
-      seq($.identifier, '=', $.expression),
+      seq($._identifier, '=', $.expression),
       $.expression,
     ),
 
@@ -2135,7 +2190,7 @@ export default grammar({
 
     declaration_expression: $ => prec.dynamic(1, seq(
       field('type', $.type),
-      field('name', $.identifier),
+      field('name', $._identifier),
     )),
 
     default_expression: $ => prec.right(seq(
@@ -2159,7 +2214,7 @@ export default grammar({
       '}',
     ),
 
-    with_initializer: $ => seq($.identifier, '=', $.expression),
+    with_initializer: $ => seq($._identifier, '=', $.expression),
 
     sizeof_expression: $ => seq(
       'sizeof',
@@ -2318,12 +2373,29 @@ export default grammar({
     boolean_literal: _ => choice('true', 'false'),
 
     _identifier_token: _ => token(seq(optional('@'), /(\p{XID_Start}|_|\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8})(\p{XID_Continue}|\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8})*/)),
-    identifier: $ => choice(
-      $._identifier_token,
+
+    // fork.14: a name. The token itself is aliased to `identifier`, so every
+    // `identifier` is a leaf, also a contextual keyword used as a name (`int type`,
+    // `var var = 1`). `_identifier` and `_reserved_identifier` keep the parse
+    // structure of the former `identifier` rule: the GLR choices that depend on it
+    // (`o is R(E.A)`, type or constant pattern) and every other tree are unchanged.
+    _identifier: $ => choice(
+      alias($._identifier_token, $.identifier),
       $._reserved_identifier,
     ),
 
-    _reserved_identifier: _ => choice(
+    _reserved_identifier: $ => alias($._contextual_keyword, $.identifier),
+
+    // A lambda parameter without parentheses, also a leaf (`type => type.Name`).
+    // Below `_identifier`: in a switch arm, `Name =>` ends the pattern.
+    _implicit_parameter: $ => prec(-1, alias(
+      choice($._identifier_token, $._contextual_keyword),
+      $.implicit_parameter,
+    )),
+
+    // Contextual keywords that are names outside their construct. Inlined, so
+    // each use aliases the keyword token itself.
+    _contextual_keyword: _ => choice(
       'alias',
       'allows',
       'ascending',
@@ -2388,6 +2460,7 @@ export default grammar({
     // commas (`A, #if X B, C, #endif }`).
     ...preprocIf('_in_enum_member_declaration', $ => seq(commaSep1($.enum_member_declaration), optional(',')), 0, false),
     ...preprocIf('_in_attribute_list', $ => $.attribute_list, -1),
+    ...preprocIf('_in_accessor_list', $ => $.accessor_declaration),
 
     _preproc_line_end: $ => choice(/\n/, $._preproc_eof),
 
@@ -2402,7 +2475,7 @@ export default grammar({
     preproc_directive: _ => /#[ \t]*[a-zA-Z0-9]\w*/,
 
     _preproc_expression: $ => choice(
-      $.identifier,
+      $._identifier,
       $.boolean_literal,
       $.integer_literal,
       $.character_literal,
@@ -2483,7 +2556,7 @@ export default grammar({
           choice('disable', 'restore'),
           commaSep(
             choice(
-              $.identifier,
+              $._identifier,
               $.integer_literal,
             ))),
         seq('checksum', $.string_literal, $.string_literal, $.string_literal),
@@ -2660,7 +2733,8 @@ function preprocIf(suffix, content, precedence = 0, rep = true, ifToken = null) 
  */
 function argumentRule($, declarationPrecedence) {
   return prec(1, seq(
-    optional(seq(field('name', $.identifier), ':')),
+    // fork.14: a parameter named `async`, `Find(key, async: true)`
+    optional(seq(field('name', choice($._identifier, $._async_identifier)), ':')),
     choice(
       seq('out', choice($.expression, $.declaration_expression)),
       seq(

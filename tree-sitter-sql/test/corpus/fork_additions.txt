@@ -1,0 +1,750 @@
+================================================================================
+MySQL variables and setting lists in SET
+================================================================================
+
+SET @flag = (SELECT IF(1 > 0, 1, 0));
+SET sql_mode = (SELECT REPLACE(@@sql_mode, 'X', ''));
+SET @@session.time_zone = '+00:00', autocommit = 0;
+SET NAMES utf8mb4 COLLATE utf8mb4_bin;
+SET GLOBAL max_connections = 100;
+SET search_path = public, extensions;
+SET TRANSACTION ISOLATION LEVEL READ COMMITTED;
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (set_statement
+      (keyword_set)
+      (object_reference
+        name: (identifier))
+      (subquery
+        (select
+          (keyword_select)
+          (select_expression
+            (term
+              value: (invocation
+                (object_reference
+                  name: (identifier))
+                parameter: (term
+                  value: (binary_expression
+                    left: (literal)
+                    right: (literal)))
+                parameter: (term
+                  value: (literal))
+                parameter: (term
+                  value: (literal)))))))))
+  (statement
+    (set_statement
+      (keyword_set)
+      (object_reference
+        name: (identifier))
+      (subquery
+        (select
+          (keyword_select)
+          (select_expression
+            (term
+              value: (invocation
+                (object_reference
+                  name: (identifier))
+                parameter: (term
+                  value: (unary_expression
+                    operator: (op_unary_other)
+                    operand: (field
+                      name: (identifier))))
+                parameter: (term
+                  value: (literal))
+                parameter: (term
+                  value: (literal)))))))))
+  (statement
+    (set_statement
+      (keyword_set)
+      (op_unary_other)
+      (object_reference
+        schema: (identifier)
+        name: (identifier))
+      (literal)
+      (object_reference
+        name: (identifier))
+      (literal)))
+  (statement
+    (set_statement
+      (keyword_set)
+      (keyword_names)
+      (identifier)
+      (keyword_collate)
+      (identifier)))
+  (statement
+    (set_statement
+      (keyword_set)
+      (keyword_global)
+      (object_reference
+        name: (identifier))
+      (literal)))
+  (statement
+    (set_statement
+      (keyword_set)
+      (object_reference
+        name: (identifier))
+      (identifier)
+      (identifier)))
+  (statement
+    (set_statement
+      (keyword_set)
+      (keyword_transaction)
+      (keyword_isolation)
+      (keyword_level)
+      (keyword_read)
+      (keyword_committed))))
+
+================================================================================
+MySQL version comments
+================================================================================
+
+/*!40101 SET NAMES utf8 */;
+/*!40014 SET FOREIGN_KEY_CHECKS=0 */;
+SELECT 1;
+
+--------------------------------------------------------------------------------
+
+(program
+  (marginalia)
+  (marginalia)
+  (statement
+    (select
+      (keyword_select)
+      (select_expression
+        (term
+          value: (literal))))))
+
+================================================================================
+DELIMITER and a MySQL stored procedure
+================================================================================
+
+DELIMITER //
+CREATE PROCEDURE p(IN a INT)
+BEGIN
+  DECLARE n INT DEFAULT 0;
+  IF a > 0 THEN
+    SET n = a;
+  END IF;
+END //
+DELIMITER ;
+CALL p(1);
+
+--------------------------------------------------------------------------------
+
+(program
+  (client_command)
+  (statement
+    (create_procedure
+      (keyword_create)
+      (keyword_procedure)
+      (object_reference
+        name: (identifier))
+      (function_arguments
+        (function_argument
+          (keyword_in)
+          (identifier)
+          (int
+            (keyword_int))))
+      (procedure_body
+        (compound_statement))))
+  (client_command)
+  (statement
+    (call_statement
+      (keyword_call)
+      (object_reference
+        name: (identifier))
+      (list
+        (literal)))))
+
+================================================================================
+MySQL trigger body
+================================================================================
+
+DELIMITER $$
+CREATE TRIGGER t_bi BEFORE INSERT ON t FOR EACH ROW
+BEGIN
+  SET NEW.created_at = NOW();
+END$$
+DELIMITER ;
+
+--------------------------------------------------------------------------------
+
+(program
+  (client_command)
+  (statement
+    (create_trigger
+      (keyword_create)
+      (keyword_trigger)
+      (object_reference
+        name: (identifier))
+      (keyword_before)
+      (keyword_insert)
+      (keyword_on)
+      (object_reference
+        name: (identifier))
+      (keyword_for)
+      (keyword_each)
+      (keyword_row)
+      (compound_statement)))
+  (client_command))
+
+================================================================================
+PLpgSQL bodies kept as strings
+================================================================================
+
+CREATE FUNCTION f() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.x IS NULL THEN
+    RAISE EXCEPTION 'x';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+DO $$ BEGIN PERFORM 1; END $$;
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (create_function
+      (keyword_create)
+      (keyword_function)
+      (object_reference
+        name: (identifier))
+      (function_arguments)
+      (keyword_returns)
+      (keyword_trigger)
+      (function_language
+        (keyword_language)
+        (identifier))
+      (function_body
+        (keyword_as)
+        (literal))))
+  (statement
+    (do_statement
+      (keyword_do)
+      (literal))))
+
+================================================================================
+Transaction control statements
+================================================================================
+
+START TRANSACTION;
+INSERT INTO t VALUES (1);
+SAVEPOINT s1;
+ROLLBACK TO SAVEPOINT s1;
+COMMIT;
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (transaction_statement
+      (keyword_start)
+      (keyword_transaction)))
+  (statement
+    (insert
+      (keyword_insert)
+      (keyword_into)
+      (object_reference
+        name: (identifier))
+      (keyword_values)
+      (list
+        (literal))))
+  (statement
+    (transaction_statement
+      (keyword_savepoint)
+      (identifier)))
+  (statement
+    (transaction_statement
+      (keyword_rollback)
+      (keyword_to)
+      (keyword_savepoint)
+      (identifier)))
+  (statement
+    (transaction_statement
+      (keyword_commit))))
+
+================================================================================
+Session, privileges and prepared statements
+================================================================================
+
+USE shop;
+PRAGMA foreign_keys = ON;
+LOCK TABLES t WRITE, u READ;
+UNLOCK TABLES;
+GRANT SELECT, INSERT ON TABLE t TO app;
+GRANT ALL PRIVILEGES ON shop.* TO 'app'@'%';
+REVOKE ALL ON SCHEMA public FROM PUBLIC;
+PREPARE s FROM @sql;
+EXECUTE s;
+DEALLOCATE PREPARE s;
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (use_statement
+      (keyword_use)
+      (identifier)))
+  (statement
+    (pragma_statement
+      (keyword_pragma)
+      (object_reference
+        name: (identifier))
+      (keyword_on)))
+  (statement
+    (lock_statement
+      (keyword_lock)
+      (keyword_tables)
+      (object_reference
+        name: (identifier))
+      (keyword_write)
+      (object_reference
+        name: (identifier))
+      (keyword_read)))
+  (statement
+    (lock_statement
+      (keyword_unlock)
+      (keyword_tables)))
+  (statement
+    (grant_statement
+      (keyword_grant)
+      (keyword_select)
+      (keyword_insert)
+      (keyword_on)
+      (keyword_table)
+      (object_reference
+        name: (identifier))
+      (keyword_to)
+      (identifier)))
+  (statement
+    (grant_statement
+      (keyword_grant)
+      (keyword_all)
+      (keyword_privileges)
+      (keyword_on)
+      (all_fields
+        (object_reference
+          name: (identifier)))
+      (keyword_to)
+      (literal)
+      (literal)))
+  (statement
+    (revoke_statement
+      (keyword_revoke)
+      (keyword_all)
+      (keyword_on)
+      (keyword_schema)
+      (object_reference
+        name: (identifier))
+      (keyword_from)
+      (keyword_public)))
+  (statement
+    (prepare_statement
+      (keyword_prepare)
+      name: (identifier)
+      (keyword_from)
+      (identifier)))
+  (statement
+    (execute_statement
+      (keyword_execute)
+      name: (identifier)))
+  (statement
+    (deallocate_statement
+      (keyword_deallocate)
+      (keyword_prepare)
+      name: (identifier))))
+
+================================================================================
+MySQL table options and keys
+================================================================================
+
+CREATE TABLE t (
+  id int(11) NOT NULL AUTO_INCREMENT,
+  name varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin DEFAULT NULL,
+  ts timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (id) USING BTREE,
+  UNIQUE KEY uk_name (name(5)),
+  CONSTRAINT fk_t FOREIGN KEY (id) REFERENCES u (id) ON DELETE CASCADE
+) ENGINE=InnoDB AUTO_INCREMENT=3 DEFAULT CHARSET=utf8mb4;
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (create_table
+      (keyword_create)
+      (keyword_table)
+      (object_reference
+        name: (identifier))
+      (column_definitions
+        (column_definition
+          name: (identifier)
+          type: (int
+            (keyword_int)
+            size: (literal))
+          (keyword_not)
+          (keyword_null)
+          (keyword_auto_increment))
+        (column_definition
+          name: (identifier)
+          type: (varchar
+            (keyword_varchar)
+            size: (literal))
+          (keyword_character)
+          (keyword_set)
+          (identifier)
+          (keyword_collate)
+          (identifier)
+          (keyword_default)
+          (literal
+            (keyword_null)))
+        (column_definition
+          name: (identifier)
+          type: (timestamp
+            (keyword_timestamp))
+          (keyword_not)
+          (keyword_null)
+          (keyword_default)
+          (keyword_current_timestamp)
+          (keyword_on)
+          (keyword_update)
+          (keyword_current_timestamp))
+        (constraints
+          (constraint
+            (keyword_primary)
+            (keyword_key)
+            (ordered_columns
+              (column
+                name: (identifier)))
+            (keyword_using)
+            (keyword_btree))
+          (constraint
+            (keyword_unique)
+            (keyword_key)
+            name: (identifier)
+            (ordered_columns
+              (column
+                name: (identifier)
+                (literal))))
+          (constraint
+            (keyword_constraint)
+            name: (identifier)
+            (keyword_foreign)
+            (keyword_key)
+            (ordered_columns
+              (column
+                name: (identifier)))
+            (keyword_references)
+            (object_reference
+              name: (identifier))
+            (identifier)
+            (keyword_on)
+            (keyword_delete)
+            (keyword_cascade))))
+      (table_option
+        name: (keyword_engine)
+        value: (identifier))
+      (table_option
+        name: (keyword_auto_increment)
+        value: (literal))
+      (table_option
+        name: (keyword_default))
+      (table_option
+        name: (identifier)
+        value: (identifier)))))
+
+================================================================================
+PostgreSQL identity, references and typmods
+================================================================================
+
+CREATE TABLE t (
+  id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+  owner uuid REFERENCES users ON DELETE SET NULL,
+  label text COLLATE "C" NOT NULL,
+  active boolean DEFAULT false NOT NULL,
+  created date DEFAULT CURRENT_DATE,
+  embedding vector(3)
+);
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (create_table
+      (keyword_create)
+      (keyword_table)
+      (object_reference
+        name: (identifier))
+      (column_definitions
+        (column_definition
+          name: (identifier)
+          type: (bigint
+            (keyword_bigint))
+          (keyword_generated)
+          (keyword_by)
+          (keyword_default)
+          (keyword_as)
+          (keyword_identity)
+          (keyword_primary)
+          (keyword_key))
+        (column_definition
+          name: (identifier)
+          type: (keyword_uuid)
+          (keyword_references)
+          (object_reference
+            name: (identifier))
+          (keyword_on)
+          (keyword_delete)
+          (keyword_set)
+          (keyword_null))
+        (column_definition
+          name: (identifier)
+          type: (keyword_text)
+          (keyword_collate)
+          (identifier)
+          (keyword_not)
+          (keyword_null))
+        (column_definition
+          name: (identifier)
+          type: (keyword_boolean)
+          (keyword_default)
+          (literal
+            (keyword_false))
+          (keyword_not)
+          (keyword_null))
+        (column_definition
+          name: (identifier)
+          type: (keyword_date)
+          (keyword_default)
+          (keyword_current_date))
+        (column_definition
+          name: (identifier)
+          custom_type: (object_reference
+            name: (identifier))
+          type: (literal))))))
+
+================================================================================
+SQLite statements and INSERT variants
+================================================================================
+
+CREATE TABLE n (id INTEGER PRIMARY KEY AUTOINCREMENT, body TEXT) WITHOUT ROWID;
+INSERT OR REPLACE INTO n (id, body) VALUES (1, 'a');
+INSERT INTO n (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+INSERT INTO n DEFAULT VALUES;
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (create_table
+      (keyword_create)
+      (keyword_table)
+      (object_reference
+        name: (identifier))
+      (column_definitions
+        (column_definition
+          name: (identifier)
+          type: (int
+            (keyword_int))
+          (keyword_primary)
+          (keyword_key)
+          (keyword_auto_increment))
+        (column_definition
+          name: (identifier)
+          type: (keyword_text)))
+      (keyword_without)
+      (keyword_rowid)))
+  (statement
+    (insert
+      (keyword_insert)
+      (keyword_or)
+      (keyword_replace)
+      (keyword_into)
+      (object_reference
+        name: (identifier))
+      (list
+        (column
+          (identifier))
+        (column
+          (identifier)))
+      (keyword_values)
+      (list
+        (literal)
+        (literal))))
+  (statement
+    (insert
+      (keyword_insert)
+      (keyword_into)
+      (object_reference
+        name: (identifier))
+      (list
+        (column
+          (identifier)))
+      (keyword_values)
+      (list
+        (literal))
+      (keyword_on)
+      (keyword_conflict)
+      (list
+        (column
+          (identifier)))
+      (keyword_do)
+      (keyword_nothing)))
+  (statement
+    (insert
+      (keyword_insert)
+      (keyword_into)
+      (object_reference
+        name: (identifier))
+      (keyword_default)
+      (keyword_values))))
+
+================================================================================
+COPY data and client commands
+================================================================================
+
+COPY public.t (a, b) FROM stdin;
+1	x
+\.
+\connect other
+.mode csv
+SELECT 1;
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (keyword_copy)
+    (object_reference
+      schema: (identifier)
+      name: (identifier))
+    (column
+      (identifier))
+    (column
+      (identifier))
+    (keyword_from)
+    (keyword_stdin))
+  (copy_data)
+  (client_command)
+  (client_command)
+  (statement
+    (select
+      (keyword_select)
+      (select_expression
+        (term
+          value: (literal))))))
+
+================================================================================
+DROP and ALTER variants
+================================================================================
+
+DROP TABLE t IF EXISTS;
+DROP TABLE IF EXISTS a, b CASCADE;
+DROP TRIGGER IF EXISTS tr ON t;
+DROP FUNCTION IF EXISTS f(integer);
+DROP POLICY p ON t;
+ALTER TABLE t ADD PRIMARY KEY (id), DROP FOREIGN KEY fk, AUTO_INCREMENT = 5;
+ALTER TABLE t REPLICA IDENTITY FULL;
+ALTER FUNCTION f() OWNER TO admin;
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (drop_table
+      (keyword_drop)
+      (keyword_table)
+      (object_reference
+        name: (identifier))
+      (keyword_if)
+      (keyword_exists)))
+  (statement
+    (drop_table
+      (keyword_drop)
+      (keyword_table)
+      (keyword_if)
+      (keyword_exists)
+      (object_reference
+        name: (identifier))
+      (object_reference
+        name: (identifier))
+      (keyword_cascade)))
+  (statement
+    (drop_trigger
+      (keyword_drop)
+      (keyword_trigger)
+      (keyword_if)
+      (keyword_exists)
+      (object_reference
+        name: (identifier))
+      (keyword_on)
+      (object_reference
+        name: (identifier))))
+  (statement
+    (drop_function
+      (keyword_drop)
+      (keyword_function)
+      (keyword_if)
+      (keyword_exists)
+      (object_reference
+        name: (identifier))
+      (function_arguments
+        (function_argument
+          (int
+            (keyword_int))))))
+  (statement
+    (drop_policy
+      (keyword_drop)
+      (keyword_policy)
+      (identifier)
+      (keyword_on)
+      (object_reference
+        name: (identifier))))
+  (statement
+    (alter_table
+      (keyword_alter)
+      (keyword_table)
+      (object_reference
+        name: (identifier))
+      (add_constraint
+        (keyword_add)
+        (constraint
+          (keyword_primary)
+          (keyword_key)
+          (ordered_columns
+            (column
+              name: (identifier)))))
+      (drop_constraint
+        (keyword_drop)
+        (keyword_foreign)
+        (keyword_key)
+        (identifier))
+      (table_option
+        name: (keyword_auto_increment)
+        value: (literal))))
+  (statement
+    (alter_table
+      (keyword_alter)
+      (keyword_table)
+      (object_reference
+        name: (identifier))
+      (keyword_replica)
+      (keyword_identity)
+      (keyword_full)))
+  (statement
+    (alter_function
+      (keyword_alter)
+      (keyword_function)
+      (object_reference
+        name: (identifier))
+      (function_arguments)
+      (change_ownership
+        (keyword_owner)
+        (keyword_to)
+        (identifier)))))
+

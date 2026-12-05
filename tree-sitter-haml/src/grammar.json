@@ -557,10 +557,6 @@
       "type": "PATTERN",
       "value": "%[-:\\w]+"
     },
-    "class_or_id_value": {
-      "type": "PATTERN",
-      "value": "[-:_a-zA-Z0-9\\@]+"
-    },
     "id": {
       "type": "SEQ",
       "members": [
@@ -572,7 +568,7 @@
           "type": "ALIAS",
           "content": {
             "type": "SYMBOL",
-            "name": "class_or_id_value"
+            "name": "class_name"
           },
           "named": false,
           "value": "id"
