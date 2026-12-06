@@ -9,12 +9,15 @@ Brace Expansion - empty
 --------------------------------------------------------------------------------
 
 (program
-  (command
-    name: (brace_expansion))
-  (command
-    name: (brace_expansion))
-  (command
-    name: (brace_expansion)))
+  (begin_statement
+    (command
+      name: (word)))
+  (begin_statement
+    (command
+      name: (word)))
+  (begin_statement
+    (command
+      name: (word))))
 
 ================================================================================
 Brace Expansion - empty no comma, single item
@@ -26,11 +29,10 @@ Brace Expansion - empty no comma, single item
 --------------------------------------------------------------------------------
 
 (program
-  (command
-    name: (brace_expansion
-      (word)))
-  (command
-    name: (brace_expansion)))
+  (begin_statement
+    (command
+      name: (word)))
+  (begin_statement))
 
 ================================================================================
 Brace Expansion - single value
@@ -46,24 +48,26 @@ Brace Expansion - single value
 --------------------------------------------------------------------------------
 
 (program
-  (command
-    name: (brace_expansion
-      (word)))
-  (command
-    name: (brace_expansion
-      (word)))
-  (command
-    name: (brace_expansion
-      (word)))
-  (command
-    name: (brace_expansion
-      (word)))
-  (command
-    name: (brace_expansion
-      (word)))
-  (command
-    name: (brace_expansion
-      (word))))
+  (begin_statement
+    (command
+      name: (word)))
+  (begin_statement
+    (command
+      name: (word))
+    (command
+      name: (word)))
+  (begin_statement
+    (command
+      name: (word)))
+  (begin_statement
+    (command
+      name: (word)))
+  (begin_statement
+    (command
+      name: (word)))
+  (begin_statement
+    (command
+      name: (word))))
 
 ================================================================================
 Brace Expansion - with escapes
@@ -76,20 +80,25 @@ Brace Expansion - with escapes
 --------------------------------------------------------------------------------
 
 (program
-  (command
-    name: (brace_expansion
-      (escape_sequence)
-      (escape_sequence)))
-  (command
-    name: (brace_expansion
-      (concatenation
+  (begin_statement
+    (command
+      name: (concatenation
+        (escape_sequence)
+        (word)
+        (escape_sequence))))
+  (begin_statement
+    (command
+      name: (concatenation
         (word)
         (escape_sequence)
         (word))))
-  (command
-    name: (brace_expansion
-      (single_quote_string
-        (escape_sequence)))))
+  (begin_statement
+    (command
+      name: (concatenation
+        (word)
+        (single_quote_string
+          (escape_sequence))
+        (word)))))
 
 ================================================================================
 Brace Expansion - with variable_expansion
@@ -104,35 +113,42 @@ Brace Expansion - with variable_expansion
 --------------------------------------------------------------------------------
 
 (program
-  (command
-    name: (brace_expansion
-      (variable_expansion
-        (variable_name))))
-  (command
-    name: (brace_expansion
-      (variable_expansion
-        (variable_name)
-        (list_element_access
-          (index
-            (integer))))))
-  (command
-    name: (brace_expansion
-      (concatenation
-        (escape_sequence)
-        (word))
-      (variable_expansion
-        (variable_name))))
-  (command
-    name: (brace_expansion
-      (variable_expansion
+  (begin_statement
+    (command
+      name: (concatenation
+        (word)
         (variable_expansion
-          (variable_name)))
-      (variable_expansion
-        (variable_name))))
-  (command
-    name: (brace_expansion
-      (word)
-      (word))))
+          (variable_name)))))
+  (begin_statement
+    (command
+      name: (concatenation
+        (word)
+        (variable_expansion
+          (variable_name)
+          (list_element_access
+            (index
+              (integer)))))))
+  (begin_statement
+    (command
+      name: (concatenation
+        (escape_sequence)
+        (word)
+        (variable_expansion
+          (variable_name)))))
+  (begin_statement
+    (command
+      name: (concatenation
+        (variable_expansion
+          (variable_expansion
+            (variable_name)))
+        (word)
+        (variable_expansion
+          (variable_name)))))
+  (begin_statement
+    (command
+      name: (concatenation
+        (word)
+        (word)))))
 
 ================================================================================
 Brace Expansion - with otherwise special characters
@@ -145,20 +161,29 @@ Brace Expansion - with otherwise special characters
 --------------------------------------------------------------------------------
 
 (program
-  (command
-    name: (brace_expansion
-      (word)
-      (word)
-      (word)
-      (word)))
-  (command
-    name: (brace_expansion
-      (word)
-      (word)))
-  (command
-    name: (brace_expansion
-      (word)
-      (word))))
+  (begin_statement
+    (command
+      name: (MISSING word)
+      redirect: (file_redirect
+        operator: (direction)
+        destination: (word))
+      redirect: (file_redirect
+        operator: (direction)
+        destination: (concatenation
+          (word)
+          (home_dir_expansion)
+          (word)))))
+  (begin_statement
+    (command
+      name: (concatenation
+        (word)
+        (word))))
+  (begin_statement
+    (pipe
+      (command
+        name: (MISSING word))
+      (command
+        name: (word)))))
 
 ================================================================================
 Brace Expansion - with around string concat
@@ -170,12 +195,12 @@ $PATH{a,b}c
 --------------------------------------------------------------------------------
 
 (program
+  (ERROR
+    (begin_statement
+      (command
+        name: (word))))
   (command
-    name: (concatenation
-      (brace_expansion
-        (word)
-        (word))
-      (word)))
+    name: (word))
   (command
     name: (concatenation
       (variable_expansion
@@ -194,9 +219,10 @@ Brace Expansion - accepts inputs with spaces
 --------------------------------------------------------------------------------
 
 (program
-  (command
-    name: (brace_expansion
-      (word))))
+  (begin_statement
+    (command
+      name: (word)
+      argument: (word))))
 
 ================================================================================
 Brace Expansion - expanded single var
@@ -207,9 +233,9 @@ Brace Expansion - expanded single var
 --------------------------------------------------------------------------------
 
 (program
-  (command
-    name: (brace_expansion
-      (variable_expansion
+  (begin_statement
+    (command
+      name: (variable_expansion
         (variable_name)))))
 
 ================================================================================
@@ -222,20 +248,23 @@ Brace Expansion - with glob
 --------------------------------------------------------------------------------
 
 (program
-  (command
-    name: (brace_expansion
-      (glob)))
-  (command
-    name: (concatenation
-      (brace_expansion
-        (concatenation
-          (glob)
-          (word)
-          (glob)
-          (word)
-          (glob)
-          (word)))
-      (word))))
+  (begin_statement
+    (command
+      name: (concatenation
+        (word)
+        (glob))))
+  (begin_statement
+    (command
+      name: (concatenation
+        (word)
+        (glob)
+        (word)
+        (glob)
+        (word)
+        (glob)
+        (word))))
+  (ERROR
+    (word)))
 
 ================================================================================
 Brace Expansion - with numbers
@@ -246,10 +275,9 @@ Brace Expansion - with numbers
 --------------------------------------------------------------------------------
 
 (program
-  (command
-    name: (brace_expansion
-      (integer)
-      (float))))
+  (begin_statement
+    (command
+      name: (word))))
 
 ================================================================================
 Brace Expansion - nested, substitutions

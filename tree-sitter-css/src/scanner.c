@@ -14,6 +14,9 @@ enum TokenType {
     SLASH_BEFORE_CALL,
     HASH_HACK_PROPERTY_NAME,
     IF_NAME,
+    WILDCARD_IDENTIFIER,
+    AMBIGUOUS_COLON,
+    UNIT,
 };
 
 static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
@@ -33,6 +36,67 @@ static void skip_string(TSLexer *lexer) {
     if (lexer->lookahead == quote) {
         advance(lexer);
     }
+}
+
+static inline bool is_wildcard_name_start(int32_t c) {
+    return c < 128 && (iswalpha(c) || c == '_');
+}
+
+// A name pattern in an at-rule prelude, `tab-*` in `@utility tab-* { … }`: an identifier
+// (`--x` or `-?[a-zA-Z_]…`) directly followed by `*`.
+static bool scan_wildcard_identifier(TSLexer *lexer) {
+    if (lexer->lookahead == '-') {
+        advance(lexer);
+        if (lexer->lookahead == '-') {
+            advance(lexer);
+        } else if (!is_wildcard_name_start(lexer->lookahead)) {
+            return false;
+        }
+    } else if (!is_wildcard_name_start(lexer->lookahead)) {
+        return false;
+    }
+    while ((lexer->lookahead < 128 && iswalnum(lexer->lookahead)) || lexer->lookahead == '-' ||
+           lexer->lookahead == '_') {
+        advance(lexer);
+    }
+    if (lexer->lookahead != '*') {
+        return false;
+    }
+    advance(lexer);
+    lexer->mark_end(lexer);
+    lexer->result_symbol = WILDCARD_IDENTIFIER;
+    return true;
+}
+
+static inline bool is_ascii_letter(int32_t c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+
+static inline bool is_hex_digit(int32_t c) {
+    return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+}
+
+// The unit right after a number, as the pattern `[a-zA-Z%]+|\\[^\r\n0-9a-fA-F][a-zA-Z0-9_]*`:
+// letters or `%` (`12px`, `50%`), or an escape that is not a hex one (`1\/2`, but not the
+// IE hack `120px\9`). The lookahead is a letter, `%` or a backslash.
+static bool scan_unit(TSLexer *lexer) {
+    if (lexer->lookahead == '\\') {
+        advance(lexer);
+        int32_t c = lexer->lookahead;
+        if (lexer->eof(lexer) || c == '\r' || c == '\n' || is_hex_digit(c)) {
+            return false;
+        }
+        advance(lexer);
+        while (is_ascii_letter(lexer->lookahead) || (lexer->lookahead >= '0' && lexer->lookahead <= '9') ||
+               lexer->lookahead == '_') {
+            advance(lexer);
+        }
+    } else {
+        while (is_ascii_letter(lexer->lookahead) || lexer->lookahead == '%') {
+            advance(lexer);
+        }
+    }
+    lexer->mark_end(lexer);
+    lexer->result_symbol = UNIT;
+    return true;
 }
 
 // `url(` / `expression(`: the function name, matched without case, when an
@@ -190,6 +254,14 @@ bool tree_sitter_css_external_scanner_scan(void *payload, TSLexer *lexer, const 
         return false;
     }
 
+    // Only directly after a number: no whitespace is skipped.
+    if (valid_symbols[UNIT]) {
+        int32_t c = lexer->lookahead;
+        if (is_ascii_letter(c) || c == '%' || c == '\\') {
+            return scan_unit(lexer);
+        }
+    }
+
     if (valid_symbols[UNQUOTED_URL]) {
         return scan_unquoted_url(lexer);
     }
@@ -240,6 +312,10 @@ bool tree_sitter_css_external_scanner_scan(void *payload, TSLexer *lexer, const 
             if (iswspace(lexer->lookahead)) {
                 return false;
             }
+            // Where no declaration can continue, `a :hover` is a descendant pseudo-class.
+            if (!valid_symbols[AMBIGUOUS_COLON]) {
+                return true;
+            }
             for (;;) {
                 if (lexer->lookahead == ';' || lexer->lookahead == '}' || lexer->eof(lexer)) {
                     return false;
@@ -265,6 +341,15 @@ bool tree_sitter_css_external_scanner_scan(void *payload, TSLexer *lexer, const 
         }
     }
 
+    if (valid_symbols[WILDCARD_IDENTIFIER] && !valid_symbols[DESCENDANT_OP]) {
+        while (iswspace(lexer->lookahead)) {
+            skip(lexer);
+        }
+        if (lexer->lookahead != ':') {
+            return scan_wildcard_identifier(lexer);
+        }
+    }
+
     if (valid_symbols[PSEUDO_CLASS_SELECTOR_COLON]) {
         while (iswspace(lexer->lookahead)) {
             skip(lexer);
@@ -276,6 +361,12 @@ bool tree_sitter_css_external_scanner_scan(void *payload, TSLexer *lexer, const 
             }
             lexer->mark_end(lexer);
             lexer->result_symbol = PSEUDO_CLASS_SELECTOR_COLON;
+
+            // Where no declaration can continue, the colon starts a pseudo-class: no look-ahead, so
+            // that a selector with many colons is read once (not once per colon).
+            if (!valid_symbols[AMBIGUOUS_COLON]) {
+                return true;
+            }
 
             // We need a `{` to be a pseudo class selector, a `;` indicates a property.
             // This does not apply if we're in a comment, however.

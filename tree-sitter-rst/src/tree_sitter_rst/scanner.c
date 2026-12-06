@@ -18,8 +18,11 @@ static RSTScanner* new_rst_scanner()
   scanner->skip = rst_scanner_skip;
 
   scanner->indent_stack = malloc(sizeof(int) * RST_SCANNER_STACK_MAX_CAPACITY);
+  scanner->list_stack = calloc(RST_SCANNER_STACK_MAX_CAPACITY + 1, sizeof(uint32_t));
   scanner->length = 0;
   scanner->after_dedent = false;
+  scanner->after_unknown_uri = false;
+  scanner->line_width = 0;
 
   scanner->push = rst_scanner_push;
   scanner->pop = rst_scanner_pop;
@@ -35,6 +38,7 @@ static RSTScanner* new_rst_scanner()
 static void destroy_rst_scanner(RSTScanner* scanner)
 {
   free(scanner->indent_stack);
+  free(scanner->list_stack);
   free(scanner);
 }
 
@@ -64,6 +68,8 @@ static void rst_scanner_push(RSTScanner* scanner, int value)
     return;
   }
   scanner->indent_stack[scanner->length++] = value;
+  // A new block starts without a list.
+  scanner->list_stack[scanner->length] = 0;
 }
 
 static int rst_scanner_pop(RSTScanner* scanner)
@@ -84,32 +90,57 @@ static int rst_scanner_back(const RSTScanner* scanner)
 
 static unsigned rst_scanner_serialize(RSTScanner* scanner, char* buffer)
 {
-  // One flag byte, then the indent stack.
-  unsigned bytes = scanner->length * sizeof(int);
-  if (bytes > TREE_SITTER_SERIALIZATION_BUFFER_SIZE - 1) {
-    bytes = (TREE_SITTER_SERIALIZATION_BUFFER_SIZE - 1) / sizeof(int) * sizeof(int);
-  }
-  buffer[0] = scanner->after_dedent ? 1 : 0;
-  memcpy(buffer + 1, scanner->indent_stack, bytes);
-  return bytes + 1;
+  // A flag byte, the width of the last line, the stack length, the indent
+  // stack, then the list of each level (one more than the indents: the
+  // document's).  At most 3 + 99 * 4 + 100 * 4 = 799 bytes.
+  unsigned length = scanner->length;
+  buffer[0] = (char)((scanner->after_dedent ? 1 : 0) | (scanner->after_unknown_uri ? 2 : 0));
+  buffer[1] = (char)scanner->line_width;
+  buffer[2] = (char)length;
+  unsigned size = 3;
+  memcpy(buffer + size, scanner->indent_stack, length * sizeof(int));
+  size += length * sizeof(int);
+  memcpy(buffer + size, scanner->list_stack, (length + 1) * sizeof(uint32_t));
+  size += (length + 1) * sizeof(uint32_t);
+  return size;
 }
 
 static void rst_scanner_deserialize(RSTScanner* scanner, const char* buffer, unsigned length)
 {
   scanner->after_dedent = false;
+  scanner->after_unknown_uri = false;
+  scanner->line_width = 0;
   scanner->length = 0;
-  if (buffer != NULL && length > 0) {
-    scanner->after_dedent = buffer[0] != 0;
-    unsigned bytes = length - 1;
-    if (bytes > RST_SCANNER_STACK_MAX_CAPACITY * sizeof(int)) {
-      bytes = RST_SCANNER_STACK_MAX_CAPACITY * sizeof(int);
-    }
-    memcpy(scanner->indent_stack, buffer + 1, bytes);
-    scanner->length = bytes / sizeof(int);
+  scanner->list_stack[0] = 0;
+  if (buffer == NULL || length < 3) {
+    return;
   }
+  unsigned stack_length = (unsigned char)buffer[2];
+  if (stack_length > RST_SCANNER_STACK_MAX_CAPACITY
+      || length != 3 + stack_length * sizeof(int) + (stack_length + 1) * sizeof(uint32_t)) {
+    return;
+  }
+  scanner->after_dedent = (buffer[0] & 1) != 0;
+  scanner->after_unknown_uri = (buffer[0] & 2) != 0;
+  scanner->line_width = (uint8_t)buffer[1];
+  scanner->length = stack_length;
+  memcpy(scanner->indent_stack, buffer + 3, stack_length * sizeof(int));
+  memcpy(scanner->list_stack, buffer + 3 + stack_length * sizeof(int),
+         (stack_length + 1) * sizeof(uint32_t));
 }
 
 static bool rst_scanner_scan(RSTScanner* scanner)
+{
+  bool ok = rst_scanner_scan_token(scanner);
+  // Inline markup, and the end of the block, end the text after a URI of an
+  // unknown scheme.
+  if (ok && scanner->lexer->result_symbol != T_TEXT && scanner->lexer->result_symbol != T_NEWLINE) {
+    scanner->after_unknown_uri = false;
+  }
+  return ok;
+}
+
+static bool rst_scanner_scan_token(RSTScanner* scanner)
 {
   TSLexer* lexer = scanner->lexer;
   const bool* valid_symbols = scanner->valid_symbols;
@@ -131,6 +162,11 @@ static bool rst_scanner_scan(RSTScanner* scanner)
       return parse_text(scanner, true);
     }
     return false;
+  }
+
+  // The lines after a `..` alone on its line are a comment.
+  if (!is_space(current) && valid_symbols[T_TEXT] && block_has(scanner, LIST_COMMENT_BLOCK)) {
+    return parse_text(scanner, true);
   }
 
   if (current == '=' && valid_symbols[T_TABLE] && !valid_symbols[T_OVERLINE]
@@ -242,6 +278,10 @@ static bool rst_scanner_scan(RSTScanner* scanner)
 
   if (!is_space(current) && valid_symbols[T_TEXT]) {
     return parse_text(scanner, true);
+  }
+
+  if (!is_space(current) && valid_symbols[T_LINK]) {
+    return parse_link(scanner);
   }
 
   if (is_space(current) && !is_newline(current) && valid_symbols[T_CLASSIFIER_MARK]) {

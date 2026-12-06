@@ -33,3 +33,29 @@ Mixed CRLF and LF
   (tag
     (tag_name)
     (verbatim_string)))
+
+================================================================================
+CRLF after a silent script without code
+================================================================================
+
+- if a
+  %p one
+  -
+- else
+  %p two
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (ruby_block_run
+    (ruby_code)
+    (tag
+      (tag_name)
+      (verbatim_string))
+    (ruby_block_run
+      (ruby_code)))
+  (ruby_block_run
+    (ruby_code)
+    (tag
+      (tag_name)
+      (verbatim_string))))

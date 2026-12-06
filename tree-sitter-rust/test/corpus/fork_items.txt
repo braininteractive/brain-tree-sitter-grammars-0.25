@@ -1,0 +1,248 @@
+================================================================================
+Where predicate on any type
+================================================================================
+
+fn f<T>()
+where
+    (): Send,
+    dyn X: Y<T>,
+    fn(): Copy,
+{
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    parameters: (parameters)
+    (where_clause
+      (where_predicate
+        left: (unit_type)
+        bounds: (trait_bounds
+          (type_identifier)))
+      (where_predicate
+        left: (dynamic_type
+          trait: (type_identifier))
+        bounds: (trait_bounds
+          (generic_type
+            type: (type_identifier)
+            type_arguments: (type_arguments
+              (type_identifier)))))
+      (where_predicate
+        left: (function_type
+          parameters: (parameters))
+        bounds: (trait_bounds
+          (type_identifier))))
+    body: (block)))
+
+================================================================================
+Attributes on closure parameters
+================================================================================
+
+fn f() {
+    let c = |#[allow(unused)] a: u32, #[cfg(x)] b| ();
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (let_declaration
+        pattern: (identifier)
+        value: (closure_expression
+          parameters: (closure_parameters
+            (attribute_item
+              (attribute
+                (identifier)
+                arguments: (token_tree
+                  (identifier))))
+            (parameter
+              pattern: (identifier)
+              type: (primitive_type))
+            (attribute_item
+              (attribute
+                (identifier)
+                arguments: (token_tree
+                  (identifier))))
+            (identifier))
+          body: (unit_expression))))))
+
+================================================================================
+Unit struct with a where clause
+================================================================================
+
+struct S<A> where A: Clone;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_item
+    name: (type_identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    (where_clause
+      (where_predicate
+        left: (type_identifier)
+        bounds: (trait_bounds
+          (type_identifier))))))
+
+================================================================================
+Struct pattern with a turbofish path
+================================================================================
+
+fn f(w: W<u8>) {
+    match w {
+        Wrapper::<u8> { value } => {}
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        pattern: (identifier)
+        type: (generic_type
+          type: (type_identifier)
+          type_arguments: (type_arguments
+            (primitive_type)))))
+    body: (block
+      (expression_statement
+        (match_expression
+          value: (identifier)
+          body: (match_block
+            (match_arm
+              pattern: (match_pattern
+                (struct_pattern
+                  type: (generic_type
+                    type: (type_identifier)
+                    type_arguments: (type_arguments
+                      (primitive_type)))
+                  (field_pattern
+                    name: (shorthand_field_identifier))))
+              value: (block))))))))
+
+================================================================================
+Struct pattern with a turbofish path in a parameter and a let
+================================================================================
+
+fn q2(P::<u8> { c }: P<u8>) -> u8 { c }
+fn q3(p: P<u8>) -> u8 { let P::<u8> { c } = p; c }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        pattern: (struct_pattern
+          type: (generic_type
+            type: (type_identifier)
+            type_arguments: (type_arguments
+              (primitive_type)))
+          (field_pattern
+            name: (shorthand_field_identifier)))
+        type: (generic_type
+          type: (type_identifier)
+          type_arguments: (type_arguments
+            (primitive_type)))))
+    return_type: (primitive_type)
+    body: (block
+      (identifier)))
+  (function_item
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        pattern: (identifier)
+        type: (generic_type
+          type: (type_identifier)
+          type_arguments: (type_arguments
+            (primitive_type)))))
+    return_type: (primitive_type)
+    body: (block
+      (let_declaration
+        pattern: (struct_pattern
+          type: (generic_type
+            type: (type_identifier)
+            type_arguments: (type_arguments
+              (primitive_type)))
+          (field_pattern
+            name: (shorthand_field_identifier)))
+        value: (identifier))
+      (identifier))))
+
+================================================================================
+Raw string ABI
+================================================================================
+
+extern r"C" fn f() {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    (function_modifiers
+      (extern_modifier
+        (raw_string_literal
+          (string_content))))
+    name: (identifier)
+    parameters: (parameters)
+    body: (block)))
+
+================================================================================
+Associated type defaults with bounds
+================================================================================
+
+trait Walker {
+    type Output: Summary = ();
+    type Buffer<T>: Clone + Send where T: Copy = Vec<T>;
+    type Item;
+    type Pair = (u8, u8);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (trait_item
+    name: (type_identifier)
+    body: (declaration_list
+      (type_item
+        name: (type_identifier)
+        bounds: (trait_bounds
+          (type_identifier))
+        type: (unit_type))
+      (type_item
+        name: (type_identifier)
+        type_parameters: (type_parameters
+          (type_parameter
+            name: (type_identifier)))
+        bounds: (trait_bounds
+          (type_identifier)
+          (type_identifier))
+        (where_clause
+          (where_predicate
+            left: (type_identifier)
+            bounds: (trait_bounds
+              (type_identifier))))
+        type: (generic_type
+          type: (type_identifier)
+          type_arguments: (type_arguments
+            (type_identifier))))
+      (associated_type
+        name: (type_identifier))
+      (type_item
+        name: (type_identifier)
+        type: (tuple_type
+          (primitive_type)
+          (primitive_type))))))

@@ -41,3 +41,17 @@ should parse literal 1.23e10
 
 (document
   (number))
+
+==================
+Digit separators
+==================
+
+[1_000, 0.000_1, 1e1_0]
+
+---
+
+(document
+  (array
+    (number)
+    (number)
+    (number)))

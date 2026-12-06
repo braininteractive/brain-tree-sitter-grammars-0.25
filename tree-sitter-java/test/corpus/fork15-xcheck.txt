@@ -1,0 +1,548 @@
+================================================================================
+Reference-type casts do not apply to a sign (JLS 15.16)
+================================================================================
+
+class C {
+  void m() {
+    x = (a) - b;
+    x = (y.length) + 1;
+    x = (int) -y;
+    x = (Integer) ~y;
+    x = (Object) !p;
+    x = (Foo) y++;
+    x = (short) y++;
+    x = (@A int) -y;
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    (identifier)
+    (class_body
+      (method_declaration
+        (void_type)
+        (identifier)
+        (formal_parameters)
+        (block
+          (expression_statement
+            (assignment_expression
+              (identifier)
+              (binary_expression
+                (parenthesized_expression
+                  (identifier))
+                (identifier))))
+          (expression_statement
+            (assignment_expression
+              (identifier)
+              (binary_expression
+                (parenthesized_expression
+                  (field_access
+                    (identifier)
+                    (identifier)))
+                (decimal_integer_literal))))
+          (expression_statement
+            (assignment_expression
+              (identifier)
+              (cast_expression
+                (integral_type)
+                (unary_expression
+                  (identifier)))))
+          (expression_statement
+            (assignment_expression
+              (identifier)
+              (cast_expression
+                (type_identifier)
+                (unary_expression
+                  (identifier)))))
+          (expression_statement
+            (assignment_expression
+              (identifier)
+              (cast_expression
+                (type_identifier)
+                (unary_expression
+                  (identifier)))))
+          (expression_statement
+            (assignment_expression
+              (identifier)
+              (cast_expression
+                (type_identifier)
+                (update_expression
+                  (identifier)))))
+          (expression_statement
+            (assignment_expression
+              (identifier)
+              (cast_expression
+                (integral_type)
+                (update_expression
+                  (identifier)))))
+          (expression_statement
+            (assignment_expression
+              (identifier)
+              (cast_expression
+                (annotated_type
+                  (marker_annotation
+                    (identifier))
+                  (integral_type))
+                (unary_expression
+                  (identifier))))))))))
+
+================================================================================
+Keywords are never identifiers: annotated package declaration
+================================================================================
+
+@Generated(value = "x", date = "y")
+@Deprecated
+package com.example;
+
+import com.example.Gen;
+
+--------------------------------------------------------------------------------
+
+(program
+  (package_declaration
+    (annotation
+      (identifier)
+      (annotation_argument_list
+        (element_value_pair
+          (identifier)
+          (string_literal
+            (string_fragment)))
+        (element_value_pair
+          (identifier)
+          (string_literal
+            (string_fragment)))))
+    (marker_annotation
+      (identifier))
+    (scoped_identifier
+      (identifier)
+      (identifier)))
+  (import_declaration
+    (scoped_identifier
+      (scoped_identifier
+        (identifier)
+        (identifier))
+      (identifier))))
+
+================================================================================
+Keywords are never identifiers: annotated receiver parameter
+================================================================================
+
+class Outer {
+  void m(@A Outer this, int x) {}
+  class Inner {
+    Inner(@A Outer Outer.this) {}
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    (identifier)
+    (class_body
+      (method_declaration
+        (void_type)
+        (identifier)
+        (formal_parameters
+          (receiver_parameter
+            (marker_annotation
+              (identifier))
+            (type_identifier)
+            (this))
+          (formal_parameter
+            (integral_type)
+            (identifier)))
+        (block))
+      (class_declaration
+        (identifier)
+        (class_body
+          (constructor_declaration
+            (identifier)
+            (formal_parameters
+              (receiver_parameter
+                (marker_annotation
+                  (identifier))
+                (type_identifier)
+                (identifier)
+                (this)))
+            (constructor_body)))))))
+
+================================================================================
+Case null, default
+================================================================================
+
+class C {
+  String m(Object o) {
+    return switch (o) {
+      case null -> "null";
+      case String s -> s;
+      case null, default -> "other";
+    };
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    (identifier)
+    (class_body
+      (method_declaration
+        (type_identifier)
+        (identifier)
+        (formal_parameters
+          (formal_parameter
+            (type_identifier)
+            (identifier)))
+        (block
+          (return_statement
+            (switch_expression
+              (parenthesized_expression
+                (identifier))
+              (switch_block
+                (switch_rule
+                  (switch_label
+                    (null_literal))
+                  (expression_statement
+                    (string_literal
+                      (string_fragment))))
+                (switch_rule
+                  (switch_label
+                    (pattern
+                      (type_pattern
+                        (type_identifier)
+                        (identifier))))
+                  (expression_statement
+                    (identifier)))
+                (switch_rule
+                  (switch_label
+                    (null_literal))
+                  (expression_statement
+                    (string_literal
+                      (string_fragment))))))))))))
+
+================================================================================
+Method reference to a superinterface method
+================================================================================
+
+class C implements I {
+  Runnable r = I.super::run;
+  Supplier<String> s = super::toString;
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    (identifier)
+    (super_interfaces
+      (type_list
+        (type_identifier)))
+    (class_body
+      (field_declaration
+        (type_identifier)
+        (variable_declarator
+          (identifier)
+          (method_reference
+            (identifier)
+            (super)
+            (identifier))))
+      (field_declaration
+        (generic_type
+          (type_identifier)
+          (type_arguments
+            (type_identifier)))
+        (variable_declarator
+          (identifier)
+          (method_reference
+            (super)
+            (identifier)))))))
+
+================================================================================
+Module named transitive
+================================================================================
+
+module m {
+  requires transitive;
+  requires transitive transitive;
+  requires static transitive;
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (module_declaration
+    (identifier)
+    (module_body
+      (requires_module_directive
+        (identifier))
+      (requires_module_directive
+        (requires_modifier)
+        (identifier))
+      (requires_module_directive
+        (requires_modifier)
+        (identifier)))))
+
+================================================================================
+Switch statement followed by an empty statement
+================================================================================
+
+class C {
+  void m(int k) {
+    switch (k) {
+      default:
+    };
+    switch (k) {
+      case 1 -> f();
+    };
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    (identifier)
+    (class_body
+      (method_declaration
+        (void_type)
+        (identifier)
+        (formal_parameters
+          (formal_parameter
+            (integral_type)
+            (identifier)))
+        (block
+          (switch_expression
+            (parenthesized_expression
+              (identifier))
+            (switch_block
+              (switch_block_statement_group
+                (switch_label))))
+          (switch_expression
+            (parenthesized_expression
+              (identifier))
+            (switch_block
+              (switch_rule
+                (switch_label
+                  (decimal_integer_literal))
+                (expression_statement
+                  (method_invocation
+                    (identifier)
+                    (argument_list)))))))))))
+
+================================================================================
+Line comment ended by a carriage return
+================================================================================
+
+class C {
+  // a comment
+  int x;
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    (identifier)
+    (class_body
+      (line_comment)
+      (field_declaration
+        (integral_type)
+        (variable_declarator
+          (identifier))))))
+
+================================================================================
+Underscore as an identifier (Java 8 and earlier)
+================================================================================
+
+import _._;
+
+class _ {
+  void _() {}
+  void m(int x) {
+    _ y = new _();
+    _._();
+  }
+}
+
+@interface A {
+  int _();
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (import_declaration
+    (scoped_identifier
+      (identifier)
+      (identifier)))
+  (class_declaration
+    (identifier)
+    (class_body
+      (method_declaration
+        (void_type)
+        (identifier)
+        (formal_parameters)
+        (block))
+      (method_declaration
+        (void_type)
+        (identifier)
+        (formal_parameters
+          (formal_parameter
+            (integral_type)
+            (identifier)))
+        (block
+          (local_variable_declaration
+            (type_identifier)
+            (variable_declarator
+              (identifier)
+              (object_creation_expression
+                (type_identifier)
+                (argument_list))))
+          (expression_statement
+            (method_invocation
+              (identifier)
+              (identifier)
+              (argument_list)))))))
+  (annotation_type_declaration
+    (identifier)
+    (annotation_type_body
+      (annotation_type_element_declaration
+        (integral_type)
+        (identifier)))))
+
+================================================================================
+Annotated alternatives of a multi-catch parameter
+================================================================================
+
+class C {
+  void m() {
+    try {
+    } catch (@A IllegalStateException | @B IllegalArgumentException e) {
+    }
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    (identifier)
+    (class_body
+      (method_declaration
+        (void_type)
+        (identifier)
+        (formal_parameters)
+        (block
+          (try_statement
+            (block)
+            (catch_clause
+              (catch_formal_parameter
+                (modifiers
+                  (marker_annotation
+                    (identifier)))
+                (catch_type
+                  (type_identifier)
+                  (annotated_type
+                    (marker_annotation
+                      (identifier))
+                    (type_identifier)))
+                (identifier))
+              (block))))))))
+
+================================================================================
+Text block whose first line looks like a comment
+================================================================================
+
+class C {
+  String s = """
+      // not a comment
+      /* nor this */
+      """;
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    (identifier)
+    (class_body
+      (field_declaration
+        (type_identifier)
+        (variable_declarator
+          (identifier)
+          (string_literal
+            (multiline_string_fragment)))))))
+
+================================================================================
+Guarded empty record pattern
+================================================================================
+
+class C {
+  void m(Object o) {
+    switch (o) {
+      case R() when o != null:
+        break;
+      default:
+    }
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    (identifier)
+    (class_body
+      (method_declaration
+        (void_type)
+        (identifier)
+        (formal_parameters
+          (formal_parameter
+            (type_identifier)
+            (identifier)))
+        (block
+          (switch_expression
+            (parenthesized_expression
+              (identifier))
+            (switch_block
+              (switch_block_statement_group
+                (switch_label
+                  (pattern
+                    (record_pattern
+                      (identifier)
+                      (record_pattern_body)))
+                  (guard
+                    (binary_expression
+                      (identifier)
+                      (null_literal))))
+                (break_statement))
+              (switch_block_statement_group
+                (switch_label)))))))))
+
+================================================================================
+Control-Z at the end of a file
+================================================================================
+
+class C {
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_declaration
+    (identifier)
+    (class_body)))
+
+================================================================================
+Vertical tab is not whitespace
+:error
+================================================================================
+
+class C {}
+
+--------------------------------------------------------------------------------
+
+

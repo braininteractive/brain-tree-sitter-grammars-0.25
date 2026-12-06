@@ -4,7 +4,7 @@ Style Element
 <style>
   div {}
   p {}
-  /* dynamic -> {{ }} <- dynamic */
+  /* dynamic -> {{ this.color }} <- dynamic */
   /* comment */
 </style>
 ---
@@ -12,6 +12,9 @@ Style Element
 (template
   (style_element
       (start_tag (tag_name))
+      (raw_text)
+      (mustache_statement
+        (path_expression (identifier) (identifier)))
       (raw_text)
       (end_tag (tag_name)))
 )

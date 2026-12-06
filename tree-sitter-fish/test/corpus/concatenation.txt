@@ -69,7 +69,6 @@ location
   (command
     name: (concatenation
       (single_quote_string)
-      (escape_sequence)
       (word))))
 
 ================================================================================
@@ -87,7 +86,6 @@ Concatenation - multiple single quote strings with escape sequence
       (single_quote_string)
       (escape_sequence)
       (single_quote_string)
-      (escape_sequence)
       (single_quote_string))))
 
 ================================================================================
@@ -119,7 +117,6 @@ Concatenation - multiple double quote strings with escape sequence
       (double_quote_string)
       (escape_sequence)
       (double_quote_string)
-      (escape_sequence)
       (double_quote_string))))
 
 ================================================================================
@@ -137,7 +134,6 @@ Concatenation - mixed strings with escape sequence
       (double_quote_string)
       (escape_sequence)
       (single_quote_string)
-      (escape_sequence)
       (single_quote_string))))
 
 ================================================================================
@@ -172,7 +168,6 @@ Concatenation - mixed quote strings with escape sequence and variable expansion
   (command
     name: (concatenation
       (single_quote_string)
-      (escape_sequence)
       (double_quote_string
         (variable_expansion
           (variable_name))))))

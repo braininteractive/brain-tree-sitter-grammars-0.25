@@ -34,3 +34,94 @@ LOAD :foo INTO GRAPH :bar
   (load
     (prefixed_name (namespace) (pn_local))
     (graph_ref (prefixed_name (namespace) (pn_local)))))
+
+==========================================================
+Two-word update keywords split by white space and comments
+==========================================================
+
+insert data { <s> <p> <o> } ;
+DELETE
+# the triples to remove
+WHERE { ?s ?p ?o } ;
+Delete  Data { <s> <p> <o> }
+
+---
+
+(unit
+  (insert_data
+    (quads
+      (triples_template
+        (triples_same_subject
+          (iri_reference)
+          (property_list
+            (property
+              (iri_reference)
+              (object_list
+                (iri_reference))))))))
+  (delete_where
+    (quads
+      (triples_template
+        (triples_same_subject
+          (var)
+          (property_list
+            (property
+              (var)
+              (object_list
+                (var))))))))
+  (delete_data
+    (quads
+      (triples_template
+        (triples_same_subject
+          (iri_reference)
+          (property_list
+            (property
+              (iri_reference)
+              (object_list
+                (iri_reference)))))))))
+
+======================================
+Update request ending with a semicolon
+======================================
+
+LOAD <http://example.org/faraway> ;
+
+---
+
+(unit
+  (load
+    (iri_reference)))
+
+======================================================
+Prologue after the last semicolon of an update request
+======================================================
+
+CREATE GRAPH <g> ;
+PREFIX : <http://example/>
+
+---
+
+(unit
+  (create
+    (graph_ref
+      (iri_reference)))
+  (prologue
+    (prefix_declaration
+      (namespace)
+      (iri_reference))))
+
+=======================================
+Update request that is a prologue alone
+=======================================
+
+BASE <http://example/>
+PREFIX : <http://example/>
+
+---
+
+(unit
+  (prologue
+    (base_declaration
+      (iri_reference))
+    (prefix_declaration
+      (namespace)
+      (iri_reference))))

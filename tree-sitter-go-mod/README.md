@@ -16,6 +16,16 @@
 > single-line and block form; new kinds `godebug_directive`, `godebug_spec`, `godebug_key`,
 > `godebug_value`, fields `key`/`value`) and one-character module paths (`module _`).
 > node-types.json additive only.
+> **fork.15 (reference cross-check):** compared with `golang.org/x/mod/modfile.Parse` (directives,
+> module paths, versions, replacements) on all local files: 4703 of 4703 files agree before and
+> after. Fixes: identifiers use modfile's characters (no blank and none of `( ) [ ] { } ,`, `//`
+> starts a comment, an absolute path and a trailing `/` belong to them); a quoted path (`=> "../my
+> dir"`, `ignore "./a b"`) is a string literal; a block may be empty and on one line (`require ()`)
+> and may hold comments and blank lines; the newline that ends a directive may be the end of the
+> file (a small external scanner, `src/scanner.c`, now compiled by every binding). 4 cases in
+> `test/corpus/edge_cases.txt`. Parse states 206 → 214; node-types.json additive (`file_path` may
+> hold a string literal). Real code (local corpus, 4703 files): clean 100% of valid files before and
+> after, 0 regressions, 69 trees change (quoted paths are `interpreted_string_literal`).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 [tree-sitter][] grammar for go.mod files.

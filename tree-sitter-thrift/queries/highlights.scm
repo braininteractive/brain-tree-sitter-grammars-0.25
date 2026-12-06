@@ -145,6 +145,7 @@
 
 ; Extended Kewords
 [
+  "cpp_type"
   "package"
   "performs"
 ] @keyword

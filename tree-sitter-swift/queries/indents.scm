@@ -76,8 +76,9 @@
     "["
   ]) @indent.begin
 
-; if-elseif
-(if_statement
+; if-elseif: the `if` after an `else`. The same nodes as `(if_statement (if_statement))`, but as siblings: a pattern
+; whose parent is `if_statement` must walk every state of its condition's expressions, and compiles ten times slower.
+((else)
   (if_statement) @indent.dedent)
 
 ; case Foo:

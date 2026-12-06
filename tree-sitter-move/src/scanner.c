@@ -15,6 +15,7 @@ enum TokenType {
   BLOCK_DOC_COMMENT_MARKER,
   BLOCK_COMMENT_CONTENT,
   LINE_DOC_CONTENT,
+  AMP_MUT,
 
   // Error state sentinel, must be the last one.
   ERROR_SENTINEL,
@@ -124,6 +125,27 @@ static inline bool scan_line_doc_content(TSLexer *lexer) {
 }
 
 
+/// @brief Scan `&mut`. fork: as in the Move lexer (`text.starts_with("&mut ")`), it is one token
+/// only when a space follows; otherwise the `&` is lexed alone and `mutator` stays a name.
+/// @param lexer
+/// @return if matched
+static inline bool scan_amp_mut(TSLexer *lexer) {
+  while (iswspace(lexer->lookahead)) skip(lexer);
+  if (lexer->lookahead != '&') return false;
+  advance(lexer);
+  if (lexer->lookahead != 'm') return false;
+  advance(lexer);
+  if (lexer->lookahead != 'u') return false;
+  advance(lexer);
+  if (lexer->lookahead != 't') return false;
+  advance(lexer);
+  lexer->mark_end(lexer);
+  if (lexer->lookahead != ' ') return false;
+  lexer->result_symbol = AMP_MUT;
+  return true;
+}
+
+
 /// @brief Scanner entry, called by tree-sitter.
 /// @ref https://github.com/tree-sitter/tree-sitter-rust/blob/master/src/scanner.c
 /// @param payload 
@@ -144,12 +166,18 @@ bool tree_sitter_move_on_aptos_external_scanner_scan(
     return scan_line_doc_content(lexer);
   }
 
-  bool ret = false;
-  if (valid_symbols[BLOCK_DOC_COMMENT_MARKER])
-    ret = scan_block_doc_comment_marker(lexer);
-  if (!ret && valid_symbols[BLOCK_COMMENT_CONTENT])
-    ret = scan_block_comment_content(lexer);
-  log("ret: %s\n", ret ? "true" : "false");
-  return ret;
+  if (valid_symbols[BLOCK_DOC_COMMENT_MARKER] || valid_symbols[BLOCK_COMMENT_CONTENT]) {
+    bool ret = false;
+    if (valid_symbols[BLOCK_DOC_COMMENT_MARKER])
+      ret = scan_block_doc_comment_marker(lexer);
+    if (!ret && valid_symbols[BLOCK_COMMENT_CONTENT])
+      ret = scan_block_comment_content(lexer);
+    log("ret: %s\n", ret ? "true" : "false");
+    return ret;
+  }
+
+  if (valid_symbols[AMP_MUT])
+    return scan_amp_mut(lexer);
+  return false;
 }
 

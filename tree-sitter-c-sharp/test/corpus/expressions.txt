@@ -2581,9 +2581,9 @@ var f = b is A { E: C(S.C) bb } ? bb : null;
                       type: (identifier)
                       (positional_pattern_clause
                         (subpattern
-                          (type_pattern
-                            type: (qualified_name
-                              qualifier: (identifier)
+                          (constant_pattern
+                            (member_access_expression
+                              expression: (identifier)
                               name: (identifier)))))
                       name: (identifier))))))
             consequence: (identifier)
@@ -2736,9 +2736,9 @@ if (a is not B { E: C(S.E) x }) {}
                   type: (identifier)
                   (positional_pattern_clause
                     (subpattern
-                      (type_pattern
-                        type: (qualified_name
-                          qualifier: (identifier)
+                      (constant_pattern
+                        (member_access_expression
+                          expression: (identifier)
                           name: (identifier)))))
                   name: (identifier)))))))
       consequence: (block))))
@@ -2888,15 +2888,12 @@ var c = p is (var x, var y) { x: 0 };
         type: (implicit_type)
         (variable_declarator
           name: (identifier)
-          (invocation_expression
-            function: (is_expression
-              left: (identifier)
-              right: (implicit_type))
-            arguments: (argument_list
-              (argument
-                (identifier))
-              (argument
-                (identifier))))))))
+          (is_pattern_expression
+            expression: (identifier)
+            pattern: (var_pattern
+              (parenthesized_variable_designation
+                name: (identifier)
+                name: (identifier))))))))
   (global_statement
     (local_declaration_statement
       (variable_declaration
@@ -2944,9 +2941,9 @@ var z = expr is (E.A or E.B) v2;
               type: (identifier)
               (positional_pattern_clause
                 (subpattern
-                  (type_pattern
-                    type: (qualified_name
-                      qualifier: (identifier)
+                  (constant_pattern
+                    (member_access_expression
+                      expression: (identifier)
                       name: (identifier)))))
               name: (identifier)))))))
   (global_statement
@@ -2962,9 +2959,9 @@ var z = expr is (E.A or E.B) v2;
               (positional_pattern_clause
                 (subpattern
                   (or_pattern
-                    left: (type_pattern
-                      type: (qualified_name
-                        qualifier: (identifier)
+                    left: (constant_pattern
+                      (member_access_expression
+                        expression: (identifier)
                         name: (identifier)))
                     right: (constant_pattern
                       (member_access_expression
@@ -3815,19 +3812,19 @@ class C {
               type: (predefined_type)
               (variable_declarator
                 name: (identifier)
-                (cast_expression
-                  type: (identifier)
-                  value: (prefix_unary_expression
-                    (identifier))))))
+                (binary_expression
+                  left: (parenthesized_expression
+                    (identifier))
+                  right: (identifier)))))
           (local_declaration_statement
             (variable_declaration
               type: (implicit_type)
               (variable_declarator
                 name: (identifier)
-                (cast_expression
-                  type: (identifier)
-                  value: (prefix_unary_expression
-                    (identifier))))))
+                (binary_expression
+                  left: (parenthesized_expression
+                    (identifier))
+                  right: (identifier)))))
           (local_declaration_statement
             (variable_declaration
               type: (implicit_type)
@@ -4455,11 +4452,11 @@ class C { void M() {
               type: (implicit_type)
               (variable_declarator
                 name: (identifier)
-                (cast_expression
-                  type: (ref_type
-                    type: (identifier))
-                  value: (prefix_unary_expression
-                    (integer_literal)))))))))))
+                (binary_expression
+                  left: (parenthesized_expression
+                    (ref_expression
+                      (identifier)))
+                  right: (integer_literal))))))))))
 
 ================================================================================
 Checked and unchecked expressions as constant patterns

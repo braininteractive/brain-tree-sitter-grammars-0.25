@@ -56,6 +56,69 @@
 >   (same symbol id, same tables); node-types.json unchanged. Full local corpus (18,937 `.php`
 >   files) against fork.13: 0 regressions, 0 fixed, 0 changed trees. Test:
 >   `tests/node_types.rs` (every visible named kind of both parsers has a node-types entry).
+> - fork.15 fixes from a cross-check against PHP's own parser (`php -l`, PHP 8.5) and
+>   nikic/PHP-Parser on real code, php-src tests and new-syntax code (corpus:
+>   `test/corpus/spec_conformance.txt`, 36 cases, and `test/highlight/use_types.php`;
+>   node-types.json additive for both parsers: new kinds `exit_expression`,
+>   `halt_compiler_statement`, `uninterpreted`, plus the new children named below):
+>   - Precedence at PHP's levels: `**` binds tighter than unary `-` `+` `~`, casts and `@`
+>     (`-$a ** 2` is `-($a ** 2)`, `(int) $a ** 2` is `(int) ($a ** 2)`); `print` binds tighter
+>     than `and` (`print $a and $b` is `(print $a) and $b`); `yield` binds looser than
+>     assignment and tighter than `or` (`yield $a or $b` is `(yield $a) or $b`). `!` keeps its
+>     place below `instanceof`.
+>   - A cast or `clone` takes a whole assignment, as in PHP's grammar, where the left side of an
+>     assignment is a variable: `(int) $a = $b` is `(int) ($a = $b)` (PHP-Parser agrees), and
+>     `clone $a = $b` parses. The upstream test "Cast expressions in assignments"
+>     (`test/corpus/expressions.txt`) expected the cast on the left operand; its expected tree is
+>     corrected in place (input and name unchanged). `cast_expression` `value` gains the
+>     assignment kinds and `binary_expression`.
+>   - Tree change: `die;` / `die(...);` is now an `exit_statement`, like `exit;` / `exit(...);`
+>     (fork.14: an `expression_statement` holding a `name` / a `function_call_expression`). PHP
+>     treats `die` as an alias of `exit`, and PHP-Parser gives both one node. Bare `exit` /
+>     `die` inside an expression is the new `exit_expression` (`$f or die;`; it was a `name`, as
+>     if a constant); `exit(...)` / `die(...)` there stay calls as in fork.14 (PHP 8.4 made both
+>     functions). `exit(1) . 'x';` now parses: the statement and the call are explored together
+>     (conflicts `exit_statement` / `arguments` and `exit_statement` / `argument`;
+>     `exit_statement` wins when both parse).
+>   - `__halt_compiler();` is the new `halt_compiler_statement`; the rest of the file is one
+>     `uninterpreted` token (external token), so data after it (a phar payload) is no longer
+>     parsed as PHP.
+>   - Valid forms that were ERRORs: `case 1 ?>` / `default ?>` (`?>` ends a label like `;`);
+>     several and unknown `declare` directives in any case; labels `TRUE:` / `null:`;
+>     `readonly($x)` as a call; promoted-parameter modifiers in any order, with `final`;
+>     `(void)` casts; `default,` in `match`; a trailing comma in group use; `insteadof` lists and
+>     `as` with `static` / `abstract` / `final` / `readonly`; keywords as trait alias names
+>     (`list as print`); an enum backing type in any case (`enum E: String`; the backing type is
+>     now a `type` as everywhere else, so `string` is a `primitive_type` holding its keyword
+>     token); constants named `NAMESPACE`, `TRUE`, `false`; `"$o->1"` (no property fetch after
+>     `->` + digit); `yield` and `from` on separate lines; named arguments whose name is a
+>     keyword that can start an expression (`f(print: 1)`; also `clone`, `include`, `list`,
+>     `new`, `require`, `yield`; `exit`, `die` and `readonly`, which the fixes here turned into
+>     such keywords, keep working); keywords as keys in simple interpolation (`"$a[class]"`);
+>     a list after `<?=` (`<?= $a, $b ?>`: `<?=` is `echo`, which takes a list; the scanner
+>     lexes `<?=` and starts the statement after it with an empty token, and the list is a
+>     `sequence_expression` in that `expression_statement`, the shape of `echo`'s list, while
+>     `<?= $a ?>` keeps its tree);
+>     names with characters outside the BMP (`$𝛼`) or with U+00A0 / U+200B / U+2060 / U+FEFF
+>     between other name characters (`$⟮1 − p⟯` written with U+00A0): every character from
+>     U+0080 up is an identifier character to PHP; those four stay whitespace between tokens,
+>     as upstream treats them.
+>   - Valid forms that parsed to a wrong tree: `?>` right after the condition of `while` / `if`
+>     / `elseif` / `else` is an empty body (`empty_statement`; the next statement was taken as
+>     the body); `"$o?->p"` is a `nullsafe_member_access_expression` (the `?->p` was read as
+>     text); `foreach ($a as [&$x, $y])` is a `list_literal` (was an
+>     `array_creation_expression`); `use function a, b;` / `use const A, B;`: the type applies
+>     to every clause, so it is the `type` field of `namespace_use_declaration` (as in group use)
+>     instead of the first clause's. `queries/highlights.scm` follows, and highlights `die` and
+>     `__halt_compiler`.
+>   - Cost: parse states php 3607 -> 3748 (+3.9%), php_only 3524 -> 3666 (+4.0%; `<?=` lists
+>     take 9 of them, and no lexer state); main lexer 293 -> 295 states (php_only 282 -> 284),
+>     still under the size at which clang stops inlining `set_contains` into `ts_lex` (`b<<<`
+>     heredocs and comments between `yield` and `from` would add 26 lexer states and +12% parse
+>     time, so they are left out); parse speed unchanged (instructions retired within 1%). Full
+>     local corpus (18,937 `.php` files) against fork.14: 0 regressions for both parsers; the
+>     clean trees that changed (php 500, php_only 493) all come from the fixes above: use type
+>     (406 files), enum backing type (61), `die` statements (36; php_only 29), casts (2).
 > - Crate: version 0.25.1 (unchanged), `links = "tree_sitter_php"`, dev-dependency
 >   `tree-sitter = "0.25"` (upstream 0.27), licence/authors/repository per the fork. Rust
 >   binding keeps upstream's `LANGUAGE_PHP`, `LANGUAGE_PHP_ONLY`, `PHP_NODE_TYPES`,
@@ -75,17 +138,18 @@
 >   byte ranges, starting at the first non-whitespace byte (whitespace right after `?>` is an
 >   extra and belongs to no node).
 >
-> **Upstream corpus:** 148/148 (157/157 with the 9 fork cases; plus 5/5 highlight and 2/2 tags
+> **Upstream corpus:** 148/148 (193/193 with the 45 fork cases; plus 6/6 highlight and 2/2 tags
 > test files).
 > **Smoke corpus:** 18 files (14 + 4), 0 ERROR / 0 MISSING nodes.
 > **Known gaps** (parked in `test/corpus_gaps/`, not read by the smoke test):
-> - `halt_compiler_data.php` — bytes after `__halt_compiler();` (e.g. a phar payload) are
->   parsed as PHP instead of being treated as opaque data.
 > - `cast_word_class_in_parens.php` — `(String::X)`: a parenthesised expression starting with a
 >   class named like a cast word (the `(` may open a cast). Pre-existing; 0.24.2 fails too.
 > - A raw NUL byte inside a string literal: the tree-sitter 0.25 lexer reserves `\0` for end of
 >   input, so negated character classes never match it (no synthetic file: it would need a
 >   literal NUL in the repository).
+> - Rare valid forms still not parsed (no files): `b<<<` heredocs and a comment between `yield`
+>   and `from` (each costs lexer states past the inlining limit above); keywords as namespace
+>   segments (`fn\foo()`); `use T { f as protected function; }`.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** conform/tests diff plus the grammar and scanner fixes above, rebased onto
 > upstream when it moves; each fix is dropped once upstream ships an equivalent.

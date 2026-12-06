@@ -115,5 +115,5 @@ struct CrazyNesting {
       (field_id
         (number))
       (type
-        (identifier))
+        (primitive))
       (identifier))))

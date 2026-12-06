@@ -1,0 +1,455 @@
+================================================================================
+HTML block 6 in a list item ends before the blank line
+================================================================================
+- <div>
+  a
+
+- b
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (list
+      (list_item
+        (list_marker_minus)
+        (html_block
+          (block_continuation)
+          (block_continuation)))
+      (list_item
+        (list_marker_minus)
+        (paragraph
+          (inline))))))
+
+================================================================================
+HTML block 7 in a block quote ends before the blank line
+================================================================================
+> <span class="x">
+> a
+>
+> b
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (block_quote
+      (block_quote_marker)
+      (html_block
+        (block_continuation)
+        (block_continuation)
+        (block_continuation))
+      (paragraph
+        (inline)))))
+
+================================================================================
+Indented block starts do not interrupt a paragraph
+================================================================================
+a
+    > b
+    * c
+    ___
+    ```
+    <div>
+    # d
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (paragraph
+      (inline))))
+
+================================================================================
+Indented setext underline is paragraph text
+================================================================================
+a
+    ---
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (paragraph
+      (inline))))
+
+================================================================================
+Indented star in a list item is paragraph text
+================================================================================
+* a
+      * b
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (list
+      (list_item
+        (list_marker_star)
+        (paragraph
+          (inline
+            (block_continuation)))))))
+
+================================================================================
+HTML block start with a heading tag
+================================================================================
+<h1>Title</h1>
+<H6 class="x">
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (html_block
+      (block_continuation))))
+
+================================================================================
+ATX heading at the end of the input
+================================================================================
+# a
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (atx_heading
+      (atx_h1_marker)
+      (inline))))
+
+================================================================================
+Thematic break at the end of the input
+================================================================================
+a
+
+***
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (paragraph
+      (inline))
+    (thematic_break)))
+
+================================================================================
+Setext underline at the end of the input
+================================================================================
+a
+===
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (setext_heading
+      (paragraph
+        (inline))
+      (setext_h1_underline))))
+
+================================================================================
+Empty list item at the end of the input
+================================================================================
+- a
+-
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (list
+      (list_item
+        (list_marker_minus)
+        (paragraph
+          (inline)))
+      (list_item
+        (list_marker_minus)))))
+
+================================================================================
+Setext underline in a list item at the end of the input
+================================================================================
+- a
+  -
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (list
+      (list_item
+        (list_marker_minus)
+        (setext_heading
+          (paragraph
+            (inline)
+            (block_continuation))
+          (setext_h2_underline))))))
+
+================================================================================
+HTML block at the end of the input
+================================================================================
+a
+
+<div>
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (paragraph
+      (inline))
+    (html_block)))
+
+================================================================================
+Whitespace-only last line
+================================================================================
+a
+
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (paragraph
+      (inline))))
+
+================================================================================
+Indented code at the end of the input
+================================================================================
+    a
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (indented_code_block)))
+
+================================================================================
+Paragraph starting with a backslash escape in brackets
+================================================================================
+[\#1](url) a
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (paragraph
+      (inline))))
+
+================================================================================
+Paragraph starting with character references in brackets
+================================================================================
+[&nbsp;&#8593;] a
+[&lt;b&gt;][] b
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (paragraph
+      (inline))))
+
+================================================================================
+Link reference definition with character references
+================================================================================
+[&amp;]: /u&lt; "t&#33;"
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (link_reference_definition
+      (link_label
+        (entity_reference))
+      (link_destination
+        (entity_reference))
+      (link_title
+        (numeric_character_reference)))))
+
+================================================================================
+Info string starting with a comma
+================================================================================
+```,ignore
+a
+```
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (fenced_code_block
+      (fenced_code_block_delimiter)
+      (info_string
+        (language))
+      (block_continuation)
+      (code_fence_content
+        (block_continuation))
+      (fenced_code_block_delimiter))))
+
+================================================================================
+Table with empty cells
+================================================================================
+| a | b | c |
+|---|---|---|
+| x || z |
+|| y ||
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (pipe_table
+      (pipe_table_header
+        (pipe_table_cell)
+        (pipe_table_cell)
+        (pipe_table_cell))
+      (pipe_table_delimiter_row
+        (pipe_table_delimiter_cell)
+        (pipe_table_delimiter_cell)
+        (pipe_table_delimiter_cell))
+      (pipe_table_row
+        (pipe_table_cell)
+        (pipe_table_cell)
+        (pipe_table_cell))
+      (pipe_table_row
+        (pipe_table_cell)
+        (pipe_table_cell)
+        (pipe_table_cell)))))
+
+================================================================================
+Table with a single column
+================================================================================
+| a |
+|---|
+| b |
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (pipe_table
+      (pipe_table_header
+        (pipe_table_cell))
+      (pipe_table_delimiter_row
+        (pipe_table_delimiter_cell))
+      (pipe_table_row
+        (pipe_table_cell)))))
+
+================================================================================
+Table with a delimiter row without pipes
+================================================================================
+| a |
+:--
+| b |
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (pipe_table
+      (pipe_table_header
+        (pipe_table_cell))
+      (pipe_table_delimiter_row
+        (pipe_table_delimiter_cell
+          (pipe_table_align_left)))
+      (pipe_table_row
+        (pipe_table_cell)))))
+
+================================================================================
+Table rows that are a single pipe
+================================================================================
+| a |
+|---|
+|
+| 
+| b |
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (pipe_table
+      (pipe_table_header
+        (pipe_table_cell))
+      (pipe_table_delimiter_row
+        (pipe_table_delimiter_cell))
+      (pipe_table_row
+        (pipe_table_cell))
+      (pipe_table_row
+        (pipe_table_cell))
+      (pipe_table_row
+        (pipe_table_cell)))))
+
+================================================================================
+Whitespace between pipes is not a delimiter row
+================================================================================
+| a |
+|   |
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (paragraph
+      (inline))))
+
+================================================================================
+Every delimiter cell needs a hyphen
+================================================================================
+| a | b |
+|---|:|
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (paragraph
+      (inline))))
+
+================================================================================
+Table interrupted by a block quote and a heading
+================================================================================
+| a |
+|---|
+| b |
+> c
+
+| d |
+|---|
+# e
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (pipe_table
+      (pipe_table_header
+        (pipe_table_cell))
+      (pipe_table_delimiter_row
+        (pipe_table_delimiter_cell))
+      (pipe_table_row
+        (pipe_table_cell)))
+    (block_quote
+      (block_quote_marker)
+      (paragraph
+        (inline)))
+    (pipe_table
+      (pipe_table_header
+        (pipe_table_cell))
+      (pipe_table_delimiter_row
+        (pipe_table_delimiter_cell))))
+  (section
+    (atx_heading
+      (atx_h1_marker)
+      (inline))))
+
+================================================================================
+Only an ordered list starting with 1 interrupts a paragraph
+================================================================================
+See Chapter
+2. Adding a line
+1. One
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (paragraph
+      (inline))
+    (list
+      (list_item
+        (list_marker_dot)
+        (paragraph
+          (inline))))))

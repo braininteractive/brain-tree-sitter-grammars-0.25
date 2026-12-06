@@ -38,9 +38,8 @@ with whitespaces
   (section
     (title
       (emphasis)))
-  (section
-    (title
-      (strong)))
+  (paragraph
+    (strong))
   (section
     (title)))
 
@@ -102,9 +101,8 @@ with whitespaces
   (section
     (title
       (emphasis)))
-  (section
-    (title
-      (strong)))
+  (paragraph
+    (strong))
   (section
     (title)))
 

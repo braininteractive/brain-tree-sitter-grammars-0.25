@@ -9,7 +9,6 @@
 
 const WHITE_SPACE = choice(' ', '\t', '\v', '\f', '\u00A0');
 const NEWLINE = /\r?\n/;
-const LINK = /\S(.*\S)?/;
 
 module.exports = grammar({
   name: 'rst',
@@ -83,6 +82,9 @@ module.exports = grammar({
     // ` : ` between a definition-list term and a classifier (only on a line
     // that is followed by an indented definition)
     $._classifier_mark,
+
+    // The link of a hyperlink target, over the indented lines after it
+    $._link,
   ],
 
   extras: $ => [
@@ -205,7 +207,15 @@ module.exports = grammar({
     I'm a simple paragraph.
 
     */
-    paragraph: $ => repeat1($._paragraph_line),
+    paragraph: $ => seq(
+      $._paragraph_line,
+      repeat(choice(
+        $._paragraph_line,
+        // A line of just `::` after the first: the paragraph ends with `::`,
+        // and an indented or quoted literal block follows.
+        seq($._literal_block, $._newline),
+      )),
+    ),
     _paragraph_line: $ => seq(
       repeat1($._inline_markup),
       optional($._literal_block),
@@ -438,7 +448,9 @@ module.exports = grammar({
     */
     doctest_block: $ => seq(
       $._doctest_block_mark,
-      $._text_block,
+      // The prompt may be alone on its line (`>>>`).
+      optional($._newline),
+      optional($._text_block),
       $._blankline,
     ),
 
@@ -506,7 +518,7 @@ module.exports = grammar({
     target: $ => seq(
       alias($._explicit_markup_start, '..'),
       field('name', alias($._target_name, $.name)),
-      field('link', optional(alias(LINK, $.link))),
+      field('link', optional(alias($._link, $.link))),
       $._dedent,
     ),
 
@@ -524,7 +536,7 @@ module.exports = grammar({
     */
     _anonymous_target: $ => seq(
       alias($._anonymous_target_mark, '__'),
-      field('link', optional(alias(LINK, $.link))),
+      field('link', optional(alias($._link, $.link))),
       $._newline,
     ),
 
@@ -600,7 +612,8 @@ module.exports = grammar({
 
     _embedded_directive: $ => seq(
       field('name', alias($._directive_name, $.type)),
-      seq('::', choice(WHITE_SPACE, $._newline)),
+      // One whitespace character, or a run of them before the arguments.
+      seq('::', choice(WHITE_SPACE, $.__whitespace, $._newline)),
       field('body', choice(alias($._directive_body, $.body), $._dedent)),
     ),
 

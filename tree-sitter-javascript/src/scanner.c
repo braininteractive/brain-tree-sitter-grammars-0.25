@@ -13,6 +13,7 @@ enum TokenType {
     REGEX_PATTERN,
     JSX_TEXT,
     AUTOMATIC_SEMICOLON_BEFORE_BRACKET,
+    AWAIT_OPERAND,
 };
 
 void *tree_sitter_javascript_external_scanner_create() { return NULL; }
@@ -118,7 +119,7 @@ static WhitespaceResult scan_whitespace_and_comments(TSLexer *lexer, bool *scann
 }
 
 static bool scan_automatic_semicolon(TSLexer *lexer, bool comment_condition, bool bracket_ends_statement,
-                                     bool *scanned_comment) {
+                                     bool await_operand, bool *scanned_comment) {
     lexer->result_symbol = AUTOMATIC_SEMICOLON;
     lexer->mark_end(lexer);
 
@@ -133,7 +134,8 @@ static bool scan_automatic_semicolon(TSLexer *lexer, bool comment_condition, boo
                 return false;
             }
 
-            if (result == ACCEPT && comment_condition && lexer->lookahead != ',' && lexer->lookahead != '=') {
+            if (result == ACCEPT && comment_condition && lexer->lookahead != ',' && lexer->lookahead != '=' &&
+                lexer->lookahead != ';') {
                 return true;
             }
         }
@@ -160,7 +162,50 @@ static bool scan_automatic_semicolon(TSLexer *lexer, bool comment_condition, boo
     skip(lexer);
 
     if (scan_whitespace_and_comments(lexer, scanned_comment, true) == REJECT) {
+        // A `/` that opens no comment: a division, or a regex at the start of the next statement.
+        if (bracket_ends_statement) {
+            lexer->result_symbol = AUTOMATIC_SEMICOLON_BEFORE_BRACKET;
+            return true;
+        }
         return false;
+    }
+
+    // After `await` (an operator in modules and async functions), its operand may start on the
+    // next line; only a line that cannot start an expression ends a statement there.
+    if (await_operand) {
+        switch (lexer->lookahead) {
+            case '}':
+            case ')':
+            case ']':
+            case ';':
+            case ',':
+            case ':':
+            case 0:
+                break;
+            default:
+                return false;
+        }
+    }
+
+    // At the end of an import, an export clause, a declaration whose last declarator has no
+    // initializer (`var x`), or a bare `return` / `break` / `continue` (no line break is allowed
+    // before their operand), nothing can continue: a line starting with a bracket, a template, a
+    // regex, `<` or a sign starts the next statement. That position is told by the validity of
+    // the dedicated token and the invalidity of `||` (no expression ends here).
+    if (bracket_ends_statement) {
+        switch (lexer->lookahead) {
+            case '(':
+            case '[':
+            case '`':
+            case '/':
+            case '<':
+            case '+':
+            case '-':
+                lexer->result_symbol = AUTOMATIC_SEMICOLON_BEFORE_BRACKET;
+                return true;
+            default:
+                break;
+        }
     }
 
     switch (lexer->lookahead) {
@@ -181,16 +226,9 @@ static bool scan_automatic_semicolon(TSLexer *lexer, bool comment_condition, boo
             return false;
 
         // Don't insert a semicolon before a '[' or '(' that can continue an expression (a call or
-        // a subscript). At the end of an import, an export clause or a declaration whose last
-        // declarator has no initializer (`var x`), nothing can continue: the bracket starts the
-        // next statement. That position is told by the validity of the dedicated token and the
-        // invalidity of `||` (no expression ends here).
+        // a subscript).
         case '[':
         case '(':
-            if (bracket_ends_statement) {
-                lexer->result_symbol = AUTOMATIC_SEMICOLON_BEFORE_BRACKET;
-                return true;
-            }
             return false;
 
         // Insert a semicolon before decimals literals but not otherwise.
@@ -476,7 +514,8 @@ bool tree_sitter_javascript_external_scanner_scan(void *payload, TSLexer *lexer,
         bool scanned_comment = false;
         bool ret = scan_automatic_semicolon(
             lexer, !valid_symbols[LOGICAL_OR],
-            valid_symbols[AUTOMATIC_SEMICOLON_BEFORE_BRACKET] && !valid_symbols[LOGICAL_OR], &scanned_comment);
+            valid_symbols[AUTOMATIC_SEMICOLON_BEFORE_BRACKET] && !valid_symbols[LOGICAL_OR], valid_symbols[AWAIT_OPERAND],
+            &scanned_comment);
         if (!ret && !scanned_comment && valid_symbols[TERNARY_QMARK] && lexer->lookahead == '?') {
             return scan_ternary_qmark(lexer);
         }

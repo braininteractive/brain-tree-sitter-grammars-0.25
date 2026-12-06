@@ -15,9 +15,16 @@ enum TokenType {
   STRING_CONTENT,
   STRING_END,
   COMMENT,
-  CLOSE_PAREN,
+  /* Fork fix (fork.15): named in the order of `externals` (`]`, `)`, `}`);
+   * the port called the first two CLOSE_PAREN and CLOSE_BRACKET, which did
+   * not matter while they were only tested together. */
   CLOSE_BRACKET,
+  CLOSE_PAREN,
   CLOSE_BRACE,
+  /* Fork addition (fork.15): brackets, counted by the scanner. */
+  OPEN_PAREN,
+  OPEN_BRACKET,
+  OPEN_BRACE,
 };
 
 enum DelimiterFlags {
@@ -56,10 +63,42 @@ static inline void delimiter_set_end_character(Delimiter *d, int32_t character) 
 typedef struct {
   Array(uint16_t) indent_length_stack;
   Array(Delimiter) delimiter_stack;
+  /* Fork addition (fork.15): brackets open in the current logical line. */
+  uint16_t bracket_depth;
 } Scanner;
 
 static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
 static inline void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
+
+/* Fork addition (fork.15): returns a bracket the parser expects and keeps
+ * count of the open ones, so that a line break between brackets never closes
+ * a block (Python's tokenizer, which vyper parses with, joins those lines). */
+static bool scan_bracket(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+  enum TokenType symbol;
+  switch (lexer->lookahead) {
+    case '(': symbol = OPEN_PAREN; break;
+    case '[': symbol = OPEN_BRACKET; break;
+    case '{': symbol = OPEN_BRACE; break;
+    case ')': symbol = CLOSE_PAREN; break;
+    case ']': symbol = CLOSE_BRACKET; break;
+    case '}': symbol = CLOSE_BRACE; break;
+    default: return false;
+  }
+  if (!valid_symbols[symbol]) {
+    return false;
+  }
+  advance(lexer);
+  lexer->mark_end(lexer);
+  lexer->result_symbol = symbol;
+  if (symbol == OPEN_PAREN || symbol == OPEN_BRACKET || symbol == OPEN_BRACE) {
+    if (scanner->bracket_depth < UINT16_MAX) {
+      scanner->bracket_depth++;
+    }
+  } else if (scanner->bracket_depth > 0) {
+    scanner->bracket_depth--;
+  }
+  return true;
+}
 
 bool tree_sitter_vyper_external_scanner_scan(void *payload, TSLexer *lexer,
                                              const bool *valid_symbols) {
@@ -201,24 +240,44 @@ bool tree_sitter_vyper_external_scanner_scan(void *payload, TSLexer *lexer,
       if (valid_symbols[INDENT] && indent_length > current_indent_length) {
         array_push(&scanner->indent_length_stack, indent_length);
         lexer->result_symbol = INDENT;
+        if (!error_recovery_mode) {
+          scanner->bracket_depth = 0;
+        }
         return true;
       }
 
-      if ((valid_symbols[DEDENT] || (!valid_symbols[NEWLINE] && !within_brackets)) &&
+      /* Fork change (fork.15): no dedent is returned between brackets, where
+       * the line goes on (`(a +` / `b)` with `b` at a lower column), except at
+       * the end of the file, which closes every block. */
+      bool between_brackets =
+          (within_brackets || scanner->bracket_depth > 0) && !lexer->eof(lexer);
+      if ((valid_symbols[DEDENT] || (!valid_symbols[NEWLINE] && !between_brackets)) &&
           indent_length < current_indent_length &&
           /* Wait to create a dedent token until we've consumed any
            * comments whose indentation matches the current block. */
           first_comment_indent_length < (int32_t)current_indent_length) {
         (void)array_pop(&scanner->indent_length_stack);
         lexer->result_symbol = DEDENT;
+        if (valid_symbols[DEDENT] && !error_recovery_mode) {
+          scanner->bracket_depth = 0;
+        }
         return true;
       }
     }
 
     if (valid_symbols[NEWLINE] && !error_recovery_mode) {
       lexer->result_symbol = NEWLINE;
+      /* A logical line ends only outside brackets. */
+      scanner->bracket_depth = 0;
       return true;
     }
+  }
+
+  /* Brackets inside a string's replacement fields are left to the lexer;
+   * neither are brackets after a comment, which keeps its own node. */
+  if (first_comment_indent_length == -1 && scanner->delimiter_stack.size == 0 &&
+      scan_bracket(scanner, lexer, valid_symbols)) {
+    return true;
   }
 
   if (first_comment_indent_length == -1 && valid_symbols[STRING_START]) {
@@ -288,6 +347,9 @@ unsigned tree_sitter_vyper_external_scanner_serialize(void *payload, char *buffe
   Scanner *scanner = (Scanner *)payload;
   size_t i = 0;
 
+  buffer[i++] = (char)(scanner->bracket_depth & 0xFF);
+  buffer[i++] = (char)((scanner->bracket_depth >> 8) & 0xFF);
+
   size_t delimiter_count = scanner->delimiter_stack.size;
   if (delimiter_count > UINT8_MAX) delimiter_count = UINT8_MAX;
   buffer[i++] = (char)delimiter_count;
@@ -297,10 +359,14 @@ unsigned tree_sitter_vyper_external_scanner_serialize(void *payload, char *buffe
   }
   i += delimiter_count;
 
+  /* Fork fix (fork.15): two bytes per indentation level; one byte, as
+   * ported, wrapped a column past 255 (`(char)256` read back as 0). */
   for (uint32_t j = 1;
-       j < scanner->indent_length_stack.size && i < TREE_SITTER_SERIALIZATION_BUFFER_SIZE;
+       j < scanner->indent_length_stack.size && i + 2 <= TREE_SITTER_SERIALIZATION_BUFFER_SIZE;
        j++) {
-    buffer[i++] = (char)*array_get(&scanner->indent_length_stack, j);
+    uint16_t indent = *array_get(&scanner->indent_length_stack, j);
+    buffer[i++] = (char)(indent & 0xFF);
+    buffer[i++] = (char)((indent >> 8) & 0xFF);
   }
 
   return (unsigned)i;
@@ -312,9 +378,14 @@ void tree_sitter_vyper_external_scanner_deserialize(void *payload, const char *b
   array_clear(&scanner->delimiter_stack);
   array_clear(&scanner->indent_length_stack);
   array_push(&scanner->indent_length_stack, 0);
+  scanner->bracket_depth = 0;
 
   if (length > 0) {
     size_t i = 0;
+
+    scanner->bracket_depth =
+        (uint16_t)((unsigned char)buffer[i] | ((unsigned char)buffer[i + 1] << 8));
+    i += 2;
 
     size_t delimiter_count = (uint8_t)buffer[i++];
     if (delimiter_count > 0) {
@@ -324,8 +395,9 @@ void tree_sitter_vyper_external_scanner_deserialize(void *payload, const char *b
     }
     i += delimiter_count;
 
-    for (; i < length; i++) {
-      array_push(&scanner->indent_length_stack, (uint16_t)(uint8_t)buffer[i]);
+    for (; i + 1 < length; i += 2) {
+      array_push(&scanner->indent_length_stack,
+                 (uint16_t)((unsigned char)buffer[i] | ((unsigned char)buffer[i + 1] << 8)));
     }
   }
 }

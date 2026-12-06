@@ -214,7 +214,10 @@ module.exports = grammar({
 
         unaryop: () => choice("-", "+", "!", "~"),
 
-        implicit_plus: ($) => seq($._expr, $.object),
+        // fork: `e { ... }` binds like e(...), e[...] and e.f (go-jsonnet
+        // parses it with them), so `a + b { c: 1 }` is `a + (b { c: 1 })`.
+        implicit_plus: ($) =>
+            prec(PREC.application_indexing, seq($._expr, $.object)),
 
         anonymous_function: ($) =>
             prec.right(
@@ -334,7 +337,8 @@ module.exports = grammar({
         _number: () => {
             const hex_literal = seq(choice("0x", "0X"), /[\da-fA-F]+/);
 
-            const decimal_digits = /\d+/;
+            // fork: `_` between digits, as go-jsonnet reads it (`1_000`)
+            const decimal_digits = /\d(_?\d)*/;
             const signed_integer = seq(
                 optional(choice("-", "+")),
                 decimal_digits,
@@ -347,7 +351,7 @@ module.exports = grammar({
 
             const decimal_integer_literal = seq(
                 optional(choice("-", "+")),
-                choice("0", seq(/[1-9]/, optional(decimal_digits))),
+                choice("0", /[1-9](_?\d)*/),
             );
 
             const decimal_literal = choice(

@@ -9,24 +9,27 @@ typedef enum {
     BGSOUND,
     BR,
     COL,
-    COMMAND,
     EMBED,
     FRAME,
     HR,
     IMAGE,
     IMG,
     INPUT,
-    ISINDEX,
     KEYGEN,
     LINK,
-    MENUITEM,
     META,
-    NEXTID,
     PARAM,
     SOURCE,
     TRACK,
     WBR,
     END_OF_VOID_TAGS,
+
+    // Obsolete elements that were void in earlier drafts; the living standard
+    // parses them as ordinary elements.
+    COMMAND,
+    ISINDEX,
+    MENUITEM,
+    NEXTID,
 
     A,
     ABBR,
@@ -132,6 +135,14 @@ typedef enum {
     VAR,
     VIDEO,
 
+    // Obsolete elements with their own tree-construction rules.
+    CENTER,
+    DIR,
+    LISTING,
+    NOEMBED,
+    NOFRAMES,
+    PLAINTEXT,
+    XMP,
     CUSTOM,
 
     END_,
@@ -276,16 +287,30 @@ static const TagMapEntry TAG_TYPES_BY_TAG_NAME[] = {
     {"UL",         UL        },
     {"VAR",        VAR       },
     {"VIDEO",      VIDEO     },
+    {"CENTER",     CENTER    },
+    {"DIR",        DIR       },
+    {"LISTING",    LISTING   },
+    {"NOEMBED",    NOEMBED   },
+    {"NOFRAMES",   NOFRAMES  },
+    {"PLAINTEXT",  PLAINTEXT },
+    {"XMP",        XMP       },
     {"CUSTOM",     CUSTOM    },
 };
 
-// Start tags that close an open `<p>` (HTML living standard, "in body").
+// Start tags that close an open `<p>` (HTML living standard, "in body": every
+// start tag whose rule begins with "close a p element").
 static const TagType TAG_TYPES_NOT_ALLOWED_IN_PARAGRAPHS[] = {
-    ADDRESS,  ARTICLE,    ASIDE,  BLOCKQUOTE, DETAILS, DIALOG, DIV,
-    DL,       FIELDSET,   FIGCAPTION, FIGURE, FOOTER,  FORM,   H1,
-    H2,       H3,         H4,     H5,         H6,      HEADER, HGROUP,
-    HR,       MAIN,       MENU,   NAV,        OL,      P,      PRE,
-    SEARCH,   SECTION,    SUMMARY, TABLE,     UL,
+    ADDRESS,  ARTICLE,    ASIDE,  BLOCKQUOTE, CENTER,  DD,     DETAILS,
+    DIALOG,   DIR,        DIV,    DL,         DT,      FIELDSET, FIGCAPTION,
+    FIGURE,   FOOTER,     FORM,   H1,         H2,      H3,     H4,
+    H5,       H6,         HEADER, HGROUP,     HR,      LI,     LISTING,
+    MAIN,     MENU,       NAV,    OL,         P,       PLAINTEXT, PRE,
+    SEARCH,   SECTION,    SUMMARY, TABLE,     UL,      XMP,
+};
+
+// The only elements `<head>` holds ("in head"); any other start tag ends it.
+static const TagType TAG_TYPES_ALLOWED_IN_HEAD[] = {
+    BASE, BASEFONT, BGSOUND, LINK, META, NOFRAMES, NOSCRIPT, SCRIPT, STYLE, TEMPLATE, TITLE,
 };
 
 #define TAG_COUNT(array) (sizeof(array) / sizeof((array)[0]))
@@ -349,6 +374,34 @@ static inline bool tag_eq(const Tag *self, const Tag *other) {
 }
 
 // Elements whose end tag may be omitted when the document ends.
+// Elements whose end tag may be omitted when their parent element ends
+// ("generate implied end tags", plus table sections, rows and cells).
+static inline bool tag_end_is_implied(const Tag *self) {
+    switch (self->type) {
+        case P:
+        case LI:
+        case DT:
+        case DD:
+        case OPTION:
+        case OPTGROUP:
+        case RB:
+        case RT:
+        case RTC:
+        case RP:
+        case COLGROUP:
+        case CAPTION:
+        case THEAD:
+        case TBODY:
+        case TFOOT:
+        case TR:
+        case TD:
+        case TH:
+            return true;
+        default:
+            return false;
+    }
+}
+
 static inline bool tag_end_is_optional_at_eof(const Tag *self) {
     switch (self->type) {
         case HTML:
@@ -371,6 +424,7 @@ static inline bool tag_end_is_optional_at_eof(const Tag *self) {
         case TFOOT:
         case TR:
         case TD:
+        case PLAINTEXT:
         case TH:
             return true;
         default:
@@ -397,8 +451,31 @@ static bool tag_can_contain(Tag *self, const Tag *other) {
             }
             return true;
 
+        case HEAD:
+            for (unsigned i = 0; i < TAG_COUNT(TAG_TYPES_ALLOWED_IN_HEAD); i++) {
+                if (child == TAG_TYPES_ALLOWED_IN_HEAD[i]) {
+                    return true;
+                }
+            }
+            return false;
+
+        case H1:
+        case H2:
+        case H3:
+        case H4:
+        case H5:
+        case H6:
+            return child != H1 && child != H2 && child != H3 && child != H4 && child != H5 && child != H6;
+
+        case BUTTON:
+            return child != BUTTON;
+
+        case CAPTION:
+            return child != CAPTION && child != COL && child != COLGROUP && child != TBODY && child != TD &&
+                   child != TFOOT && child != TH && child != THEAD && child != TR;
+
         case COLGROUP:
-            return child == COL;
+            return child == COL || child == TEMPLATE;
 
         case RB:
         case RT:

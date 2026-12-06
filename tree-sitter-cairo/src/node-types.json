@@ -208,6 +208,10 @@
         "named": true
       },
       {
+        "type": "reference_type",
+        "named": true
+      },
+      {
         "type": "scoped_type_identifier",
         "named": true
       },
@@ -2435,6 +2439,22 @@
     }
   },
   {
+    "type": "reference_type",
+    "named": true,
+    "fields": {
+      "type": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_type",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "return_expression",
     "named": true,
     "fields": {},
@@ -3387,6 +3407,10 @@
   },
   {
     "type": "..",
+    "named": false
+  },
+  {
+    "type": "..=",
     "named": false
   },
   {

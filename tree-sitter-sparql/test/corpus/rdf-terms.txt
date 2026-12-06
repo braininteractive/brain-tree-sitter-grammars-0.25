@@ -165,3 +165,83 @@ VALUES () {
       (data_block
         (nil)
         (nil))))
+
+===================================
+Boolean literals in any letter case
+===================================
+
+SELECT * {}
+
+VALUES ?b { true FALSE True }
+
+---
+
+(unit
+  (select_query
+    (select_clause)
+    (where_clause
+      (group_graph_pattern)))
+  (values_clause
+    (data_block
+      bound_variable: (var)
+      (boolean_literal)
+      (boolean_literal)
+      (boolean_literal))))
+
+=====================================
+Codepoint escapes in IRIs and strings
+=====================================
+
+SELECT * { <http://example/\u0061\U00000062> ?p "\u00e9t\U0001F47E", 'a\tb' }
+
+---
+
+(unit
+  (select_query
+    (select_clause)
+    (where_clause
+      (group_graph_pattern
+        (triples_block
+          (triples_same_subject
+            subject: (iri_reference)
+            (property_list
+              (property
+                (var)
+                (object_list
+                  (rdf_literal
+                    value: (string
+                      (echar)
+                      (echar)))
+                  (rdf_literal
+                    value: (string
+                      (echar))))))))))))
+
+=================================
+Local names starting with a colon
+=================================
+
+SELECT * { :: z:: :_12.3_ . }
+
+---
+
+(unit
+  (select_query
+    (select_clause)
+    (where_clause
+      (group_graph_pattern
+        (triples_block
+          (triples_same_subject
+            subject: (prefixed_name
+              (namespace)
+              (pn_local))
+            (property_list
+              (property
+                (path_element
+                  (prefixed_name
+                    (namespace
+                      (pn_prefix))
+                    (pn_local)))
+                (object_list
+                  (prefixed_name
+                    (namespace)
+                    (pn_local)))))))))))

@@ -68,7 +68,6 @@ multiline
     name: (word)
     argument: (concatenation
       (word)
-      (escape_sequence)
       (word))))
 
 ================================================================================

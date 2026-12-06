@@ -2,7 +2,8 @@
 
 enum TokenType
 {
-    BLOCK_COMMENT_CONTENT
+    BLOCK_COMMENT_CONTENT,
+    ERROR_SENTINEL
 };
 
 void*
@@ -30,6 +31,11 @@ bool
 tree_sitter_dhall_external_scanner_scan(void* payload, TSLexer* lexer,
     const bool* valid_symbols)
 {
+    // fork: every token is valid during error recovery; scan none
+    if (valid_symbols[ERROR_SENTINEL]) {
+        return false;
+    }
+
     if (valid_symbols[BLOCK_COMMENT_CONTENT]) {
         int depth = 1;
 

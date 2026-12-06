@@ -15,3 +15,7 @@ src/tree_sitter/* linguist-generated
 
 # Preserve CRLF inputs in these corpus cases.
 test/corpus/for_crlf.txt -text whitespace=cr-at-eol
+
+# CRLF test inputs keep their CRs (text=auto eol=lf would store them with LF)
+test/corpus_smoke/14_crlf.bat -text whitespace=cr-at-eol
+test/corpus_smoke/15_hybrid.cmd -text whitespace=cr-at-eol

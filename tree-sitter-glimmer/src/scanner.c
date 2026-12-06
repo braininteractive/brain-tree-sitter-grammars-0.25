@@ -138,9 +138,13 @@ void tree_sitter_glimmer_external_scanner_deserialize(void *payload, const char 
 
 static void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
 
+static bool scan_handlebars_comment(TSLexer *lexer);
+
 static bool scan_raw_text(TSLexer *lexer) {
     // Scan everything up to (but not including) the closing `</style` or
-    // `</script` tag.
+    // `</script` tag, or a mustache: Glimmer reads mustaches before the HTML
+    // (`<style>{{#if x}}…{{/if}}</style>`), so `{{` ends the raw text unless
+    // it opens a comment (kept in the text) or is escaped (`\{{`).
     //
     // This is inspired by tree-sitter-html's raw_text scanning approach, but
     // simplified: we don't maintain an HTML tag stack, so we stop at whichever
@@ -154,8 +158,29 @@ static bool scan_raw_text(TSLexer *lexer) {
 
     unsigned style_i = 0;
     unsigned script_i = 0;
+    // Whether any text was read: the token is never empty.
+    bool has_text = false;
+    int32_t previous = 0;
 
     while (lexer->lookahead) {
+        if (lexer->lookahead == '{' && previous != '\\') {
+            lexer->mark_end(lexer);
+            has_text = has_text || previous != 0;
+            advance(lexer);
+            if (lexer->lookahead == '{') {
+                advance(lexer);
+                if (lexer->lookahead != '!' || !scan_handlebars_comment(lexer)) {
+                    break;
+                }
+            }
+            style_i = 0;
+            script_i = 0;
+            previous = '{';
+            lexer->mark_end(lexer);
+            has_text = true;
+            continue;
+        }
+
         const wint_t c = towupper(lexer->lookahead);
 
         if (c == (wint_t)style_end[style_i]) {
@@ -174,17 +199,19 @@ static bool scan_raw_text(TSLexer *lexer) {
             break;
         }
 
+        previous = lexer->lookahead;
         advance(lexer);
 
         // Only mark the end once we are sure the consumed characters cannot be
         // the beginning of a closing delimiter.
         if (style_i == 0 && script_i == 0) {
             lexer->mark_end(lexer);
+            has_text = true;
         }
     }
 
     lexer->result_symbol = RAW_TEXT;
-    return true;
+    return has_text;
 }
 
 static bool scan_html_comment(TSLexer *lexer) {
@@ -281,22 +308,15 @@ static bool scan_handlebars_comment(TSLexer *lexer) {
     if (lexer->lookahead != '!') return false;
     advance(lexer);
 
-    // Handle either multi-line or single-line comment
-    switch (lexer->lookahead) {
-        // Multi-Line Comment
-        case '-':
-            advance(lexer);
-
+    // `{{!-- … --}}` runs to `--}}`; any other `{{! … }}` (`{{!- note -}}`,
+    // `{{!}}`) to the first `}}`, as Handlebars reads them.
+    if (lexer->lookahead == '-') {
+        advance(lexer);
+        if (lexer->lookahead == '-') {
             return scan_multi_line_handlebars_comment(lexer);
-
-        // Single-Line Comment
-        default:
-            advance(lexer);
-
-            return scan_single_line_handlebars_comment(lexer);
+        }
     }
-
-    return false;
+    return scan_single_line_handlebars_comment(lexer);
 }
 
 static bool is_tag_name_char(int32_t c) {

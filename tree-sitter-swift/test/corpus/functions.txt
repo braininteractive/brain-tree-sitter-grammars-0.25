@@ -1308,12 +1308,13 @@ func variadic<each S: Sequence, each T>(_: repeat each S) where repeat (each S).
       (type_constraint
         (equality_constraint
           (type_pack_expansion
-            (tuple_type
-              (tuple_type_item
-                (type_parameter_pack
-                  (user_type
-                    (type_identifier))))))
-          (simple_identifier)
+            (bracket_qualified_type
+              (tuple_type
+                (tuple_type_item
+                  (type_parameter_pack
+                    (user_type
+                      (type_identifier)))))
+              (type_identifier)))
           (user_type
             (type_identifier)))))
     (function_body))
@@ -1341,12 +1342,13 @@ func variadic<each S: Sequence, each T>(_: repeat each S) where repeat (each S).
       (type_constraint
         (equality_constraint
           (type_pack_expansion
-            (tuple_type
-              (tuple_type_item
-                (type_parameter_pack
-                  (user_type
-                    (type_identifier))))))
-          (simple_identifier)
+            (bracket_qualified_type
+              (tuple_type
+                (tuple_type_item
+                  (type_parameter_pack
+                    (user_type
+                      (type_identifier)))))
+              (type_identifier)))
           (user_type
             (type_identifier)
             (type_arguments

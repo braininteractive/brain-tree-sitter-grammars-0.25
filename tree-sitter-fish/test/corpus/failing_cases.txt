@@ -19,20 +19,17 @@ set (
       (pipe
         (command
           (word)
-          (integer)
-          (escape_sequence))
+          (integer))
         (command
           (word)
           (word)))))
   (command
     (word)
     (command_substitution
-      (command
-        (word)
-        (integer)
-        (escape_sequence))
-      (comment)
-      (ERROR)
-      (command
-        (word)
-        (word)))))
+      (pipe
+        (command
+          (word)
+          (integer))
+        (command
+          (word)
+          (word))))))

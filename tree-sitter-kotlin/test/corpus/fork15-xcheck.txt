@@ -1,0 +1,2213 @@
+==================
+Prefix operator before a postfix chain
+==================
+
+val a = -b.c()
+val d = !e!!
+val f = -g++
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (unary_expression
+      (call_expression
+        (navigation_expression
+          (identifier)
+          (identifier))
+        (value_arguments))))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (unary_expression
+      (unary_expression
+        (identifier))))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (unary_expression
+      (unary_expression
+        (identifier)))))
+
+==================
+Trailing lambda after the arguments of the same call
+==================
+
+fun f() {
+    register(name) { configure() }
+    get("/")
+    {
+        respond()
+    }
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (call_expression
+          (identifier)
+          (value_arguments
+            (value_argument
+              (identifier)))
+          (annotated_lambda
+            (lambda_literal
+              (call_expression
+                (identifier)
+                (value_arguments)))))
+        (call_expression
+          (identifier)
+          (value_arguments
+            (value_argument
+              (string_literal
+                (string_content))))
+          (annotated_lambda
+            (lambda_literal
+              (call_expression
+                (identifier)
+                (value_arguments)))))))))
+
+==================
+Interpolated name before string text
+==================
+
+val a = "$name, $this and $`odd name`"
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (string_literal
+      (interpolation
+        (identifier))
+      (string_content)
+      (interpolation
+        (this_expression))
+      (string_content)
+      (interpolation
+        (identifier)))))
+
+==================
+Annotation with arguments before a parenthesized expression
+==================
+
+val a = foo(@Suppress("UNCHECKED_CAST") (b as List<String>))
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (call_expression
+      (identifier)
+      (value_arguments
+        (value_argument
+          (annotated_expression
+            (annotation
+              (constructor_invocation
+                (user_type
+                  (identifier))
+                (value_arguments
+                  (value_argument
+                    (string_literal
+                      (string_content))))))
+            (parenthesized_expression
+              (as_expression
+                (identifier)
+                (user_type
+                  (identifier)
+                  (type_arguments
+                    (type_projection
+                      (user_type
+                        (identifier)))))))))))))
+
+==================
+Break and continue as jumps
+==================
+
+fun f() {
+    outer@ for (i in 0..10) {
+        if (i == 5) continue@outer
+        if (i == 7) break@outer
+        while (true) break
+    }
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (for_statement
+          (label)
+          (variable_declaration
+            (identifier))
+          (range_expression
+            (number_literal)
+            (number_literal))
+          (block
+            (if_expression
+              (binary_expression
+                (identifier)
+                (number_literal))
+              (continue_expression
+                (identifier)))
+            (if_expression
+              (binary_expression
+                (identifier)
+                (number_literal))
+              (break_expression
+                (identifier)))
+            (while_statement
+              (identifier)
+              (break_expression))))))))
+
+==================
+Loop body on the next line
+==================
+
+fun f() {
+    for (i in items)
+        println(i)
+    while (busy())
+        poll()
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (for_statement
+          (variable_declaration
+            (identifier))
+          (identifier)
+          (call_expression
+            (identifier)
+            (value_arguments
+              (value_argument
+                (identifier)))))
+        (while_statement
+          (call_expression
+            (identifier)
+            (value_arguments))
+          (call_expression
+            (identifier)
+            (value_arguments)))))))
+
+==================
+If with a loop branch
+==================
+
+fun f() {
+    if (ready) for (i in items) send(i) else wait()
+    if (sequential()) { read() } else while (true) { next() }
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (if_expression
+          (identifier)
+          (for_statement
+            (variable_declaration
+              (identifier))
+            (identifier)
+            (call_expression
+              (identifier)
+              (value_arguments
+                (value_argument
+                  (identifier)))))
+          (call_expression
+            (identifier)
+            (value_arguments)))
+        (if_expression
+          (call_expression
+            (identifier)
+            (value_arguments))
+          (block
+            (call_expression
+              (identifier)
+              (value_arguments)))
+          (while_statement
+            (identifier)
+            (block
+              (call_expression
+                (identifier)
+                (value_arguments)))))))))
+
+==================
+Annotated loops and statements
+==================
+
+fun f() {
+    @Suppress("UNCHECKED_CAST")
+    for (i in items) use(i)
+    @Suppress("UNCHECKED_CAST")
+    target = source as List<String>
+    @OptIn(ExperimentalApi::class)
+    if (sequential()) { read() } else while (true) { next() }
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (annotated_expression
+          (annotation
+            (constructor_invocation
+              (user_type
+                (identifier))
+              (value_arguments
+                (value_argument
+                  (string_literal
+                    (string_content))))))
+          (for_statement
+            (variable_declaration
+              (identifier))
+            (identifier)
+            (call_expression
+              (identifier)
+              (value_arguments
+                (value_argument
+                  (identifier))))))
+        (annotated_expression
+          (annotation
+            (constructor_invocation
+              (user_type
+                (identifier))
+              (value_arguments
+                (value_argument
+                  (string_literal
+                    (string_content))))))
+          (assignment
+            (identifier)
+            (as_expression
+              (identifier)
+              (user_type
+                (identifier)
+                (type_arguments
+                  (type_projection
+                    (user_type
+                      (identifier))))))))
+        (annotated_expression
+          (annotation
+            (constructor_invocation
+              (user_type
+                (identifier))
+              (value_arguments
+                (value_argument
+                  (navigation_expression
+                    (identifier)
+                    (identifier))))))
+          (if_expression
+            (call_expression
+              (identifier)
+              (value_arguments))
+            (block
+              (call_expression
+                (identifier)
+                (value_arguments)))
+            (while_statement
+              (identifier)
+              (block
+                (call_expression
+                  (identifier)
+                  (value_arguments))))))))))
+
+==================
+Unary plus or minus starts a statement on a new line
+==================
+
+fun f() {
+    val a = b
+    -c
+    ++d
+    val e = g
+        .h()
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (property_declaration
+          (variable_declaration
+            (identifier))
+          (identifier))
+        (unary_expression
+          (identifier))
+        (unary_expression
+          (identifier))
+        (property_declaration
+          (variable_declaration
+            (identifier))
+          (call_expression
+            (navigation_expression
+              (identifier)
+              (identifier))
+            (value_arguments)))))))
+
+==================
+Nullable cast before a comment at the end of a line
+==================
+
+val a = b as? String? // a comment
+val c = d
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (as_expression
+      (identifier)
+      (nullable_type
+        (user_type
+          (identifier)))))
+  (line_comment)
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (identifier)))
+
+==================
+Use-site target all
+==================
+
+class A(@all:Positive val x: Int)
+
+---
+
+(source_file
+  (class_declaration
+    (identifier)
+    (primary_constructor
+      (class_parameters
+        (class_parameter
+          (modifiers
+            (annotation
+              (use_site_target)
+              (user_type
+                (identifier))))
+          (identifier)
+          (user_type
+            (identifier)))))))
+
+==================
+Class body after a delegate
+==================
+
+class A : I by d {
+    fun f() = 1
+}
+val o = object : I by create() {
+}
+class B : I by (d as? I ?: fallback) {
+    fun g() = 2
+}
+
+---
+
+(source_file
+  (class_declaration
+    (identifier)
+    (delegation_specifiers
+      (delegation_specifier
+        (explicit_delegation
+          (user_type
+            (identifier))
+          (identifier))))
+    (class_body
+      (function_declaration
+        (identifier)
+        (function_value_parameters)
+        (function_body
+          (number_literal)))))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (object_literal
+      (delegation_specifiers
+        (delegation_specifier
+          (explicit_delegation
+            (user_type
+              (identifier))
+            (call_expression
+              (identifier)
+              (value_arguments)))))
+      (class_body)))
+  (class_declaration
+    (identifier)
+    (delegation_specifiers
+      (delegation_specifier
+        (explicit_delegation
+          (user_type
+            (identifier))
+          (parenthesized_expression
+            (binary_expression
+              (as_expression
+                (identifier)
+                (user_type
+                  (identifier)))
+              (identifier))))))
+    (class_body
+      (function_declaration
+        (identifier)
+        (function_value_parameters)
+        (function_body
+          (number_literal))))))
+
+==================
+Local declaration after an annotation with arguments
+==================
+
+fun f() {
+    @Suppress("UNUSED_VARIABLE")
+    val x = compute()
+    @JvmName("other")
+    fun g() = x
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (property_declaration
+          (modifiers
+            (annotation
+              (constructor_invocation
+                (user_type
+                  (identifier))
+                (value_arguments
+                  (value_argument
+                    (string_literal
+                      (string_content)))))))
+          (variable_declaration
+            (identifier))
+          (call_expression
+            (identifier)
+            (value_arguments)))
+        (function_declaration
+          (modifiers
+            (annotation
+              (constructor_invocation
+                (user_type
+                  (identifier))
+                (value_arguments
+                  (value_argument
+                    (string_literal
+                      (string_content)))))))
+          (identifier)
+          (function_value_parameters)
+          (function_body
+            (identifier)))))))
+
+==================
+Type arguments after a name or a postfix expression
+==================
+
+val a = b ?: c<String>()
+val d = e < f
+val g by lazyOf<Int>(1)
+val h = list.map<Int, String>(transform)
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (binary_expression
+      (identifier)
+      (call_expression
+        (identifier)
+        (type_arguments
+          (type_projection
+            (user_type
+              (identifier))))
+        (value_arguments))))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (binary_expression
+      (identifier)
+      (identifier)))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (property_delegate
+      (call_expression
+        (identifier)
+        (type_arguments
+          (type_projection
+            (user_type
+              (identifier))))
+        (value_arguments
+          (value_argument
+            (number_literal))))))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (call_expression
+      (navigation_expression
+        (identifier)
+        (identifier))
+      (type_arguments
+        (type_projection
+          (user_type
+            (identifier)))
+        (type_projection
+          (user_type
+            (identifier))))
+      (value_arguments
+        (value_argument
+          (identifier))))))
+
+==================
+Modifier keywords as names
+==================
+
+fun f(vararg vararg: Int) {
+    val inline = true
+    sealed.x()
+    val tailrec = inline
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters
+      (parameter_modifiers
+        (parameter_modifier))
+      (parameter
+        (identifier)
+        (user_type
+          (identifier))))
+    (function_body
+      (block
+        (property_declaration
+          (variable_declaration
+            (identifier))
+          (identifier))
+        (call_expression
+          (navigation_expression
+            (identifier)
+            (identifier))
+          (value_arguments))
+        (property_declaration
+          (variable_declaration
+            (identifier))
+          (identifier))))))
+
+==================
+Dollar runs without a name in multi-dollar strings
+==================
+
+val a = $$"5$$"
+val b = $$"""a $$$"""
+val c = $$"$$ and $$name"
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (string_literal
+      (string_content)
+      (string_content)))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (multiline_string_literal
+      (string_content)
+      (string_content)))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (string_literal
+      (string_content)
+      (string_content)
+      (interpolation
+        (identifier)))))
+
+==================
+Typed destructured lambda parameter
+==================
+
+val a = map.forEach { (k, v): Map.Entry<String, Int> -> println(k) }
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (call_expression
+      (navigation_expression
+        (identifier)
+        (identifier))
+      (annotated_lambda
+        (lambda_literal
+          (lambda_parameters
+            (multi_variable_declaration
+              (variable_declaration
+                (identifier))
+              (variable_declaration
+                (identifier))
+              (user_type
+                (identifier)
+                (identifier)
+                (type_arguments
+                  (type_projection
+                    (user_type
+                      (identifier)))
+                  (type_projection
+                    (user_type
+                      (identifier)))))))
+          (call_expression
+            (identifier)
+            (value_arguments
+              (value_argument
+                (identifier)))))))))
+
+==================
+Destructuring forms of Kotlin 2
+==================
+
+fun f() {
+    val [first, second] = list
+    val (n = name, age) = person
+    (val n2 = name, var age2) = person
+    pairs.forEach { [a, b] -> a + b }
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (property_declaration
+          (multi_variable_declaration
+            (variable_declaration
+              (identifier))
+            (variable_declaration
+              (identifier)))
+          (identifier))
+        (property_declaration
+          (multi_variable_declaration
+            (variable_declaration
+              (identifier)
+              (identifier))
+            (variable_declaration
+              (identifier)))
+          (identifier))
+        (property_declaration
+          (multi_variable_declaration
+            (variable_declaration
+              (identifier)
+              (identifier))
+            (variable_declaration
+              (identifier)))
+          (identifier))
+        (call_expression
+          (navigation_expression
+            (identifier)
+            (identifier))
+          (annotated_lambda
+            (lambda_literal
+              (lambda_parameters
+                (multi_variable_declaration
+                  (variable_declaration
+                    (identifier))
+                  (variable_declaration
+                    (identifier))))
+              (binary_expression
+                (identifier)
+                (identifier)))))))))
+
+==================
+Type arguments of a callable reference receiver
+==================
+
+val a = f(Map.Entry<String, Int>::key)
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (call_expression
+      (identifier)
+      (value_arguments
+        (value_argument
+          (callable_reference
+            (user_type
+              (identifier)
+              (identifier)
+              (type_arguments
+                (type_projection
+                  (user_type
+                    (identifier)))
+                (type_projection
+                  (user_type
+                    (identifier)))))
+            (identifier)))))))
+
+==================
+Type arguments after a literal or a parenthesized callee
+==================
+
+val a = "age"<Int>()
+val b = (factory)<String>()
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (call_expression
+      (string_literal
+        (string_content))
+      (type_arguments
+        (type_projection
+          (user_type
+            (identifier))))
+      (value_arguments)))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (call_expression
+      (parenthesized_expression
+        (identifier))
+      (type_arguments
+        (type_projection
+          (user_type
+            (identifier))))
+      (value_arguments))))
+
+==================
+Name starting with import after return
+==================
+
+fun f(): Int {
+    return importList[0]
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (user_type
+      (identifier))
+    (function_body
+      (block
+        (return_expression
+          (index_expression
+            (identifier)
+            (number_literal)))))))
+
+==================
+Soft and modifier keywords as enum entries
+==================
+
+enum class Visibility { public, private, internal }
+enum class Mode { inner, value, data, companion }
+
+---
+
+(source_file
+  (class_declaration
+    (modifiers
+      (class_modifier))
+    (identifier)
+    (enum_class_body
+      (enum_entry
+        (identifier))
+      (enum_entry
+        (identifier))
+      (enum_entry
+        (identifier))))
+  (class_declaration
+    (modifiers
+      (class_modifier))
+    (identifier)
+    (enum_class_body
+      (enum_entry
+        (identifier))
+      (enum_entry
+        (identifier))
+      (enum_entry
+        (identifier))
+      (enum_entry
+        (identifier)))))
+
+==================
+Single-dollar interpolation prefix
+==================
+
+val a = $"plain $b"
+val c = $"""raw $d"""
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (string_literal
+      (string_content)
+      (interpolation
+        (identifier))))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (multiline_string_literal
+      (string_content)
+      (interpolation
+        (identifier)))))
+
+==================
+Local property followed by a name get or set
+==================
+
+fun f(s: Set<Int>) = run {
+    val set = s.toMutableSet()
+    set
+}
+class A {
+    var x = 0
+        private set
+}
+val top: Int
+    get() = 1
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters
+      (parameter
+        (identifier)
+        (user_type
+          (identifier)
+          (type_arguments
+            (type_projection
+              (user_type
+                (identifier)))))))
+    (function_body
+      (call_expression
+        (identifier)
+        (annotated_lambda
+          (lambda_literal
+            (property_declaration
+              (variable_declaration
+                (identifier))
+              (call_expression
+                (navigation_expression
+                  (identifier)
+                  (identifier))
+                (value_arguments)))
+            (identifier))))))
+  (class_declaration
+    (identifier)
+    (class_body
+      (property_declaration
+        (variable_declaration
+          (identifier))
+        (number_literal)
+        (setter
+          (modifiers
+            (visibility_modifier))))))
+  (property_declaration
+    (variable_declaration
+      (identifier)
+      (user_type
+        (identifier)))
+    (getter
+      (function_body
+        (number_literal)))))
+
+==================
+Negation of a name starting with in or is
+==================
+
+fun f(): Boolean {
+    when {
+        !inSequence -> return false
+    }
+    return !invokeImmediately || x !in range || !is_ready
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (user_type
+      (identifier))
+    (function_body
+      (block
+        (when_expression
+          (when_entry
+            (unary_expression
+              (identifier))
+            (return_expression
+              (identifier))))
+        (return_expression
+          (binary_expression
+            (binary_expression
+              (unary_expression
+                (identifier))
+              (in_expression
+                (identifier)
+                (identifier)))
+            (unary_expression
+              (identifier))))))))
+
+==================
+Block comment at the start of a line before a statement
+==================
+
+fun f() {
+    g()
+    /* c */ h()
+    value
+    /* c */ .call()
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (call_expression
+          (identifier)
+          (value_arguments))
+        (block_comment)
+        (call_expression
+          (identifier)
+          (value_arguments))
+        (call_expression
+          (navigation_expression
+            (identifier)
+            (block_comment)
+            (identifier))
+          (value_arguments))))))
+
+==================
+Primary constructor on the next line
+==================
+
+class A
+(val x: Int)
+
+class B
+/** The constructor. */
+(val y: Int)
+
+---
+
+(source_file
+  (class_declaration
+    (identifier)
+    (primary_constructor
+      (class_parameters
+        (class_parameter
+          (identifier)
+          (user_type
+            (identifier))))))
+  (class_declaration
+    (identifier)
+    (block_comment)
+    (primary_constructor
+      (class_parameters
+        (class_parameter
+          (identifier)
+          (user_type
+            (identifier)))))))
+
+==================
+Runs of underscores in number literals
+==================
+
+val a = 0b0___0000__0001
+val b = 1__000L
+val c = 1__0.5e1_0
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (number_literal))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (number_literal))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (float_literal)))
+
+==================
+Member access to a parenthesized function value
+==================
+
+fun f() {
+    builder.(extension.block)()
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (call_expression
+          (navigation_expression
+            (identifier)
+            (parenthesized_expression
+              (navigation_expression
+                (identifier)
+                (identifier))))
+          (value_arguments))))))
+
+==================
+Modifier alone on its line before a declaration
+==================
+
+sealed /* enum */
+external interface Flush
+
+fun f() {
+    inline
+    fun g() {}
+    val open = 1
+    open
+    foo()
+}
+
+---
+
+(source_file
+  (class_declaration
+    (modifiers
+      (class_modifier)
+      (block_comment)
+      (function_modifier))
+    (identifier))
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (function_declaration
+          (modifiers
+            (function_modifier))
+          (identifier)
+          (function_value_parameters)
+          (function_body
+            (block)))
+        (property_declaration
+          (variable_declaration
+            (identifier))
+          (number_literal))
+        (identifier)
+        (call_expression
+          (identifier)
+          (value_arguments))))))
+
+==================
+Annotated context parameters
+==================
+
+context(@Anno logger: Logger, @Anno scope: Scope)
+fun f() {}
+
+---
+
+(source_file
+  (function_declaration
+    (modifiers
+      (context_parameters
+        (parameter_modifiers
+          (annotation
+            (user_type
+              (identifier))))
+        (parameter
+          (identifier)
+          (user_type
+            (identifier)))
+        (parameter_modifiers
+          (annotation
+            (user_type
+              (identifier))))
+        (parameter
+          (identifier)
+          (user_type
+            (identifier)))))
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block))))
+
+==================
+Explicit backing field with modifiers or only a type
+==================
+
+class A {
+    val items: List<String>
+        @Anno field = mutableListOf()
+
+    val names: List<String>
+        field: MutableList<String>
+
+    val other: Any
+        lateinit field: String
+}
+
+---
+
+(source_file
+  (class_declaration
+    (identifier)
+    (class_body
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (user_type
+            (identifier)
+            (type_arguments
+              (type_projection
+                (user_type
+                  (identifier))))))
+        (backing_field
+          (modifiers
+            (annotation
+              (user_type
+                (identifier))))
+          (call_expression
+            (identifier)
+            (value_arguments))))
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (user_type
+            (identifier)
+            (type_arguments
+              (type_projection
+                (user_type
+                  (identifier))))))
+        (backing_field
+          (user_type
+            (identifier)
+            (type_arguments
+              (type_projection
+                (user_type
+                  (identifier)))))))
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (user_type
+            (identifier)))
+        (backing_field
+          (modifiers
+            (member_modifier))
+          (user_type
+            (identifier)))))))
+
+==================
+Underscores before an unsigned suffix
+==================
+
+val a = 0b0_00000_00000_000000000001_u
+val b = 1_uL
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (number_literal))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (number_literal)))
+
+==================
+Accessor after a semicolon on the same line
+==================
+
+external interface Settings {
+    var accepts: Any? get() = definedExternally; set(value) = definedExternally
+}
+var counter = 0; private set
+
+---
+
+(source_file
+  (class_declaration
+    (modifiers
+      (function_modifier))
+    (identifier)
+    (class_body
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (nullable_type
+            (user_type
+              (identifier))))
+        (getter
+          (function_body
+            (identifier)))
+        (setter
+          (identifier)
+          (function_body
+            (identifier))))))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (number_literal)
+    (setter
+      (modifiers
+        (visibility_modifier)))))
+
+==================
+Nullable receiver type in a callable reference at the end of a statement
+==================
+
+val length = String?::length
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (callable_reference
+      (nullable_type
+        (user_type
+          (identifier)))
+      (identifier))))
+
+==================
+Annotation before a callable reference
+==================
+
+class A {
+    var flag: Boolean? by @Suppress("DEPRECATION") state::flag.delegate()
+}
+val b = register<@A T>()
+val c = foo(@A Bar::baz)
+
+---
+
+(source_file
+  (class_declaration
+    (identifier)
+    (class_body
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (nullable_type
+            (user_type
+              (identifier))))
+        (property_delegate
+          (annotated_expression
+            (annotation
+              (constructor_invocation
+                (user_type
+                  (identifier))
+                (value_arguments
+                  (value_argument
+                    (string_literal
+                      (string_content))))))
+            (call_expression
+              (navigation_expression
+                (navigation_expression
+                  (identifier)
+                  (identifier))
+                (identifier))
+              (value_arguments)))))))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (call_expression
+      (identifier)
+      (type_arguments
+        (type_projection
+          (user_type
+            (type_modifiers
+              (annotation
+                (user_type
+                  (identifier))))
+            (identifier))))
+      (value_arguments)))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (call_expression
+      (identifier)
+      (value_arguments
+        (value_argument
+          (annotated_expression
+            (annotation
+              (user_type
+                (identifier)))
+            (navigation_expression
+              (identifier)
+              (identifier))))))))
+
+==================
+Keywords as segments of a qualified type
+==================
+
+val a = x as io.realm.kotlin.internal.Impl
+val b = action.data::class
+val c: Outer.inner.Value? = null
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (as_expression
+      (identifier)
+      (user_type
+        (identifier)
+        (identifier)
+        (identifier)
+        (identifier)
+        (identifier))))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (navigation_expression
+      (navigation_expression
+        (identifier)
+        (identifier))
+      (identifier)))
+  (property_declaration
+    (variable_declaration
+      (identifier)
+      (nullable_type
+        (user_type
+          (identifier)
+          (identifier)
+          (identifier))))
+    (identifier)))
+
+==================
+Catch and finally on the line after a catch block
+==================
+
+fun f() {
+    try {
+        g()
+    } catch (e: IOException) {
+        h()
+    }
+    catch (e: Exception) {
+        i()
+    }
+    finally {
+        j()
+    }
+    run { }
+    catch(e)
+}
+
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (try_expression
+          (block
+            (call_expression
+              (identifier)
+              (value_arguments)))
+          (catch_block
+            (identifier)
+            (user_type
+              (identifier))
+            (block
+              (call_expression
+                (identifier)
+                (value_arguments))))
+          (catch_block
+            (identifier)
+            (user_type
+              (identifier))
+            (block
+              (call_expression
+                (identifier)
+                (value_arguments))))
+          (finally_block
+            (block
+              (call_expression
+                (identifier)
+                (value_arguments)))))
+        (call_expression
+          (identifier)
+          (annotated_lambda
+            (lambda_literal)))
+        (call_expression
+          (identifier)
+          (value_arguments
+            (value_argument
+              (identifier))))))))
+
+==================
+Annotated block as the body of a control structure
+==================
+
+fun f() {
+    if (a) g() else @Suppress("DEPRECATION") {
+        h()
+    }
+    while (c) @A {
+        i()
+    }
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (if_expression
+          (identifier)
+          (call_expression
+            (identifier)
+            (value_arguments))
+          (annotated_expression
+            (annotation
+              (constructor_invocation
+                (user_type
+                  (identifier))
+                (value_arguments
+                  (value_argument
+                    (string_literal
+                      (string_content))))))
+            (block
+              (call_expression
+                (identifier)
+                (value_arguments)))))
+        (while_statement
+          (identifier)
+          (annotated_expression
+            (annotation
+              (user_type
+                (identifier)))
+            (block
+              (call_expression
+                (identifier)
+                (value_arguments)))))))))
+
+==================
+Full form of a name-based destructuring in a lambda or a loop
+==================
+
+fun f() {
+    pairs.forEach { (val n = name, val age) -> println(n) }
+    for ((val k = key, val v = value) in map) println(k)
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (call_expression
+          (navigation_expression
+            (identifier)
+            (identifier))
+          (annotated_lambda
+            (lambda_literal
+              (lambda_parameters
+                (multi_variable_declaration
+                  (variable_declaration
+                    (identifier)
+                    (identifier))
+                  (variable_declaration
+                    (identifier))))
+              (call_expression
+                (identifier)
+                (value_arguments
+                  (value_argument
+                    (identifier)))))))
+        (for_statement
+          (multi_variable_declaration
+            (variable_declaration
+              (identifier)
+              (identifier))
+            (variable_declaration
+              (identifier)
+              (identifier)))
+          (identifier)
+          (call_expression
+            (identifier)
+            (value_arguments
+              (value_argument
+                (identifier)))))))))
+
+==================
+Function type with a nullable receiver after as or is
+==================
+
+val a = b as Any?.() -> Unit
+val c = d as? String?.(Int) -> Unit
+val e = f is Any?.() -> Unit
+val g = h?.(block)()
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (as_expression
+      (identifier)
+      (function_type
+        (nullable_type
+          (user_type
+            (identifier)))
+        (function_type_parameters)
+        (user_type
+          (identifier)))))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (as_expression
+      (identifier)
+      (function_type
+        (nullable_type
+          (user_type
+            (identifier)))
+        (function_type_parameters
+          (user_type
+            (identifier)))
+        (user_type
+          (identifier)))))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (is_expression
+      (identifier)
+      (function_type
+        (nullable_type
+          (user_type
+            (identifier)))
+        (function_type_parameters)
+        (user_type
+          (identifier)))))
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (call_expression
+      (navigation_expression
+        (identifier)
+        (parenthesized_expression
+          (identifier)))
+      (value_arguments))))
+
+==================
+Trailing comma after a catch parameter
+==================
+
+fun f() {
+    try {
+        g()
+    } catch (
+        @Suppress("TooGenericExceptionCaught")
+        e: Exception,
+    ) {
+        h()
+    }
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (try_expression
+          (block
+            (call_expression
+              (identifier)
+              (value_arguments)))
+          (catch_block
+            (annotation
+              (constructor_invocation
+                (user_type
+                  (identifier))
+                (value_arguments
+                  (value_argument
+                    (string_literal
+                      (string_content))))))
+            (identifier)
+            (user_type
+              (identifier))
+            (block
+              (call_expression
+                (identifier)
+                (value_arguments)))))))))
+
+==================
+Lambda on the line after an expression
+==================
+
+fun f() {
+    x = y
+    {
+        z()
+    }
+    val scope = this
+    { scope }
+    if (a) {
+        b()
+    }
+    { c }
+    d.e
+    { g }
+}
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (assignment
+          left: (identifier)
+          right: (identifier))
+        (lambda_literal
+          (call_expression
+            (identifier)
+            (value_arguments)))
+        (property_declaration
+          (variable_declaration
+            (identifier))
+          (this_expression))
+        (lambda_literal
+          (identifier))
+        (if_expression
+          condition: (identifier)
+          (block
+            (call_expression
+              (identifier)
+              (value_arguments))))
+        (lambda_literal
+          (identifier))
+        (navigation_expression
+          (identifier)
+          (identifier))
+        (lambda_literal
+          (identifier))))))
+
+==================
+Trailing lambda on the line after value or type arguments
+==================
+
+fun f() {
+    foo(a)
+    { 1 }
+    bar<T>
+    { 2 }
+    baz<T>(b)
+    { 3 }
+}
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (call_expression
+          (identifier)
+          (value_arguments
+            (value_argument
+              (identifier)))
+          (annotated_lambda
+            (lambda_literal
+              (number_literal))))
+        (call_expression
+          (identifier)
+          (type_arguments
+            (type_projection
+              (user_type
+                (identifier))))
+          (annotated_lambda
+            (lambda_literal
+              (number_literal))))
+        (call_expression
+          (identifier)
+          (type_arguments
+            (type_projection
+              (user_type
+                (identifier))))
+          (value_arguments
+            (value_argument
+              (identifier)))
+          (annotated_lambda
+            (lambda_literal
+              (number_literal))))))))
+
+==================
+Labeled or annotated lambda after a callee
+==================
+
+fun f() {
+    xs.forEach loop@{
+        if (it) return@loop
+    }
+    run @Suppress("x") {
+        g()
+    }
+}
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (call_expression
+          (navigation_expression
+            (identifier)
+            (identifier))
+          (annotated_lambda
+            (label)
+            (lambda_literal
+              (if_expression
+                condition: (identifier)
+                (return_expression
+                  label: (identifier))))))
+        (call_expression
+          (identifier)
+          (annotated_lambda
+            (annotation
+              (constructor_invocation
+                (user_type
+                  (identifier))
+                (value_arguments
+                  (value_argument
+                    (string_literal
+                      (string_content))))))
+            (lambda_literal
+              (call_expression
+                (identifier)
+                (value_arguments)))))))))
+
+==================
+Lambda after a callee on the next line inside parentheses
+==================
+
+val x = use(h
+{ 1 })
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (call_expression
+      (identifier)
+      (value_arguments
+        (value_argument
+          (call_expression
+            (identifier)
+            (annotated_lambda
+              (lambda_literal
+                (number_literal)))))))))
+
+==================
+Class body on the line after a delegate
+==================
+
+class A : I by d
+{
+    fun f() = 1
+}
+class B : I by create()
+{
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    (delegation_specifiers
+      (delegation_specifier
+        (explicit_delegation
+          (user_type
+            (identifier))
+          (identifier))))
+    (class_body
+      (function_declaration
+        name: (identifier)
+        (function_value_parameters)
+        (function_body
+          (number_literal)))))
+  (class_declaration
+    name: (identifier)
+    (delegation_specifiers
+      (delegation_specifier
+        (explicit_delegation
+          (user_type
+            (identifier))
+          (call_expression
+            (identifier)
+            (value_arguments)))))
+    (class_body)))
+
+==================
+Anonymous function body on the next line
+==================
+
+val f = fun(x: Int): Int
+{
+    return x
+}
+
+---
+
+(source_file
+  (property_declaration
+    (variable_declaration
+      (identifier))
+    (anonymous_function
+      (function_value_parameters
+        (parameter
+          (identifier)
+          (user_type
+            (identifier))))
+      (user_type
+        (identifier))
+      (function_body
+        (block
+          (return_expression
+            (identifier)))))))
+
+==================
+Lambda on the line after return
+==================
+
+fun g(): () -> Int {
+    return { 1 }
+}
+fun h() {
+    return
+    { 2 }
+}
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    (function_value_parameters)
+    (function_type
+      (function_type_parameters)
+      (user_type
+        (identifier)))
+    (function_body
+      (block
+        (return_expression
+          (lambda_literal
+            (number_literal))))))
+  (function_declaration
+    name: (identifier)
+    (function_value_parameters)
+    (function_body
+      (block
+        (return_expression)
+        (lambda_literal
+          (number_literal))))))
+
+==================
+Accessor block body on the next line
+==================
+
+class A {
+    val x: Int
+        get()
+        {
+            return 1
+        }
+    var y: Int = 0
+        set(value)
+        {
+            field = value
+        }
+    var z: Int = 0
+        @Synchronized set(value)
+        {
+            field = value
+        }
+}
+val w: Int
+    get()
+    {
+        return 2
+    }
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    (class_body
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (user_type
+            (identifier)))
+        (getter
+          (function_body
+            (block
+              (return_expression
+                (number_literal))))))
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (user_type
+            (identifier)))
+        (number_literal)
+        (setter
+          (identifier)
+          (function_body
+            (block
+              (assignment
+                left: (identifier)
+                right: (identifier))))))
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (user_type
+            (identifier)))
+        (number_literal)
+        (setter
+          (modifiers
+            (annotation
+              (user_type
+                (identifier))))
+          (identifier)
+          (function_body
+            (block
+              (assignment
+                left: (identifier)
+                right: (identifier))))))))
+  (property_declaration
+    (variable_declaration
+      (identifier)
+      (user_type
+        (identifier)))
+    (getter
+      (function_body
+        (block
+          (return_expression
+            (number_literal)))))))
+
+==================
+Accessor expression body on the next line
+==================
+
+class A {
+    val x: Int
+        get()
+            = 1
+    var y: Int = 0
+        set(value)
+            = println(value)
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    (class_body
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (user_type
+            (identifier)))
+        (getter
+          (function_body
+            (number_literal))))
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (user_type
+            (identifier)))
+        (number_literal)
+        (setter
+          (identifier)
+          (function_body
+            (call_expression
+              (identifier)
+              (value_arguments
+                (value_argument
+                  (identifier))))))))))
+
+==================
+Accessor return type on the next line
+==================
+
+class A {
+    val x
+        get()
+            : Int = 1
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    (class_body
+      (property_declaration
+        (variable_declaration
+          (identifier))
+        (getter
+          (user_type
+            (identifier))
+          (function_body
+            (number_literal)))))))
+
+==================
+Accessor body after a comment
+==================
+
+class A {
+    val x: Int
+        get() // computed
+        {
+            return 1
+        }
+    var y: Int = 0
+        set(value) /* checked */ = println(value)
+    val z: Int
+        get() /* a /* nested */ comment */
+            = 2
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    (class_body
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (user_type
+            (identifier)))
+        (getter
+          (line_comment)
+          (function_body
+            (block
+              (return_expression
+                (number_literal))))))
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (user_type
+            (identifier)))
+        (number_literal)
+        (setter
+          (identifier)
+          (block_comment)
+          (function_body
+            (call_expression
+              (identifier)
+              (value_arguments
+                (value_argument
+                  (identifier)))))))
+      (property_declaration
+        (variable_declaration
+          (identifier)
+          (user_type
+            (identifier)))
+        (getter
+          (block_comment)
+          (function_body
+            (number_literal)))))))

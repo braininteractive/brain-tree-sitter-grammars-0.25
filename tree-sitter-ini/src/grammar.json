@@ -103,7 +103,7 @@
           "type": "ALIAS",
           "content": {
             "type": "PATTERN",
-            "value": "[^;#=\\s\\[]([^;#=:\\s]|:+[^;#=:\\s])*( +([^;#=:\\s]|:+[^;#=:\\s])+)*"
+            "value": "[^;#=\\s\\[]([^=:\\s]|:+[^=:\\s])*( +([^;#=:\\s]|:+[^;#=:\\s])([^=:\\s]|:+[^=:\\s])*)*"
           },
           "named": true,
           "value": "setting_name"
@@ -140,7 +140,7 @@
                               "type": "ALIAS",
                               "content": {
                                 "type": "PATTERN",
-                                "value": ".+"
+                                "value": "[^\\r\\n]+"
                               },
                               "named": true,
                               "value": "setting_value"
@@ -203,7 +203,7 @@
       "type": "ALIAS",
       "content": {
         "type": "PATTERN",
-        "value": "[^ \\t\\r\\n#;].*"
+        "value": "[^ \\t\\r\\n#;][^\\r\\n]*"
       },
       "named": true,
       "value": "setting_value"
@@ -235,7 +235,7 @@
       "name": "blank",
       "content": {
         "type": "PATTERN",
-        "value": "\\r?\\n"
+        "value": "\\r?\\n|\\r"
       }
     }
   },

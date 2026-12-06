@@ -16,8 +16,17 @@
           "type": "CHOICE",
           "members": [
             {
-              "type": "SYMBOL",
-              "name": "_last_line"
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "_last_line"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_eof_spaces"
+                }
+              ]
             },
             {
               "type": "BLANK"
@@ -64,8 +73,25 @@
           "name": "comment"
         },
         {
-          "type": "SYMBOL",
-          "name": "pattern"
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "pattern"
+            },
+            {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "_eof_spaces"
+                },
+                {
+                  "type": "BLANK"
+                }
+              ]
+            }
+          ]
         }
       ]
     },
@@ -210,6 +236,15 @@
             "name": "pattern_char"
           },
           {
+            "type": "ALIAS",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_inner_space"
+            },
+            "named": true,
+            "value": "pattern_char"
+          },
+          {
             "type": "SYMBOL",
             "name": "pattern_char_escaped"
           },
@@ -236,8 +271,32 @@
           "value": "\\"
         },
         {
-          "type": "PATTERN",
-          "value": "[^\\n/]"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "IMMEDIATE_TOKEN",
+                  "content": {
+                    "type": "PREC",
+                    "value": 1,
+                    "content": {
+                      "type": "PATTERN",
+                      "value": "[^\\r\\n/]"
+                    }
+                  }
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_escape_follows"
+                }
+              ]
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
         }
       ]
     },
@@ -416,7 +475,7 @@
     },
     "bracket_char": {
       "type": "PATTERN",
-      "value": "[^\\n/\\]]"
+      "value": "[^\\n\\]]"
     },
     "bracket_char_escaped": {
       "type": "SEQ",
@@ -427,7 +486,7 @@
         },
         {
           "type": "PATTERN",
-          "value": "[^\\n/]"
+          "value": "[^\\n]"
         }
       ]
     },
@@ -713,7 +772,20 @@
   "extras": [],
   "conflicts": [],
   "precedences": [],
-  "externals": [],
+  "externals": [
+    {
+      "type": "SYMBOL",
+      "name": "_eof_spaces"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_inner_space"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_escape_follows"
+    }
+  ],
   "inline": [],
   "supertypes": [],
   "reserved": {}

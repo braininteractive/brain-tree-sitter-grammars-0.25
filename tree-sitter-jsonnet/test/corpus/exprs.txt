@@ -268,3 +268,50 @@ Implicit plus with empty object
   (implicit_plus
     (parenthesis (object))
     (object)))
+
+==================
+Object application binds tighter than binary operators
+==================
+
+base + overlay { replicas: 2 }
+
+---
+
+(document
+  (binary
+    left: (id)
+    operator: (additive)
+    right: (implicit_plus
+      (id)
+      (object
+        (member
+          (field
+            (fieldname
+              (id))
+            (number)))))))
+
+==================
+Text block holding an indented |||
+==================
+
+{
+  doc: |||
+    Example:
+      x: |||
+        nested
+      |||
+  |||,
+}
+
+---
+
+(document
+  (object
+    (member
+      (field
+        (fieldname
+          (id))
+        (string
+          (string_start)
+          (string_content)
+          (string_end))))))

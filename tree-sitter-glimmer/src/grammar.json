@@ -62,6 +62,15 @@
           }
         },
         {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_escaped_mustache"
+          },
+          "named": true,
+          "value": "text_node"
+        },
+        {
           "type": "PREC",
           "value": -2,
           "content": {
@@ -93,7 +102,27 @@
       "type": "TOKEN",
       "content": {
         "type": "PATTERN",
-        "value": "[^<{}]+"
+        "value": "([^<{}\\\\]|\\\\[^<{}])+"
+      }
+    },
+    "_escaped_mustache": {
+      "type": "TOKEN",
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "STRING",
+            "value": "\\{{"
+          },
+          {
+            "type": "PATTERN",
+            "value": "[^}]*"
+          },
+          {
+            "type": "STRING",
+            "value": "}}"
+          }
+        ]
       }
     },
     "_loose_lt": {
@@ -134,7 +163,7 @@
         "value": -1,
         "content": {
           "type": "PATTERN",
-          "value": "[{}]"
+          "value": "[{}\\\\]"
         }
       }
     },
@@ -187,7 +216,7 @@
     },
     "number_literal": {
       "type": "PATTERN",
-      "value": "[0-9]+(\\.[0-9]+)?"
+      "value": "-?[0-9]+(\\.[0-9]+)?"
     },
     "boolean_literal": {
       "type": "CHOICE",
@@ -524,16 +553,11 @@
             "value": "start_tag"
           },
           {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "SYMBOL",
-                "name": "raw_text"
-              },
-              {
-                "type": "BLANK"
-              }
-            ]
+            "type": "REPEAT",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_raw_text_content"
+            }
           },
           {
             "type": "ALIAS",
@@ -565,6 +589,23 @@
         "type": "PATTERN",
         "value": "\\s+"
       }
+    },
+    "_raw_text_content": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "raw_text"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "mustache_statement"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "block_statement"
+        }
+      ]
     },
     "start_tag": {
       "type": "SEQ",
@@ -764,16 +805,11 @@
             "value": "start_tag"
           },
           {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "SYMBOL",
-                "name": "raw_text"
-              },
-              {
-                "type": "BLANK"
-              }
-            ]
+            "type": "REPEAT",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_raw_text_content"
+            }
           },
           {
             "type": "ALIAS",
@@ -1222,7 +1258,7 @@
     },
     "_mustache_safe_single_quote_string_literal_content": {
       "type": "PATTERN",
-      "value": "([^'{]|\\{[^'{])+"
+      "value": "([^'{\\s]|\\{[^'{])([^'{]|\\{[^'{])*"
     },
     "_mustache_safe_single_quote_string_literal": {
       "type": "SEQ",
@@ -1243,7 +1279,7 @@
     },
     "_mustache_safe_double_quote_string_literal_content": {
       "type": "PATTERN",
-      "value": "([^\"{]|\\{[^\"{])+"
+      "value": "([^\"{\\s]|\\{[^\"{])([^\"{]|\\{[^\"{])*"
     },
     "_mustache_safe_double_quote_string_literal": {
       "type": "SEQ",
@@ -1293,7 +1329,7 @@
         "members": [
           {
             "type": "PATTERN",
-            "value": "(\\.\\.?\\/)*[^<>\"'/={}()\\s\\.,!|]+(\\/[^<>\"'/={}()\\s\\.,!|]+)*"
+            "value": "(\\.\\.?\\/)*[^<>\"'/={}()\\s\\.,!|~]+(\\/[^<>\"'/={}()\\s\\.,!|~]+)*"
           },
           {
             "type": "PATTERN",

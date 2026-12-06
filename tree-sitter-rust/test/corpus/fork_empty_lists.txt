@@ -1,0 +1,213 @@
+================================================================================
+Empty generic parameter lists
+================================================================================
+
+struct Unit<>;
+enum Never<> {}
+union Bits<> { a: u8 }
+type Alias<> = u8;
+trait Marker<> {}
+impl<> Marker<> for Unit<> {}
+fn f<>() {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_item
+    name: (type_identifier))
+  (enum_item
+    name: (type_identifier)
+    body: (enum_variant_list))
+  (union_item
+    name: (type_identifier)
+    body: (field_declaration_list
+      (field_declaration
+        name: (field_identifier)
+        type: (primitive_type))))
+  (type_item
+    name: (type_identifier)
+    type: (primitive_type))
+  (trait_item
+    name: (type_identifier)
+    body: (declaration_list))
+  (impl_item
+    trait: (generic_type
+      type: (type_identifier)
+      type_arguments: (empty_type_arguments))
+    type: (generic_type
+      type: (type_identifier)
+      type_arguments: (empty_type_arguments))
+    body: (declaration_list))
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block)))
+
+================================================================================
+Empty generic argument lists
+================================================================================
+
+fn f(v: Vec<>, b: Box<dyn Iterator<Item<> = u8>>) {
+    g::<>();
+    let w = Vec::<>::new();
+    if let None::<> = w.pop() {}
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        pattern: (identifier)
+        type: (generic_type
+          type: (type_identifier)
+          type_arguments: (empty_type_arguments)))
+      (parameter
+        pattern: (identifier)
+        type: (generic_type
+          type: (type_identifier)
+          type_arguments: (type_arguments
+            (dynamic_type
+              trait: (generic_type
+                type: (type_identifier)
+                type_arguments: (type_arguments
+                  (type_binding
+                    name: (type_identifier)
+                    type: (primitive_type)))))))))
+    body: (block
+      (expression_statement
+        (call_expression
+          function: (generic_function
+            function: (identifier)
+            type_arguments: (empty_type_arguments))
+          arguments: (arguments)))
+      (let_declaration
+        pattern: (identifier)
+        value: (call_expression
+          function: (scoped_identifier
+            path: (generic_type
+              type: (type_identifier)
+              type_arguments: (empty_type_arguments))
+            name: (identifier))
+          arguments: (arguments)))
+      (expression_statement
+        (if_expression
+          condition: (let_condition
+            pattern: (generic_pattern
+              (identifier)
+              type_arguments: (empty_type_arguments))
+            value: (call_expression
+              function: (field_expression
+                value: (identifier)
+                field: (field_identifier))
+              arguments: (arguments)))
+          consequence: (block))))))
+
+================================================================================
+Empty higher-ranked parameter lists
+================================================================================
+
+fn f<F: for<> Fn()>(a: &dyn for<> Fn(), b: impl for<> Fn(), c: for<> fn())
+where
+    for<> F: Copy,
+{
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)
+        bounds: (trait_bounds
+          (higher_ranked_trait_bound
+            type_parameters: (empty_type_parameters)
+            type: (function_type
+              trait: (type_identifier)
+              parameters: (parameters))))))
+    parameters: (parameters
+      (parameter
+        pattern: (identifier)
+        type: (reference_type
+          type: (dynamic_type
+            trait: (higher_ranked_trait_bound
+              type_parameters: (empty_type_parameters)
+              type: (function_type
+                trait: (type_identifier)
+                parameters: (parameters))))))
+      (parameter
+        pattern: (identifier)
+        type: (abstract_type
+          trait: (function_type
+            trait: (type_identifier)
+            parameters: (parameters))))
+      (parameter
+        pattern: (identifier)
+        type: (function_type
+          parameters: (parameters))))
+    (where_clause
+      (where_predicate
+        left: (higher_ranked_trait_bound
+          type_parameters: (empty_type_parameters)
+          type: (type_identifier))
+        bounds: (trait_bounds
+          (type_identifier))))
+    body: (block)))
+
+================================================================================
+Empty bounds
+================================================================================
+
+trait Empty: {
+    type Item:;
+}
+fn f<'a:, T:, I: Iterator<Item:>>()
+where
+    T:,
+    'a:,
+    [(); 1]:,
+{
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (trait_item
+    name: (type_identifier)
+    body: (declaration_list
+      (associated_type
+        name: (type_identifier))))
+  (function_item
+    name: (identifier)
+    type_parameters: (type_parameters
+      (lifetime_parameter
+        name: (lifetime
+          (identifier)))
+      (type_parameter
+        name: (type_identifier))
+      (type_parameter
+        name: (type_identifier)
+        bounds: (trait_bounds
+          (generic_type
+            type: (type_identifier)
+            type_arguments: (type_arguments
+              (type_identifier))))))
+    parameters: (parameters)
+    (where_clause
+      (where_predicate
+        left: (type_identifier)
+        bounds: (empty_trait_bounds))
+      (where_predicate
+        left: (lifetime
+          (identifier))
+        bounds: (empty_trait_bounds))
+      (where_predicate
+        left: (array_type
+          element: (unit_type)
+          length: (integer_literal))
+        bounds: (empty_trait_bounds)))
+    body: (block)))

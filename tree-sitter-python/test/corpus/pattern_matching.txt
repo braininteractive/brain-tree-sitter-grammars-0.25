@@ -348,25 +348,24 @@ match command.split():
             (case_pattern
               (as_pattern
                 (case_pattern
-                  (tuple_pattern
-                    (case_pattern
-                      (union_pattern
-                        (string
-                          (string_start)
-                          (string_content)
-                          (string_end))
-                        (string
-                          (string_start)
-                          (string_content)
-                          (string_end))
-                        (string
-                          (string_start)
-                          (string_content)
-                          (string_end))
-                        (string
-                          (string_start)
-                          (string_content)
-                          (string_end))))))
+                  (case_pattern
+                    (union_pattern
+                      (string
+                        (string_start)
+                        (string_content)
+                        (string_end))
+                      (string
+                        (string_start)
+                        (string_content)
+                        (string_end))
+                      (string
+                        (string_start)
+                        (string_content)
+                        (string_end))
+                      (string
+                        (string_start)
+                        (string_content)
+                        (string_end)))))
                 (identifier)))))
         (block
           (expression_statement

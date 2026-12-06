@@ -121,6 +121,34 @@ def quiet = puts "x" rescue nil
             (string_content))))
       handler: (nil))))
 
+================================================================
+endless method with a yield or return command body
+================================================================
+
+def each = yield :item
+def self.fetch(key) = return cache.fetch key
+
+---
+
+(program
+  (method
+    name: (identifier)
+    body: (yield
+      (argument_list
+        (simple_symbol))))
+  (singleton_method
+    object: (self)
+    name: (identifier)
+    parameters: (method_parameters
+      (identifier))
+    body: (return
+      (argument_list
+        (call
+          receiver: (identifier)
+          method: (identifier)
+          arguments: (argument_list
+            (identifier)))))))
+
 ===========================
 method as attribute setter
 ===========================
@@ -168,6 +196,32 @@ end
   (method (operator) (method_parameters (identifier)))
   (method (operator) (method_parameters (identifier)))
   (method (operator) (method_parameters (identifier))))
+
+================================================================
+unary not as a method name with @
+================================================================
+
+def !@
+  false
+end
+alias_method :negate, :!@
+flag.!@
+
+---
+
+(program
+  (method
+    name: (operator)
+    body: (body_statement
+      (false)))
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (simple_symbol)
+      (simple_symbol)))
+  (call
+    receiver: (identifier)
+    method: (operator)))
 
 ===================================================
 method with forward slash name and regex ambiguity
@@ -818,3 +872,42 @@ end
         object: (self)
         name: (identifier)
         body: (identifier)))))
+
+================================================================
+setter methods named self and super
+================================================================
+
+class Scope
+  def self=(value)
+    @self = value
+  end
+
+  def super=(value)
+    @super = value
+  end
+end
+
+---
+
+(program
+  (class
+    name: (constant)
+    body: (body_statement
+      (method
+        name: (setter
+          name: (identifier))
+        parameters: (method_parameters
+          (identifier))
+        body: (body_statement
+          (assignment
+            left: (instance_variable)
+            right: (identifier))))
+      (method
+        name: (setter
+          name: (identifier))
+        parameters: (method_parameters
+          (identifier))
+        body: (body_statement
+          (assignment
+            left: (instance_variable)
+            right: (identifier)))))))

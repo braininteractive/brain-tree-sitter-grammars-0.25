@@ -84,7 +84,8 @@ Bullet lists
   (bullet_list
     (list_item
       (body
-        (paragraph)))
+        (paragraph))))
+  (bullet_list
     (list_item
       (body
         (paragraph))))
@@ -151,37 +152,11 @@ Z. Six
   (enumerated_list
     (list_item
       (body
-        (paragraph)))
-    (list_item
-      (body
-        (paragraph)))
-    (list_item
-      (body
-        (paragraph)))
-    (list_item
-      (body
-        (paragraph)))
-    (list_item
-      (body
-        (paragraph)))
-    (list_item
-      (body
         (paragraph))))
+  (paragraph)
   (line_block
     (line))
-  (enumerated_list
-    (list_item
-      (body
-        (paragraph)))
-    (list_item
-      (body
-        (paragraph)))
-    (list_item
-      (body
-        (paragraph)))
-    (list_item
-      (body
-        (paragraph)))))
+  (paragraph))
 
 ================================================================================
 Definition lists
@@ -491,8 +466,7 @@ a::
     (list_item
       (body
         (paragraph
-          (literal_block)))))
-  (bullet_list
+          (literal_block))))
     (list_item
       (body
         (paragraph

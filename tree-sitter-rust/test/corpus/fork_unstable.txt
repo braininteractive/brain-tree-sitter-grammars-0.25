@@ -1,0 +1,775 @@
+================================================================================
+Declarative macro items
+================================================================================
+
+pub macro first($e:expr) {
+    $e
+}
+pub(crate) macro choose {
+    () => { 0 },
+    ($x:expr) => ( $x ),
+}
+macro empty {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (macro_definition
+    (visibility_modifier)
+    name: (identifier)
+    (macro_rule
+      left: (token_tree_pattern
+        (token_binding_pattern
+          name: (metavariable)
+          type: (fragment_specifier)))
+      right: (token_tree
+        (metavariable))))
+  (macro_definition
+    (visibility_modifier
+      (crate))
+    name: (identifier)
+    (macro_rule
+      left: (token_tree_pattern)
+      right: (token_tree
+        (integer_literal)))
+    (macro_rule
+      left: (token_tree_pattern
+        (token_binding_pattern
+          name: (metavariable)
+          type: (fragment_specifier)))
+      right: (token_tree
+        (metavariable))))
+  (macro_definition
+    name: (identifier)))
+
+================================================================================
+Const trait bounds and impls
+================================================================================
+
+const trait Tr {}
+impl const Default for S {}
+const fn f<T: [const] Destruct, U: ~const Clone, V: Copy + const PartialEq>() {}
+fn g(_: impl [const] Fn(), _: impl async Fn()) {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (trait_item
+    name: (type_identifier)
+    body: (declaration_list))
+  (impl_item
+    trait: (type_identifier)
+    type: (type_identifier)
+    body: (declaration_list))
+  (function_item
+    (function_modifiers)
+    name: (identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)
+        bounds: (trait_bounds
+          (type_identifier)))
+      (type_parameter
+        name: (type_identifier)
+        bounds: (trait_bounds
+          (type_identifier)))
+      (type_parameter
+        name: (type_identifier)
+        bounds: (trait_bounds
+          (type_identifier)
+          (type_identifier))))
+    parameters: (parameters)
+    body: (block))
+  (function_item
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        type: (abstract_type
+          trait: (function_type
+            trait: (type_identifier)
+            parameters: (parameters))))
+      (parameter
+        type: (abstract_type
+          trait: (function_type
+            trait: (type_identifier)
+            parameters: (parameters)))))
+    body: (block)))
+
+================================================================================
+Trait aliases
+================================================================================
+
+trait Al = Clone + Send;
+pub trait Thin<T> = Pointee<Metadata = T> where T: Copy;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (trait_alias_item
+    name: (type_identifier)
+    bounds: (bounded_type
+      (type_identifier)
+      (type_identifier)))
+  (trait_alias_item
+    (visibility_modifier)
+    name: (type_identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    bounds: (generic_type
+      type: (type_identifier)
+      type_arguments: (type_arguments
+        (type_binding
+          name: (type_identifier)
+          type: (type_identifier))))
+    (where_clause
+      (where_predicate
+        left: (type_identifier)
+        bounds: (trait_bounds
+          (type_identifier))))))
+
+================================================================================
+Attributes on closures
+================================================================================
+
+fn f() {
+    let a = #[cold] || 1;
+    let b = #[coroutine] static move || {
+        yield 1;
+    };
+    g(#[cfg(x)] || 2);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (let_declaration
+        pattern: (identifier)
+        value: (closure_expression
+          (attribute_item
+            (attribute
+              (identifier)))
+          parameters: (closure_parameters)
+          body: (integer_literal)))
+      (let_declaration
+        pattern: (identifier)
+        value: (closure_expression
+          (attribute_item
+            (attribute
+              (identifier)))
+          parameters: (closure_parameters)
+          body: (block
+            (expression_statement
+              (yield_expression
+                (integer_literal))))))
+      (expression_statement
+        (call_expression
+          function: (identifier)
+          arguments: (arguments
+            (attribute_item
+              (attribute
+                (identifier)
+                arguments: (token_tree
+                  (identifier))))
+            (closure_expression
+              parameters: (closure_parameters)
+              body: (integer_literal))))))))
+
+================================================================================
+Specialization default items
+================================================================================
+
+default impl<T> Tr for T {}
+default unsafe impl<T> Send for W<T> {}
+impl<T> Tr for T {
+    default type Out = u8;
+    default const N: usize = 0;
+    default fn f() {}
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (impl_item
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    trait: (type_identifier)
+    type: (type_identifier)
+    body: (declaration_list))
+  (impl_item
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    trait: (type_identifier)
+    type: (generic_type
+      type: (type_identifier)
+      type_arguments: (type_arguments
+        (type_identifier)))
+    body: (declaration_list))
+  (impl_item
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    trait: (type_identifier)
+    type: (type_identifier)
+    body: (declaration_list
+      (type_item
+        name: (type_identifier)
+        type: (primitive_type))
+      (const_item
+        name: (identifier)
+        type: (primitive_type)
+        value: (integer_literal))
+      (function_item
+        (function_modifiers)
+        name: (identifier)
+        parameters: (parameters)
+        body: (block)))))
+
+================================================================================
+Auto traits
+================================================================================
+
+pub unsafe auto trait Send {}
+auto trait Freeze {}
+fn f() {
+    let auto = 1;
+    auto = 2;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (trait_item
+    (visibility_modifier)
+    name: (type_identifier)
+    body: (declaration_list))
+  (trait_item
+    name: (type_identifier)
+    body: (declaration_list))
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (let_declaration
+        pattern: (identifier)
+        value: (integer_literal))
+      (expression_statement
+        (assignment_expression
+          left: (identifier)
+          right: (integer_literal))))))
+
+================================================================================
+Box patterns
+================================================================================
+
+fn f(x: Box<Option<u8>>) {
+    let box y = x;
+    match y {
+        box Some(z) => {}
+        _ => {}
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        pattern: (identifier)
+        type: (generic_type
+          type: (type_identifier)
+          type_arguments: (type_arguments
+            (generic_type
+              type: (type_identifier)
+              type_arguments: (type_arguments
+                (primitive_type)))))))
+    body: (block
+      (let_declaration
+        pattern: (box_pattern
+          (identifier))
+        value: (identifier))
+      (expression_statement
+        (match_expression
+          value: (identifier)
+          body: (match_block
+            (match_arm
+              pattern: (match_pattern
+                (box_pattern
+                  (tuple_struct_pattern
+                    type: (identifier)
+                    (identifier))))
+              value: (block))
+            (match_arm
+              pattern: (match_pattern)
+              value: (block))))))))
+
+================================================================================
+Default field values
+================================================================================
+
+struct Config {
+    retries: u8 = 3,
+    pub name: String = String::new(),
+    tag: u8,
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_item
+    name: (type_identifier)
+    body: (field_declaration_list
+      (field_declaration
+        name: (field_identifier)
+        type: (primitive_type)
+        default_value: (integer_literal))
+      (field_declaration
+        (visibility_modifier)
+        name: (field_identifier)
+        type: (type_identifier)
+        default_value: (call_expression
+          function: (scoped_identifier
+            path: (identifier)
+            name: (identifier))
+          arguments: (arguments)))
+      (field_declaration
+        name: (field_identifier)
+        type: (primitive_type)))))
+
+================================================================================
+Generic const items
+================================================================================
+
+const ZERO<T: Default>: T = T::default();
+const LEN<const N: usize>: usize = N where [(); N]:;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (const_item
+    name: (identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)
+        bounds: (trait_bounds
+          (type_identifier))))
+    type: (type_identifier)
+    value: (call_expression
+      function: (scoped_identifier
+        path: (identifier)
+        name: (identifier))
+      arguments: (arguments)))
+  (const_item
+    name: (identifier)
+    type_parameters: (type_parameters
+      (const_parameter
+        name: (identifier)
+        type: (primitive_type)))
+    type: (primitive_type)
+    value: (identifier)
+    (where_clause
+      (where_predicate
+        left: (array_type
+          element: (unit_type)
+          length: (identifier))
+        bounds: (empty_trait_bounds)))))
+
+================================================================================
+Become expressions
+================================================================================
+
+fn f(n: u32) -> u32 {
+    become g(n - 1)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        pattern: (identifier)
+        type: (primitive_type)))
+    return_type: (primitive_type)
+    body: (block
+      (become_expression
+        (call_expression
+          function: (identifier)
+          arguments: (arguments
+            (binary_expression
+              left: (identifier)
+              right: (integer_literal))))))))
+
+================================================================================
+Closure binders and const closures
+================================================================================
+
+fn f() {
+    let a = for<'a> |x: &'a u8| -> &'a u8 { x };
+    let b = const || 1;
+    let c = for<'a> async move |x: &'a u8| x;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (let_declaration
+        pattern: (identifier)
+        value: (closure_expression
+          (for_lifetimes
+            (lifetime
+              (identifier)))
+          parameters: (closure_parameters
+            (parameter
+              pattern: (identifier)
+              type: (reference_type
+                (lifetime
+                  (identifier))
+                type: (primitive_type))))
+          return_type: (reference_type
+            (lifetime
+              (identifier))
+            type: (primitive_type))
+          body: (block
+            (identifier))))
+      (let_declaration
+        pattern: (identifier)
+        value: (closure_expression
+          parameters: (closure_parameters)
+          body: (integer_literal)))
+      (let_declaration
+        pattern: (identifier)
+        value: (closure_expression
+          (for_lifetimes
+            (lifetime
+              (identifier)))
+          parameters: (closure_parameters
+            (parameter
+              pattern: (identifier)
+              type: (reference_type
+                (lifetime
+                  (identifier))
+                type: (primitive_type))))
+          body: (identifier))))))
+
+================================================================================
+Associated const equality
+================================================================================
+
+fn f<T: Tr<N = 3>, U: Tr<N = { 1 + 2 }>, V: Tr<N = -1>>() {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)
+        bounds: (trait_bounds
+          (generic_type
+            type: (type_identifier)
+            type_arguments: (type_arguments
+              (type_binding
+                name: (type_identifier)
+                type: (integer_literal))))))
+      (type_parameter
+        name: (type_identifier)
+        bounds: (trait_bounds
+          (generic_type
+            type: (type_identifier)
+            type_arguments: (type_arguments
+              (type_binding
+                name: (type_identifier)
+                type: (block
+                  (binary_expression
+                    left: (integer_literal)
+                    right: (integer_literal))))))))
+      (type_parameter
+        name: (type_identifier)
+        bounds: (trait_bounds
+          (generic_type
+            type: (type_identifier)
+            type_arguments: (type_arguments
+              (type_binding
+                name: (type_identifier)
+                type: (negative_literal
+                  (integer_literal))))))))
+    parameters: (parameters)
+    body: (block)))
+
+================================================================================
+Qualified path struct expressions
+================================================================================
+
+fn f() {
+    let v = <S as Tr>::Assoc { x: 1 };
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (let_declaration
+        pattern: (identifier)
+        value: (struct_expression
+          name: (scoped_type_identifier
+            path: (bracketed_type
+              (qualified_type
+                type: (type_identifier)
+                alias: (type_identifier)))
+            name: (type_identifier))
+          body: (field_initializer_list
+            (field_initializer
+              field: (field_identifier)
+              value: (integer_literal))))))))
+
+================================================================================
+Const impls and const unsafe traits
+================================================================================
+
+const impl<T> Clone for Wrapper<T> {}
+
+const unsafe impl Send for Handle {}
+
+pub(crate) const unsafe trait RawAlloc {}
+
+const trait Reset {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (impl_item
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    trait: (type_identifier)
+    type: (generic_type
+      type: (type_identifier)
+      type_arguments: (type_arguments
+        (type_identifier)))
+    body: (declaration_list))
+  (impl_item
+    trait: (type_identifier)
+    type: (type_identifier)
+    body: (declaration_list))
+  (trait_item
+    (visibility_modifier
+      (crate))
+    name: (type_identifier)
+    body: (declaration_list))
+  (trait_item
+    name: (type_identifier)
+    body: (declaration_list)))
+
+================================================================================
+Impl restrictions
+================================================================================
+
+pub impl(self) trait Sealed {}
+
+pub(crate) impl(crate) unsafe auto trait Marker {}
+
+pub impl(super) const trait Visit {}
+
+impl(in crate::shapes) trait Area: Sized {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (trait_item
+    (visibility_modifier)
+    (impl_restriction
+      (self))
+    name: (type_identifier)
+    body: (declaration_list))
+  (trait_item
+    (visibility_modifier
+      (crate))
+    (impl_restriction
+      (crate))
+    name: (type_identifier)
+    body: (declaration_list))
+  (trait_item
+    (visibility_modifier)
+    (impl_restriction
+      (super))
+    name: (type_identifier)
+    body: (declaration_list))
+  (trait_item
+    (impl_restriction
+      (scoped_identifier
+        path: (crate)
+        name: (identifier)))
+    name: (type_identifier)
+    bounds: (trait_bounds
+      (type_identifier))
+    body: (declaration_list)))
+
+================================================================================
+Final functions
+================================================================================
+
+trait Handle: Clone {
+    final fn duplicate(&self) -> Self {
+        self.clone()
+    }
+
+    final const unsafe fn reset() {}
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (trait_item
+    name: (type_identifier)
+    bounds: (trait_bounds
+      (type_identifier))
+    body: (declaration_list
+      (function_item
+        (function_modifiers)
+        name: (identifier)
+        parameters: (parameters
+          (self_parameter
+            (self)))
+        return_type: (type_identifier)
+        body: (block
+          (call_expression
+            function: (field_expression
+              value: (self)
+              field: (field_identifier))
+            arguments: (arguments))))
+      (function_item
+        (function_modifiers)
+        name: (identifier)
+        parameters: (parameters)
+        body: (block)))))
+
+================================================================================
+Bound modifiers after a plus
+================================================================================
+
+fn apply(f: impl [const] FnOnce(u8) -> bool + [const] Cleanup) {}
+
+fn make() -> impl ~const Fn() + const Drop + 'static {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        pattern: (identifier)
+        type: (bounded_type
+          (abstract_type
+            trait: (function_type
+              trait: (type_identifier)
+              parameters: (parameters
+                (primitive_type))
+              return_type: (primitive_type)))
+          (type_identifier))))
+    body: (block))
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    return_type: (bounded_type
+      (bounded_type
+        (abstract_type
+          trait: (function_type
+            trait: (type_identifier)
+            parameters: (parameters)))
+        (type_identifier))
+      (lifetime
+        (identifier)))
+    body: (block)))
+
+================================================================================
+Super let
+================================================================================
+
+fn pinned() {
+    super let value = make();
+    super let mut slot: Option<u8> = None;
+    super::reset();
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (let_declaration
+        pattern: (identifier)
+        value: (call_expression
+          function: (identifier)
+          arguments: (arguments)))
+      (let_declaration
+        (mutable_specifier)
+        pattern: (identifier)
+        type: (generic_type
+          type: (type_identifier)
+          type_arguments: (type_arguments
+            (primitive_type)))
+        value: (identifier))
+      (expression_statement
+        (call_expression
+          function: (scoped_identifier
+            path: (super)
+            name: (identifier))
+          arguments: (arguments))))))
+
+================================================================================
+Yeet expressions
+================================================================================
+
+fn find() -> Result<(), String> {
+    if missing {
+        do yeet "missing".to_owned();
+    }
+    do yeet
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    return_type: (generic_type
+      type: (type_identifier)
+      type_arguments: (type_arguments
+        (unit_type)
+        (type_identifier)))
+    body: (block
+      (expression_statement
+        (if_expression
+          condition: (identifier)
+          consequence: (block
+            (expression_statement
+              (yeet_expression
+                (call_expression
+                  function: (field_expression
+                    value: (string_literal
+                      (string_content))
+                    field: (field_identifier))
+                  arguments: (arguments)))))))
+      (yeet_expression))))

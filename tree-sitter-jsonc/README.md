@@ -10,6 +10,16 @@
 > 1/1 (upstream shipped none); smoke corpus: 0.00% error nodes under the cargo <5% gate.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25-line release.
+> **fork.15 (reference cross-check):** compared with VS Code's `jsonc-parser` (values and errors) on
+> the local JSONC files (`tsconfig*.json`, `.vscode/*.json`, `*.jsonc`, ...): 3144 → 3148 of 3149
+> files agree (the last is invalid for both); it also parses clean the 336 corpus files that fork.14
+> made errors for `tree-sitter-json` (trailing commas), except 13 that `jsonc-parser` rejects too
+> (two top-level values). Fixes: string text outranks a comment, so `"//"` and `"/*"` stay strings;
+> the escapes of JSON (RFC 8259 section 7: `\f`, `\u` with four hex digits); JSON numbers only (RFC
+> 8259 section 6: no hex, `+1`, `.5` or `1.`). Cases in `test/corpus/strings_numbers.txt`. Parse
+> states 38 → 38; node-types.json unchanged. Real code: files with errors among the 3148 valid JSONC
+> files of the corpus 4 → 0.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENCE.
 
 tree-sitter-jsonc
 ===========================

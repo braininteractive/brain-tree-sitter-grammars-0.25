@@ -32,6 +32,31 @@
 > accepts it; the 10 left are two invalid files, five copies each); ant-design 4.x +
 > Semantic-UI + bootstrap 3 109/408 → 408/408; iview + ng-zorro-antd + tdesign-common 525/888 →
 > 887/888 (the last file is rejected by `less.parse`).
+> **fork.15 (cross-check against `less.parse`, Less 4.x):** trees made right, node-types additive only
+> (new kind `anonymous_mixin`; `nesting_selector`, `at_rule` and `each_statement` gain children).
+> Operators take Less's precedence (`*` `/` `./` over `+` `-`, then comparisons, `and`, `or`; a
+> negation binds to its operand): `@a + @b * 2` was `(@a + @b) * 2`. As in Less's parser, `+` and
+> `-` are operators only with no space before them or a space after them, from the scanner
+> (`_binary_plus`, `_binary_minus`, `_unary_minus`): `(@v / 2) -@h` is two values, not a
+> subtraction; `@w+15px` and `10px-5px` are sums. A pseudo-class, pseudo-element or attribute
+> belongs to the compound selector it follows (`a > b:hover` was `(a > b):hover`); a parent
+> selector after a compound is one node (`a&` → `(nesting_selector (tag_name))`, was two
+> selectors). `12px/@lh` and `2em/1em` are divisions (the slash was read into a plain value);
+> `each()` takes lists (`each(1px 2px, 3px; …)`) and anonymous mixins (`.(@v, @k, @i) { … }`), its
+> `;` optional; `@keyframes "name"`; an unknown at-rule may take a string (`@x "a.css";`).
+> Corrected in place: the upstream test "Binary arithmetic operators" (`calc(10px + (56 - 10) *
+> …)`: multiplication first, as in Less's parser and CSS Values 4 `calc()`), and the fork.13 tests
+> "Parent and combinator selectors" and "Operations and interpolation" (same rules). Cost: 967 →
+> 1064 parse states (+10%: precedence levels +32, the spacing tokens +37, `a&` +7, `each()` +20),
+> +2.7% CPU time on the local corpus (paired runs). Agreement with `less.parse` (rules, selector
+> shapes, declarations, value operator trees and calls, at-rules, mixins and their arguments, on
+> 5,659 valid corpus files): 78.4% → 100%. Known gaps, all rare and each over the cost bar: Less
+> 3.5 lookups (`@map[key]`, `.mixin()[]`, +6% states), plugin function calls as statements
+> (`pi();`, +4%), any token in an unknown at-rule prelude (`@x foo 42 (bar)`, +7%), a lone `-`
+> value (+2%); not parsed either: `/deep/` and `^` combinators, `${prop}:` names, `@-`/`@3`
+> variable names, `.3D` mixin names, `&1`, `when not @a` without parentheses. Accepted although
+> `less.parse` rejects them: mixed `;`/`,` parameter separators, space-separated values inside
+> operation parentheses, `:extend` not at the end of a selector, a 5-digit hex colour.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.md.
 
 [![CI][ci]](https://github.com/jimliang/tree-sitter-less/actions/workflows/ci.yml)

@@ -58,9 +58,6 @@ Paragraph after the list.
   (enumerated_list
     (list_item
       (body
-        (paragraph)))
-    (list_item
-      (body
         (paragraph))))
   (paragraph))
 

@@ -1,0 +1,267 @@
+================================================================================
+Bitwise xor binds between or and and
+================================================================================
+
+a = x ^ y & z
+b = x | y ^ z & w
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (assignment
+      (identifier)
+      (binary_operator
+        (identifier)
+        (binary_operator
+          (identifier)
+          (identifier)))))
+  (expression_statement
+    (assignment
+      (identifier)
+      (binary_operator
+        (identifier)
+        (binary_operator
+          (identifier)
+          (binary_operator
+            (identifier)
+            (identifier)))))))
+
+================================================================================
+External calls bind tighter than power
+================================================================================
+
+a = staticcall p.f() ** 2
+b = -extcall p.g(x)[0]
+c = 2 ** staticcall p.f()
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (assignment
+      (identifier)
+      (binary_operator
+        (staticcall
+          (call
+            (attribute
+              (identifier)
+              (identifier))
+            (argument_list)))
+        (integer))))
+  (expression_statement
+    (assignment
+      (identifier)
+      (unary_operator
+        (extcall
+          (subscript
+            (call
+              (attribute
+                (identifier)
+                (identifier))
+              (argument_list
+                (identifier)))
+            (integer))))))
+  (expression_statement
+    (assignment
+      (identifier)
+      (binary_operator
+        (integer)
+        (staticcall
+          (call
+            (attribute
+              (identifier)
+              (identifier))
+            (argument_list)))))))
+
+================================================================================
+Parenthesized assignment target
+================================================================================
+
+(a) = b
+(c, d) = e
+(f,) = g
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (assignment
+      (parenthesized_expression
+        (identifier))
+      (identifier)))
+  (expression_statement
+    (assignment
+      (tuple_pattern
+        (identifier)
+        (identifier))
+      (identifier)))
+  (expression_statement
+    (assignment
+      (tuple_pattern
+        (identifier))
+      (identifier))))
+
+================================================================================
+Line inside brackets indented below its block
+================================================================================
+
+@external
+def f(a: uint256) -> uint256:
+    x: uint256 = (a +
+a)
+    y: DynArray[uint256, 2] = [a,
+# a comment at column 0
+  a *
+a]
+    return x
+
+--------------------------------------------------------------------------------
+
+(module
+  (decorated_definition
+    (decorator
+      (identifier))
+    (function_definition
+      (identifier)
+      (parameters
+        (typed_parameter
+          (identifier)
+          (type
+            (identifier))))
+      (type
+        (identifier))
+      (block
+        (expression_statement
+          (assignment
+            (identifier)
+            (type
+              (identifier))
+            (parenthesized_expression
+              (binary_operator
+                (identifier)
+                (identifier)))))
+        (expression_statement
+          (assignment
+            (identifier)
+            (type
+              (subscript
+                (identifier)
+                (identifier)
+                (integer)))
+            (list
+              (identifier)
+              (comment)
+              (binary_operator
+                (identifier)
+                (identifier)))))
+        (return_statement
+          (identifier))))))
+
+================================================================================
+Indentation deeper than 255 columns
+================================================================================
+
+def f():
+                                                                                                                                                                                                                                                                    if a:
+                                                                                                                                                                                                                                                                        b = 1
+                                                                                                                                                                                                                                                                    c = 2
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters)
+    (block
+      (if_statement
+        (identifier)
+        (block
+          (expression_statement
+            (assignment
+              (identifier)
+              (integer)))))
+      (expression_statement
+        (assignment
+          (identifier)
+          (integer))))))
+
+================================================================================
+Vyper 0.1 contract declarations
+================================================================================
+
+contract Token():
+    def balanceOf(owner: address) -> uint256: constant
+
+contract Registry:
+    def lookup(key: bytes32) -> address: modifying
+
+contract: address
+
+--------------------------------------------------------------------------------
+
+(module
+  (interface_definition
+    (identifier)
+    (interface_sigs
+      (interface_sig
+        (identifier)
+        (parameters
+          (typed_parameter
+            (identifier)
+            (type
+              (identifier))))
+        (type
+          (identifier))
+        (identifier))))
+  (interface_definition
+    (identifier)
+    (interface_sigs
+      (interface_sig
+        (identifier)
+        (parameters
+          (typed_parameter
+            (identifier)
+            (type
+              (identifier))))
+        (type
+          (identifier))
+        (identifier))))
+  (expression_statement
+    (assignment
+      (identifier)
+      (type
+        (identifier)))))
+
+================================================================================
+Vyper 0.1 log statements
+================================================================================
+
+def f():
+    log.Transfer(msg.sender, x)
+    log Transfer(sender=msg.sender)
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    (identifier)
+    (parameters)
+    (block
+      (log_statement
+        (call
+          (identifier)
+          (argument_list
+            (attribute
+              (identifier)
+              (identifier))
+            (identifier))))
+      (log_statement
+        (call
+          (identifier)
+          (argument_list
+            (keyword_argument
+              (identifier)
+              (attribute
+                (identifier)
+                (identifier)))))))))

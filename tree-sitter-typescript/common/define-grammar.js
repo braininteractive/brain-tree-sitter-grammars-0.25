@@ -16,6 +16,12 @@ module.exports = function defineGrammar(dialect) {
       // Only produced before a second `<` that opens a generic function type
       // (`f<<T>(x: T) => T>()`), which the lexer would otherwise read as `<<`.
       '<',
+      // The line break between two members of an object type or an interface. Unlike a
+      // statement's semicolon it is never inserted before the closing brace, where the separator
+      // is optional, so `{ a }` stays open to the object pattern reading: `({ a }) => T`.
+      $._type_member_automatic_semicolon,
+      // Zero-width: a line break after a `>` comparison operator (see `binary_expression`).
+      $._comparison_line_break,
     ]),
 
     supertypes: ($, previous) => previous.concat([
@@ -28,22 +34,24 @@ module.exports = function defineGrammar(dialect) {
         'call',
         'instantiation',
         'unary',
-        'binary',
         $.await_expression,
+        'binary_relation',
         $.arrow_function,
       ],
       [
         'extends',
         'instantiation',
       ],
+      ['new_arguments', 'typed_call', 'new_type_arguments', 'instantiation', 'new'],
       [
+        $.readonly_type,
         $.intersection_type,
         $.union_type,
         $.conditional_type,
         $.function_type,
-        'binary',
+        $.constructor_type,
+        'binary_relation',
         $.type_predicate,
-        $.readonly_type,
       ],
       [$.mapped_type_clause, $.primary_expression],
       [$.accessibility_modifier, $.primary_expression],
@@ -82,14 +90,10 @@ module.exports = function defineGrammar(dialect) {
       // used to be ordered statically in `precedences`, which dropped the type reading.
       [$.call_expression, $._type_query_call_expression],
       [$.call_expression, $._type_query_call_expression_in_type_annotation],
-      [$.expression, $._typed_template_call],
+      [$.expression, $.call_expression, $._typed_template_call, $.instantiation_expression],
       [$.predefined_type, $.pattern],
       [$.primary_expression, $.pattern, $.predefined_type],
       [$.primary_expression, $._type_query_keyword_identifier],
-      [$.call_expression, $.instantiation_expression, $.binary_expression],
-      [$.call_expression, $.instantiation_expression, $.binary_expression, $.unary_expression],
-      [$.call_expression, $.instantiation_expression, $.binary_expression, $.update_expression],
-      [$.call_expression, $.instantiation_expression, $.binary_expression, $.await_expression],
 
       // This appears to be necessary to parse a parenthesized class expression
       [$.class],
@@ -153,9 +157,14 @@ module.exports = function defineGrammar(dialect) {
           seq('declare', optional($.accessibility_modifier)),
           seq($.accessibility_modifier, optional('declare')),
         )),
+        // tsc's order: `static` or `abstract`, then `override`, then `readonly` or `accessor`
+        // (`abstract override x: T`).
         choice(
-          seq(optional('static'), optional($.override_modifier), optional(choice('readonly', 'accessor'))),
-          seq(optional('abstract'), optional(choice('readonly', 'accessor'))),
+          seq(
+            optional(choice('static', 'abstract')),
+            optional($.override_modifier),
+            optional(choice('readonly', 'accessor')),
+          ),
           seq(optional('readonly'), optional('abstract')),
         ),
         field('name', $._property_name),
@@ -186,9 +195,15 @@ module.exports = function defineGrammar(dialect) {
       ),
 
       call_expression: $ => choice(
-        prec.dynamic(2, prec('call', seq(
+        prec('call', seq(
           field('function', choice($.expression, $.import)),
-          field('type_arguments', optional($.type_arguments)),
+          field('arguments', $.arguments),
+        )),
+        // Type arguments attach to a left-hand-side expression only (TS parseCallExpressionRest):
+        // `await f<T>(x)`, `!f<T>(x)`, `a + f<T>(x)` call `f`, never the operator expression.
+        prec.dynamic(2, prec('typed_call', seq(
+          field('function', choice($.primary_expression, $.new_expression)),
+          field('type_arguments', $.type_arguments),
           field('arguments', $.arguments),
         ))),
         prec('template_call', seq(
@@ -196,8 +211,11 @@ module.exports = function defineGrammar(dialect) {
           field('arguments', $.template_string),
         )),
         $._typed_template_call,
+        // `f<T>?.()`: an optional call of an instantiation expression (tsc CallChain). As for the
+        // object of a member or subscript expression, any expression may be the function, so that
+        // `f<T>?.()`, `f<T>?.p` and `f<T>?.[0]` share the reading of `f<T>` before the `?.`.
         prec('member', seq(
-          field('function', $.primary_expression),
+          field('function', choice($.primary_expression, $.expression)),
           alias($.optional_chain, '?.'),
           field('type_arguments', optional($.type_arguments)),
           field('arguments', $.arguments),
@@ -207,18 +225,31 @@ module.exports = function defineGrammar(dialect) {
       // A tagged template with type arguments: sql<Row>`...`, styled.div<Props>`...`.
       // Dynamic precedence prefers it over the comparison reading `(a < b) > tpl`,
       // while an ordinary generic call still outranks it.
-      _typed_template_call: $ => prec.dynamic(1, seq(
+      _typed_template_call: $ => prec.dynamic(1, prec('typed_call', seq(
         field('function', choice($.primary_expression, $.new_expression)),
         field('type_arguments', $.type_arguments),
         field('arguments', $.template_string),
-      )),
+      ))),
 
-      new_expression: $ => prec.right('new', seq(
-        'new',
-        field('constructor', $.primary_expression),
-        field('type_arguments', optional($.type_arguments)),
-        field('arguments', optional($.arguments)),
-      )),
+      // `new C<T>(a)`: the type arguments and arguments belong to `new`, never to a call or an
+      // instantiation of `C` (tsc parses the constructor as a member expression).
+      new_expression: $ => choice(
+        prec.right('new', seq(
+          'new',
+          field('constructor', $.primary_expression),
+        )),
+        prec.right('new_type_arguments', seq(
+          'new',
+          field('constructor', $.primary_expression),
+          field('type_arguments', $.type_arguments),
+        )),
+        prec.right('new_arguments', seq(
+          'new',
+          field('constructor', $.primary_expression),
+          field('type_arguments', optional($.type_arguments)),
+          field('arguments', $.arguments),
+        )),
+      ),
 
       assignment_expression: $ => prec.right('assign', seq(
         field('left', choice($.parenthesized_expression, $._lhs_expression)),
@@ -337,7 +368,6 @@ module.exports = function defineGrammar(dialect) {
               alias('as', $.identifier),
               $._destructuring_pattern,
             )),
-            optional($._automatic_semicolon),
           ),
           seq(
             optional('await'),
@@ -348,11 +378,13 @@ module.exports = function defineGrammar(dialect) {
               alias('as', $.identifier),
               $._destructuring_pattern,
             )),
-            optional($._automatic_semicolon),
           ),
         ),
-        field('operator', choice('in', 'of')),
-        field('right', $._expressions),
+        // `for (x in a, b)` takes an expression, `for (x of a)` an assignment expression only.
+        choice(
+          seq(field('operator', 'in'), field('right', $._expressions)),
+          seq(field('operator', 'of'), field('right', $.expression)),
+        ),
         ')',
       ),
 
@@ -415,7 +447,9 @@ module.exports = function defineGrammar(dialect) {
           field('source', $.string),
         ),
         optional($.import_attribute),
-        $._semicolon,
+        // As in the JavaScript grammar: no expression ends an import, so a line starting with a
+        // template, a regex or a sign is the next statement.
+        $._declaration_semicolon,
       ),
 
       export_statement: ($, previous) => choice(
@@ -425,14 +459,14 @@ module.exports = function defineGrammar(dialect) {
           'type',
           $.export_clause,
           optional($._from_clause),
-          $._semicolon,
+          $._declaration_semicolon,
         ),
         seq(
           'export',
           'type',
           choice('*', $.namespace_export),
           $._from_clause,
-          $._semicolon,
+          $._declaration_semicolon,
         ),
         seq('export', '=', $.expression, $._semicolon),
         seq('export', 'as', 'namespace', $.identifier, $._semicolon),
@@ -441,8 +475,10 @@ module.exports = function defineGrammar(dialect) {
         seq('export', 'default', field('declaration', $.default_function_signature)),
       ),
 
-      non_null_expression: $ => prec.left('unary', seq(
-        $.expression, '!',
+      // Like a member access, `!` applies to a primary expression before `new` takes its
+      // constructor: `new a.b!.C()` constructs `a.b!.C` (tsc parseMemberExpressionRest).
+      non_null_expression: $ => prec.left('member', seq(
+        choice($.expression, $.primary_expression), '!',
       )),
 
       variable_declarator: $ => choice(
@@ -603,22 +639,39 @@ module.exports = function defineGrammar(dialect) {
         $.expression,
       )),
 
-      as_expression: $ => prec.left('binary', seq(
+      as_expression: $ => prec.left('binary_relation', seq(
         $.expression,
         'as',
         choice('const', $.type),
       )),
 
-      satisfies_expression: $ => prec.left('binary', seq(
+      satisfies_expression: $ => prec.left('binary_relation', seq(
         $.expression,
         'satisfies',
         $.type,
       )),
 
-      instantiation_expression: $ => prec('instantiation', seq(
-        $.expression,
+      // `f<T>`, `a.b<T>`, `new C()<T>`: type arguments follow a left-hand-side expression (tsc
+      // parseMemberExpressionRest), so `a + f<T>` instantiates `f`, never the sum. An expression
+      // after the `>` on the same line makes a comparison instead (`a < b > -c`, `a < b > [c]`;
+      // tsc canFollowTypeArgumentsInExpression); after a line break, see `binary_expression`.
+      instantiation_expression: $ => prec.dynamic(-1, prec('instantiation', seq(
+        choice($.primary_expression, $.new_expression),
         field('type_arguments', $.type_arguments),
-      )),
+      ))),
+
+      // `a < b >` + line break + an expression: tsc reads type arguments there (`f<T>`, then the
+      // next statement), so this comparison yields to an instantiation expression. The scanner
+      // marks the line break after the `>` with the zero-width `_comparison_line_break`.
+      binary_expression: ($, previous) => choice(
+        previous,
+        prec.dynamic(-2, prec.left('binary_relation', seq(
+          field('left', $.expression),
+          field('operator', '>'),
+          $._comparison_line_break,
+          field('right', $.expression),
+        ))),
+      ),
 
       class_heritage: $ => choice(
         seq($.extends_clause, optional($.implements_clause)),
@@ -703,9 +756,10 @@ module.exports = function defineGrammar(dialect) {
 
       _module: $ => prec.right(seq(
         field('name', choice($.string, $.identifier, $.nested_identifier)),
-        // On .d.ts files "declare module foo" desugars to "declare module foo {}",
-        // hence why it is optional here
-        field('body', optional($.statement_block)),
+        // On .d.ts files "declare module foo" desugars to "declare module foo {}", hence why the
+        // body is optional; without it, a `;` belongs to the declaration (`declare module "m";`).
+        // As in tsc, the body may start on the next line.
+        optional(choice(field('body', $.statement_block), ';')),
       )),
 
       import_alias: $ => seq(
@@ -715,6 +769,9 @@ module.exports = function defineGrammar(dialect) {
         choice($.identifier, $.nested_identifier),
         $._semicolon,
       ),
+
+      // A qualified name takes every dot (tsc parseEntityName): `x as A.B.C` is never `(x as A.B).C`.
+      nested_identifier: ($, previous) => prec.dynamic(1, previous),
 
       nested_type_identifier: $ => prec('member', seq(
         field('module', choice($.identifier, $.nested_identifier)),
@@ -1063,7 +1120,7 @@ module.exports = function defineGrammar(dialect) {
       ),
 
       mapped_type_clause: $ => seq(
-        field('name', $._type_identifier),
+        field('name', choice($._type_identifier, alias($._reserved_identifier, $.type_identifier))),
         'in',
         field('type', $.type),
         optional(seq('as', field('alias', $.type))),
@@ -1116,7 +1173,7 @@ module.exports = function defineGrammar(dialect) {
         optional(seq(
           optional(choice(',', ';')),
           sepBy1(
-            choice(',', $._semicolon),
+            choice(',', ';', $._type_member_automatic_semicolon),
             choice(
               $.export_statement,
               $.property_signature,
@@ -1126,7 +1183,7 @@ module.exports = function defineGrammar(dialect) {
               $.method_signature,
             ),
           ),
-          optional(choice(',', $._semicolon)),
+          optional(choice(',', ';')),
         )),
         choice('}', '|}'),
       ),

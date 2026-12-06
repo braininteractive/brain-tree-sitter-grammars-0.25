@@ -212,6 +212,10 @@
         "named": true
       },
       {
+        "type": "parenthesized_expression",
+        "named": true
+      },
+      {
         "type": "subscript",
         "named": true
       },
@@ -487,6 +491,10 @@
             "named": true
           },
           {
+            "type": "list_splat",
+            "named": true
+          },
+          {
             "type": "pattern_list",
             "named": true
           },
@@ -628,6 +636,10 @@
           },
           {
             "type": "expression_list",
+            "named": true
+          },
+          {
+            "type": "list_splat",
             "named": true
           },
           {
@@ -892,6 +904,10 @@
       "types": [
         {
           "type": "as_pattern",
+          "named": true
+        },
+        {
+          "type": "case_pattern",
           "named": true
         },
         {
@@ -1296,6 +1312,10 @@
         {
           "type": "expression_list",
           "named": true
+        },
+        {
+          "type": "list_splat",
+          "named": true
         }
       ]
     }
@@ -1666,6 +1686,10 @@
           "named": true
         },
         {
+          "type": "list_splat",
+          "named": true
+        },
+        {
           "type": "yield",
           "named": true
         }
@@ -1769,6 +1793,10 @@
           },
           {
             "type": "expression_list",
+            "named": true
+          },
+          {
+            "type": "list_splat",
             "named": true
           }
         ]
@@ -1924,6 +1952,10 @@
         "types": [
           {
             "type": "expression",
+            "named": true
+          },
+          {
+            "type": "list_splat",
             "named": true
           }
         ]
@@ -2190,6 +2222,14 @@
       "required": true,
       "types": [
         {
+          "type": "as_pattern",
+          "named": true
+        },
+        {
+          "type": "case_pattern",
+          "named": true
+        },
+        {
           "type": "class_pattern",
           "named": true
         },
@@ -2340,6 +2380,10 @@
           {
             "type": "expression",
             "named": true
+          },
+          {
+            "type": "list_splat",
+            "named": true
           }
         ]
       }
@@ -2387,19 +2431,11 @@
       "required": true,
       "types": [
         {
-          "type": "attribute",
-          "named": true
-        },
-        {
           "type": "expression",
           "named": true
         },
         {
           "type": "identifier",
-          "named": true
-        },
-        {
-          "type": "subscript",
           "named": true
         }
       ]
@@ -2448,6 +2484,10 @@
         "types": [
           {
             "type": "expression",
+            "named": true
+          },
+          {
+            "type": "list_splat",
             "named": true
           }
         ]
@@ -2613,7 +2653,7 @@
           "named": true
         },
         {
-          "type": "parenthesized_expression",
+          "type": "pattern",
           "named": true
         },
         {
@@ -2719,6 +2759,10 @@
         {
           "type": "expression_list",
           "named": true
+        },
+        {
+          "type": "list_splat",
+          "named": true
         }
       ]
     }
@@ -2756,6 +2800,10 @@
         },
         {
           "type": "expression_list",
+          "named": true
+        },
+        {
+          "type": "list_splat",
           "named": true
         }
       ]
@@ -2798,6 +2846,10 @@
         "types": [
           {
             "type": "expression",
+            "named": true
+          },
+          {
+            "type": "list_splat",
             "named": true
           }
         ]
@@ -2950,6 +3002,10 @@
         "types": [
           {
             "type": "expression",
+            "named": true
+          },
+          {
+            "type": "list_splat",
             "named": true
           },
           {
@@ -3243,6 +3299,10 @@
       "required": false,
       "types": [
         {
+          "type": "case_pattern",
+          "named": true
+        },
+        {
           "type": "class_pattern",
           "named": true
         },
@@ -3432,6 +3492,10 @@
         },
         {
           "type": "expression_list",
+          "named": true
+        },
+        {
+          "type": "list_splat",
           "named": true
         }
       ]

@@ -13,6 +13,40 @@
 > only `tree_sitter_angular` and `tree_sitter_angular_external_scanner_*` are exported. `build.rs`
 > re-runs when `src/tag.h` changes; `LICENSE` is now in the packaged files. No tree changes:
 > `parser.c`, `grammar.json` and `node-types.json` are byte-identical.
+> **fork.15 (cross-check against `@angular/compiler` `parseTemplate`, Angular 21.2):** expressions
+> follow Angular's expression parser, one hierarchy with its precedence (pipes, then the ternary,
+> `||`, `&&`, `??`, equality, relational, additive, multiplicative, `**`, prefix operators, the call
+> chain). Changed trees: `a || b ?? c` is `a || (b ?? c)`; `a ? b : c ?? d` is `a ? b : (c ?? d)`;
+> `a ? b : (c)` gives `alternative: (expression (group …))` (was a bare `group`); `a ? b + 1 : c`
+> gives one `binary_expression` as `consequence`, which is no longer multiple (the short-concat
+> special case is gone); a ternary's branches take pipes (`a ? b : c | uppercase` pipes `c`) and
+> `a || b | async` pipes `a || b`. New kind `non_null_expression` (`value!`); other node-types
+> changes additive. Now parsed as Angular reads them: an `@` that starts no block, a `<` that starts
+> no tag (`<span><</span>`, `<?xml …?>`), a `&` that starts no character reference and `>` are
+> text; a void element ends after its start tag; an element still open at the end of the file ends
+> there; attribute names with dots (`attr.aria-label`, `.x`); `[disabled]` with no value; unquoted
+> values (`[x]=a.b`, `*ngTemplateOutlet=t`) stay `attribute_value`; `(@trigger.done)`,
+> `[@.disabled]`, `(:ns:event)`; class names up to the closing bracket (`[class.max-w-33%]`,
+> `[class.max-w-\[600px\]]`); microsyntax keys without a colon (`at position`, `context {…}`),
+> `then:` and `else:`, `let` anywhere, a trailing `;`; block parameters: empty ones skipped
+> (`@if (a;)`), `let` before `track` and a trailing `;` in `@for`, a defer time without a unit
+> (`minimum 300`); assignments in a ternary's branches and as the right operand of `&&` or `||` in
+> actions; calls of anything (`fn()()`, `(x | p)()`, `a?.()`); regular expressions as call
+> arguments; `&apos;` and `&quot;` as string quotes (Angular decodes them first); U+00A0 as a blank;
+> empty ICU cases. The scanner keeps the open elements that do not fit in its serialization buffer
+> as a count, so deep nesting no longer costs time per token (50,000 nested `<a>`: 34 s → 0.6 s CPU
+> time), and error recovery no longer opens an interpolation at each `{{` (100,000 `{` then
+> `}`: 18 s → 0.1 s). Cost: 834 → 1,162 parse states (+39%);
+> CPU time −6.6% on the local corpus (paired runs). Local corpus (625 files): parseTemplate's
+> elements, attributes, bindings and blocks 425/433 → 622/622 of the files both accept, files with
+> errors that Angular accepts 189 → 0; expressions 96.7% → 99.9% (12,185/12,194). 45 fresh projects
+> in 12 rounds (18,949 files: apps, admin templates, UI libraries; the last two rounds brought no
+> new kind of failure): 99.3–100% per project. Still read differently: unquoted binding values stay
+> text (`[value]=1`); a microsyntax key with no `;` after a `let … of` value
+> (`let x of xs trackBy: f`, 2 files; +259 states). Accepted although Angular rejects them:
+> unsupported two-way binding targets (`[(x)]="a ?? b"`), `</br>`.
+> **HTML base (fork.15):** generates from npm tree-sitter-html 0.23.2 plus its own fixes; the html fork's
+> rcdata/end-tag/doctype changes are not carried over.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 <h1 align="center"> ✨ Tree Sitter Grammar for Angular ✨ </h1>

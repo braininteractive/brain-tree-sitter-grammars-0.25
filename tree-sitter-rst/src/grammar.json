@@ -183,11 +183,38 @@
       ]
     },
     "paragraph": {
-      "type": "REPEAT1",
-      "content": {
-        "type": "SYMBOL",
-        "name": "_paragraph_line"
-      }
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_paragraph_line"
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "_paragraph_line"
+              },
+              {
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "SYMBOL",
+                    "name": "_literal_block"
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "_newline"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
     },
     "_paragraph_line": {
       "type": "SEQ",
@@ -664,8 +691,28 @@
           "name": "_doctest_block_mark"
         },
         {
-          "type": "SYMBOL",
-          "name": "_text_block"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "_newline"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "_text_block"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
         },
         {
           "type": "SYMBOL",
@@ -849,8 +896,8 @@
               {
                 "type": "ALIAS",
                 "content": {
-                  "type": "PATTERN",
-                  "value": "\\S(.*\\S)?"
+                  "type": "SYMBOL",
+                  "name": "_link"
                 },
                 "named": true,
                 "value": "link"
@@ -888,8 +935,8 @@
               {
                 "type": "ALIAS",
                 "content": {
-                  "type": "PATTERN",
-                  "value": "\\S(.*\\S)?"
+                  "type": "SYMBOL",
+                  "name": "_link"
                 },
                 "named": true,
                 "value": "link"
@@ -1252,6 +1299,10 @@
                       "value": " "
                     }
                   ]
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "__whitespace"
                 },
                 {
                   "type": "SYMBOL",
@@ -1702,6 +1753,10 @@
     {
       "type": "SYMBOL",
       "name": "_classifier_mark"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_link"
     }
   ],
   "inline": [],

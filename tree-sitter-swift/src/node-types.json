@@ -38,6 +38,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -86,6 +130,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -114,11 +162,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -254,6 +310,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -366,6 +426,10 @@
             "named": false
           },
           {
+            "type": "|=",
+            "named": false
+          },
+          {
             "type": "~",
             "named": false
           }
@@ -375,6 +439,14 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
           {
             "type": "+",
             "named": false
@@ -410,6 +482,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -458,6 +574,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -486,11 +606,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -626,6 +754,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -735,6 +867,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -774,6 +910,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -822,6 +1002,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -850,11 +1034,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -990,6 +1182,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -1099,6 +1295,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -1286,6 +1486,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -1334,6 +1578,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -1362,11 +1610,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -1502,6 +1758,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -1611,6 +1871,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -1777,6 +2041,30 @@
             "named": false
           },
           {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*=",
             "named": false
           },
@@ -1793,7 +2081,23 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "=",
+            "named": false
+          },
+          {
+            "type": ">>=",
+            "named": false
+          },
+          {
+            "type": "^=",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           }
         ]
@@ -1820,6 +2124,50 @@
           },
           {
             "type": "&",
+            "named": false
+          },
+          {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
             "named": false
           },
           {
@@ -1871,6 +2219,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -1899,11 +2251,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -2039,6 +2399,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -2148,6 +2512,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -2527,6 +2895,10 @@
           "named": true
         },
         {
+          "type": "module_selector",
+          "named": true
+        },
+        {
           "type": "multi_line_string_literal",
           "named": true
         },
@@ -2568,6 +2940,10 @@
         },
         {
           "type": "prefix_expression",
+          "named": true
+        },
+        {
+          "type": "protocol_function_declaration",
           "named": true
         },
         {
@@ -2670,7 +3046,7 @@
     "fields": {
       "expr": {
         "multiple": true,
-        "required": false,
+        "required": true,
         "types": [
           {
             "type": "!=",
@@ -2690,6 +3066,50 @@
           },
           {
             "type": "&",
+            "named": false
+          },
+          {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
             "named": false
           },
           {
@@ -2741,6 +3161,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -2769,11 +3193,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -2909,6 +3341,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -3021,257 +3457,15 @@
             "named": false
           },
           {
+            "type": "|=",
+            "named": false
+          },
+          {
             "type": "~",
             "named": false
           }
         ]
       }
-    },
-    "children": {
-      "multiple": false,
-      "required": false,
-      "types": [
-        {
-          "type": "additive_expression",
-          "named": true
-        },
-        {
-          "type": "array_literal",
-          "named": true
-        },
-        {
-          "type": "as_expression",
-          "named": true
-        },
-        {
-          "type": "assignment",
-          "named": true
-        },
-        {
-          "type": "await_expression",
-          "named": true
-        },
-        {
-          "type": "bang",
-          "named": true
-        },
-        {
-          "type": "bin_literal",
-          "named": true
-        },
-        {
-          "type": "bitwise_operation",
-          "named": true
-        },
-        {
-          "type": "boolean_literal",
-          "named": true
-        },
-        {
-          "type": "call_expression",
-          "named": true
-        },
-        {
-          "type": "check_expression",
-          "named": true
-        },
-        {
-          "type": "comparison_expression",
-          "named": true
-        },
-        {
-          "type": "conjunction_expression",
-          "named": true
-        },
-        {
-          "type": "constructor_expression",
-          "named": true
-        },
-        {
-          "type": "consume_expression",
-          "named": true
-        },
-        {
-          "type": "custom_operator",
-          "named": true
-        },
-        {
-          "type": "diagnostic",
-          "named": true
-        },
-        {
-          "type": "dictionary_literal",
-          "named": true
-        },
-        {
-          "type": "directive",
-          "named": true
-        },
-        {
-          "type": "discard_statement",
-          "named": true
-        },
-        {
-          "type": "disjunction_expression",
-          "named": true
-        },
-        {
-          "type": "empty_tuple_expression",
-          "named": true
-        },
-        {
-          "type": "equality_expression",
-          "named": true
-        },
-        {
-          "type": "fully_open_range",
-          "named": true
-        },
-        {
-          "type": "hex_literal",
-          "named": true
-        },
-        {
-          "type": "if_statement",
-          "named": true
-        },
-        {
-          "type": "infix_expression",
-          "named": true
-        },
-        {
-          "type": "integer_literal",
-          "named": true
-        },
-        {
-          "type": "key_path_expression",
-          "named": true
-        },
-        {
-          "type": "key_path_string_expression",
-          "named": true
-        },
-        {
-          "type": "lambda_literal",
-          "named": true
-        },
-        {
-          "type": "line_string_literal",
-          "named": true
-        },
-        {
-          "type": "macro_invocation",
-          "named": true
-        },
-        {
-          "type": "multi_line_string_literal",
-          "named": true
-        },
-        {
-          "type": "multiplicative_expression",
-          "named": true
-        },
-        {
-          "type": "navigation_expression",
-          "named": true
-        },
-        {
-          "type": "nil_coalescing_expression",
-          "named": true
-        },
-        {
-          "type": "nil_literal",
-          "named": true
-        },
-        {
-          "type": "oct_literal",
-          "named": true
-        },
-        {
-          "type": "open_end_range_expression",
-          "named": true
-        },
-        {
-          "type": "open_start_range_expression",
-          "named": true
-        },
-        {
-          "type": "playground_literal",
-          "named": true
-        },
-        {
-          "type": "postfix_expression",
-          "named": true
-        },
-        {
-          "type": "prefix_expression",
-          "named": true
-        },
-        {
-          "type": "range_expression",
-          "named": true
-        },
-        {
-          "type": "raw_string_literal",
-          "named": true
-        },
-        {
-          "type": "real_literal",
-          "named": true
-        },
-        {
-          "type": "regex_literal",
-          "named": true
-        },
-        {
-          "type": "selector_expression",
-          "named": true
-        },
-        {
-          "type": "self_expression",
-          "named": true
-        },
-        {
-          "type": "simple_identifier",
-          "named": true
-        },
-        {
-          "type": "special_literal",
-          "named": true
-        },
-        {
-          "type": "super_expression",
-          "named": true
-        },
-        {
-          "type": "switch_statement",
-          "named": true
-        },
-        {
-          "type": "ternary_expression",
-          "named": true
-        },
-        {
-          "type": "try_expression",
-          "named": true
-        },
-        {
-          "type": "tuple_expression",
-          "named": true
-        },
-        {
-          "type": "unsafe_expression",
-          "named": true
-        },
-        {
-          "type": "value_pack_expansion",
-          "named": true
-        },
-        {
-          "type": "value_parameter_pack",
-          "named": true
-        }
-      ]
     }
   },
   {
@@ -3308,6 +3502,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -3356,6 +3594,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -3384,11 +3626,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -3524,6 +3774,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -3636,6 +3890,10 @@
             "named": false
           },
           {
+            "type": "|=",
+            "named": false
+          },
+          {
             "type": "~",
             "named": false
           }
@@ -3647,6 +3905,14 @@
         "types": [
           {
             "type": "&",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&>>",
             "named": false
           },
           {
@@ -3692,6 +3958,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -3740,6 +4050,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -3768,11 +4082,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -3908,6 +4230,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -4020,6 +4346,10 @@
             "named": false
           },
           {
+            "type": "|=",
+            "named": false
+          },
+          {
             "type": "~",
             "named": false
           }
@@ -4046,6 +4376,14 @@
         },
         {
           "type": "dictionary_type",
+          "named": true
+        },
+        {
+          "type": "optional_type",
+          "named": true
+        },
+        {
+          "type": "tuple_type",
           "named": true
         },
         {
@@ -4197,6 +4535,10 @@
         },
         {
           "type": "macro_invocation",
+          "named": true
+        },
+        {
+          "type": "module_selector",
           "named": true
         },
         {
@@ -4398,6 +4740,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -4446,6 +4832,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -4474,11 +4864,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -4614,6 +5012,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -4723,6 +5125,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -4882,6 +5288,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -4930,6 +5380,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -4958,11 +5412,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -5098,6 +5560,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -5207,6 +5673,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -5328,10 +5798,6 @@
           "named": true
         },
         {
-          "type": "multiline_comment",
-          "named": true
-        },
-        {
           "type": "operator_declaration",
           "named": true
         },
@@ -5345,6 +5811,10 @@
         },
         {
           "type": "protocol_declaration",
+          "named": true
+        },
+        {
+          "type": "protocol_function_declaration",
           "named": true
         },
         {
@@ -5537,6 +6007,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -5585,6 +6099,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -5613,11 +6131,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -5753,6 +6279,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -5862,6 +6392,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -5917,6 +6451,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -5965,6 +6543,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -5993,11 +6575,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -6133,6 +6723,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -6242,6 +6836,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -6381,6 +6979,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -6429,6 +7071,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -6457,11 +7103,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -6597,6 +7251,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -6706,6 +7364,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -6749,6 +7411,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -6797,6 +7503,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -6825,11 +7535,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -6965,6 +7683,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -7074,6 +7796,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -7177,6 +7903,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -7225,6 +7995,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -7253,11 +8027,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -7393,6 +8175,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -7502,6 +8288,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -7541,6 +8331,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -7589,6 +8423,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -7617,11 +8455,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -7757,6 +8603,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -7866,6 +8716,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -8012,6 +8866,10 @@
           "named": true
         },
         {
+          "type": "module_selector",
+          "named": true
+        },
+        {
           "type": "multi_line_string_literal",
           "named": true
         },
@@ -8130,6 +8988,21 @@
     "type": "custom_operator",
     "named": true,
     "fields": {}
+  },
+  {
+    "type": "defer_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "statements",
+          "named": true
+        }
+      ]
+    }
   },
   {
     "type": "deinit_declaration",
@@ -8264,6 +9137,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -8312,6 +9229,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -8340,11 +9261,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -8480,6 +9409,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -8589,6 +9522,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -8622,6 +9559,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -8670,6 +9651,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -8698,11 +9683,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -8838,6 +9831,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -8947,6 +9944,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -9212,7 +10213,7 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
@@ -9345,6 +10346,10 @@
         },
         {
           "type": "macro_invocation",
+          "named": true
+        },
+        {
+          "type": "module_selector",
           "named": true
         },
         {
@@ -9502,6 +10507,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -9550,6 +10599,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -9578,11 +10631,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -9718,6 +10779,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -9827,6 +10892,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -9870,6 +10939,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -9918,6 +11031,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -9946,11 +11063,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -10086,6 +11211,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -10195,6 +11324,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -10302,6 +11435,10 @@
           "named": true
         },
         {
+          "type": "protocol_function_declaration",
+          "named": true
+        },
+        {
           "type": "subscript_declaration",
           "named": true
         },
@@ -10361,6 +11498,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -10409,6 +11590,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -10437,11 +11622,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -10577,6 +11770,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -10686,6 +11883,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -10907,6 +12108,10 @@
         },
         {
           "type": "macro_invocation",
+          "named": true
+        },
+        {
+          "type": "module_selector",
           "named": true
         },
         {
@@ -11275,6 +12480,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -11323,6 +12572,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -11351,11 +12604,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -11491,6 +12752,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -11600,6 +12865,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -11655,6 +12924,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -11703,6 +13016,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -11731,11 +13048,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -11871,6 +13196,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -11980,6 +13309,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -12101,6 +13434,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -12149,6 +13526,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -12177,11 +13558,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -12317,6 +13706,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -12426,6 +13819,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -12527,6 +13924,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -12575,6 +14016,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -12603,11 +14048,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -12743,6 +14196,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -12855,6 +14312,10 @@
             "named": false
           },
           {
+            "type": "|=",
+            "named": false
+          },
+          {
             "type": "~",
             "named": false
           }
@@ -12882,6 +14343,50 @@
           },
           {
             "type": "&",
+            "named": false
+          },
+          {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
             "named": false
           },
           {
@@ -12917,6 +14422,14 @@
             "named": false
           },
           {
+            "type": "...",
+            "named": false
+          },
+          {
+            "type": "..<",
+            "named": false
+          },
+          {
             "type": "/",
             "named": false
           },
@@ -12930,6 +14443,10 @@
           },
           {
             "type": "<<",
+            "named": false
+          },
+          {
+            "type": "<<=",
             "named": false
           },
           {
@@ -12961,7 +14478,15 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -13034,6 +14559,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -13449,6 +14978,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "(",
             "named": false
           },
@@ -13517,6 +15090,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -13545,11 +15122,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -13729,6 +15314,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -13894,6 +15483,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -14034,6 +15627,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "(",
             "named": false
           },
@@ -14102,6 +15739,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -14130,11 +15771,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -14314,6 +15963,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -14482,6 +16135,10 @@
             "named": false
           },
           {
+            "type": "|=",
+            "named": false
+          },
+          {
             "type": "~",
             "named": false
           }
@@ -14617,6 +16274,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -14665,6 +16366,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -14693,11 +16398,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -14833,6 +16546,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -14942,6 +16659,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -14985,6 +16706,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -15033,6 +16798,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -15061,11 +16830,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -15201,6 +16978,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -15310,6 +17091,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -15610,6 +17395,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -15658,6 +17487,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -15686,11 +17519,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -15826,6 +17667,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -15935,6 +17780,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -16042,6 +17891,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -16090,6 +17983,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -16118,11 +18015,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -16258,6 +18163,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -16370,6 +18279,10 @@
             "named": false
           },
           {
+            "type": "|=",
+            "named": false
+          },
+          {
             "type": "~",
             "named": false
           }
@@ -16408,6 +18321,10 @@
           "named": true
         },
         {
+          "type": "module_selector",
+          "named": true
+        },
+        {
           "type": "simple_identifier",
           "named": true
         },
@@ -16431,7 +18348,7 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
@@ -16564,6 +18481,10 @@
         },
         {
           "type": "macro_invocation",
+          "named": true
+        },
+        {
+          "type": "module_selector",
           "named": true
         },
         {
@@ -16846,6 +18767,10 @@
       "required": true,
       "types": [
         {
+          "type": "attribute",
+          "named": true
+        },
+        {
           "type": "lambda_parameter",
           "named": true
         }
@@ -16944,6 +18869,10 @@
           },
           {
             "type": "protocol_composition_type",
+            "named": true
+          },
+          {
+            "type": "self_expression",
             "named": true
           },
           {
@@ -17122,6 +19051,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -17170,6 +19143,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -17198,11 +19175,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -17338,6 +19323,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -17447,6 +19436,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -17582,6 +19575,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -17630,6 +19667,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -17658,11 +19699,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -17802,6 +19851,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -17911,6 +19964,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -18086,6 +20143,10 @@
         {
           "type": "mutation_modifier",
           "named": true
+        },
+        {
+          "type": "parameter_modifier",
+          "named": true
         }
       ]
     }
@@ -18158,6 +20219,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -18206,6 +20311,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -18234,11 +20343,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -18374,6 +20491,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -18486,6 +20607,10 @@
             "named": false
           },
           {
+            "type": "|=",
+            "named": false
+          },
+          {
             "type": "~",
             "named": false
           }
@@ -18497,6 +20622,10 @@
         "types": [
           {
             "type": "%",
+            "named": false
+          },
+          {
+            "type": "&*",
             "named": false
           },
           {
@@ -18534,6 +20663,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -18582,6 +20755,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -18610,11 +20787,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -18750,6 +20935,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -18859,6 +21048,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -18931,6 +21124,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "(",
             "named": false
           },
@@ -18987,6 +21224,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -19015,11 +21256,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -19171,6 +21420,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -19204,6 +21457,10 @@
           },
           {
             "type": "open_start_range_expression",
+            "named": true
+          },
+          {
+            "type": "optional_type",
             "named": true
           },
           {
@@ -19295,6 +21552,10 @@
             "named": false
           },
           {
+            "type": "|=",
+            "named": false
+          },
+          {
             "type": "~",
             "named": false
           }
@@ -19320,6 +21581,16 @@
           }
         ]
       }
+    },
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "module_selector",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -19348,6 +21619,50 @@
           },
           {
             "type": "&",
+            "named": false
+          },
+          {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
             "named": false
           },
           {
@@ -19399,6 +21714,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -19427,11 +21746,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -19567,6 +21894,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -19676,6 +22007,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -19709,6 +22044,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -19757,6 +22136,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -19785,11 +22168,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -19925,6 +22316,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -20034,6 +22429,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -20140,6 +22539,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -20188,6 +22631,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -20216,11 +22663,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -20356,6 +22811,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -20465,6 +22924,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -20504,6 +22967,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -20552,6 +23059,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -20580,11 +23091,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -20720,6 +23239,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -20829,6 +23352,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -21299,6 +23826,10 @@
           "named": true
         },
         {
+          "type": "module_selector",
+          "named": true
+        },
+        {
           "type": "multi_line_string_literal",
           "named": true
         },
@@ -21570,6 +24101,10 @@
           "named": true
         },
         {
+          "type": "module_selector",
+          "named": true
+        },
+        {
           "type": "multi_line_string_literal",
           "named": true
         },
@@ -21699,6 +24234,10 @@
           {
             "type": "bang",
             "named": true
+          },
+          {
+            "type": "custom_operator",
+            "named": true
           }
         ]
       },
@@ -21724,6 +24263,50 @@
           },
           {
             "type": "&",
+            "named": false
+          },
+          {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
             "named": false
           },
           {
@@ -21775,6 +24358,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -21803,11 +24390,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -21943,6 +24538,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -22052,6 +24651,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -22186,6 +24789,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -22234,6 +24881,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -22262,11 +24913,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -22406,6 +25065,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -22518,6 +25181,10 @@
             "named": false
           },
           {
+            "type": "|=",
+            "named": false
+          },
+          {
             "type": "~",
             "named": false
           }
@@ -22579,6 +25246,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -22627,6 +25338,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -22655,11 +25370,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -22795,6 +25518,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -22904,6 +25631,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -23181,6 +25912,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -23229,6 +26004,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -23257,11 +26036,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -23397,6 +26184,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -23509,6 +26300,10 @@
             "named": false
           },
           {
+            "type": "|=",
+            "named": false
+          },
+          {
             "type": "~",
             "named": false
           }
@@ -23536,6 +26331,50 @@
           },
           {
             "type": "&",
+            "named": false
+          },
+          {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
             "named": false
           },
           {
@@ -23571,6 +26410,14 @@
             "named": false
           },
           {
+            "type": "...",
+            "named": false
+          },
+          {
+            "type": "..<",
+            "named": false
+          },
+          {
             "type": "/",
             "named": false
           },
@@ -23584,6 +26431,10 @@
           },
           {
             "type": "<<",
+            "named": false
+          },
+          {
+            "type": "<<=",
             "named": false
           },
           {
@@ -23615,7 +26466,15 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -23688,6 +26547,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -23900,6 +26763,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -23948,6 +26855,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -23976,11 +26887,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -24116,6 +27035,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -24225,6 +27148,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -24272,6 +27199,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -24320,6 +27291,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -24348,11 +27323,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -24488,6 +27471,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -24597,6 +27584,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -24717,6 +27708,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "(",
             "named": false
           },
@@ -24785,6 +27820,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -24813,11 +27852,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -24997,6 +28044,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -25165,6 +28216,10 @@
             "named": false
           },
           {
+            "type": "|=",
+            "named": false
+          },
+          {
             "type": "~",
             "named": false
           }
@@ -25249,7 +28304,7 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
@@ -25382,6 +28437,10 @@
         },
         {
           "type": "macro_invocation",
+          "named": true
+        },
+        {
+          "type": "module_selector",
           "named": true
         },
         {
@@ -25511,6 +28570,10 @@
         {
           "type": "mutation_modifier",
           "named": true
+        },
+        {
+          "type": "parameter_modifier",
+          "named": true
         }
       ]
     }
@@ -25607,6 +28670,10 @@
           "named": true
         },
         {
+          "type": "defer_statement",
+          "named": true
+        },
+        {
           "type": "diagnostic",
           "named": true
         },
@@ -25700,6 +28767,10 @@
         },
         {
           "type": "macro_invocation",
+          "named": true
+        },
+        {
+          "type": "module_selector",
           "named": true
         },
         {
@@ -25943,6 +29014,10 @@
           "named": true
         },
         {
+          "type": "defer_statement",
+          "named": true
+        },
+        {
           "type": "diagnostic",
           "named": true
         },
@@ -26024,6 +29099,10 @@
         },
         {
           "type": "macro_invocation",
+          "named": true
+        },
+        {
+          "type": "module_selector",
           "named": true
         },
         {
@@ -26191,6 +29270,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -26239,6 +29362,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -26267,11 +29394,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -26407,6 +29542,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -26516,6 +29655,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -26862,6 +30005,10 @@
           "named": true
         },
         {
+          "type": "module_selector",
+          "named": true
+        },
+        {
           "type": "multi_line_string_literal",
           "named": true
         },
@@ -27028,6 +30175,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -27076,6 +30267,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -27104,11 +30299,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -27244,6 +30447,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -27353,6 +30560,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -27406,6 +30617,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -27454,6 +30709,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -27482,11 +30741,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -27622,6 +30889,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -27731,6 +31002,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -27764,6 +31039,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -27812,6 +31131,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -27840,11 +31163,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -27980,6 +31311,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -28089,6 +31424,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -28122,6 +31461,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -28170,6 +31553,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -28198,11 +31585,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -28338,6 +31733,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -28447,6 +31846,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -28559,6 +31962,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -28607,6 +32054,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -28635,11 +32086,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -28775,6 +32234,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -28884,6 +32347,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -28948,6 +32415,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -28996,6 +32507,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -29024,11 +32539,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -29164,6 +32687,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -29273,6 +32800,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -29753,6 +33284,10 @@
         {
           "type": "attribute",
           "named": true
+        },
+        {
+          "type": "member_modifier",
+          "named": true
         }
       ]
     }
@@ -30193,7 +33728,7 @@
     "fields": {
       "expr": {
         "multiple": true,
-        "required": false,
+        "required": true,
         "types": [
           {
             "type": "!=",
@@ -30213,6 +33748,50 @@
           },
           {
             "type": "&",
+            "named": false
+          },
+          {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
             "named": false
           },
           {
@@ -30264,6 +33843,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -30292,11 +33875,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -30432,6 +34023,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -30544,257 +34139,15 @@
             "named": false
           },
           {
+            "type": "|=",
+            "named": false
+          },
+          {
             "type": "~",
             "named": false
           }
         ]
       }
-    },
-    "children": {
-      "multiple": false,
-      "required": false,
-      "types": [
-        {
-          "type": "additive_expression",
-          "named": true
-        },
-        {
-          "type": "array_literal",
-          "named": true
-        },
-        {
-          "type": "as_expression",
-          "named": true
-        },
-        {
-          "type": "assignment",
-          "named": true
-        },
-        {
-          "type": "await_expression",
-          "named": true
-        },
-        {
-          "type": "bang",
-          "named": true
-        },
-        {
-          "type": "bin_literal",
-          "named": true
-        },
-        {
-          "type": "bitwise_operation",
-          "named": true
-        },
-        {
-          "type": "boolean_literal",
-          "named": true
-        },
-        {
-          "type": "call_expression",
-          "named": true
-        },
-        {
-          "type": "check_expression",
-          "named": true
-        },
-        {
-          "type": "comparison_expression",
-          "named": true
-        },
-        {
-          "type": "conjunction_expression",
-          "named": true
-        },
-        {
-          "type": "constructor_expression",
-          "named": true
-        },
-        {
-          "type": "consume_expression",
-          "named": true
-        },
-        {
-          "type": "custom_operator",
-          "named": true
-        },
-        {
-          "type": "diagnostic",
-          "named": true
-        },
-        {
-          "type": "dictionary_literal",
-          "named": true
-        },
-        {
-          "type": "directive",
-          "named": true
-        },
-        {
-          "type": "discard_statement",
-          "named": true
-        },
-        {
-          "type": "disjunction_expression",
-          "named": true
-        },
-        {
-          "type": "empty_tuple_expression",
-          "named": true
-        },
-        {
-          "type": "equality_expression",
-          "named": true
-        },
-        {
-          "type": "fully_open_range",
-          "named": true
-        },
-        {
-          "type": "hex_literal",
-          "named": true
-        },
-        {
-          "type": "if_statement",
-          "named": true
-        },
-        {
-          "type": "infix_expression",
-          "named": true
-        },
-        {
-          "type": "integer_literal",
-          "named": true
-        },
-        {
-          "type": "key_path_expression",
-          "named": true
-        },
-        {
-          "type": "key_path_string_expression",
-          "named": true
-        },
-        {
-          "type": "lambda_literal",
-          "named": true
-        },
-        {
-          "type": "line_string_literal",
-          "named": true
-        },
-        {
-          "type": "macro_invocation",
-          "named": true
-        },
-        {
-          "type": "multi_line_string_literal",
-          "named": true
-        },
-        {
-          "type": "multiplicative_expression",
-          "named": true
-        },
-        {
-          "type": "navigation_expression",
-          "named": true
-        },
-        {
-          "type": "nil_coalescing_expression",
-          "named": true
-        },
-        {
-          "type": "nil_literal",
-          "named": true
-        },
-        {
-          "type": "oct_literal",
-          "named": true
-        },
-        {
-          "type": "open_end_range_expression",
-          "named": true
-        },
-        {
-          "type": "open_start_range_expression",
-          "named": true
-        },
-        {
-          "type": "playground_literal",
-          "named": true
-        },
-        {
-          "type": "postfix_expression",
-          "named": true
-        },
-        {
-          "type": "prefix_expression",
-          "named": true
-        },
-        {
-          "type": "range_expression",
-          "named": true
-        },
-        {
-          "type": "raw_string_literal",
-          "named": true
-        },
-        {
-          "type": "real_literal",
-          "named": true
-        },
-        {
-          "type": "regex_literal",
-          "named": true
-        },
-        {
-          "type": "selector_expression",
-          "named": true
-        },
-        {
-          "type": "self_expression",
-          "named": true
-        },
-        {
-          "type": "simple_identifier",
-          "named": true
-        },
-        {
-          "type": "special_literal",
-          "named": true
-        },
-        {
-          "type": "super_expression",
-          "named": true
-        },
-        {
-          "type": "switch_statement",
-          "named": true
-        },
-        {
-          "type": "ternary_expression",
-          "named": true
-        },
-        {
-          "type": "try_expression",
-          "named": true
-        },
-        {
-          "type": "tuple_expression",
-          "named": true
-        },
-        {
-          "type": "unsafe_expression",
-          "named": true
-        },
-        {
-          "type": "value_pack_expansion",
-          "named": true
-        },
-        {
-          "type": "value_parameter_pack",
-          "named": true
-        }
-      ]
     }
   },
   {
@@ -30805,6 +34158,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "module_selector",
+          "named": true
+        },
         {
           "type": "type_arguments",
           "named": true
@@ -30865,6 +34222,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "*",
             "named": false
           },
@@ -30913,6 +34314,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -30941,11 +34346,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -31081,6 +34494,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -31190,6 +34607,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -31265,7 +34686,7 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
@@ -31398,6 +34819,10 @@
         },
         {
           "type": "macro_invocation",
+          "named": true
+        },
+        {
+          "type": "module_selector",
           "named": true
         },
         {
@@ -31516,7 +34941,7 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
@@ -31649,6 +35074,10 @@
         },
         {
           "type": "macro_invocation",
+          "named": true
+        },
+        {
+          "type": "module_selector",
           "named": true
         },
         {
@@ -31908,6 +35337,10 @@
           "named": true
         },
         {
+          "type": "module_selector",
+          "named": true
+        },
+        {
           "type": "multi_line_string_literal",
           "named": true
         },
@@ -32061,6 +35494,50 @@
             "named": false
           },
           {
+            "type": "&*",
+            "named": false
+          },
+          {
+            "type": "&*=",
+            "named": false
+          },
+          {
+            "type": "&+",
+            "named": false
+          },
+          {
+            "type": "&+=",
+            "named": false
+          },
+          {
+            "type": "&-",
+            "named": false
+          },
+          {
+            "type": "&-=",
+            "named": false
+          },
+          {
+            "type": "&<<",
+            "named": false
+          },
+          {
+            "type": "&<<=",
+            "named": false
+          },
+          {
+            "type": "&=",
+            "named": false
+          },
+          {
+            "type": "&>>",
+            "named": false
+          },
+          {
+            "type": "&>>=",
+            "named": false
+          },
+          {
             "type": "(",
             "named": false
           },
@@ -32129,6 +35606,10 @@
             "named": false
           },
           {
+            "type": "<<=",
+            "named": false
+          },
+          {
             "type": "<=",
             "named": false
           },
@@ -32157,11 +35638,19 @@
             "named": false
           },
           {
+            "type": ">>=",
+            "named": false
+          },
+          {
             "type": "?",
             "named": false
           },
           {
             "type": "^",
+            "named": false
+          },
+          {
+            "type": "^=",
             "named": false
           },
           {
@@ -32341,6 +35830,10 @@
             "named": true
           },
           {
+            "type": "module_selector",
+            "named": true
+          },
+          {
             "type": "multi_line_string_literal",
             "named": true
           },
@@ -32506,6 +35999,10 @@
           },
           {
             "type": "|",
+            "named": false
+          },
+          {
+            "type": "|=",
             "named": false
           },
           {
@@ -32687,6 +36184,50 @@
     "named": false
   },
   {
+    "type": "&*",
+    "named": false
+  },
+  {
+    "type": "&*=",
+    "named": false
+  },
+  {
+    "type": "&+",
+    "named": false
+  },
+  {
+    "type": "&+=",
+    "named": false
+  },
+  {
+    "type": "&-",
+    "named": false
+  },
+  {
+    "type": "&-=",
+    "named": false
+  },
+  {
+    "type": "&<<",
+    "named": false
+  },
+  {
+    "type": "&<<=",
+    "named": false
+  },
+  {
+    "type": "&=",
+    "named": false
+  },
+  {
+    "type": "&>>",
+    "named": false
+  },
+  {
+    "type": "&>>=",
+    "named": false
+  },
+  {
     "type": "(",
     "named": false
   },
@@ -32771,6 +36312,10 @@
     "named": false
   },
   {
+    "type": "<<=",
+    "named": false
+  },
+  {
     "type": "<=",
     "named": false
   },
@@ -32796,6 +36341,10 @@
   },
   {
     "type": ">>",
+    "named": false
+  },
+  {
+    "type": ">>=",
     "named": false
   },
   {
@@ -32847,6 +36396,10 @@
     "named": false
   },
   {
+    "type": "^=",
+    "named": false
+  },
+  {
     "type": "^{",
     "named": false
   },
@@ -32868,6 +36421,10 @@
   },
   {
     "type": "_modify",
+    "named": false
+  },
+  {
+    "type": "_read",
     "named": false
   },
   {
@@ -32982,6 +36539,10 @@
   {
     "type": "default_keyword",
     "named": true
+  },
+  {
+    "type": "defer",
+    "named": false
   },
   {
     "type": "deinit",
@@ -33158,6 +36719,10 @@
   {
     "type": "macro",
     "named": false
+  },
+  {
+    "type": "module_selector",
+    "named": true
   },
   {
     "type": "multiline_comment",
@@ -33414,6 +36979,10 @@
   },
   {
     "type": "|",
+    "named": false
+  },
+  {
+    "type": "|=",
     "named": false
   },
   {

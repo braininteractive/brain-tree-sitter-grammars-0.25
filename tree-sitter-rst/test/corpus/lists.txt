@@ -95,28 +95,27 @@ Combined lists
 ---
 
 (document
-  (enumerated_list
-    (list_item
-      (body (paragraph)))
-    (list_item
-      (body (paragraph))))
+  (paragraph)
   (bullet_list
     (list_item
-      (body (paragraph)))
-    (list_item
-      (body (paragraph))))
-  (enumerated_list
-    (list_item
-      (body (paragraph)))
-    (list_item
-      (body (paragraph))))
+      (body
+        (paragraph))))
   (bullet_list
     (list_item
-      (body (paragraph)))
+      (body
+        (paragraph))))
+  (paragraph)
+  (bullet_list
     (list_item
-      (body (paragraph)))
+      (body
+        (paragraph)))
     (list_item
-      (body (paragraph)))))
+      (body
+        (paragraph))))
+  (bullet_list
+    (list_item
+      (body
+        (paragraph)))))
 
 =========================
 Lists with other elements

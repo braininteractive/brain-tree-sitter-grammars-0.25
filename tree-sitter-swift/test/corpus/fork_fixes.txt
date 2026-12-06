@@ -901,7 +901,7 @@ case .other:
       (statements
         (directive
           (simple_identifier))
-        (simple_identifier)
+        (control_transfer_statement)
         (directive)
         (control_transfer_statement
           result: (simple_identifier))

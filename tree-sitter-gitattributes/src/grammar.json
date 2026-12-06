@@ -834,42 +834,50 @@
           "type": "CHOICE",
           "members": [
             {
-              "type": "PREC",
-              "value": 2,
-              "content": {
-                "type": "ALIAS",
-                "content": {
-                  "type": "TOKEN",
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "PREC",
+                  "value": 2,
                   "content": {
-                    "type": "CHOICE",
-                    "members": [
-                      {
-                        "type": "STRING",
-                        "value": "true"
-                      },
-                      {
-                        "type": "STRING",
-                        "value": "false"
+                    "type": "ALIAS",
+                    "content": {
+                      "type": "TOKEN",
+                      "content": {
+                        "type": "CHOICE",
+                        "members": [
+                          {
+                            "type": "STRING",
+                            "value": "true"
+                          },
+                          {
+                            "type": "STRING",
+                            "value": "false"
+                          }
+                        ]
                       }
-                    ]
+                    },
+                    "named": true,
+                    "value": "boolean_value"
                   }
                 },
-                "named": true,
-                "value": "boolean_value"
-              }
+                {
+                  "type": "PREC",
+                  "value": 1,
+                  "content": {
+                    "type": "ALIAS",
+                    "content": {
+                      "type": "PATTERN",
+                      "value": "\\S+"
+                    },
+                    "named": true,
+                    "value": "string_value"
+                  }
+                }
+              ]
             },
             {
-              "type": "PREC",
-              "value": 1,
-              "content": {
-                "type": "ALIAS",
-                "content": {
-                  "type": "PATTERN",
-                  "value": "\\S+"
-                },
-                "named": true,
-                "value": "string_value"
-              }
+              "type": "BLANK"
             }
           ]
         }

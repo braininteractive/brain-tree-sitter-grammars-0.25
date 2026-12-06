@@ -19,6 +19,15 @@
 > 484/484 files clean (91.1% → 100%); new corpus file `test/corpus/fork_additions.txt`. The two
 > `:cst` cases of `test/corpus/export.txt` (a CLI 0.26 format) are rewritten as ordinary 0.25
 > cases with the same inputs, so the corpus passes 15/15.
+> **fork.15 (reference cross-check):** compared with python-dotenv's parser (`parse_stream`: keys
+> and values) on the local corpus: 484 of 484 files agree before and after. Dialect: python-dotenv
+> and docker compose (keys with `.`, `-` or a leading digit; quotes and `#` after the first
+> character of an unquoted value; only a blank before `#` starts a comment). Fixes: those keys and
+> values; several words around variables (`Hello world $USER`); `\'` and `\\` escapes in single
+> quotes; `${NAME:-default}` and the other POSIX expansions (new `expansion` node). 1 case in
+> `test/corpus/fork_additions.txt`. Parse states 58 → 64; node-types.json additive (`expansion`).
+> Real code (local corpus, 484 files): clean 100% of valid files before and after, 0 regressions, 0
+> changed trees.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-dotenv

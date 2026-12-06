@@ -46,6 +46,12 @@ static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
 
 static inline void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
 
+// Rust's whitespace (Pattern_White_Space), the same set as the grammar's `extras`.
+static inline bool is_whitespace(int32_t c) {
+    return c == ' ' || (c >= '\t' && c <= '\r') || c == 0x85 || c == 0x200E || c == 0x200F ||
+           c == 0x2028 || c == 0x2029;
+}
+
 static inline bool process_string(TSLexer *lexer) {
     bool has_content = false;
     for (;;) {
@@ -133,8 +139,9 @@ static inline bool process_float_literal(TSLexer *lexer) {
     if (lexer->lookahead == '.') {
         has_fraction = true;
         advance(lexer);
-        if (iswalpha(lexer->lookahead)) {
-            // The dot is followed by a letter: 1.max(2) => not a float but an integer
+        if (iswalpha(lexer->lookahead) || lexer->lookahead == '_') {
+            // The dot is followed by an identifier start: 1.max(2), 1._m() => not a float but an
+            // integer followed by a field or method (rustc's lexer checks `is_id_start`)
             return false;
         }
 
@@ -378,7 +385,7 @@ bool tree_sitter_rust_external_scanner_scan(void *payload, TSLexer *lexer, const
         return process_line_doc_content(lexer);
     }
 
-    while (iswspace(lexer->lookahead)) {
+    while (is_whitespace(lexer->lookahead)) {
         skip(lexer);
     }
 

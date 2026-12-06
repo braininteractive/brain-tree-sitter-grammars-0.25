@@ -24,8 +24,19 @@ struct RSTScanner {
   // Functions for the indentation levels.
   int* indent_stack;
   unsigned length;
-  // The last token was a dedent (serialized after the indent stack).
+  // The last token was a dedent (serialized before the indent stack).
   bool after_dedent;
+  // The width of the line the last newline token ended (at most 255): a
+  // section underline shorter than 4 must be as long as the title.
+  uint8_t line_width;
+  // The text since the last inline markup holds a URI of a scheme docutils
+  // does not know: docutils leaves the URIs after it in that text as text
+  // (serialized in the flag byte).
+  bool after_unknown_uri;
+  // The list of each indentation level (index 0 for the document, n for the
+  // block of the n-th indentation on the stack): what its last item started
+  // with, packed by `list_level_pack` (serialized after the indent stack).
+  uint32_t* list_stack;
 
   void (*push)(RSTScanner* scanner, int value);
   int (*pop)(RSTScanner* scanner);
@@ -50,5 +61,6 @@ static int rst_scanner_back(const RSTScanner* scanner);
 static unsigned rst_scanner_serialize(RSTScanner* scanner, char* buffer);
 static void rst_scanner_deserialize(RSTScanner* scanner, const char* buffer, unsigned length);
 static bool rst_scanner_scan(RSTScanner* scanner);
+static bool rst_scanner_scan_token(RSTScanner* scanner);
 
 #endif /* ifndef TREE_SITTER_RST_SCANNER_H */

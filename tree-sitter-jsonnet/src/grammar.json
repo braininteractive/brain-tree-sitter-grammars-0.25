@@ -1141,17 +1141,21 @@
       ]
     },
     "implicit_plus": {
-      "type": "SEQ",
-      "members": [
-        {
-          "type": "SYMBOL",
-          "name": "_expr"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "object"
-        }
-      ]
+      "type": "PREC",
+      "value": 13,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "SYMBOL",
+            "name": "_expr"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "object"
+          }
+        ]
+      }
     },
     "anonymous_function": {
       "type": "PREC_RIGHT",
@@ -1995,25 +1999,8 @@
                             "value": "0"
                           },
                           {
-                            "type": "SEQ",
-                            "members": [
-                              {
-                                "type": "PATTERN",
-                                "value": "[1-9]"
-                              },
-                              {
-                                "type": "CHOICE",
-                                "members": [
-                                  {
-                                    "type": "PATTERN",
-                                    "value": "\\d+"
-                                  },
-                                  {
-                                    "type": "BLANK"
-                                  }
-                                ]
-                              }
-                            ]
+                            "type": "PATTERN",
+                            "value": "[1-9](_?\\d)*"
                           }
                         ]
                       }
@@ -2028,7 +2015,7 @@
                     "members": [
                       {
                         "type": "PATTERN",
-                        "value": "\\d+"
+                        "value": "\\d(_?\\d)*"
                       },
                       {
                         "type": "BLANK"
@@ -2080,7 +2067,7 @@
                               },
                               {
                                 "type": "PATTERN",
-                                "value": "\\d+"
+                                "value": "\\d(_?\\d)*"
                               }
                             ]
                           }
@@ -2102,7 +2089,7 @@
                   },
                   {
                     "type": "PATTERN",
-                    "value": "\\d+"
+                    "value": "\\d(_?\\d)*"
                   },
                   {
                     "type": "CHOICE",
@@ -2149,7 +2136,7 @@
                               },
                               {
                                 "type": "PATTERN",
-                                "value": "\\d+"
+                                "value": "\\d(_?\\d)*"
                               }
                             ]
                           }
@@ -2197,25 +2184,8 @@
                             "value": "0"
                           },
                           {
-                            "type": "SEQ",
-                            "members": [
-                              {
-                                "type": "PATTERN",
-                                "value": "[1-9]"
-                              },
-                              {
-                                "type": "CHOICE",
-                                "members": [
-                                  {
-                                    "type": "PATTERN",
-                                    "value": "\\d+"
-                                  },
-                                  {
-                                    "type": "BLANK"
-                                  }
-                                ]
-                              }
-                            ]
+                            "type": "PATTERN",
+                            "value": "[1-9](_?\\d)*"
                           }
                         ]
                       }
@@ -2266,7 +2236,7 @@
                               },
                               {
                                 "type": "PATTERN",
-                                "value": "\\d+"
+                                "value": "\\d(_?\\d)*"
                               }
                             ]
                           }

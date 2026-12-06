@@ -142,3 +142,124 @@ WHERE {
               (property
                 (var)
                 (object_list (var))))))))))
+
+======================================
+Prefix named a in a predicate position
+======================================
+
+PREFIX a: <http://example.org/ns2#>
+SELECT * {
+  : a: :a .
+  ?s a:p a:o ; a ?t ; a :C .
+  ?s !(a|^a:p) ?o
+}
+
+---
+
+(unit
+  (prologue
+    (prefix_declaration
+      (namespace
+        (pn_prefix))
+      (iri_reference)))
+  (select_query
+    (select_clause)
+    (where_clause
+      (group_graph_pattern
+        (triples_block
+          (triples_same_subject
+            subject: (prefixed_name
+              (namespace))
+            (property_list
+              (property
+                (path_element
+                  (prefixed_name
+                    (namespace
+                      (pn_prefix))))
+                (object_list
+                  (prefixed_name
+                    (namespace)
+                    (pn_local))))))
+          (triples_same_subject
+            subject: (var)
+            (property_list
+              (property
+                (path_element
+                  (prefixed_name
+                    (namespace
+                      (pn_prefix))
+                    (pn_local)))
+                (object_list
+                  (prefixed_name
+                    (namespace
+                      (pn_prefix))
+                    (pn_local))))
+              (property
+                (path_element)
+                (object_list
+                  (var)))
+              (property
+                (path_element)
+                (object_list
+                  (prefixed_name
+                    (namespace)
+                    (pn_local))))))
+          (triples_same_subject
+            subject: (var)
+            (property_list
+              (property
+                (path_element
+                  (path_negated_property_set
+                    (path_one_in_property_set)
+                    (path_one_in_property_set
+                      (prefixed_name
+                        (namespace
+                          (pn_prefix))
+                        (pn_local)))))
+                (object_list
+                  (var))))))))))
+
+=======================================
+Paths in a blank node after a semicolon
+=======================================
+
+SELECT * {
+  ?s a <A> ;
+     <p> [ <p1>/<p2> ?o ; ^<p3> ?x ] .
+}
+
+---
+
+(unit
+  (select_query
+    (select_clause)
+    (where_clause
+      (group_graph_pattern
+        (triples_block
+          (triples_same_subject
+            subject: (var)
+            (property_list
+              (property
+                (path_element)
+                (object_list
+                  (iri_reference)))
+              (property
+                (path_element
+                  (iri_reference))
+                (object_list
+                  (blank_node_property_list
+                    (property_list
+                      (property
+                        (binary_path
+                          (path_element
+                            (iri_reference))
+                          (path_element
+                            (iri_reference)))
+                        (object_list
+                          (var)))
+                      (property
+                        (path_element
+                          (path_inverse)
+                          (iri_reference))
+                        (object_list
+                          (var))))))))))))))

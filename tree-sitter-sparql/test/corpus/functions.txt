@@ -37,3 +37,39 @@ SELECT (lang('foo') AS ?a) {
   (where_clause (group_graph_pattern
       (filter (bracketted_expression (build_in_function arguments: (var))))
       (filter (bracketted_expression (build_in_function arguments: (nil))))))))
+
+===========================
+Keywords in any letter case
+===========================
+
+SELECT (GROUP_CONCAT(?x) AS ?a) (group_concat(?y; separator=",") AS ?b) {
+  FILTER(ISIRI(?x) && isLiteral(?y) && SAMETERM(?x, ?y))
+}
+
+---
+
+(unit
+  (select_query
+    (select_clause
+      (aggregate
+        (var))
+      bound_variable: (var)
+      (aggregate
+        (var)
+        (string))
+      bound_variable: (var))
+    (where_clause
+      (group_graph_pattern
+        (filter
+          (bracketted_expression
+            (binary_expression
+              (binary_expression
+                (build_in_function
+                  arguments: (bracketted_expression
+                    (var)))
+                (build_in_function
+                  arguments: (bracketted_expression
+                    (var))))
+              (build_in_function
+                arguments: (var)
+                arguments: (var)))))))))

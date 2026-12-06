@@ -99,15 +99,20 @@
 
 "as" @keyword
 "async" @keyword
+"auto" @keyword
 "await" @keyword
+"become" @keyword
+"box" @keyword
 "break" @keyword
 "const" @keyword
 "continue" @keyword
 "default" @keyword
+"do" @keyword
 "dyn" @keyword
 "else" @keyword
 "enum" @keyword
 "extern" @keyword
+"final" @keyword
 "fn" @keyword
 "for" @keyword
 "gen" @keyword
@@ -116,6 +121,7 @@
 "in" @keyword
 "let" @keyword
 "loop" @keyword
+"macro" @keyword
 "macro_rules!" @keyword
 "macro_rules" @keyword
 "match" @keyword
@@ -127,6 +133,7 @@
 "return" @keyword
 "safe" @keyword
 "static" @keyword
+"super" @keyword
 "struct" @keyword
 "trait" @keyword
 "type" @keyword
@@ -135,6 +142,7 @@
 "use" @keyword
 "where" @keyword
 "while" @keyword
+"yeet" @keyword
 "yield" @keyword
 (crate) @keyword
 (mutable_specifier) @keyword

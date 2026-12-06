@@ -23,6 +23,26 @@
 > 240 files: 0 regressions; 152 and 161 changed trees, all namespace declarations (the stray `type` field is
 > gone; dotted names are one node: 569 + 111 `identifier` and 156 + 81 `namespace` nodes fewer, nothing
 > else). Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
+> **fork.15 (Thrift 0.25 cross-check):** compared with the Apache Thrift 0.25.0 compiler (`--gen json`:
+> namespaces, includes, typedefs, consts, enum values, fields with id, requiredness, default and type,
+> services, functions, arguments, throws, annotations) and with the json that the fbthrift compiler
+> wrote for its own test fixtures (definitions, fields and functions with their lines). Fixes
+> (node-types additive: `namespace_declaration` may hold an `annotation_definition`; tokens `uuid`,
+> `cpp_type`): annotations may be separated by `;` or by nothing (Thrift's `TypeAnnotation ...
+> CommaOrSemicolonOptional`: `(a = "1" b = "2")`, `(a; b)`); type annotations after a namespace
+> (`(uri = ...)` keeps `namespace_uri`); `cpp_type "..."` before the `<` of map, set and list and after
+> a list's `>` (Thrift's CppType; a field named `cpp_type` right after a list type, legal in fbthrift
+> only, now reads as that keyword); `#` and `//` comments end at the end of the line, a trailing
+> backslash included (a field after `/// ends with \` was lost in the comment); `uuid` is a base type
+> (`primitive`, Thrift 0.19+) and still a name where a name is expected. Three corpus cases now expect
+> `(primitive)` for `uuid`; five new cases (`realworld.txt`). Parse table 942 → 946 states, speed
+> unchanged (−3% CPU, noise). Agreement: local corpus 214/214 compiler-accepted files (0 changed trees),
+> fbthrift fixtures 15/15. Fourteen fresh projects (apache/thrift, fbthrift, jaeger-idl, impala, scrooge,
+> thriftgo, evernote, hive, thriftrw, thrift-typescript, thrift-parser, zanzibar, hbase, accumulo):
+> 952 → 971 of 975 files clean; the rest are three deliberately invalid parser tests and a `-` in a
+> namespace. Kept on purpose: strings may span lines and use any escape (fbthrift, thriftgo and Scrooge
+> accept more than Apache's `\n \r \t \" \' \\`), `senum`, `slist`, `;` after a namespace, annotations
+> on named types, integer ranges (checked by compilers, not by the grammar).
 
 [![Build Status](https://github.com/duskmoon314/tree-sitter-thrift/actions/workflows/ci.yml/badge.svg)](https://github.com/duskmoon314/tree-sitter-thrift/actions/workflows/ci.yml)
 [![Discord](https://img.shields.io/discord/1063097320771698699?logo=discord)](https://discord.gg/w7nTvsVJhm)

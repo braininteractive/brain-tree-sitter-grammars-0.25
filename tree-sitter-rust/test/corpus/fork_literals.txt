@@ -1,0 +1,85 @@
+================================================================================
+Integer followed by an underscore field or method
+================================================================================
+
+fn f() {
+    42._m();
+    1._0;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (expression_statement
+        (call_expression
+          function: (field_expression
+            value: (integer_literal)
+            field: (field_identifier))
+          arguments: (arguments)))
+      (expression_statement
+        (field_expression
+          value: (integer_literal)
+          field: (field_identifier))))))
+
+================================================================================
+Integer literals with f16 and f128 suffixes
+================================================================================
+
+fn f() {
+    let a = 1f16;
+    let b = [0_f128; 2];
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (let_declaration
+        pattern: (identifier)
+        value: (integer_literal))
+      (let_declaration
+        pattern: (identifier)
+        value: (array_expression
+          (integer_literal)
+          length: (integer_literal))))))
+
+================================================================================
+Generic call of a function named like a contextual keyword
+================================================================================
+
+fn f() {
+    let a = gen::<f32>(1);
+    let b = default::<u8>();
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (let_declaration
+        pattern: (identifier)
+        value: (call_expression
+          function: (generic_function
+            function: (identifier)
+            type_arguments: (type_arguments
+              (primitive_type)))
+          arguments: (arguments
+            (integer_literal))))
+      (let_declaration
+        pattern: (identifier)
+        value: (call_expression
+          function: (generic_function
+            function: (identifier)
+            type_arguments: (type_arguments
+              (primitive_type)))
+          arguments: (arguments))))))

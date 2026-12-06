@@ -708,3 +708,16 @@ env:UNSET1 as Text ? env:UNSET2 ? missing ? env:UNSET3 ? 2
       (import (env_import (env_variable))))
     (infix_operator)
     (primitive_expression (numeric_literal (natural_literal)))))
+
+================================================================================
+IPvFuture host
+================================================================================
+
+https://[v1A.fe80::a+en1]/x
+
+---
+
+(expression
+  (import
+    (http_import
+      (http_raw))))

@@ -510,6 +510,18 @@
           "value": "log"
         },
         {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "STRING",
+              "value": "."
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
           "type": "SYMBOL",
           "name": "_expressions"
         }
@@ -1063,8 +1075,17 @@
       "type": "SEQ",
       "members": [
         {
-          "type": "STRING",
-          "value": "interface"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "STRING",
+              "value": "interface"
+            },
+            {
+              "type": "STRING",
+              "value": "contract"
+            }
+          ]
         },
         {
           "type": "FIELD",
@@ -1073,6 +1094,27 @@
             "type": "SYMBOL",
             "name": "identifier"
           }
+        },
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "("
+                },
+                {
+                  "type": "STRING",
+                  "value": ")"
+                }
+              ]
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
         },
         {
           "type": "STRING",
@@ -1724,8 +1766,38 @@
         {
           "type": "SYMBOL",
           "name": "list_pattern"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_parenthesized_pattern"
+          },
+          "named": true,
+          "value": "parenthesized_expression"
         }
       ]
+    },
+    "_parenthesized_pattern": {
+      "type": "PREC",
+      "value": 1,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "STRING",
+            "value": "("
+          },
+          {
+            "type": "SYMBOL",
+            "name": "pattern"
+          },
+          {
+            "type": "STRING",
+            "value": ")"
+          }
+        ]
+      }
     },
     "tuple_pattern": {
       "type": "SEQ",
@@ -2098,7 +2170,7 @@
     },
     "extcall": {
       "type": "PREC",
-      "value": 20,
+      "value": 22,
       "content": {
         "type": "SEQ",
         "members": [
@@ -2115,7 +2187,7 @@
     },
     "staticcall": {
       "type": "PREC",
-      "value": 20,
+      "value": 22,
       "content": {
         "type": "SEQ",
         "members": [
@@ -2524,7 +2596,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 15,
+          "value": 16,
           "content": {
             "type": "SEQ",
             "members": [
@@ -2557,7 +2629,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 16,
+          "value": 15,
           "content": {
             "type": "SEQ",
             "members": [
@@ -3118,7 +3190,7 @@
     },
     "attribute": {
       "type": "PREC",
-      "value": 22,
+      "value": 23,
       "content": {
         "type": "SEQ",
         "members": [
@@ -3147,7 +3219,7 @@
     },
     "subscript": {
       "type": "PREC",
-      "value": 22,
+      "value": 23,
       "content": {
         "type": "SEQ",
         "members": [
@@ -3334,7 +3406,7 @@
     },
     "call": {
       "type": "PREC",
-      "value": 22,
+      "value": 23,
       "content": {
         "type": "SEQ",
         "members": [
@@ -4556,6 +4628,10 @@
             {
               "type": "STRING",
               "value": "staticcall"
+            },
+            {
+              "type": "STRING",
+              "value": "contract"
             }
           ]
         },
@@ -4669,6 +4745,18 @@
     {
       "type": "STRING",
       "value": "}"
+    },
+    {
+      "type": "STRING",
+      "value": "("
+    },
+    {
+      "type": "STRING",
+      "value": "["
+    },
+    {
+      "type": "STRING",
+      "value": "{"
     }
   ],
   "inline": [

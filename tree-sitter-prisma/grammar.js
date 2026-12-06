@@ -104,9 +104,13 @@ module.exports = grammar({
       $.enum_declaration,
     ),
 
-    developer_comment: $ => token(
-      seq('//', /[^/].*/),
-    ),
+    // `//` comments, the empty `//` included (it used to run on into the next
+    // line), and `/* ... */` (PSL `multi_line_comment`).
+    developer_comment: $ => token(choice(
+      seq('//', /[^/\n].*/),
+      '//',
+      seq('/*', /[^*]*\*+([^/*][^*]*\*+)*/, '/'),
+    )),
 
     comment: $ => prec(PREC.COMMENT, token(
       seq('///', /.*/),
@@ -260,6 +264,7 @@ module.exports = grammar({
       $.assignment_expression,
       $.call_expression,
       $.binary_expression,
+      $.object,
     ),
 
     _constructable_expression: $ => choice(
@@ -296,6 +301,13 @@ module.exports = grammar({
         $._expression
       )),
       ']'
+    ),
+
+    // PSL `object_expression`: `@@unique([email], where: { deletedAt: null })`.
+    object: $ => seq(
+      '{',
+      commaSep($.type_expression),
+      '}'
     ),
 
     maybe: $ => '?',

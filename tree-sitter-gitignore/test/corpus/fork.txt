@@ -184,3 +184,108 @@ lone negation
 (document
   (pattern
     (negation)))
+
+==============================
+backslash at the end of a line
+==============================
+
+build\
+*.o
+
+---
+
+(document
+  (pattern
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char_escaped))
+  (pattern
+    (wildcard_chars)
+    (pattern_char)
+    (pattern_char)))
+
+=================================
+slash inside a bracket expression
+=================================
+
+[a/b]
+*.[^/]
+
+---
+
+(document
+  (pattern
+    (bracket_expr
+      (bracket_char)
+      (bracket_char)
+      (bracket_char)))
+  (pattern
+    (wildcard_chars)
+    (pattern_char)
+    (bracket_expr
+      (bracket_negation)
+      (bracket_char))))
+
+==============================================
+trailing spaces on a last line without newline
+==============================================
+
+*.log
+node_modules/*  
+---
+
+(document
+  (pattern
+    (wildcard_chars)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char))
+  (pattern
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    relative_flag: (directory_separator)
+    (wildcard_chars)))
+
+==============
+runs of spaces
+==============
+
+a   b
+c                                                                  
+d\ 
+e                                                                  
+
+---
+
+(document
+  (pattern
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)
+    (pattern_char))
+  (pattern
+    (pattern_char)
+    (pattern_char)
+    (pattern_char))
+  (pattern
+    (pattern_char)
+    (pattern_char_escaped))
+  (pattern
+    (pattern_char)
+    (pattern_char)
+    (pattern_char)))

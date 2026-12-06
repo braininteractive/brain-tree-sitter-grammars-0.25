@@ -1,0 +1,226 @@
+================================================================================
+Balanced brackets in link text
+================================================================================
+[[Back to README]](../README.md) [dependabot[bot]](https://example.com)
+
+--------------------------------------------------------------------------------
+
+(inline
+  (inline_link
+    (link_text)
+    (link_destination))
+  (inline_link
+    (link_text)
+    (link_destination)))
+
+================================================================================
+A link in link text makes the outer brackets text
+================================================================================
+[a [b](c) d](e)
+
+--------------------------------------------------------------------------------
+
+(inline
+  (inline_link
+    (link_text)
+    (link_destination)))
+
+================================================================================
+An inline link wins over an overlapping reference link
+================================================================================
+[][Type](#type)
+
+--------------------------------------------------------------------------------
+
+(inline
+  (inline_link
+    (link_text)
+    (link_destination)))
+
+================================================================================
+HTML attribute without a value
+================================================================================
+<input type="text" hidden> <key selector>
+
+--------------------------------------------------------------------------------
+
+(inline
+  (html_tag)
+  (html_tag))
+
+================================================================================
+Underscores inside words do not delimit emphasis
+================================================================================
+snake_case_1 and TLS_AES_128_GCM_SHA256, tune_1_acc_2
+
+--------------------------------------------------------------------------------
+
+(inline)
+
+================================================================================
+An underscore run followed by a letter does not close emphasis
+================================================================================
+f(v1._1, v2._2) and _some/path/_view-_name_
+![a](b.png) _c_
+
+--------------------------------------------------------------------------------
+
+(inline
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (image
+    (image_description)
+    (link_destination))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter)))
+
+================================================================================
+Emphasis around digits
+================================================================================
+_2_ and _0.2.0_ and 1_000_000
+
+--------------------------------------------------------------------------------
+
+(inline
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter)))
+
+================================================================================
+A word with an underscore is no tag name
+================================================================================
+<HUB_URL> and <test_parameter_file> but <h1-x>
+
+--------------------------------------------------------------------------------
+
+(inline
+  (html_tag))
+
+================================================================================
+Emphasis after an html tag, a code span and an autolink
+================================================================================
+<br/>_a_ `b`_c_ <http://example.com>_d_
+
+--------------------------------------------------------------------------------
+
+(inline
+  (html_tag)
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (uri_autolink)
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter)))
+
+================================================================================
+Emphasis after a backslash escape and a character reference
+================================================================================
+"\*_/_.js" and &amp;_(a)_ but *a&amp;*b
+
+--------------------------------------------------------------------------------
+
+(inline
+  (backslash_escape)
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (entity_reference)
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (entity_reference))
+
+================================================================================
+An escaped dollar does not close a latex span
+================================================================================
+$\alpha\$
+
+--------------------------------------------------------------------------------
+
+(inline
+  (backslash_escape))
+
+================================================================================
+A backtick run of another length does not close a code span
+================================================================================
+``` a ```` b ``` c
+
+--------------------------------------------------------------------------------
+
+(inline
+  (code_span
+    (code_span_delimiter)
+    (code_span_delimiter)))
+
+================================================================================
+A tab before the line ending is not a hard line break
+================================================================================
+a	
+b 	
+c  
+d
+
+--------------------------------------------------------------------------------
+
+(inline
+  (hard_line_break))
+
+================================================================================
+Delimiter runs next to CJK punctuation
+================================================================================
+视频：**《书名》**：好 「_强调_」
+
+--------------------------------------------------------------------------------
+
+(inline
+  (strong_emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter)
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter)))
+
+================================================================================
+Delimiter run before a no-break space
+================================================================================
+**Note:** Using
+
+--------------------------------------------------------------------------------
+
+(inline
+  (strong_emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter)
+    (emphasis_delimiter)
+    (emphasis_delimiter)))
+
+================================================================================
+Delimiter runs next to an emoji
+================================================================================
+**Done:**🎉 😀_x_😀
+
+--------------------------------------------------------------------------------
+
+(inline
+  (strong_emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter)
+    (emphasis_delimiter)
+    (emphasis_delimiter))
+  (emphasis
+    (emphasis_delimiter)
+    (emphasis_delimiter)))

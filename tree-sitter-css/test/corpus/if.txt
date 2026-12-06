@@ -79,7 +79,7 @@ If with else alone and combined conditions
 
 a {
   color: if(else: red);
-  gap: if(not media(print) and supports(gap: 1px): 1rem, 2rem; (style(--a: 1) or style(--b: 2)): 0; else:);
+  gap: if((not media(print)) and supports(gap: 1px): 1rem, 2rem; (style(--a: 1) or style(--b: 2)): 0; else:);
 }
 
 ---
@@ -102,10 +102,11 @@ a {
           (function_name)
           (if_branch
             condition: (binary_query
-              (unary_query
-                (function_query
-                  (function_name)
-                  (keyword_query)))
+              (parenthesized_query
+                (unary_query
+                  (function_query
+                    (function_name)
+                    (keyword_query))))
               (function_query
                 (function_name)
                 (feature_name)

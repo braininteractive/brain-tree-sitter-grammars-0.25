@@ -315,6 +315,7 @@ L="${M/'N'*/O}"
     (string
       (expansion
         (variable_name)
+        (raw_string)
         (regex)
         (word)))))
 
@@ -766,8 +767,6 @@ echo "${kw}? ( ${cond:+${cond}? (} ${baseuri}-${ver}-${kw}.${suff} ${cond:+) })"
           (expansion
             (variable_name))
           (word)))
-      (expansion
-        (variable_name))
       (string_content)
       (expansion
         (variable_name))
@@ -777,6 +776,10 @@ echo "${kw}? ( ${cond:+${cond}? (} ${baseuri}-${ver}-${kw}.${suff} ${cond:+) })"
       (string_content)
       (expansion
         (variable_name))
+      (string_content)
+      (expansion
+        (variable_name))
+      (string_content)
       (expansion
         (variable_name)
         (word))
@@ -1025,6 +1028,7 @@ reff="${f/'-roff2html'*/'-ref'}.html"
     (string
       (expansion
         (variable_name)
+        (raw_string)
         (regex)
         (raw_string))
       (string_content))))

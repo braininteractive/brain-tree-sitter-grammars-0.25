@@ -67,6 +67,25 @@
     }
   },
   {
+    "type": "anonymous_mixin",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "block",
+          "named": true
+        },
+        {
+          "type": "parameters",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "arguments",
     "named": true,
     "fields": {},
@@ -247,6 +266,10 @@
         },
         {
           "type": "selector_query",
+          "named": true
+        },
+        {
+          "type": "string_value",
           "named": true
         },
         {
@@ -1187,6 +1210,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "anonymous_mixin",
+          "named": true
+        },
         {
           "type": "binary_expression",
           "named": true
@@ -2291,6 +2318,73 @@
     }
   },
   {
+    "type": "nesting_selector",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "adjacent_sibling_selector",
+          "named": true
+        },
+        {
+          "type": "attribute_selector",
+          "named": true
+        },
+        {
+          "type": "child_selector",
+          "named": true
+        },
+        {
+          "type": "class_selector",
+          "named": true
+        },
+        {
+          "type": "descendant_selector",
+          "named": true
+        },
+        {
+          "type": "id_selector",
+          "named": true
+        },
+        {
+          "type": "namespace_selector",
+          "named": true
+        },
+        {
+          "type": "nesting_selector",
+          "named": true
+        },
+        {
+          "type": "pseudo_class_selector",
+          "named": true
+        },
+        {
+          "type": "pseudo_element_selector",
+          "named": true
+        },
+        {
+          "type": "sibling_selector",
+          "named": true
+        },
+        {
+          "type": "string_value",
+          "named": true
+        },
+        {
+          "type": "tag_name",
+          "named": true
+        },
+        {
+          "type": "universal_selector",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "parameter",
     "named": true,
     "fields": {
@@ -2998,7 +3092,7 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": true,
       "types": [
         {
@@ -3595,6 +3689,10 @@
     "named": false
   },
   {
+    "type": "&",
+    "named": false
+  },
+  {
     "type": "'",
     "named": false
   },
@@ -3636,6 +3734,10 @@
   },
   {
     "type": "...",
+    "named": false
+  },
+  {
+    "type": "./",
     "named": false
   },
   {
@@ -3782,10 +3884,6 @@
   },
   {
     "type": "namespace_name",
-    "named": true
-  },
-  {
-    "type": "nesting_selector",
     "named": true
   },
   {

@@ -1,0 +1,500 @@
+================================================================================
+Union declaration
+================================================================================
+
+public union Pet(Cat, Dog);
+
+union Result<T, E>(T, E) : IResult where T : class
+{
+    public bool IsOk => Value is T;
+}
+
+class Outer
+{
+    internal partial union Number(int, long?, (int, string), int[]);
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (union_declaration
+    (modifier)
+    name: (identifier)
+    cases: (union_case_list
+      (identifier)
+      (identifier)))
+  (union_declaration
+    name: (identifier)
+    type_parameters: (type_parameter_list
+      (type_parameter
+        name: (identifier))
+      (type_parameter
+        name: (identifier)))
+    cases: (union_case_list
+      (identifier)
+      (identifier))
+    (base_list
+      (identifier))
+    (type_parameter_constraints_clause
+      (identifier)
+      (type_parameter_constraint))
+    body: (declaration_list
+      (property_declaration
+        (modifier)
+        type: (predefined_type)
+        name: (identifier)
+        value: (arrow_expression_clause
+          (is_pattern_expression
+            expression: (identifier)
+            pattern: (constant_pattern
+              (identifier)))))))
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (union_declaration
+        (modifier)
+        (modifier)
+        name: (identifier)
+        cases: (union_case_list
+          (predefined_type)
+          (nullable_type
+            type: (predefined_type))
+          (tuple_type
+            (tuple_element
+              type: (predefined_type))
+            (tuple_element
+              type: (predefined_type)))
+          (array_type
+            type: (predefined_type)
+            rank: (array_rank_specifier)))))))
+
+================================================================================
+Union as a name
+================================================================================
+
+var union = a.Union(b);
+Print(union);
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (invocation_expression
+            function: (member_access_expression
+              expression: (identifier)
+              name: (identifier))
+            arguments: (argument_list
+              (argument
+                (identifier))))))))
+  (global_statement
+    (expression_statement
+      (invocation_expression
+        function: (identifier)
+        arguments: (argument_list
+          (argument
+            (identifier)))))))
+
+================================================================================
+Closed modifier
+================================================================================
+
+public closed abstract class Shape { }
+
+closed record Expr;
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    (modifier)
+    (modifier)
+    (modifier)
+    name: (identifier)
+    body: (declaration_list))
+  (record_declaration
+    (modifier)
+    name: (identifier)))
+
+================================================================================
+Safe modifier
+================================================================================
+
+class Native
+{
+    [DllImport("lib")]
+    static extern safe int F();
+
+    public safe void M() { }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        (attribute_list
+          (attribute
+            name: (identifier)
+            (attribute_argument_list
+              (attribute_argument
+                (string_literal
+                  (string_literal_content))))))
+        (modifier)
+        (modifier)
+        (modifier)
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list))
+      (method_declaration
+        (modifier)
+        (modifier)
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list)
+        body: (block)))))
+
+================================================================================
+Closed and safe as names
+================================================================================
+
+class Names
+{
+    bool closed;
+    int safe;
+
+    void M() { closed = safe > 0; }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (field_declaration
+        (variable_declaration
+          type: (predefined_type)
+          (variable_declarator
+            name: (identifier))))
+      (field_declaration
+        (variable_declaration
+          type: (predefined_type)
+          (variable_declarator
+            name: (identifier))))
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list)
+        body: (block
+          (expression_statement
+            (assignment_expression
+              left: (identifier)
+              right: (binary_expression
+                left: (identifier)
+                right: (integer_literal)))))))))
+
+================================================================================
+Labeled break and continue
+================================================================================
+
+class C
+{
+    void M(int[][] rows)
+    {
+        outer:
+        foreach (var row in rows)
+        {
+            foreach (var x in row)
+            {
+                if (x < 0) continue outer;
+                if (x > 9) break outer;
+            }
+        }
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (array_type
+              type: (array_type
+                type: (predefined_type)
+                rank: (array_rank_specifier))
+              rank: (array_rank_specifier))
+            name: (identifier)))
+        body: (block
+          (labeled_statement
+            (identifier)
+            (foreach_statement
+              type: (implicit_type)
+              left: (identifier)
+              right: (identifier)
+              body: (block
+                (foreach_statement
+                  type: (implicit_type)
+                  left: (identifier)
+                  right: (identifier)
+                  body: (block
+                    (if_statement
+                      condition: (binary_expression
+                        left: (identifier)
+                        right: (integer_literal))
+                      consequence: (continue_statement
+                        (identifier)))
+                    (if_statement
+                      condition: (binary_expression
+                        left: (identifier)
+                        right: (integer_literal))
+                      consequence: (break_statement
+                        (identifier)))))))))))))
+
+================================================================================
+Unsafe expression
+================================================================================
+
+class C
+{
+    int a = unsafe(F());
+
+    void M(int* p)
+    {
+        var b = unsafe(*p) + 1;
+        G(unsafe(H())());
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (field_declaration
+        (variable_declaration
+          type: (predefined_type)
+          (variable_declarator
+            name: (identifier)
+            (unsafe_expression
+              (invocation_expression
+                function: (identifier)
+                arguments: (argument_list))))))
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (pointer_type
+              type: (predefined_type))
+            name: (identifier)))
+        body: (block
+          (local_declaration_statement
+            (variable_declaration
+              type: (implicit_type)
+              (variable_declarator
+                name: (identifier)
+                (binary_expression
+                  left: (unsafe_expression
+                    (prefix_unary_expression
+                      (identifier)))
+                  right: (integer_literal)))))
+          (expression_statement
+            (invocation_expression
+              function: (identifier)
+              arguments: (argument_list
+                (argument
+                  (invocation_expression
+                    function: (unsafe_expression
+                      (invocation_expression
+                        function: (identifier)
+                        arguments: (argument_list)))
+                    arguments: (argument_list)))))))))))
+
+================================================================================
+With element in a collection expression
+================================================================================
+
+class C
+{
+    void M(string[] xs)
+    {
+        List<int> a = [with(capacity: 10), 1, 2];
+        HashSet<string> b = [with(StringComparer.Ordinal), .. xs];
+        List<int> c = [with()];
+        object[] d = [.. with(xs)];
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (array_type
+              type: (predefined_type)
+              rank: (array_rank_specifier))
+            name: (identifier)))
+        body: (block
+          (local_declaration_statement
+            (variable_declaration
+              type: (generic_name
+                (identifier)
+                (type_argument_list
+                  (predefined_type)))
+              (variable_declarator
+                name: (identifier)
+                (collection_expression
+                  (collection_element
+                    (with_element
+                      (argument_list
+                        (argument
+                          name: (identifier)
+                          (integer_literal)))))
+                  (collection_element
+                    (expression_element
+                      (integer_literal)))
+                  (collection_element
+                    (expression_element
+                      (integer_literal)))))))
+          (local_declaration_statement
+            (variable_declaration
+              type: (generic_name
+                (identifier)
+                (type_argument_list
+                  (predefined_type)))
+              (variable_declarator
+                name: (identifier)
+                (collection_expression
+                  (collection_element
+                    (with_element
+                      (argument_list
+                        (argument
+                          (member_access_expression
+                            expression: (identifier)
+                            name: (identifier))))))
+                  (collection_element
+                    (spread_element
+                      (identifier)))))))
+          (local_declaration_statement
+            (variable_declaration
+              type: (generic_name
+                (identifier)
+                (type_argument_list
+                  (predefined_type)))
+              (variable_declarator
+                name: (identifier)
+                (collection_expression
+                  (collection_element
+                    (with_element
+                      (argument_list)))))))
+          (local_declaration_statement
+            (variable_declaration
+              type: (array_type
+                type: (predefined_type)
+                rank: (array_rank_specifier))
+              (variable_declarator
+                name: (identifier)
+                (collection_expression
+                  (collection_element
+                    (spread_element
+                      (invocation_expression
+                        function: (identifier)
+                        arguments: (argument_list
+                          (argument
+                            (identifier)))))))))))))))
+
+================================================================================
+Extension indexer
+================================================================================
+
+static class E
+{
+    extension<T>(IList<T> s)
+    {
+        public T this[Index i] => s[i];
+        public T this[int i, int j] { get => s[i + j]; set => s[i + j] = value; }
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    (modifier)
+    name: (identifier)
+    body: (declaration_list
+      (extension_declaration
+        (type_parameter_list
+          (type_parameter
+            name: (identifier)))
+        (receiver_parameter
+          type: (generic_name
+            (identifier)
+            (type_argument_list
+              (identifier)))
+          name: (identifier))
+        (extension_body
+          (indexer_declaration
+            (modifier)
+            type: (identifier)
+            parameters: (bracketed_parameter_list
+              (parameter
+                type: (identifier)
+                name: (identifier)))
+            value: (arrow_expression_clause
+              (element_access_expression
+                expression: (identifier)
+                subscript: (bracketed_argument_list
+                  (argument
+                    (identifier))))))
+          (indexer_declaration
+            (modifier)
+            type: (identifier)
+            parameters: (bracketed_parameter_list
+              (parameter
+                type: (predefined_type)
+                name: (identifier))
+              (parameter
+                type: (predefined_type)
+                name: (identifier)))
+            accessors: (accessor_list
+              (accessor_declaration
+                body: (arrow_expression_clause
+                  (element_access_expression
+                    expression: (identifier)
+                    subscript: (bracketed_argument_list
+                      (argument
+                        (binary_expression
+                          left: (identifier)
+                          right: (identifier)))))))
+              (accessor_declaration
+                body: (arrow_expression_clause
+                  (assignment_expression
+                    left: (element_access_expression
+                      expression: (identifier)
+                      subscript: (bracketed_argument_list
+                        (argument
+                          (binary_expression
+                            left: (identifier)
+                            right: (identifier)))))
+                    right: (identifier)))))))))))

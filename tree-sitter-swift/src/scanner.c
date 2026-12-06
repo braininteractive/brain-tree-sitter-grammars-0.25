@@ -4,7 +4,7 @@
 #include <string.h>
 #include <wctype.h>
 
-#define TOKEN_COUNT 34
+#define TOKEN_COUNT 45
 
 enum TokenType {
     BLOCK_COMMENT,
@@ -40,7 +40,19 @@ enum TokenType {
     DIRECTIVE_ELSEIF,
     DIRECTIVE_ELSE,
     DIRECTIVE_ENDIF,
-    FAKE_TRY_BANG
+    FAKE_TRY_BANG,
+    CONDITION_BODY,
+    COPY_KEYWORD,
+    CONSUME_KEYWORD,
+    UNSAFE_KEYWORD,
+    FAKE_STR_TEXT,
+    OBSERVERS_START,
+    KEY_PATH_DOT,
+    CUSTOM_POSTFIX_OPERATOR,
+    EACH_KEYWORD,
+    OPERATOR_NAME_BEFORE_GENERICS,
+    YIELD_KEYWORD,
+    EXTENDED_REGEX_WITH_HASHES
 };
 
 #define OPERATOR_COUNT 20
@@ -188,7 +200,7 @@ static const uint64_t OP_SYMBOL_SUPPRESSOR[OPERATOR_COUNT] = {
         0, // ASYNC_KEYWORD
 };
 
-#define RESERVED_OP_COUNT 31
+#define RESERVED_OP_COUNT 45
 
 static const char *const RESERVED_OPS[RESERVED_OP_COUNT] = {
     "/",
@@ -206,7 +218,7 @@ static const char *const RESERVED_OPS[RESERVED_OP_COUNT] = {
     "?",
     "~",
     ".",
-    "..",
+    // Not `..`, which the grammar does not lex: like any operator of the user's, it is a custom one (`a .. b`).
     "->",
     "/*",
     "*/",
@@ -221,7 +233,24 @@ static const char *const RESERVED_OPS[RESERVED_OP_COUNT] = {
     "--",
     "===",
     "...",
-    "..<"
+    "..<",
+    // The standard library's other operators: overflow arithmetic and the compound assignments, which have their
+    // precedence groups in the grammar (`&+` adds, `&*` multiplies, `&<<` shifts, `|=` assigns).
+    "&+",
+    "&-",
+    "&*",
+    "&<<",
+    "&>>",
+    "<<=",
+    ">>=",
+    "&=",
+    "|=",
+    "^=",
+    "&+=",
+    "&-=",
+    "&*=",
+    "&<<=",
+    "&>>="
 };
 
 static bool is_cross_semi_token(enum TokenType op) {
@@ -277,6 +306,13 @@ enum ParseDirective {
 
 struct ScannerState {
     uint32_t ongoing_raw_str_hash_count;
+    /// Whether the raw string being lexed is a multi-line one (`#"""`), which only `"""#` closes.
+    bool ongoing_raw_str_is_multiline;
+    /// After a block comment that a line break precedes or that contains one, one more than the column it ends at;
+    /// otherwise 0. As in Swift, the token after it then starts a line (`f()` NEWLINE `/* c */ g()` is two
+    /// statements): the scan that starts at that column, right after the comment, treats its whitespace as a line
+    /// break. The scanner itself emits the comment (they nest), so it cannot emit `_implicit_semi` before it.
+    uint32_t line_break_column;
 };
 
 void *tree_sitter_swift_external_scanner_create() {
@@ -295,6 +331,8 @@ void tree_sitter_swift_external_scanner_destroy(void *payload) {
 void tree_sitter_swift_external_scanner_reset(void *payload) {
     struct ScannerState *state = (struct ScannerState *)payload;
     state->ongoing_raw_str_hash_count = 0;
+    state->ongoing_raw_str_is_multiline = false;
+    state->line_break_column = 0;
 }
 
 unsigned tree_sitter_swift_external_scanner_serialize(void *payload, char *buffer) {
@@ -304,7 +342,13 @@ unsigned tree_sitter_swift_external_scanner_serialize(void *payload, char *buffe
     buffer[1] = (hash_count >> 16) & 0xff;
     buffer[2] = (hash_count >> 8) & 0xff;
     buffer[3] = (hash_count) & 0xff;
-    return 4;
+    buffer[4] = state->ongoing_raw_str_is_multiline;
+    uint32_t column = state->line_break_column;
+    buffer[5] = (column >> 24) & 0xff;
+    buffer[6] = (column >> 16) & 0xff;
+    buffer[7] = (column >> 8) & 0xff;
+    buffer[8] = (column) & 0xff;
+    return 9;
 }
 
 void tree_sitter_swift_external_scanner_deserialize(
@@ -312,6 +356,10 @@ void tree_sitter_swift_external_scanner_deserialize(
     const char *buffer,
     unsigned length
 ) {
+    struct ScannerState *initial = (struct ScannerState *)payload;
+    initial->ongoing_raw_str_hash_count = 0;
+    initial->ongoing_raw_str_is_multiline = false;
+    initial->line_break_column = 0;
     if (length < 4) {
         return;
     }
@@ -324,6 +372,15 @@ void tree_sitter_swift_external_scanner_deserialize(
                           );
     struct ScannerState *state = (struct ScannerState *)payload;
     state->ongoing_raw_str_hash_count = hash_count;
+    state->ongoing_raw_str_is_multiline = length > 4 && buffer[4];
+    if (length >= 9) {
+        state->line_break_column = (
+                                       (((uint32_t) (uint8_t) buffer[5]) << 24) |
+                                       (((uint32_t) (uint8_t) buffer[6]) << 16) |
+                                       (((uint32_t) (uint8_t) buffer[7]) << 8) |
+                                       (((uint32_t) (uint8_t) buffer[8]))
+                                   );
+    }
 }
 
 static void advance(TSLexer *lexer) {
@@ -422,9 +479,9 @@ static uint32_t collect_fixed_operator_candidates(
     uint32_t count = 0;
     switch (character) {
     case '-':
-        if (valid_symbols[ARROW_OPERATOR]) {
-            candidates[count++] = OPERATOR_INDEX_ARROW;
-        }
+        // `->` is one token wherever it appears, as Swift lexes it, never `-` then `>`: where the arrow is not valid,
+        // the reading that meets it fails (`F<([Int]) -> [Int]> { $0 }` is not `F < ([Int]) - (>[Int]) > { $0 }`).
+        candidates[count++] = OPERATOR_INDEX_ARROW;
         if (valid_symbols[MINUS_THEN_WS]) {
             candidates[count++] = OPERATOR_INDEX_MINUS_THEN_WHITESPACE;
         }
@@ -520,14 +577,33 @@ static uint32_t collect_fixed_operator_candidates(
     return count;
 }
 
+/// Swift's `isRightBound` for the character after an operator: an operator is not right-bound before whitespace, a
+/// closing bracket, `,`, `;`, `:` or the end of the file, nor before a `.` when it is left-bound (`x^.y` is postfix,
+/// `^.y` prefix).
+static bool operator_is_right_bound(TSLexer *lexer, bool left_bound) {
+    if (lexer->eof(lexer)) {
+        return false;
+    }
+    switch (lexer->lookahead) {
+    case ')': case ']': case '}': case ',': case ';': case ':':
+        return false;
+    case '.':
+        return !left_bound;
+    default:
+        return !iswspace(lexer->lookahead);
+    }
+}
+
 static bool eat_operators(
     TSLexer *lexer,
     const bool *valid_symbols,
     bool mark_end,
     bool token_is_immediate,
     const int32_t prior_char,
-    enum TokenType *symbol_result
+    enum TokenType *symbol_result,
+    bool *saw_reserved_operator
 ) {
+    *saw_reserved_operator = false;
     int32_t first_char = prior_char ? prior_char : lexer->lookahead;
     bool possible_custom_operator = valid_symbols[CUSTOM_OPERATOR] &&
                                     is_legal_custom_operator(0, first_char, first_char);
@@ -549,10 +625,30 @@ static bool eat_operators(
     }
 
     int32_t last_examined_char = first_char;
+    int32_t second_char = 0;
+    bool only_angle_brackets = true;
+    // Whether the characters read so far make a legal operator of the user's. Unlike `possible_custom_operator`, not
+    // falsified by the character after them, which the loop reads to end the run.
+    bool legal_run = possible_custom_operator;
 
     int32_t str_idx = prior_char ? 1 : 0;
     int32_t full_match = -1;
+    // Whether a comment follows the run: inside a run, `//` and `/*` start one, as in Swift's lexer, which ends the
+    // operator before them (`x^/* c */`, `a =/* c */ b`). The run then ends as at whitespace, and the token before
+    // the `/`, where its end is already marked.
+    bool comment_follows = false;
     while(true) {
+        // Look past a `/` inside the run, with the token's end kept before it. Not a second `/` at the start (`//` is
+        // a comment, never a run), and only where this call marks the end: a caller that marks it itself sees the
+        // `/` as part of the run, as before.
+        bool past_slash = false;
+        if (str_idx > 0 && lexer->lookahead == '/' && !(str_idx == 1 && first_char == '/') && mark_end) {
+            lexer->mark_end(lexer);
+            lexer->advance(lexer, false);
+            past_slash = true;
+            comment_follows = lexer->lookahead == '/' || lexer->lookahead == '*';
+        }
+        const int32_t cur = past_slash ? '/' : lexer->lookahead;
         uint32_t candidate_idx = 0;
         while (candidate_idx < possible_operator_count) {
             int op_idx = possible_operators[candidate_idx];
@@ -560,7 +656,7 @@ static bool eat_operators(
             if (OPERATORS[op_idx][str_idx] == '\0') {
                 // Make sure that the operator is allowed to have the next character as its lookahead.
                 enum IllegalTerminatorGroup illegal_terminators = OP_ILLEGAL_TERMINATORS[op_idx];
-                switch (lexer->lookahead) {
+                switch (comment_follows ? ' ' : cur) {
                 // See "Operators":
                 // https://docs.swift.org/swift-book/ReferenceManual/LexicalStructure.html#ID418
                 case '/':
@@ -587,16 +683,16 @@ static bool eat_operators(
                     } // Otherwise, fall through to DEFAULT which checks its groups directly
                 // fall through
                 default:
-                    if (iswalnum(lexer->lookahead) && illegal_terminators == ALPHANUMERIC) {
+                    if (iswalnum(cur) && illegal_terminators == ALPHANUMERIC) {
                         break;
                     }
 
-                    if (!iswspace(lexer->lookahead) && illegal_terminators == NON_WHITESPACE) {
+                    if (!comment_follows && !iswspace(cur) && illegal_terminators == NON_WHITESPACE) {
                         break;
                     }
 
                     full_match = op_idx;
-                    if (mark_end) {
+                    if (mark_end && !past_slash) {
                         lexer->mark_end(lexer);
                     }
                 }
@@ -606,13 +702,17 @@ static bool eat_operators(
                 continue;
             }
 
-            if (OPERATORS[op_idx][str_idx] != lexer->lookahead) {
+            if (OPERATORS[op_idx][str_idx] != cur) {
                 possible_operator_count -= 1;
                 possible_operators[candidate_idx] = possible_operators[possible_operator_count];
                 continue;
             }
 
             candidate_idx += 1;
+        }
+
+        if (comment_follows) {
+            break;
         }
 
         if (possible_custom_operator) {
@@ -626,7 +726,7 @@ static bool eat_operators(
                     continue;
                 }
 
-                if (RESERVED_OPS[op_idx][str_idx] != lexer->lookahead) {
+                if (RESERVED_OPS[op_idx][str_idx] != cur) {
                     reserved_operators[op_idx] = 0;
                     continue;
                 }
@@ -641,20 +741,29 @@ static bool eat_operators(
         possible_custom_operator = possible_custom_operator && is_legal_custom_operator(
                                        str_idx,
                                        first_char,
-                                       lexer->lookahead
+                                       cur
                                    );
 
         uint32_t encountered_ops = possible_operator_count;
         if (encountered_ops == 0) {
             if (!possible_custom_operator) {
                 break;
-            } else if (mark_end && full_match == -1) {
+            } else if (mark_end && full_match == -1 && !past_slash) {
                 lexer->mark_end(lexer);
             }
         }
 
-        last_examined_char = lexer->lookahead;
-        lexer->advance(lexer, false);
+        last_examined_char = cur;
+        if (str_idx == 1) {
+            second_char = cur;
+        }
+        if (cur != '<' && cur != '>') {
+            only_angle_brackets = false;
+        }
+        legal_run = possible_custom_operator;
+        if (!past_slash) {
+            lexer->advance(lexer, false);
+        }
         str_idx += 1;
 
         if (encountered_ops == 0 && !is_legal_custom_operator(
@@ -695,18 +804,116 @@ static bool eat_operators(
                              ? DOUBLE_OPTIONAL
                              : NIL_COALESCING_OPERATOR;
         }
+        // A `==`, `&&` or `||` bound on the right where an operand starts is a user's prefix operator, by Swift's rule
+        // (`let a = ==w`): the grammar reads these only as binary operators or as references (`xs.map(==)`). Not after
+        // an operand (`a ==b`, where a postfix operator could come), not as a function's name (`func ==(lhs:`), and not
+        // during error recovery.
+        if (
+            mark_end &&
+            (matched_symbol == EQ_EQ || matched_symbol == CONJUNCTION_OPERATOR || matched_symbol == DISJUNCTION_OPERATOR) &&
+            valid_symbols[CUSTOM_OPERATOR] &&
+            !valid_symbols[CUSTOM_POSTFIX_OPERATOR] &&
+            !valid_symbols[OPERATOR_NAME_BEFORE_GENERICS] &&
+            !valid_symbols[RAW_STR_CONTINUING_INDICATOR] &&
+            !comment_follows && operator_is_right_bound(lexer, false)
+        ) {
+            matched_symbol = CUSTOM_OPERATOR;
+        }
         *symbol_result = matched_symbol;
         return true;
     }
 
+    // `++` and `--`, which the grammar lexes itself as prefix and postfix operators (`--n`, `i++`).
+    bool increment_or_decrement = str_idx == 2 && (first_char == '+' || first_char == '-') && second_char == first_char;
+
+    // A left-bound operator that is not right-bound is postfix in Swift, whatever its characters: a user's postfix
+    // operator (`fa^`, `x^.y`, `n%`). Not one that the grammar reads itself after an operand (`++`, `--`, `...`, `?`,
+    // `!`), nor a run of `<` and `>`, which may close generic arguments. Not during error recovery.
+    if (
+        token_is_immediate &&
+        mark_end &&
+        legal_run &&
+        valid_symbols[CUSTOM_POSTFIX_OPERATOR] &&
+        !valid_symbols[RAW_STR_CONTINUING_INDICATOR] &&
+        first_char != '.' && first_char != '?' && first_char != '!' &&
+        !only_angle_brackets &&
+        !increment_or_decrement &&
+        (comment_follows || !operator_is_right_bound(lexer, true))
+    ) {
+        if (!comment_follows) lexer->mark_end(lexer);
+        *symbol_result = CUSTOM_POSTFIX_OPERATOR;
+        return true;
+    }
+
+    // A `~`, `++` or `--` between operands, bound on both sides or on neither, is binary by Swift's rule: a user's
+    // operator (`a ~ b`, `xs ++ ys`), as Swift's own are unary only, which the grammar lexes itself (`~x`, `i++`).
+    // Not during error recovery.
+    if (
+        mark_end &&
+        legal_run &&
+        (increment_or_decrement || (str_idx == 1 && first_char == '~')) &&
+        valid_symbols[CUSTOM_POSTFIX_OPERATOR] &&
+        !valid_symbols[RAW_STR_CONTINUING_INDICATOR] &&
+        token_is_immediate == (!comment_follows && operator_is_right_bound(lexer, token_is_immediate))
+    ) {
+        if (!comment_follows) lexer->mark_end(lexer);
+        *symbol_result = CUSTOM_OPERATOR;
+        return true;
+    }
+
+    // An operator that starts an operand, bound to it on the right, is prefix in Swift: where the grammar lexes it
+    // itself only as a binary operator (`^t`, `*p`, `%x`, `|x`, `<<x`), it is a user's prefix operator. Not one
+    // that the grammar reads as prefix itself (`-`, `+`, `!`, `&`, `~`, `++`, `--`, `...`, `..<`, an implicit
+    // member's `.`), nor `=`, `->`, a `?` or a `/` (a regex literal's start). Not as a function's name, where no
+    // operand starts (`func +=(lhs:`), and not during error recovery.
+    bool grammar_prefix_run = first_char == '.' || first_char == '/' || first_char == '?' || increment_or_decrement ||
+                              (str_idx == 2 && first_char == '-' && second_char == '>') ||
+                              (str_idx == 1 && (first_char == '-' || first_char == '+' || first_char == '!' ||
+                                                first_char == '&' || first_char == '~' || first_char == '='));
+    if (
+        mark_end &&
+        legal_run &&
+        valid_symbols[CUSTOM_OPERATOR] &&
+        !valid_symbols[CUSTOM_POSTFIX_OPERATOR] &&
+        !valid_symbols[OPERATOR_NAME_BEFORE_GENERICS] &&
+        !valid_symbols[RAW_STR_CONTINUING_INDICATOR] &&
+        any_reserved_ops(reserved_operators) &&
+        !grammar_prefix_run &&
+        !comment_follows && operator_is_right_bound(lexer, false)
+    ) {
+        lexer->mark_end(lexer);
+        *symbol_result = CUSTOM_OPERATOR;
+        return true;
+    }
+
+    // An operator function's name that ends in `<` before a name (`func ==<T>`, `func <<T>`): the `<` opens the
+    // function's generic parameters, as Swift splits it there, and the name ends before it, where the loop last
+    // marked the end. Anywhere else the `<` is the operator's (`infix operator <<<: P`, `f<<<g`, `xs[a, ..<n]`).
+    int32_t next = lexer->lookahead;
+    if (
+        mark_end &&
+        legal_run &&
+        valid_symbols[OPERATOR_NAME_BEFORE_GENERICS] &&
+        !valid_symbols[RAW_STR_CONTINUING_INDICATOR] &&
+        str_idx >= 2 &&
+        last_examined_char == '<' &&
+        (iswalpha(next) || next == '_' || next == '`')
+    ) {
+        *symbol_result = OPERATOR_NAME_BEFORE_GENERICS;
+        return true;
+    }
+
     if (possible_custom_operator && !any_reserved_ops(reserved_operators)) {
-        if ((last_examined_char != '<' || iswspace(lexer->lookahead)) && mark_end) {
+        if (mark_end && !comment_follows) {
             lexer->mark_end(lexer);
         }
         *symbol_result = CUSTOM_OPERATOR;
         return true;
     }
 
+    // The whole run is an operator that the grammar lexes itself (`*`, `%`, `===`, `+=`, `...`); the lexer stands
+    // right after it.
+    *saw_reserved_operator = possible_custom_operator;
     return false;
 }
 
@@ -714,7 +921,8 @@ static enum ParseDirective eat_comment(
     TSLexer *lexer,
     const bool *valid_symbols,
     bool mark_end,
-    enum TokenType *symbol_result
+    enum TokenType *symbol_result,
+    bool *contains_line_break
 ) {
     if (lexer->lookahead != '/') {
         return CONTINUE_PARSING_NOTHING_FOUND;
@@ -759,6 +967,14 @@ static enum ParseDirective eat_comment(
                 }
             }
             break;
+        case '\n':
+        case '\r':
+            if (contains_line_break) {
+                *contains_line_break = true;
+            }
+            advance(lexer);
+            after_star = false;
+            break;
         default:
             advance(lexer);
             after_star = false;
@@ -791,23 +1007,22 @@ static bool labeled_closure_follows(TSLexer *lexer) {
     return lexer->lookahead == '{';
 }
 
-/// Whether a comment (an extra) is the only external token valid here, as in a string literal's text.
-static bool only_comment_is_valid(const bool *valid_symbols) {
-    for (int symbol = 0; symbol < TOKEN_COUNT; symbol++) {
-        if (symbol != BLOCK_COMMENT && valid_symbols[symbol]) {
-            return false;
-        }
-    }
-    return true;
-}
-
 static enum ParseDirective eat_whitespace(
     TSLexer *lexer,
     const bool *valid_symbols,
     enum TokenType *symbol_result,
-    bool *saw_line_break
+    bool *saw_line_break,
+    bool line_break_before
 ) {
-    enum ParseDirective ws_directive = CONTINUE_PARSING_NOTHING_FOUND;
+    // Right after a block comment that a line break precedes or that contains one, as if the whitespace had one (see
+    // `line_break_column`). A semicolon emitted here before any whitespace is empty.
+    enum ParseDirective ws_directive = line_break_before
+                                       ? CONTINUE_PARSING_TOKEN_FOUND
+                                       : CONTINUE_PARSING_NOTHING_FOUND;
+    if (line_break_before) {
+        *saw_line_break = true;
+        lexer->mark_end(lexer);
+    }
     bool semi_is_valid = valid_symbols[IMPLICIT_SEMI] && valid_symbols[EXPLICIT_SEMI];
     uint32_t lookahead;
     while (should_treat_as_wspace(lookahead = lexer->lookahead)) {
@@ -843,7 +1058,7 @@ static enum ParseDirective eat_whitespace(
             // comes after it. We care about what comes after it for the purpose of suppressing the newline.
 
             enum TokenType multiline_comment_result;
-            any_comment = eat_comment(lexer, valid_symbols, /* mark_end */ false, &multiline_comment_result);
+            any_comment = eat_comment(lexer, valid_symbols, /* mark_end */ false, &multiline_comment_result, NULL);
             if (any_comment == STOP_PARSING_TOKEN_FOUND) {
                 // This is a multiline comment. This scanner should be parsing those, so we might want to bail out and
                 // emit it instead. However, we only want to do that if we haven't advanced through a _single_ line
@@ -882,16 +1097,19 @@ static enum ParseDirective eat_whitespace(
         }
 
         enum TokenType operator_result;
+        bool saw_reserved_operator;
         bool saw_operator = eat_operators(
                                 lexer,
                                 valid_symbols,
                                 /* mark_end */ false,
                                 /* token_is_immediate */ false,
                                 '\0',
-                                &operator_result
+                                &operator_result,
+                                &saw_reserved_operator
                             );
-        if (saw_operator) {
-            // The operator we saw should suppress the newline, so bail out.
+        if (saw_operator || (saw_reserved_operator && iswspace(lexer->lookahead))) {
+            // The operator we saw should suppress the newline, so bail out. A binary operator that the grammar lexes
+            // itself does too (see the end of `tree_sitter_swift_external_scanner_scan`).
             return STOP_PARSING_NOTHING_FOUND;
         } else {
             // Promote the implicit newline to an explicit one so we don't check for operators again.
@@ -1018,6 +1236,49 @@ static enum TokenType find_possible_compiler_directive(TSLexer *lexer) {
     return DIRECTIVE_SYMBOLS[full_match];
 }
 
+/// An extended regex literal with two or more `#` (SE-0354), past its `#`s, the lookahead its opening `/`:
+/// `##/a/#b/##`. As in Swift, it ends at the first `/` that as many `#` follow and no `\` escapes, on the same line;
+/// opened by a line break (`##/` NEWLINE), at the first such `/` that starts a line, after spaces or tabs. One `#`
+/// stays the grammar's (`_extended_regex_literal`, `_multiline_regex_literal`).
+static bool eat_extended_regex_with_hashes(TSLexer *lexer, uint32_t hash_count) {
+    advance(lexer);
+    bool is_multiline = lexer->lookahead == '\n' || lexer->lookahead == '\r';
+    bool at_line_start = false;
+    while (!lexer->eof(lexer)) {
+        int32_t c = lexer->lookahead;
+        if (c == '\n' || c == '\r') {
+            if (!is_multiline) {
+                return false;
+            }
+            at_line_start = true;
+            advance(lexer);
+        } else if (c == '\\') {
+            advance(lexer);
+            if (lexer->eof(lexer) || (!is_multiline && (lexer->lookahead == '\n' || lexer->lookahead == '\r'))) {
+                return false;
+            }
+            at_line_start = false;
+            advance(lexer);
+        } else if (c == '/' && (!is_multiline || at_line_start)) {
+            advance(lexer);
+            uint32_t closing_hashes = 0;
+            while (lexer->lookahead == '#' && closing_hashes < hash_count) {
+                closing_hashes += 1;
+                advance(lexer);
+            }
+            if (closing_hashes == hash_count) {
+                lexer->mark_end(lexer);
+                return true;
+            }
+            at_line_start = false;
+        } else {
+            at_line_start = at_line_start && (c == ' ' || c == '\t');
+            advance(lexer);
+        }
+    }
+    return false;
+}
+
 static bool eat_raw_str_part(
     struct ScannerState *state,
     TSLexer *lexer,
@@ -1025,6 +1286,11 @@ static bool eat_raw_str_part(
     enum TokenType *symbol_result
 ) {
     uint32_t hash_count = state->ongoing_raw_str_hash_count;
+    bool is_multiline = state->ongoing_raw_str_is_multiline;
+    // Only while on the line of the opening delimiter: how many `"` start the text, and whether anything else has.
+    bool on_opening_line = false;
+    uint32_t leading_quotes = 0;
+    bool past_leading_quotes = false;
     if (!valid_symbols[RAW_STR_PART]) {
         return false;
     } else if (hash_count == 0) {
@@ -1040,9 +1306,17 @@ static bool eat_raw_str_part(
 
         if (lexer->lookahead == '"') {
             advance(lexer);
+            on_opening_line = true;
+            is_multiline = false;
         } else if (hash_count == 1) {
             lexer->mark_end(lexer);
             *symbol_result = find_possible_compiler_directive(lexer);
+            return true;
+        } else if (lexer->lookahead == '/' && valid_symbols[EXTENDED_REGEX_WITH_HASHES]) {
+            if (!eat_extended_regex_with_hashes(lexer, hash_count)) {
+                return false;
+            }
+            *symbol_result = EXTENDED_REGEX_WITH_HASHES;
             return true;
         } else {
             return false;
@@ -1064,6 +1338,10 @@ static bool eat_raw_str_part(
     // visit; if we see a `\#(`, for instance, with the appropriate number of hash symbols, we want
     // to end our parsing _before_ that sequence. This allows highlighting tools to treat that as a
     // separate token.
+    //
+    // As in Swift's lexer, `#"""` opens a multi-line raw string when no `"` and the hashes close a single-line one
+    // on the same line (`#"""#` is the text `"`): only `"""` and the hashes close it, so a `"#` in its text is text.
+    uint32_t quote_run = 0; // `"` characters right before the lookahead
     while (lexer->lookahead != '\0') {
         uint8_t last_char = '\0';
         lexer->mark_end(lexer); // We always want to parse thru the start of the string so far
@@ -1071,6 +1349,17 @@ static bool eat_raw_str_part(
         while (lexer->lookahead != '#' && lexer->lookahead != '\0') {
             last_char = lexer->lookahead;
             advance(lexer);
+            quote_run = last_char == '"' ? quote_run + 1 : 0;
+            if (on_opening_line) {
+                if (last_char == '\n') {
+                    on_opening_line = false;
+                    is_multiline = leading_quotes >= 2;
+                } else if (last_char == '"' && !past_leading_quotes) {
+                    leading_quotes += 1;
+                } else {
+                    past_leading_quotes = true;
+                }
+            }
             if (last_char != '\\' || lexer->lookahead == '\\') {
                 // Mark a new end, but only if we didn't just advance past a `\` symbol, since we
                 // don't want to consume that. Exception: if this is a `\` that happens _right
@@ -1087,28 +1376,225 @@ static bool eat_raw_str_part(
             advance(lexer);
         }
 
-        // If we saw exactly the right number of hashes, one of three things is true:
+        // If we saw exactly the right number of hashes, one of four things is true:
         // 1. We're trying to interpolate into this string.
         // 2. The string just ended.
-        // 3. This was just some hash characters doing nothing important.
+        // 3. This is an escape (`\#n`, `\#"`, `\#\`).
+        // 4. This was just some hash characters doing nothing important.
         if (current_hash_count == hash_count) {
             if (last_char == '\\' && lexer->lookahead == '(') {
                 // Interpolation case! Don't consume those chars; they get saved for grammar.js.
                 *symbol_result = RAW_STR_PART;
                 state->ongoing_raw_str_hash_count = hash_count;
+                // Text after the opening delimiter of a multi-line string is not allowed.
+                state->ongoing_raw_str_is_multiline = is_multiline && !on_opening_line;
                 return true;
-            } else if (last_char == '"') {
+            } else if (is_multiline ? quote_run >= 3 : last_char == '"') {
                 // The string is finished! Mark the end here, on the very last hash symbol.
                 lexer->mark_end(lexer);
                 *symbol_result = RAW_STR_END_PART;
                 state->ongoing_raw_str_hash_count = 0;
+                state->ongoing_raw_str_is_multiline = false;
                 return true;
+            } else if (last_char == '\\' && lexer->lookahead != '\0') {
+                // The escaped character is text: an escaped `\` starts no escape and an escaped `"` closes nothing
+                // (`#"\#\#(x)"#` is the text `\#(x)`).
+                advance(lexer);
             }
             // Nothing special happened - let the string continue.
         }
+        quote_run = 0;
     }
 
     return false;
+}
+
+/// Advances past a string literal whose opening `"` is the lookahead (`"..."` or `"""..."""`, escapes included).
+static void skip_string_literal(TSLexer *lexer) {
+    lexer->advance(lexer, false);
+    bool multiline = false;
+    if (lexer->lookahead == '"') {
+        lexer->advance(lexer, false);
+        if (lexer->lookahead != '"') {
+            return; // `""`
+        }
+        lexer->advance(lexer, false);
+        multiline = true;
+    }
+    uint32_t quotes = 0;
+    while (!lexer->eof(lexer)) {
+        int32_t c = lexer->lookahead;
+        lexer->advance(lexer, false);
+        if (c == '\\') {
+            if (!lexer->eof(lexer)) {
+                lexer->advance(lexer, false);
+            }
+            quotes = 0;
+        } else if (c == '"') {
+            quotes += 1;
+            if (!multiline || quotes == 3) {
+                return;
+            }
+        } else if (c == '\n' && !multiline) {
+            return;
+        } else {
+            quotes = 0;
+        }
+    }
+}
+
+/// Advances past whitespace and comments; reports whether a line break was among them.
+static bool skip_trivia(TSLexer *lexer) {
+    bool saw_line_break = false;
+    while (!lexer->eof(lexer)) {
+        if (lexer->lookahead == '\n' || lexer->lookahead == '\r') {
+            saw_line_break = true;
+            lexer->advance(lexer, false);
+        } else if (iswspace(lexer->lookahead)) {
+            lexer->advance(lexer, false);
+        } else if (lexer->lookahead == '/') {
+            lexer->advance(lexer, false);
+            if (lexer->lookahead == '/') {
+                while (!lexer->eof(lexer) && lexer->lookahead != '\n') {
+                    lexer->advance(lexer, false);
+                }
+            } else if (lexer->lookahead == '*') {
+                lexer->advance(lexer, false);
+                int depth = 1;
+                while (!lexer->eof(lexer) && depth > 0) {
+                    int32_t c = lexer->lookahead;
+                    lexer->advance(lexer, false);
+                    if (c == '*' && lexer->lookahead == '/') {
+                        lexer->advance(lexer, false);
+                        depth -= 1;
+                    } else if (c == '/' && lexer->lookahead == '*') {
+                        lexer->advance(lexer, false);
+                        depth += 1;
+                    } else if (c == '\n') {
+                        saw_line_break = true;
+                    }
+                }
+            } else {
+                return saw_line_break; // a `/` operator: the caller looks at what follows it
+            }
+        } else {
+            break;
+        }
+    }
+    return saw_line_break;
+}
+
+/// Swift's rule (`isValidTrailingClosure`) for a `{` after an expression where a condition's block may start
+/// (`if`, `while`, `for`, `switch`, `catch`): it starts a trailing closure only if the token after it is on its line
+/// and the matching `}` is followed by `{`, `where` or `,`, or, on the same line, by `[`, `(`, `.`, `?`, `!`, an
+/// operator, `is` or `as` (`for x in xs.filter { $0 > 1 } {`). Advances past the group.
+static bool brace_group_is_trailing_closure(TSLexer *lexer) {
+    lexer->advance(lexer, false); // `{`
+    while (!lexer->eof(lexer) && (lexer->lookahead == ' ' || lexer->lookahead == '\t')) {
+        lexer->advance(lexer, false);
+    }
+    if (lexer->lookahead == '\n' || lexer->lookahead == '\r') {
+        return false;
+    }
+    int depth = 1;
+    while (!lexer->eof(lexer) && depth > 0) {
+        int32_t c = lexer->lookahead;
+        if (c == '"') {
+            skip_string_literal(lexer);
+            continue;
+        }
+        if (c == '/') {
+            skip_trivia(lexer);
+            if (lexer->lookahead != '/') {
+                continue;
+            }
+            lexer->advance(lexer, false);
+            continue;
+        }
+        if (c == '{') {
+            depth += 1;
+        } else if (c == '}') {
+            depth -= 1;
+        }
+        lexer->advance(lexer, false);
+    }
+    if (depth > 0) {
+        return false;
+    }
+    bool saw_line_break = skip_trivia(lexer);
+    int32_t c = lexer->lookahead;
+    if (c == '{' || c == ',') {
+        return true;
+    }
+    if (c == 'w' || c == 'i' || c == 'a') {
+        // `where` on any line; `is` and `as` only on the same line
+        const char *word = c == 'w' ? "where" : (c == 'i' ? "is" : "as");
+        for (const char *p = word; *p; p++) {
+            if (lexer->lookahead != *p) {
+                return false;
+            }
+            lexer->advance(lexer, false);
+        }
+        bool whole_word = !iswalnum(lexer->lookahead) && lexer->lookahead != '_';
+        return whole_word && (c == 'w' || !saw_line_break);
+    }
+    if (saw_line_break) {
+        return false;
+    }
+    switch (c) {
+    case '[': case '(': case '.': case '?': case '!':
+    case '+': case '-': case '*': case '/': case '%': case '<': case '>': case '=': case '&': case '|': case '^':
+    case '~':
+        return true;
+    default:
+        return false;
+    }
+}
+
+/// Swift's rule (`atStartOfGetSetAccessor`) for a `{` after a variable's initial value: it opens the variable's
+/// observers, never a trailing closure, when `willSet` or `didSet` comes first in it, after any attributes
+/// (`{ @MainActor didSet {`). Advances past what it reads.
+static bool brace_opens_observers(TSLexer *lexer) {
+    lexer->advance(lexer, false); // `{`
+    skip_trivia(lexer);
+    while (lexer->lookahead == '@') {
+        lexer->advance(lexer, false);
+        if (!iswalpha(lexer->lookahead) && lexer->lookahead != '_') {
+            return false;
+        }
+        while (iswalnum(lexer->lookahead) || lexer->lookahead == '_') {
+            lexer->advance(lexer, false);
+        }
+        skip_trivia(lexer);
+        if (lexer->lookahead == '(') {
+            int depth = 0;
+            while (!lexer->eof(lexer)) {
+                int32_t c = lexer->lookahead;
+                if (c == '"') {
+                    skip_string_literal(lexer);
+                    continue;
+                }
+                lexer->advance(lexer, false);
+                if (c == '(') {
+                    depth += 1;
+                } else if (c == ')' && --depth == 0) {
+                    break;
+                }
+            }
+            skip_trivia(lexer);
+        }
+    }
+    const char *word = lexer->lookahead == 'w' ? "willSet" : (lexer->lookahead == 'd' ? "didSet" : NULL);
+    if (word == NULL) {
+        return false;
+    }
+    for (const char *p = word; *p; p++) {
+        if (lexer->lookahead != *p) {
+            return false;
+        }
+        lexer->advance(lexer, false);
+    }
+    return !iswalnum(lexer->lookahead) && lexer->lookahead != '_';
 }
 
 /// Advances past the bracketed group at the lookahead (`(...)` or `[...]`, nesting and string literals included) and
@@ -1192,17 +1678,29 @@ static bool eat_prefix_slash_operator(TSLexer *lexer) {
     bool has_operand = iswalnum(next) || next == '_' || next == '$' || next == '.' || next == '(' ||
                        next == '[' || next == '\\' || next == '`' || next >= 0x80;
 
-    // Would the line close a regex literal? Its content holds no `/`, and the character before the closing `/` is
-    // not a space or tab (the grammar's `_oneline_regex_literal`).
+    // Would the line close a regex literal? Its content holds no `/` but an escaped one (`\/`), and the character
+    // before the closing `/` is not a space or tab but an escaped one (the grammar's `_oneline_regex_literal`).
     int32_t last = op_last;
+    bool last_escaped = false;
     while (!lexer->eof(lexer) && lexer->lookahead != '\n' && lexer->lookahead != '\r') {
+        if (lexer->lookahead == '\\') {
+            advance(lexer);
+            if (lexer->eof(lexer) || lexer->lookahead == '\n' || lexer->lookahead == '\r') {
+                break;
+            }
+            last = lexer->lookahead;
+            last_escaped = true;
+            advance(lexer);
+            continue;
+        }
         if (lexer->lookahead == '/') {
-            if (last != '/' && last != ' ' && last != '\t') {
+            if (last_escaped || (last != '/' && last != ' ' && last != '\t')) {
                 return false;
             }
             break;
         }
         last = lexer->lookahead;
+        last_escaped = false;
         advance(lexer);
     }
 
@@ -1210,6 +1708,147 @@ static bool eat_prefix_slash_operator(TSLexer *lexer) {
         return true;
     }
     return op_length > 1 && !(op_length == 2 && op_last == '=');
+}
+
+/// Whether `c` may be part of an operator (`+`, `==`, `?`); a `.` only in one that starts with a dot.
+static bool is_operator_char(int32_t c) {
+    switch (c) {
+    case '/': case '=': case '-': case '+': case '!': case '*': case '%':
+    case '<': case '>': case '&': case '|': case '^': case '~': case '?':
+        return true;
+    default:
+        return false;
+    }
+}
+
+/// Advances past the rest of an operator whose first character is behind the lexer, and reports whether it is a
+/// prefix operator, with no whitespace after it but its operand (`-x`, `&x`, `!.x`, `..<n`, a regex `/x/`).
+static bool operator_is_prefix(TSLexer *lexer, bool dotted) {
+    while (is_operator_char(lexer->lookahead) || (dotted && lexer->lookahead == '.')) {
+        lexer->advance(lexer, false);
+    }
+    return !lexer->eof(lexer) && !iswspace(lexer->lookahead);
+}
+
+/// `copy`, `consume`, `each`, `unsafe` and `yield` are contextual keywords. Swift reads one as an operator (`each` as a
+/// value pack's, `yield` as a statement's) only when what follows it on its line can start the operand (`copy x`,
+/// `consume self`, `copy -x`, `each x`, `unsafe f()`, `yield &x`), and otherwise as an identifier: `copy.x`, `copy(x)`,
+/// `copy[i]`, `copy { }`, `copy!`, `copy = y`, `copy + 1`, `each + iso`, `copy ?? y`, `copy is T`, `for copy in`,
+/// `yield (x)`, or `copy` at the end of its line. `unsafe` also
+/// takes a `(`, `[`, `{` or `.` after a space as the start of its operand (`unsafe (x)`), where `copy`, `consume` and
+/// `each` are called, subscripted or navigated. The lexer cannot look past the word, so the scanner decides; when it
+/// emits nothing, the word is an identifier.
+static bool eat_contextual_expression_keyword(
+    TSLexer *lexer,
+    const bool *valid_symbols,
+    enum TokenType *symbol_result
+) {
+    char word[8];
+    int length = 0;
+    while (iswalnum(lexer->lookahead) || lexer->lookahead == '_' || lexer->lookahead >= 0x80) {
+        if (length == 7) {
+            return false;
+        }
+        word[length++] = (char)lexer->lookahead;
+        lexer->advance(lexer, false);
+    }
+    word[length] = '\0';
+    enum TokenType symbol;
+    if (strcmp(word, "copy") == 0) {
+        symbol = COPY_KEYWORD;
+    } else if (strcmp(word, "consume") == 0) {
+        symbol = CONSUME_KEYWORD;
+    } else if (strcmp(word, "each") == 0) {
+        symbol = EACH_KEYWORD;
+    } else if (strcmp(word, "unsafe") == 0) {
+        symbol = UNSAFE_KEYWORD;
+    } else if (strcmp(word, "yield") == 0) {
+        symbol = YIELD_KEYWORD;
+    } else {
+        return false;
+    }
+    if (!valid_symbols[symbol]) {
+        return false;
+    }
+    lexer->mark_end(lexer);
+    *symbol_result = symbol;
+    bool is_unsafe = symbol == UNSAFE_KEYWORD;
+    bool spaced = false;
+    for (;;) {
+        if (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+            spaced = true;
+            lexer->advance(lexer, false);
+        } else if (lexer->lookahead == '/') {
+            lexer->advance(lexer, false);
+            if (lexer->lookahead == '/') {
+                return false; // a line comment: nothing follows on the line
+            }
+            if (lexer->lookahead != '*') {
+                return spaced && operator_is_prefix(lexer, false);
+            }
+            lexer->advance(lexer, false);
+            int depth = 1;
+            while (!lexer->eof(lexer) && depth > 0) {
+                int32_t c = lexer->lookahead;
+                lexer->advance(lexer, false);
+                if (c == '*' && lexer->lookahead == '/') {
+                    lexer->advance(lexer, false);
+                    depth -= 1;
+                } else if (c == '/' && lexer->lookahead == '*') {
+                    lexer->advance(lexer, false);
+                    depth += 1;
+                }
+            }
+            spaced = true;
+        } else {
+            break;
+        }
+    }
+    int32_t c = lexer->lookahead;
+    if (lexer->eof(lexer) || c == '\n' || c == '\r') {
+        return false;
+    }
+    switch (c) {
+    case '(': case '[': case '{':
+        return is_unsafe && spaced;
+    case '.':
+        lexer->advance(lexer, false);
+        if (lexer->lookahead == '.') {
+            return spaced && operator_is_prefix(lexer, true); // `..<n` is an operand, `... n` a binary operator
+        }
+        return is_unsafe && spaced;
+    case ')': case ']': case '}': case ',': case ':': case ';':
+        return false;
+    case '?':
+        return false; // a ternary or an optional chain: never a prefix operator
+    default:
+        break;
+    }
+    if (is_operator_char(c)) {
+        // Binary with whitespace on both sides or none, postfix with none before it: only a prefix one is an operand.
+        if (!spaced) {
+            return false;
+        }
+        lexer->advance(lexer, false);
+        return operator_is_prefix(lexer, false);
+    }
+    if (iswalpha(c) || c == '_') {
+        // A keyword that cannot start an operand makes the word a name: `copy is T`, `for copy in`, `guard let copy
+        // else`, `case let copy where`.
+        char next[6];
+        int next_length = 0;
+        while (iswalnum(lexer->lookahead) || lexer->lookahead == '_') {
+            if (next_length == 5) {
+                return true;
+            }
+            next[next_length++] = (char)lexer->lookahead;
+            lexer->advance(lexer, false);
+        }
+        next[next_length] = '\0';
+        return strcmp(next, "is") != 0 && strcmp(next, "as") != 0 && strcmp(next, "in") != 0 &&
+               strcmp(next, "where") != 0 && strcmp(next, "else") != 0;
+    }
+    return true; // `$0`, a literal, `\.key`, `#line`, a backquoted name
 }
 
 bool tree_sitter_swift_external_scanner_scan(
@@ -1220,12 +1859,38 @@ bool tree_sitter_swift_external_scanner_scan(
     // Figure out our scanner state
     struct ScannerState *state = (struct ScannerState *)payload;
 
+    // Right after a block comment that a line break precedes or that contains one (see `line_break_column`). The
+    // column tells this scan from a later one that still reads the comment's state, when no token of the scanner's
+    // has followed the comment.
+    bool line_break_before = false;
+    if (state->line_break_column != 0) {
+        line_break_before = lexer->get_column(lexer) + 1 == state->line_break_column;
+        state->line_break_column = 0;
+    }
+
+    // Inside a line or multi-line string literal, where its text may follow (`_fake_str_text`, never emitted),
+    // nothing is trivia: a space or a `/*` there is the string's text, which the grammar lexes (`" /* \(x) */"`). Not
+    // during error recovery, where every symbol is valid.
+    if (valid_symbols[FAKE_STR_TEXT] && !valid_symbols[IMPLICIT_SEMI]) {
+        return false;
+    }
+
     // Consume any whitespace at the start.
     bool token_is_immediate = !should_treat_as_wspace(lexer->lookahead);
     enum TokenType ws_result;
     bool saw_line_break = false;
-    enum ParseDirective ws_directive = eat_whitespace(lexer, valid_symbols, &ws_result, &saw_line_break);
+    enum ParseDirective ws_directive = eat_whitespace(
+                                           lexer,
+                                           valid_symbols,
+                                           &ws_result,
+                                           &saw_line_break,
+                                           line_break_before
+                                       );
     if (ws_directive == STOP_PARSING_TOKEN_FOUND) {
+        if (ws_result == BLOCK_COMMENT) {
+            // A line break precedes this comment.
+            state->line_break_column = lexer->get_column(lexer) + 1;
+        }
         lexer->result_symbol = ws_result;
         return true;
     }
@@ -1235,6 +1900,36 @@ bool tree_sitter_swift_external_scanner_scan(
     }
 
     bool has_ws_result = (ws_directive == CONTINUE_PARSING_TOKEN_FOUND);
+
+    // A condition's block (see `brace_group_is_trailing_closure`). Not during error recovery, where every symbol is
+    // valid, a raw string's continuation included.
+    if (
+        valid_symbols[CONDITION_BODY] &&
+        !valid_symbols[RAW_STR_CONTINUING_INDICATOR] &&
+        lexer->lookahead == '{'
+    ) {
+        lexer->mark_end(lexer);
+        if (brace_group_is_trailing_closure(lexer)) {
+            return false;
+        }
+        lexer->result_symbol = CONDITION_BODY;
+        return true;
+    }
+
+    // A variable's observers after its initial value (see `brace_opens_observers`). Not during error recovery either.
+    if (
+        valid_symbols[OBSERVERS_START] &&
+        !valid_symbols[RAW_STR_CONTINUING_INDICATOR] &&
+        !has_ws_result &&
+        lexer->lookahead == '{'
+    ) {
+        lexer->mark_end(lexer);
+        if (!brace_opens_observers(lexer)) {
+            return false;
+        }
+        lexer->result_symbol = OBSERVERS_START;
+        return true;
+    }
 
     // A `(` or `[` at the start of a line never opens a call's or subscript's arguments: it begins a new expression.
     // Where a statement may end here, `eat_whitespace` has already emitted `_implicit_semi`. Where one may not, but an
@@ -1279,17 +1974,17 @@ bool tree_sitter_swift_external_scanner_scan(
         return false;
     }
 
-    // Inside a string literal, at its start or after an interpolation (`"\(dir)/*"`), the only external token the
-    // grammar accepts is a comment, an extra. A `/` right there is the string's text, not the start of a comment.
-    if (token_is_immediate && lexer->lookahead == '/' && only_comment_is_valid(valid_symbols)) {
-        return false;
-    }
-
     // Now consume comments (before custom operators so that those aren't treated as comments)
     enum TokenType comment_result;
-    enum ParseDirective comment = ws_directive == CONTINUE_PARSING_SLASH_CONSUMED ? ws_directive : eat_comment(lexer, valid_symbols, /* mark_end */ true, &comment_result);
+    bool comment_has_line_break = false;
+    enum ParseDirective comment = ws_directive == CONTINUE_PARSING_SLASH_CONSUMED
+        ? ws_directive
+        : eat_comment(lexer, valid_symbols, /* mark_end */ true, &comment_result, &comment_has_line_break);
     if (comment == STOP_PARSING_TOKEN_FOUND) {
         lexer->mark_end(lexer);
+        if (saw_line_break || comment_has_line_break) {
+            state->line_break_column = lexer->get_column(lexer) + 1;
+        }
         lexer->result_symbol = comment_result;
         return true;
     }
@@ -1316,6 +2011,50 @@ bool tree_sitter_swift_external_scanner_scan(
         return false;
     }
 
+    // `copy`, `consume`, `each`, `unsafe` and `yield` (see `eat_contextual_expression_keyword`). `catch` and `else`,
+    // the only other words the scanner reads that start with one of their letters, are never valid where they are, but
+    // during error recovery, where every symbol is.
+    if (
+        !has_ws_result &&
+        comment == CONTINUE_PARSING_NOTHING_FOUND &&
+        (
+            (lexer->lookahead == 'c' && (valid_symbols[COPY_KEYWORD] || valid_symbols[CONSUME_KEYWORD]) &&
+             !valid_symbols[CATCH_KEYWORD]) ||
+            (lexer->lookahead == 'e' && valid_symbols[EACH_KEYWORD] && !valid_symbols[ELSE_KEYWORD]) ||
+            (lexer->lookahead == 'u' && valid_symbols[UNSAFE_KEYWORD]) ||
+            (lexer->lookahead == 'y' && valid_symbols[YIELD_KEYWORD])
+        )
+    ) {
+        enum TokenType keyword_result;
+        if (eat_contextual_expression_keyword(lexer, valid_symbols, &keyword_result)) {
+            lexer->result_symbol = keyword_result;
+            return true;
+        }
+        return false;
+    }
+
+    // A `?` or `!` right after an operand is a postfix operator of that one character, as Swift lexes it: `x??.y`
+    // chains twice, `x!!` unwraps twice, `x?!.y` unwraps a chain and `a!=b` assigns to `a!`. The grammar lexes the `?`
+    // itself. Only where a binary operator may follow, so not where a type may end in `??` (`as? T??`), nor during
+    // error recovery, where every symbol is valid.
+    if (
+        token_is_immediate &&
+        comment == CONTINUE_PARSING_NOTHING_FOUND &&
+        (lexer->lookahead == '?' || lexer->lookahead == '!') &&
+        valid_symbols[NIL_COALESCING_OPERATOR] &&
+        !valid_symbols[DOUBLE_OPTIONAL]
+    ) {
+        if (lexer->lookahead == '?') {
+            return false;
+        }
+        if (valid_symbols[BANG]) {
+            advance(lexer);
+            lexer->mark_end(lexer);
+            lexer->result_symbol = BANG;
+            return true;
+        }
+    }
+
     // Now consume any operators that might cause our whitespace to be suppressed.
     int32_t prior_char = comment == CONTINUE_PARSING_SLASH_CONSUMED ? '/' : '\0';
     // A key path's subscript right after its dot (`\.[id: 0]`): leave that `.` to the grammar's key path rule. The
@@ -1325,22 +2064,43 @@ bool tree_sitter_swift_external_scanner_scan(
         if (lexer->lookahead == '[') {
             return false;
         }
+        // Its optional-chaining or force-unwrap component (`\.?.count`, `\S.!.x`): Swift splits the `.?.` operator
+        // that its lexer reads there into components. Not during error recovery.
+        if (
+            (lexer->lookahead == '?' || lexer->lookahead == '!') &&
+            valid_symbols[KEY_PATH_DOT] &&
+            !valid_symbols[RAW_STR_CONTINUING_INDICATOR]
+        ) {
+            lexer->mark_end(lexer);
+            lexer->result_symbol = KEY_PATH_DOT;
+            return true;
+        }
         prior_char = '.';
     }
     enum TokenType operator_result;
+    bool saw_reserved_operator;
     bool saw_operator = eat_operators(
                             lexer,
                             valid_symbols,
                             /* mark_end */ !has_ws_result,
                             token_is_immediate,
                             prior_char,
-                            &operator_result
+                            &operator_result,
+                            &saw_reserved_operator
                         );
 
     if (saw_operator && (!has_ws_result || is_cross_semi_token(operator_result))) {
         lexer->result_symbol = operator_result;
         if (has_ws_result) lexer->mark_end(lexer);
         return true;
+    }
+
+    // An operator with whitespace on both sides is binary in Swift, the line break before it included: at the start
+    // of a line, one that the grammar lexes itself (`*`, `%`, `===`, `+=`, `...`, `..<`) continues the expression of
+    // the line before (`a.b` NEWLINE `* c.d`), as `+ ` and `- ` do above. Without whitespace after it (`*p`) it is a
+    // prefix operator, which starts a new statement.
+    if (has_ws_result && saw_reserved_operator && iswspace(lexer->lookahead)) {
+        return false;
     }
 
     if (has_ws_result) {

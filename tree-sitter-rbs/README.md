@@ -37,7 +37,7 @@
 > dev-dependency (binding uses the `tree-sitter-language` `LanguageFn` API);
 > added a real-shaped smoke corpus (`test/corpus_smoke/`) and `tests/smoke.rs`.
 >
-> **Known remaining gaps** (unrelated to the fixes above; documented, not fixed):
+> **Known remaining gap:**
 > - Comment lines that are ASCII tables/art *at the top level before any
 >   declaration* (e.g. a file that opens with `#     |------|-----|`) can still
 >   produce local `ERROR` nodes. The pipe-continuation prefix `# |` must
@@ -46,17 +46,37 @@
 >   borders. A clean fix would regress those upstream tests, so this is left as a
 >   gap. Table/art comments **inside** a class or module body (the common case,
 >   e.g. method doc comments) parse cleanly and are covered by the smoke corpus.
-> - Annotations (`%a{...}`) immediately preceding a *nested* class/module/interface
->   declaration are not accepted (nested declarations lack the annotation wrapper
->   that top-level declarations and members have).
-> - Integer *literal types* with a leading minus (`-1 | 0 | 1`), type-parameter
->   *defaults* (`[T = untyped]`), and the malformed annotation-text regexes for the
->   `%a[...]`, `%a|...|`, `%a<...>` bracket styles are pre-existing upstream issues
->   left untouched.
 >
 > **Rebase policy:** grammar + binding diff, rebased onto upstream when it moves;
 > the grammar fixes should be offered upstream.
 > **Upstream PR:** pending (link will be added here once opened).
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
+> **fork.15 (RBS parser cross-check):** compared with `RBS::Parser.parse_signature` of the `rbs`
+> gem 4.2.0 (declarations with names, superclasses, self types and type parameters; methods with
+> kind, visibility and, per overload, the required, optional, rest and trailing parameter counts,
+> keyword names and block; attributes, mixins, aliases, variables, visibility members; `use`
+> clauses). Fixes (node-types additive: new kinds `default_type`, `generics_lower_bound`,
+> `constant_bang`): type-parameter defaults (`[out R = void]`), lower bounds (`[T > Integer]`) and
+> bounds of any type (`[T < _A & _B]`); `singleton(C)[T]`; annotations on nested declarations (an
+> annotated nested declaration is a `decl`, like a top-level one; the earlier gap); keyword
+> parameters with a name (`?mode: String mode`); keyword names that are reserved words,
+> capitalised or end in `!` / `?` (`self:`, `singleton:`, `N:`, `ignore!:`, `log?:`); quoted and
+> capitalised parameter names (`` `private` ``, `Symbol`); a trailing comma after the last
+> parameter; `| ...` after overloads; a method named `self`; a block without parameters
+> (`{ -> void }`); signed integer literal types (`-1 | 0 | 1`, the earlier gap); record keys
+> `'name' => T`, `:id => T` and capitalised ones; symbols `:_x`, `:@x`, `:@@x`, `:$x`, `:x!`,
+> `:!=`; `?` after a space (`:replace ?`); `((A | B))`; special globals (`$!`, `$0`, `$-w`, `$_`);
+> `@_x` / `@@_x`; `def String!:`; `use` of interfaces and type aliases (`use A::_Each`,
+> `use A::json as j`); the `%a[...]`, `%a|...|` and `%a<...>` text patterns (the earlier gap).
+> Highlights: `>` and `=>`, keyword parameter names, literal record keys, bang method names.
+> Nineteen new corpus cases. Parse table 802 → 910 states; speed unchanged (−3% to +5%, noise).
+> Agreement: local corpus 15/15 (0 changed trees); `ruby/rbs` core, stdlib and sig 292 → 339 of
+> 342 (the 3 left are the gap above); twenty-one fresh projects (gem_rbs_collection, steep,
+> typeprof, prism, lrama, rbs_rails, orthoses, rbs-inline, aws-sdk-ruby, dd-trace-rb, openai-ruby,
+> ruby.wasm, repl_type_completor, anyway_config, rbs-trace, mock-suey, shikikit, ibex, type_fusion,
+> blankity, acp-sdk): 5971 → 6200 of the 6200 files the gem reads, all agree; 0 changed trees on
+> files that parsed before. Kept on purpose, though the gem rejects it: a space between a keyword
+> name and its `:`.
 
 [![Build/test](https://github.com/joker1007/tree-sitter-rbs/actions/workflows/ci.yml/badge.svg)](https://github.com/joker1007/tree-sitter-rbs/actions/workflows/ci.yml)
 

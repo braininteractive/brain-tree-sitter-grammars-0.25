@@ -1,0 +1,68 @@
+==================
+Directive at the end of the file without a newline
+==================
+
+module example.com/m
+
+go 1.21
+---
+
+(source_file
+  (module_directive
+    (module_path))
+  (go_directive
+    (go_version)))
+
+==================
+Empty block on one line
+==================
+
+module example.com/m
+
+require ()
+
+---
+
+(source_file
+  (module_directive
+    (module_path))
+  (require_directive))
+
+==================
+Absolute and quoted paths
+==================
+
+replace example.com/a => /abs/a
+replace example.com/b v1.0.0 => "../my dir"
+ignore "./x y"
+
+---
+
+(source_file
+  (replace_directive
+    (replace_spec
+      (module_path)
+      (file_path)))
+  (replace_directive
+    (replace_spec
+      (module_path)
+      (version)
+      (file_path
+        (interpreted_string_literal))))
+  (ignore_directive
+    (ignore_spec
+      (file_path
+        (interpreted_string_literal)))))
+
+==================
+Quoted module path
+==================
+
+module "example.com/quoted"
+
+---
+
+(source_file
+  (module_directive
+    (module_path
+      (interpreted_string_literal))))

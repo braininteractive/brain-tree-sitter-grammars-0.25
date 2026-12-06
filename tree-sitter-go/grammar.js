@@ -17,6 +17,11 @@ const PREC = {
   and: 2,
   or: 1,
   composite_literal: -1,
+  // fork.15: a dynamic precedence for a reading to keep only when no other one parses.
+  // It outweighs the widest gap between two readings of the same text in this grammar:
+  // `G[A, B]` as a `generic_type` with its `type_arguments` (+3) against an instantiation
+  // of the type `G` (-2).
+  last_resort: -6,
 };
 
 const multiplicativeOperators = ['*', '/', '%', '<<', '>>', '&', '&^'];
@@ -96,6 +101,13 @@ module.exports = grammar({
     [$.statement_list, $._statement],
     // fork.14: `func (r T) M[P any]` (a generic method) vs `func(x T) R[P]` (a result type).
     [$.type_parameter_declaration, $._simple_type],
+    // fork.15: `(new)(x)`, the builtin or a function that shadows it.
+    [$._expression, $._parenthesized_builtin],
+    // fork.15: `v.M[` opens a generic method value or an index.
+    [$._expression, $.type_instantiation_expression],
+    // fork.15: `(struct{ T })` before `.M` (a method expression) or `(x)` (a conversion).
+    [$._simple_type, $._parenthesized_type_literal],
+    [$._simple_type, $._struct_pointer_type],
   ],
 
   reserved: {
@@ -183,7 +195,8 @@ module.exports = grammar({
         $.const_spec,
         seq(
           '(',
-          repeat(seq($.const_spec, terminator)),
+          // fork.15: the terminator may be omitted before `)`, `const ( A = 1 )`.
+          optionalTrailingSep($.const_spec, terminator),
           ')',
         ),
       ),
@@ -219,7 +232,8 @@ module.exports = grammar({
 
     var_spec_list: $ => seq(
       '(',
-      repeat(seq($.var_spec, terminator)),
+      // fork.15: the terminator may be omitted before `)`, `var ( x = 1 )`.
+      optionalTrailingSep($.var_spec, terminator),
       ')',
     ),
 
@@ -255,22 +269,38 @@ module.exports = grammar({
       field('type', alias($.type_elem, $.type_constraint)),
     ),
 
+    // fork.15: the names of a parameter list are either all present or all absent, so
+    // `(a, b, c int)` is three names of one type and `(a, b, c)` three types, whatever the
+    // number of names.
     parameter_list: $ => seq(
       '(',
       optional(seq(
-        commaSep(choice($.parameter_declaration, $.variadic_parameter_declaration)),
+        choice(
+          commaSep1(choice($.parameter_declaration, $.variadic_parameter_declaration)),
+          commaSep1(choice(
+            alias($._unnamed_parameter_declaration, $.parameter_declaration),
+            alias($._unnamed_variadic_parameter_declaration, $.variadic_parameter_declaration),
+          )),
+        ),
         optional(','),
       )),
       ')',
     ),
 
     parameter_declaration: $ => seq(
-      commaSep(field('name', $.identifier)),
+      commaSep1(field('name', $.identifier)),
       field('type', $._type),
     ),
 
+    _unnamed_parameter_declaration: $ => field('type', $._type),
+
     variadic_parameter_declaration: $ => seq(
-      field('name', optional($.identifier)),
+      field('name', $.identifier),
+      '...',
+      field('type', $._type),
+    ),
+
+    _unnamed_variadic_parameter_declaration: $ => seq(
       '...',
       field('type', $._type),
     ),
@@ -436,10 +466,12 @@ module.exports = grammar({
       field('value', $._type),
     )),
 
+    // fork.15: `<-` associates with the leftmost `chan` possible: `chan<- chan int` is
+    // `chan<- (chan int)`, and `<-chan int(c)` receives from the conversion `chan int(c)`.
     channel_type: $ => prec.left(choice(
       seq('chan', field('value', $._type)),
       seq('chan', '<-', field('value', $._type)),
-      prec(PREC.unary, seq('<-', 'chan', field('value', $._type))),
+      prec(-1, seq('<-', 'chan', field('value', $._type))),
     )),
 
     function_type: $ => prec.right(seq(
@@ -505,7 +537,8 @@ module.exports = grammar({
     send_statement: $ => seq(
       field('channel', $._expression),
       '<-',
-      field('value', $._expression),
+      // fork.15: a composite literal whose type is inferred (Go 1.28), `ch <- {1, 2}`.
+      field('value', choice($._expression, $.literal_value)),
     ),
 
     receive_statement: $ => seq(
@@ -546,9 +579,12 @@ module.exports = grammar({
       $._statement,
     ),
 
+    // fork.15: the empty statement a label marks before a closing `}` may itself be
+    // labeled, `L: M: }`.
     empty_labeled_statement: $ => seq(
       field('label', alias($.identifier, $.label_name)),
       ':',
+      optional(alias($.empty_labeled_statement, $.labeled_statement)),
     ),
 
     // This is a hack to prevent `fallthrough_statement` from being parsed as
@@ -709,7 +745,11 @@ module.exports = grammar({
 
     call_expression: $ => prec(PREC.primary, choice(
       seq(
-        field('function', alias(choice('new', 'make'), $.identifier)),
+        field('function', choice(
+          alias(choice('new', 'make'), $.identifier),
+          // fork.15: a parenthesized builtin still takes a type, `(make)([]int, n)`.
+          alias($._parenthesized_builtin, $.parenthesized_expression),
+        )),
         field('arguments', alias($.special_argument_list, $.argument_list)),
       ),
       seq(
@@ -719,6 +759,15 @@ module.exports = grammar({
       ),
     )),
 
+    _parenthesized_builtin: $ => seq(
+      '(',
+      choice(
+        alias(choice('new', 'make'), $.identifier),
+        alias($._parenthesized_builtin, $.parenthesized_expression),
+      ),
+      ')',
+    ),
+
     variadic_argument: $ => prec.right(seq(
       $._expression,
       '...',
@@ -727,7 +776,6 @@ module.exports = grammar({
     special_argument_list: $ => seq(
       '(',
       optional(seq(
-        // Go 1.26: `new(expr)`. A bare name, selector, index or `*x` stays a type.
         choice($._type, $._new_operand),
         // fork.14: a function that shadows a builtin takes variadic arguments, `new(a, opts...)`.
         repeat(seq(',', choice($._expression, $.variadic_argument))),
@@ -736,33 +784,10 @@ module.exports = grammar({
       ')',
     ),
 
-    _new_operand: $ => choice(
-      // `x.f().g`, `a.b.c` (`pkg.T` stays a qualified type).
-      prec.dynamic(-1, $.selector_expression),
-      // `-1`, `!ok`, `&x`, `<-ch` (`*T` stays a pointer type).
-      alias($._new_unary_expression, $.unary_expression),
-      $.call_expression,
-      $.binary_expression,
-      $.composite_literal,
-      $.func_literal,
-      $.type_conversion_expression,
-      $.type_assertion_expression,
-      $.slice_expression,
-      $._string_literal,
-      $.int_literal,
-      $.float_literal,
-      $.imaginary_literal,
-      $.rune_literal,
-      $.nil,
-      $.true,
-      $.false,
-      $.iota,
-    ),
-
-    _new_unary_expression: $ => prec(PREC.unary, seq(
-      field('operator', choice('+', '-', '!', '^', '&', '<-')),
-      field('operand', $._expression),
-    )),
+    // Go 1.26: the operand of `new` may be any expression, `new(x.f())`, `new(-1)`.
+    // fork.15: also the forms that start like a type, `new(*p.Next())`, `new(a[0])`,
+    // `new((n + 1))`. Text that reads both ways stays a type: `T`, `pkg.T`, `*T`, `G[T]`, `(T)`.
+    _new_operand: $ => prec.dynamic(PREC.last_resort, $._expression),
 
     argument_list: $ => seq(
       '(',
@@ -775,15 +800,32 @@ module.exports = grammar({
     ),
 
     selector_expression: $ => prec(PREC.primary, seq(
-      field('operand', $._expression),
+      // fork.15: a method expression may select from a type literal that has methods,
+      // `interface{ M() }.M`, `struct{ T }.M`, `(*struct{ T }).M` (named types, `(*T).M`,
+      // are expressions already).
+      field('operand', choice(
+        $._expression,
+        $.struct_type,
+        $.interface_type,
+        alias($._parenthesized_type_literal, $.parenthesized_type),
+      )),
       '.',
       field('field', $._field_identifier),
     )),
 
+    _parenthesized_type_literal: $ => seq(
+      '(',
+      choice($.struct_type, $.interface_type, alias($._struct_pointer_type, $.pointer_type)),
+      ')',
+    ),
+
+    _struct_pointer_type: $ => seq('*', $.struct_type),
+
     index_expression: $ => prec(PREC.primary, prec.dynamic(1, seq(
       field('operand', $._expression),
       '[',
-      field('index', $._expression),
+      // fork.15: a composite literal whose type is inferred (Go 1.28), `m[{1, 1}]`.
+      field('index', choice($._expression, $.literal_value)),
       ']',
     ))),
 
@@ -815,34 +857,60 @@ module.exports = grammar({
       ')',
     )),
 
-    type_conversion_expression: $ => prec.dynamic(-1, seq(
+    // fork.15: a conversion binds like a call, tighter than a leading `*` or `<-`:
+    // `*(*T)(p)` dereferences the conversion `(*T)(p)`.
+    type_conversion_expression: $ => prec(PREC.primary, prec.dynamic(-1, seq(
       field('type', $._type),
       '(',
       field('operand', $._expression),
       optional(','),
       ')',
-    )),
+    ))),
 
-    type_instantiation_expression: $ => prec.dynamic(-1, seq(
-      field('type', $._type),
-      '[',
-      commaSep1($._type),
-      optional(','),
-      ']',
-    )),
-
-    composite_literal: $ => prec(PREC.composite_literal, seq(
-      field('type', choice(
-        $.map_type,
-        $.slice_type,
-        $.array_type,
-        $.implicit_length_array_type,
-        $.struct_type,
-        $._type_identifier,
-        $.generic_type,
-        $.qualified_type,
+    type_instantiation_expression: $ => choice(
+      // fork.15: binds like an index, tighter than a leading `*`: `(*S[K, V]).M`.
+      prec(PREC.primary, prec.dynamic(-1, seq(
+        field('type', $._type),
+        '[',
+        commaSep1($._type),
+        optional(','),
+        ']',
+      ))),
+      // fork.15: a generic method value, `v.M[A, B]` (Go 1.27). Go has no multi-index, so
+      // two or more elements after a selector make an instantiation, while `a.b[i]` stays
+      // an index and `pkg.F[A, B]` keeps its qualified type.
+      prec.dynamic(-2, seq(
+        field('type', $.selector_expression),
+        '[',
+        $._type,
+        repeat1(seq(',', $._type)),
+        optional(','),
+        ']',
       )),
-      field('body', $.literal_value),
+    ),
+
+    composite_literal: $ => prec(PREC.composite_literal, choice(
+      seq(
+        field('type', choice(
+          $.map_type,
+          $.slice_type,
+          $.array_type,
+          $.implicit_length_array_type,
+          $.struct_type,
+        )),
+        field('body', $.literal_value),
+      ),
+      // fork.15: in an `if`, `for` or `switch` header the `{` after a type name opens the
+      // block, `if a.b { f() }`; such a literal needs parentheses there. Where both
+      // readings parse, the block wins.
+      prec.dynamic(PREC.last_resort, seq(
+        field('type', choice(
+          $._type_identifier,
+          $.generic_type,
+          $.qualified_type,
+        )),
+        field('body', $.literal_value),
+      )),
     )),
 
     literal_value: $ => seq(

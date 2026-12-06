@@ -12,6 +12,7 @@ enum TokenType {
   DEDENT,
 
   RUBY_ATTRIBUTES,
+  EMPTY_RUBY_CODE,
 };
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 
@@ -125,6 +126,13 @@ bool tree_sitter_haml_external_scanner_scan(void *payload, TSLexer *lexer,
   bool error_recovery = valid_symbols[NEWLINE] && valid_symbols[INDENT] &&
                         valid_symbols[DEDENT] && valid_symbols[RUBY_ATTRIBUTES];
 
+  // `-` alone on its line: its code is empty, the line break ends it.
+  if (valid_symbols[EMPTY_RUBY_CODE] && !error_recovery &&
+      (lexer->lookahead == '\r' || lexer->lookahead == '\n' || lexer->eof(lexer))) {
+    lexer->result_symbol = EMPTY_RUBY_CODE;
+    return true;
+  }
+
   // A last line without a line break: close it with a zero-width newline
   // (once), then close the open indentation levels.
   if (lexer->eof(lexer) && !error_recovery) {
@@ -141,8 +149,8 @@ bool tree_sitter_haml_external_scanner_scan(void *payload, TSLexer *lexer,
     return false;
   }
 
-  // Handle CRLF (Windows) and bare CR (old Mac) as newline
-  if (lexer->lookahead == '\r') {
+  // A CRLF line break: the CRs before the LF belong to it (`\r\r\n` too).
+  while (lexer->lookahead == '\r') {
     skip(lexer);
   }
   if (lexer->lookahead == '\n') {

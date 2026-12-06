@@ -575,6 +575,38 @@ a...b
     (identifier)
     (identifier)))
 
+================================================================
+range with its end on the next line
+================================================================
+
+window = (start..
+  finish)
+tail = items[offset..
+]
+count = 1...
+  limit
+
+---
+
+(program
+  (assignment
+    left: (identifier)
+    right: (parenthesized_statements
+      (range
+        begin: (identifier)
+        end: (identifier))))
+  (assignment
+    left: (identifier)
+    right: (element_reference
+      object: (identifier)
+      (range
+        begin: (identifier))))
+  (assignment
+    left: (identifier)
+    right: (range
+      begin: (integer)
+      end: (identifier))))
+
 ==========
 boolean or
 ==========
@@ -1890,10 +1922,10 @@ end
               (identifier))
             body: (block_body
               (identifier))))
-        method: (identifier)
-        block: (do_block
-          body: (body_statement
-            (identifier)))))))
+        method: (identifier)))
+    block: (do_block
+      body: (body_statement
+        (identifier)))))
 
 ===============================
 method calls in binary expression
@@ -2881,3 +2913,322 @@ multiline regex
 (program
   (regex
     (string_content)))
+
+================================================================
+operators after instance and global variables
+================================================================
+
+@count -1
+@items [0]
+p @items [0]
+@flag ?1:2
+$stdin ?1:2
+$*<<arg
+
+---
+
+(program
+  (binary
+    left: (instance_variable)
+    right: (integer))
+  (element_reference
+    object: (instance_variable)
+    (integer))
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (element_reference
+        object: (instance_variable)
+        (integer))))
+  (conditional
+    condition: (instance_variable)
+    consequence: (integer)
+    alternative: (integer))
+  (conditional
+    condition: (global_variable)
+    consequence: (integer)
+    alternative: (integer))
+  (binary
+    left: (global_variable)
+    right: (identifier)))
+
+================================================================
+ampersand as binary operator and block argument
+================================================================
+
+mask&bits
+mask & bits
+obj.size&1
+each &blk
+each(& blk)
+
+---
+
+(program
+  (binary
+    left: (identifier)
+    right: (identifier))
+  (binary
+    left: (identifier)
+    right: (identifier))
+  (binary
+    left: (call
+      receiver: (identifier)
+      method: (identifier))
+    right: (integer))
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (block_argument
+        (identifier))))
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (block_argument
+        (identifier)))))
+
+================================================================
+left shift operator without spaces after an operand
+================================================================
+
+list<<item
+buffer<<"text"
+
+---
+
+(program
+  (binary
+    left: (identifier)
+    right: (identifier))
+  (binary
+    left: (identifier)
+    right: (string
+      (string_content))))
+
+================================================================
+unary plus in command arguments
+================================================================
+
+puts +1
+format +value
+obj.call +value
+return +"" if done
+check (+ 1.days)
++1.abs
+
+---
+
+(program
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (unary
+        operand: (integer))))
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (unary
+        operand: (identifier))))
+  (call
+    receiver: (identifier)
+    method: (identifier)
+    arguments: (argument_list
+      (unary
+        operand: (identifier))))
+  (if_modifier
+    body: (return
+      (argument_list
+        (unary
+          operand: (string))))
+    condition: (identifier))
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (parenthesized_statements
+        (unary
+          operand: (call
+            receiver: (integer)
+            method: (identifier))))))
+  (call
+    receiver: (unary
+      operand: (integer))
+    method: (identifier)))
+
+================================================================
+method calls chained on a command call with a do block
+================================================================
+
+expect(service).to receive(:run) do |arg|
+  arg
+end.once.and_return(1)
+foo bar do end.baz qux
+
+---
+
+(program
+  (call
+    receiver: (call
+      receiver: (call
+        receiver: (call
+          method: (identifier)
+          arguments: (argument_list
+            (identifier)))
+        method: (identifier)
+        arguments: (argument_list
+          (call
+            method: (identifier)
+            arguments: (argument_list
+              (simple_symbol))))
+        block: (do_block
+          parameters: (block_parameters
+            (identifier))
+          body: (body_statement
+            (identifier))))
+      method: (identifier))
+    method: (identifier)
+    arguments: (argument_list
+      (integer)))
+  (call
+    receiver: (call
+      method: (identifier)
+      arguments: (argument_list
+        (identifier))
+      block: (do_block))
+    method: (identifier)
+    arguments: (argument_list
+      (identifier))))
+
+================================================================
+brace block after a method call with a receiver
+================================================================
+
+items.each { item => { id: } }
+items.map { "a" => value }
+
+---
+
+(program
+  (call
+    receiver: (identifier)
+    method: (identifier)
+    block: (block
+      body: (block_body
+        (match_pattern
+          value: (identifier)
+          pattern: (hash_pattern
+            (keyword_pattern
+              key: (hash_key_symbol)))))))
+  (call
+    receiver: (identifier)
+    method: (identifier)
+    block: (block
+      body: (block_body
+        (match_pattern
+          value: (string
+            (string_content))
+          pattern: (identifier))))))
+
+================================================================
+logical operators at the start of a line continue the statement
+================================================================
+
+valid = ready
+  || cached
+  && fresh
+done = finished
+  # a comment line in between
+  and logged
+  or skipped
+log message
+  || default
+run do
+end
+or give_up
+show
+and: 1
+
+---
+
+(program
+  (assignment
+    left: (identifier)
+    right: (binary
+      left: (identifier)
+      right: (binary
+        left: (identifier)
+        right: (identifier))))
+  (binary
+    left: (binary
+      left: (assignment
+        left: (identifier)
+        right: (identifier))
+      (comment)
+      right: (identifier))
+    right: (identifier))
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (binary
+        left: (identifier)
+        right: (identifier))))
+  (binary
+    left: (call
+      method: (identifier)
+      block: (do_block))
+    right: (identifier))
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (pair
+        key: (hash_key_symbol)
+        value: (integer)))))
+
+================================================================
+block parameters and other words at the start of a line
+================================================================
+
+items.each do
+|| next_item
+end
+items.map {
+|| 1 }
+first
+android
+second
+order
+third
+and? 1
+fourth
+or! 2
+
+---
+
+(program
+  (call
+    receiver: (identifier)
+    method: (identifier)
+    block: (do_block
+      parameters: (block_parameters)
+      body: (body_statement
+        (identifier))))
+  (call
+    receiver: (identifier)
+    method: (identifier)
+    block: (block
+      parameters: (block_parameters)
+      body: (block_body
+        (integer))))
+  (identifier)
+  (identifier)
+  (identifier)
+  (identifier)
+  (identifier)
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (integer)))
+  (identifier)
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (integer))))

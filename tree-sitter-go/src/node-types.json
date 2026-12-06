@@ -1409,6 +1409,10 @@
           {
             "type": "_expression",
             "named": true
+          },
+          {
+            "type": "literal_value",
+            "named": true
           }
         ]
       },
@@ -1789,6 +1793,18 @@
         {
           "type": "_type",
           "named": true
+        },
+        {
+          "type": "interface_type",
+          "named": true
+        },
+        {
+          "type": "pointer_type",
+          "named": true
+        },
+        {
+          "type": "struct_type",
+          "named": true
         }
       ]
     }
@@ -1803,6 +1819,10 @@
       "types": [
         {
           "type": "_type",
+          "named": true
+        },
+        {
+          "type": "struct_type",
           "named": true
         }
       ]
@@ -1956,6 +1976,18 @@
           {
             "type": "_expression",
             "named": true
+          },
+          {
+            "type": "interface_type",
+            "named": true
+          },
+          {
+            "type": "parenthesized_type",
+            "named": true
+          },
+          {
+            "type": "struct_type",
+            "named": true
           }
         ]
       }
@@ -1981,6 +2013,10 @@
         "types": [
           {
             "type": "_expression",
+            "named": true
+          },
+          {
+            "type": "literal_value",
             "named": true
           }
         ]
@@ -2329,6 +2365,10 @@
         "types": [
           {
             "type": "_type",
+            "named": true
+          },
+          {
+            "type": "selector_expression",
             "named": true
           }
         ]

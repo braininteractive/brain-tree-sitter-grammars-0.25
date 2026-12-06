@@ -95,7 +95,7 @@ Media statements
     (binary_query (keyword_query) (feature_query (feature_name) (plain_value)))
     (block))
   (media_statement
-    (binary_query (unary_query (keyword_query)) (parenthesized_query (keyword_query)))
+    (unary_query (binary_query (keyword_query) (parenthesized_query (keyword_query))))
     (block))
   (media_statement (unary_query (keyword_query)) (block))
   (media_statement

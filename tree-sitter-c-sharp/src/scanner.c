@@ -27,6 +27,8 @@ enum TokenType {
     PREPROC_ENDIF_DIRECTIVE,
     PREPROC_INACTIVE_BRANCH,
     PREPROC_EOF,
+    CONDITIONAL_ELEMENT_QUESTION,
+    CAST_CLOSE_PAREN,
 };
 
 typedef enum {
@@ -638,6 +640,7 @@ typedef enum {
     FOLLOWER_OTHER,
     FOLLOWER_CONTINUES,  // a word, `{` or `=>`: may continue a construct the branches began
     FOLLOWER_CLAUSE,     // `else`, `catch` or `finally`: continues the branches' last statement
+    FOLLOWER_CLOSE,      // `}`, `)`, `]` or the end of the file: nothing follows in the list or block
 } Follower;
 
 // After a group's `#endif` line: how does the next code (past blanks, comments
@@ -675,16 +678,18 @@ static Follower group_follower(Reader *r) {
             }
             return FOLLOWER_CONTINUES;
         } else {
+            if (c == '}' || c == ')' || c == ']') return FOLLOWER_CLOSE;
             return c == '{' || c == '@' ? FOLLOWER_CONTINUES : FOLLOWER_OTHER;
         }
     }
-    return FOLLOWER_OTHER;
+    return peek(r) == 0 && r->left > 0 ? FOLLOWER_CLOSE : FOLLOWER_OTHER;
 }
 
 typedef struct {
     bool terminated;        // the group's `#endif` was read
     bool items;             // every branch holds whole items
     bool expression;        // every branch holds an expression or elements
+    bool code;              // some branch holds code (not only blanks and comments)
     bool starts_with_else;  // the first branch starts with the keyword `else`
     Follower follower;      // how the code after `#endif` starts
 } GroupShape;
@@ -692,6 +697,7 @@ typedef struct {
 static inline void shape_end_branch(GroupShape *g, const BranchShape *b) {
     g->items = g->items && branch_holds_items(b);
     g->expression = g->expression && branch_holds_expression(b);
+    g->code = g->code || !b->empty;
 }
 
 // Read a group ahead, from the end of its `#if` line to its `#endif`. Nested
@@ -699,7 +705,7 @@ static inline void shape_end_branch(GroupShape *g, const BranchShape *b) {
 static GroupShape read_group_shape(TSLexer *lexer) {
     Reader reader = {lexer, LOOKAHEAD_BYTES, LOOKAHEAD_DIRECTIVES};
     Reader *r = &reader;
-    GroupShape g = {false, true, true, false, FOLLOWER_OTHER};
+    GroupShape g = {false, true, true, false, false, FOLLOWER_OTHER};
     BranchShape b;
     branch_reset(&b);
     bool line_start = false;
@@ -886,8 +892,15 @@ static bool scan_conditional_directive(Scanner *scanner, TSLexer *lexer, const b
                     lexer->result_symbol = PREPROC_ELSE_IF_START;
                     return true;
                 }
-                bool fits = (shape.items && shape.follower != FOLLOWER_CLAUSE) ||
-                            (shape.expression && shape.follower == FOLLOWER_OTHER);
+                // fork.15: a group without code (only blanks and comments) holds no item, yet
+                // a block of it is one element of the list it sits in: `enum E { #if A #else
+                // #endif X = 0 }` then needs a comma before `X`, and in `F(#if A #else #endif 1)`
+                // it reads as the attribute lists of a lambda. It is a block only where nothing
+                // follows it.
+                bool fits = shape.code ? (shape.items && shape.follower != FOLLOWER_CLAUSE) ||
+                                             (shape.expression && (shape.follower == FOLLOWER_OTHER ||
+                                                                   shape.follower == FOLLOWER_CLOSE))
+                                       : shape.follower == FOLLOWER_CLOSE;
                 if (structural && (fits || !shape.terminated)) {
                     pp_push(scanner, false);
                     lexer->result_symbol = PREPROC_IF_START;
@@ -924,6 +937,54 @@ static bool scan_conditional_directive(Scanner *scanner, TSLexer *lexer, const b
 }
 
 // Match the grammar extras independently of the process locale.
+// At the `[` of `?[`. The compiler reads the expression after `?`; when a `:`
+// follows it, `?` starts a conditional (`c ? [x] : [y]`) and this returns false,
+// leaving both readings to the grammar. A `]` or `,` right after `[` is a rank
+// specifier (`int?[]`). `?`/`:` pairs of conditionals inside the expression are
+// matched; brackets, strings and comments are skipped. The read is bounded.
+#define ELEMENT_LOOKAHEAD_BYTES 4096u
+
+static bool element_access_follows(TSLexer *lexer) {
+    Reader r = {lexer, ELEMENT_LOOKAHEAD_BYTES, 0};
+    next(&r);
+    while (peek(&r) == ' ' || peek(&r) == '\t' || peek(&r) == '\r' || peek(&r) == '\n') next(&r);
+    if (peek(&r) == ']' || peek(&r) == ',') return false;
+    read_code_until(&r, ']', 0);
+    unsigned pending = 0;
+    for (int32_t c = peek(&r); c != 0; c = peek(&r)) {
+        if (c == '"' || c == '\'' || c == '@' || c == '$') {
+            read_literal(&r, 0);
+        } else if (c == '/') {
+            next(&r);
+            if (peek(&r) == '/' || peek(&r) == '*') read_comment_rest(&r);
+        } else if (c == '(' || c == '[' || c == '{') {
+            next(&r);
+            read_code_until(&r, c == '(' ? ')' : c == '[' ? ']' : '}', 0);
+        } else if (c == ')' || c == ']' || c == '}' || c == ';' || c == ',') {
+            return true;
+        } else if (c == ':') {
+            next(&r);
+            if (peek(&r) == ':') {
+                next(&r);
+            } else if (pending == 0) {
+                return false;
+            } else {
+                pending--;
+            }
+        } else if (c == '?') {
+            next(&r);
+            if (peek(&r) == '?') {
+                next(&r);
+            } else if (peek(&r) != '.' && peek(&r) != '[') {
+                pending++;
+            }
+        } else {
+            next(&r);
+        }
+    }
+    return true;
+}
+
 static bool is_member_access_space(int32_t c) {
     return (c >= '\t' && c <= '\r') || c == ' ' || c == 0xA0 || c == 0x3000 || c == 0xFEFF;
 }
@@ -952,6 +1013,45 @@ static bool skip_member_access_trivia(TSLexer *lexer) {
             return false;
         }
     }
+}
+
+// The `)` of a cast whose type could also be an expression (§12.9.7): the next
+// token must be able to start the operand and unable to continue an expression,
+// so `~`, `!` (not `!=`), `(`, a literal, or an identifier or keyword other than
+// `as`, `is` and `switch`; `[]` (an empty collection) also follows a cast. In a
+// pattern `and`/`or`/`when` continue the pattern, and in a query its keywords
+// continue the query, so they end a parenthesized expression instead.
+static bool cast_operand_follows(TSLexer *lexer) {
+    if (!skip_member_access_trivia(lexer)) return false;
+    int32_t c = lexer->lookahead;
+    if (c == '~' || c == '(' || c == '"' || c == '\'' || c == '$' || c == '@' || c == '\\' ||
+        (c >= '0' && c <= '9')) {
+        return true;
+    }
+    if (c == '!') {
+        advance(lexer);
+        return lexer->lookahead != '=';
+    }
+    if (c == '.') {
+        advance(lexer);
+        return lexer->lookahead >= '0' && lexer->lookahead <= '9';
+    }
+    if (c == '[') {
+        advance(lexer);
+        while (is_member_access_space(lexer->lookahead)) advance(lexer);
+        return lexer->lookahead == ']';
+    }
+    if (!is_id_start(c)) return false;
+    static const char *const ends[] = {
+        "as", "is", "switch", "and", "or", "when", "where", "select", "group", "into",
+        "orderby", "join", "let", "on", "equals", "by", "ascending", "descending",
+    };
+    char buf[12];
+    size_t n = consume_identifier_into(lexer, buf, sizeof buf);
+    for (size_t i = 0; i < sizeof ends / sizeof ends[0]; i++) {
+        if (buf_equals(buf, n, ends[i])) return false;
+    }
+    return true;
 }
 
 bool tree_sitter_c_sharp_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
@@ -1024,7 +1124,20 @@ bool tree_sitter_c_sharp_external_scanner_scan(void *payload, TSLexer *lexer, co
         }
     }
 
-    if (valid_symbols[CONDITIONAL_MEMBER_QUESTION]) {
+    if (valid_symbols[CAST_CLOSE_PAREN]) {
+        while (is_member_access_space(lexer->lookahead)) {
+            skip(lexer);
+        }
+        if (lexer->lookahead == ')') {
+            advance(lexer);
+            lexer->mark_end(lexer);
+            if (!cast_operand_follows(lexer)) return false;
+            lexer->result_symbol = CAST_CLOSE_PAREN;
+            return true;
+        }
+    }
+
+    if (valid_symbols[CONDITIONAL_MEMBER_QUESTION] || valid_symbols[CONDITIONAL_ELEMENT_QUESTION]) {
         while (is_member_access_space(lexer->lookahead)) {
             skip(lexer);
         }
@@ -1032,12 +1145,16 @@ bool tree_sitter_c_sharp_external_scanner_scan(void *payload, TSLexer *lexer, co
             advance(lexer);
             lexer->mark_end(lexer);
             if (!skip_member_access_trivia(lexer)) return false;
-            if (lexer->lookahead == '.') {
+            if (lexer->lookahead == '.' && valid_symbols[CONDITIONAL_MEMBER_QUESTION]) {
                 advance(lexer);
                 if (lexer->lookahead < '0' || lexer->lookahead > '9') {
                     lexer->result_symbol = CONDITIONAL_MEMBER_QUESTION;
                     return true;
                 }
+            } else if (lexer->lookahead == '[' && valid_symbols[CONDITIONAL_ELEMENT_QUESTION] &&
+                       element_access_follows(lexer)) {
+                lexer->result_symbol = CONDITIONAL_ELEMENT_QUESTION;
+                return true;
             }
             return false;
         }
@@ -1156,9 +1273,13 @@ bool tree_sitter_c_sharp_external_scanner_scan(void *payload, TSLexer *lexer, co
                     lexer->result_symbol = INTERPOLATION_RAW_START;
                     interpolation.string_type |= RAW;
                     array_push(&scanner->interpolation_stack, interpolation);
+                } else {
+                    // fork.15: two quotes are the empty regular string `$""`. Its quotes are the
+                    // start and end quote tokens that follow, which need the interpolation pushed:
+                    // without it `$""` was an ERROR.
+                    interpolation.string_type |= REGULAR;
+                    array_push(&scanner->interpolation_stack, interpolation);
                 }
-                // If we find 1 or 3 quotes, we push an interpolation.
-                // If there's only two quotes, that's just an empty string
             } else {
                 interpolation.string_type |= REGULAR;
                 array_push(&scanner->interpolation_stack, interpolation);
@@ -1225,12 +1346,42 @@ bool tree_sitter_c_sharp_external_scanner_scan(void *payload, TSLexer *lexer, co
     if (valid_symbols[INTERPOLATION_OPEN_BRACE] && scanner->interpolation_stack.size > 0 && !did_advance) {
         Interpolation *current_interpolation = array_back(&scanner->interpolation_stack);
 
-        while (lexer->lookahead == '{' && brace_advanced < current_interpolation->dollar_count) {
+        // A raw string with N `$` opens a hole with the last N braces of a run; the braces
+        // before them are content: `$$"""{{{x}}}"""` holds `{`, the hole `{{x}}` and `}`.
+        // One leading brace is taken as content at a time until N braces remain. A run of 2N
+        // braces is an error (CS9006): no token.
+        if (is_raw(current_interpolation) && lexer->lookahead == '{' &&
+            valid_symbols[INTERPOLATION_STRING_CONTENT]) {
+            advance(lexer);
+            lexer->mark_end(lexer);
+            brace_advanced = 1;
+            while (lexer->lookahead == '{' && brace_advanced < 2 * current_interpolation->dollar_count) {
+                advance(lexer);
+                brace_advanced++;
+            }
+            if (brace_advanced == 2 * current_interpolation->dollar_count) {
+                return false;
+            }
+            if (brace_advanced > current_interpolation->dollar_count) {
+                lexer->result_symbol = INTERPOLATION_STRING_CONTENT;
+                return true;
+            }
+            if (brace_advanced == current_interpolation->dollar_count) {
+                lexer->mark_end(lexer);
+                current_interpolation->open_brace_count = brace_advanced;
+                lexer->result_symbol = INTERPOLATION_OPEN_BRACE;
+                return true;
+            }
+            // Fewer than N braces: content, scanned below.
+            did_advance = true;
+        }
+
+        while (!did_advance && lexer->lookahead == '{' && brace_advanced < current_interpolation->dollar_count) {
             advance(lexer);
             brace_advanced++;
         }
 
-        if (brace_advanced > 0 && brace_advanced == current_interpolation->dollar_count &&
+        if (!did_advance && brace_advanced > 0 && brace_advanced == current_interpolation->dollar_count &&
             (brace_advanced == 0 || lexer->lookahead != '{')) {
             current_interpolation->open_brace_count = brace_advanced;
             lexer->result_symbol = INTERPOLATION_OPEN_BRACE;
@@ -1283,18 +1434,35 @@ bool tree_sitter_c_sharp_external_scanner_scan(void *payload, TSLexer *lexer, co
                     }
                 }
 
+                // A run of N braces ends the content (a hole, or content braces before one, taken
+                // above); a shorter run is content.
                 if (lexer->lookahead == '{') {
                     lexer->mark_end(lexer);
-
-                    while (lexer->lookahead == '{' && brace_advanced < current_interpolation->open_brace_count) {
+                    brace_advanced = 0;
+                    while (lexer->lookahead == '{' && brace_advanced < current_interpolation->dollar_count) {
                         advance(lexer);
                         brace_advanced++;
                     }
-
-                    if (brace_advanced == current_interpolation->open_brace_count &&
-                        (brace_advanced == 0 || lexer->lookahead != '{')) {
+                    if (brace_advanced == current_interpolation->dollar_count) {
                         return did_advance;
                     }
+                    did_advance = true;
+                    continue;
+                }
+                // N closing braces are never content (CS9007): the content ends before them.
+                if (lexer->lookahead == '}') {
+                    lexer->mark_end(lexer);
+                    brace_advanced = 0;
+                    while (lexer->lookahead == '}' && brace_advanced < current_interpolation->dollar_count) {
+                        advance(lexer);
+                        brace_advanced++;
+                    }
+                    if (brace_advanced == current_interpolation->dollar_count) {
+                        return did_advance;
+                    }
+                    did_advance = true;
+                    brace_advanced = 0;
+                    continue;
                 }
             }
 

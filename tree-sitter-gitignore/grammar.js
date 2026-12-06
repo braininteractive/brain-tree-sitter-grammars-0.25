@@ -21,9 +21,16 @@ const NAMED_CHARACTER_CLASSES = [
 module.exports = grammar({
   name: "gitignore",
   extras: $ => [],
+
+  // fork: trailing spaces (and a CR) of a last line that has no newline; a
+  // space inside a pattern, read by the scanner with the rest of its run so
+  // that a long run is not looked at again from each of its spaces; and a
+  // marker that is never produced, valid only right after a backslash (where
+  // a space is escaped, not a run)
+  externals: $ => [$._eof_spaces, $._inner_space, $._escape_follows],
   rules: {
     // fork: the last line may end at the end of the file, without a newline
-    document: $ => seq(repeat($._line), optional($._last_line)),
+    document: $ => seq(repeat($._line), optional(choice($._last_line, $._eof_spaces))),
 
     // fork: trailing spaces are part of the line-end token, so spaces inside a
     // pattern (`a  b`, `*.js    # not a comment`) stay pattern characters
@@ -33,7 +40,8 @@ module.exports = grammar({
         $._newline
       ),
 
-    _last_line: $ => choice($.comment, $.pattern),
+    // fork: git trims the trailing spaces of the last line too
+    _last_line: $ => choice($.comment, seq($.pattern, optional($._eof_spaces))),
 
     comment: $ => /#[^\n]*/,
 
@@ -64,6 +72,7 @@ module.exports = grammar({
       repeat1(
         choice(
           $.pattern_char,
+          alias($._inner_space, $.pattern_char),
           $.pattern_char_escaped,
           $._wildcard,
           $.bracket_expr
@@ -72,7 +81,9 @@ module.exports = grammar({
 
     pattern_char: $ => /[^\n/*?]/,
 
-    pattern_char_escaped: $ => seq("\\", /[^\n/]/),
+    // fork: a backslash that ends the line escapes nothing (git keeps the
+    // pattern, which then matches no path); the line end is not escaped
+    pattern_char_escaped: $ => seq("\\", optional(choice(token.immediate(prec(1, /[^\r\n/]/)), $._escape_follows))),
 
     _wildcard: $ =>
       choice(
@@ -105,8 +116,9 @@ module.exports = grammar({
       seq($._bracket_char_closing_bracket, "-", $._bracket_char),
 
     _bracket_char: $ => choice($.bracket_char, $.bracket_char_escaped),
-    bracket_char: $ => /[^\n/\]]/,
-    bracket_char_escaped: $ => seq("\\", /[^\n/]/),
+    // fork: `/` is a member like any other (`[a/b]` matches `a` or `b`)
+    bracket_char: $ => /[^\n\]]/,
+    bracket_char_escaped: $ => seq("\\", /[^\n]/),
 
     bracket_range: $ => seq($._bracket_char, "-", $._bracket_char),
 

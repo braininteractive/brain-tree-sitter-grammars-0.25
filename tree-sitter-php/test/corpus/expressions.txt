@@ -124,13 +124,17 @@ Cast expressions in assignments
 (program
   (php_tag)
   (expression_statement
-    (assignment_expression
-      (cast_expression (cast_type) (variable_name (name)))
-      (cast_expression (cast_type) (variable_name (name)))))
-   (expression_statement
-    (augmented_assignment_expression
-      (cast_expression (cast_type) (variable_name (name)))
-      (integer))))
+    (cast_expression
+      (cast_type)
+      (assignment_expression
+        (variable_name (name))
+        (cast_expression (cast_type) (variable_name (name))))))
+  (expression_statement
+    (cast_expression
+      (cast_type)
+      (augmented_assignment_expression
+        (variable_name (name))
+        (integer)))))
 
 =================================
 Cast include

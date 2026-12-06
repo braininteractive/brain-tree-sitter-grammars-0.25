@@ -58,10 +58,6 @@
         "named": true
       },
       {
-        "type": "comment",
-        "named": true
-      },
-      {
         "type": "expansion",
         "named": true
       },
@@ -186,6 +182,10 @@
       "required": true,
       "types": [
         {
+          "type": "arithmetic_expansion",
+          "named": true
+        },
+        {
           "type": "binary_expression",
           "named": true
         },
@@ -276,35 +276,7 @@
             "named": true
           },
           {
-            "type": "command_substitution",
-            "named": true
-          },
-          {
-            "type": "expansion",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "raw_string",
-            "named": true
-          },
-          {
-            "type": "simple_expansion",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
             "type": "subscript",
-            "named": true
-          },
-          {
-            "type": "translated_string",
             "named": true
           },
           {
@@ -492,23 +464,7 @@
             "named": true
           },
           {
-            "type": "command_substitution",
-            "named": true
-          },
-          {
-            "type": "expansion",
-            "named": true
-          },
-          {
             "type": "extglob_pattern",
-            "named": true
-          },
-          {
-            "type": "number",
-            "named": true
-          },
-          {
-            "type": "raw_string",
             "named": true
           },
           {
@@ -516,19 +472,7 @@
             "named": true
           },
           {
-            "type": "simple_expansion",
-            "named": true
-          },
-          {
-            "type": "string",
-            "named": true
-          },
-          {
             "type": "subscript",
-            "named": true
-          },
-          {
-            "type": "translated_string",
             "named": true
           },
           {
@@ -552,6 +496,26 @@
         },
         {
           "type": "number",
+          "named": true
+        },
+        {
+          "type": "parenthesized_expression",
+          "named": true
+        },
+        {
+          "type": "postfix_expression",
+          "named": true
+        },
+        {
+          "type": "simple_expansion",
+          "named": true
+        },
+        {
+          "type": "subscript",
+          "named": true
+        },
+        {
+          "type": "unary_expression",
           "named": true
         },
         {
@@ -603,6 +567,10 @@
             "named": false
           },
           {
+            "type": "arithmetic_expansion",
+            "named": true
+          },
+          {
             "type": "binary_expression",
             "named": true
           },
@@ -627,6 +595,10 @@
             "named": true
           },
           {
+            "type": "raw_string",
+            "named": true
+          },
+          {
             "type": "simple_expansion",
             "named": true
           },
@@ -636,6 +608,10 @@
           },
           {
             "type": "subscript",
+            "named": true
+          },
+          {
+            "type": "ternary_expression",
             "named": true
           },
           {
@@ -661,6 +637,10 @@
             "named": false
           },
           {
+            "type": "arithmetic_expansion",
+            "named": true
+          },
+          {
             "type": "binary_expression",
             "named": true
           },
@@ -685,6 +665,10 @@
             "named": true
           },
           {
+            "type": "raw_string",
+            "named": true
+          },
+          {
             "type": "simple_expansion",
             "named": true
           },
@@ -694,6 +678,10 @@
           },
           {
             "type": "subscript",
+            "named": true
+          },
+          {
+            "type": "ternary_expression",
             "named": true
           },
           {
@@ -719,6 +707,10 @@
             "named": false
           },
           {
+            "type": "arithmetic_expansion",
+            "named": true
+          },
+          {
             "type": "binary_expression",
             "named": true
           },
@@ -743,6 +735,10 @@
             "named": true
           },
           {
+            "type": "raw_string",
+            "named": true
+          },
+          {
             "type": "simple_expansion",
             "named": true
           },
@@ -752,6 +748,10 @@
           },
           {
             "type": "subscript",
+            "named": true
+          },
+          {
+            "type": "ternary_expression",
             "named": true
           },
           {
@@ -926,7 +926,23 @@
       "required": false,
       "types": [
         {
+          "type": "c_style_for_statement",
+          "named": true
+        },
+        {
+          "type": "case_statement",
+          "named": true
+        },
+        {
           "type": "compound_statement",
+          "named": true
+        },
+        {
+          "type": "for_statement",
+          "named": true
+        },
+        {
+          "type": "if_statement",
           "named": true
         },
         {
@@ -934,7 +950,15 @@
           "named": true
         },
         {
+          "type": "test_command",
+          "named": true
+        },
+        {
           "type": "variable_assignment",
+          "named": true
+        },
+        {
+          "type": "while_statement",
           "named": true
         }
       ]
@@ -995,6 +1019,10 @@
       "types": [
         {
           "type": "_statement",
+          "named": true
+        },
+        {
+          "type": "arithmetic_expansion",
           "named": true
         },
         {
@@ -1389,6 +1417,10 @@
           "named": true
         },
         {
+          "type": "postfix_expression",
+          "named": true
+        },
+        {
           "type": "regex",
           "named": true
         },
@@ -1398,6 +1430,10 @@
         },
         {
           "type": "subscript",
+          "named": true
+        },
+        {
+          "type": "unary_expression",
           "named": true
         },
         {
@@ -1422,7 +1458,7 @@
         ]
       },
       "destination": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
           {
@@ -1530,7 +1566,7 @@
         ]
       },
       "redirect": {
-        "multiple": false,
+        "multiple": true,
         "required": false,
         "types": [
           {
@@ -1553,6 +1589,10 @@
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "arithmetic_expansion",
+          "named": true
+        },
         {
           "type": "command_substitution",
           "named": true
@@ -1604,6 +1644,10 @@
         "multiple": false,
         "required": false,
         "types": [
+          {
+            "type": "&",
+            "named": false
+          },
           {
             "type": "&&",
             "named": false
@@ -1770,11 +1814,51 @@
       "required": true,
       "types": [
         {
+          "type": "c_style_for_statement",
+          "named": true
+        },
+        {
+          "type": "case_statement",
+          "named": true
+        },
+        {
           "type": "command",
           "named": true
         },
         {
           "type": "compound_statement",
+          "named": true
+        },
+        {
+          "type": "coproc_statement",
+          "named": true
+        },
+        {
+          "type": "declaration_command",
+          "named": true
+        },
+        {
+          "type": "for_statement",
+          "named": true
+        },
+        {
+          "type": "function_definition",
+          "named": true
+        },
+        {
+          "type": "if_statement",
+          "named": true
+        },
+        {
+          "type": "negated_command",
+          "named": true
+        },
+        {
+          "type": "pipeline",
+          "named": true
+        },
+        {
+          "type": "redirected_statement",
           "named": true
         },
         {
@@ -1786,11 +1870,19 @@
           "named": true
         },
         {
+          "type": "unset_command",
+          "named": true
+        },
+        {
           "type": "variable_assignment",
           "named": true
         },
         {
           "type": "variable_assignments",
+          "named": true
+        },
+        {
+          "type": "while_statement",
           "named": true
         }
       ]
@@ -1832,35 +1924,7 @@
           "named": true
         },
         {
-          "type": "command_substitution",
-          "named": true
-        },
-        {
-          "type": "expansion",
-          "named": true
-        },
-        {
-          "type": "number",
-          "named": true
-        },
-        {
-          "type": "raw_string",
-          "named": true
-        },
-        {
-          "type": "simple_expansion",
-          "named": true
-        },
-        {
-          "type": "string",
-          "named": true
-        },
-        {
           "type": "subscript",
-          "named": true
-        },
-        {
-          "type": "translated_string",
           "named": true
         },
         {
@@ -1914,6 +1978,10 @@
       "types": [
         {
           "type": "_expression",
+          "named": true
+        },
+        {
+          "type": "arithmetic_expansion",
           "named": true
         },
         {
@@ -1995,7 +2063,63 @@
         "required": false,
         "types": [
           {
-            "type": "_statement",
+            "type": "c_style_for_statement",
+            "named": true
+          },
+          {
+            "type": "case_statement",
+            "named": true
+          },
+          {
+            "type": "command",
+            "named": true
+          },
+          {
+            "type": "compound_statement",
+            "named": true
+          },
+          {
+            "type": "coproc_statement",
+            "named": true
+          },
+          {
+            "type": "declaration_command",
+            "named": true
+          },
+          {
+            "type": "for_statement",
+            "named": true
+          },
+          {
+            "type": "function_definition",
+            "named": true
+          },
+          {
+            "type": "if_statement",
+            "named": true
+          },
+          {
+            "type": "subshell",
+            "named": true
+          },
+          {
+            "type": "test_command",
+            "named": true
+          },
+          {
+            "type": "unset_command",
+            "named": true
+          },
+          {
+            "type": "variable_assignment",
+            "named": true
+          },
+          {
+            "type": "variable_assignments",
+            "named": true
+          },
+          {
+            "type": "while_statement",
             "named": true
           }
         ]
@@ -2121,11 +2245,19 @@
             "named": true
           },
           {
+            "type": "ternary_expression",
+            "named": true
+          },
+          {
             "type": "unary_expression",
             "named": true
           },
           {
             "type": "variable_assignment",
+            "named": true
+          },
+          {
+            "type": "variable_name",
             "named": true
           }
         ]
@@ -2167,6 +2299,10 @@
         "types": [
           {
             "type": "_expression",
+            "named": true
+          },
+          {
+            "type": "arithmetic_expansion",
             "named": true
           },
           {
@@ -2216,6 +2352,10 @@
             "named": true
           },
           {
+            "type": "arithmetic_expansion",
+            "named": true
+          },
+          {
             "type": "command_substitution",
             "named": true
           },
@@ -2259,6 +2399,10 @@
         "types": [
           {
             "type": "_expression",
+            "named": true
+          },
+          {
+            "type": "arithmetic_expansion",
             "named": true
           },
           {
@@ -2310,11 +2454,31 @@
       "required": false,
       "types": [
         {
-          "type": "_expression",
+          "type": "_primary_expression",
+          "named": true
+        },
+        {
+          "type": "binary_expression",
+          "named": true
+        },
+        {
+          "type": "concatenation",
+          "named": true
+        },
+        {
+          "type": "negated_command",
+          "named": true
+        },
+        {
+          "type": "parenthesized_expression",
           "named": true
         },
         {
           "type": "redirected_statement",
+          "named": true
+        },
+        {
+          "type": "unary_expression",
           "named": true
         }
       ]
@@ -2399,35 +2563,7 @@
           "named": true
         },
         {
-          "type": "command_substitution",
-          "named": true
-        },
-        {
-          "type": "expansion",
-          "named": true
-        },
-        {
-          "type": "number",
-          "named": true
-        },
-        {
-          "type": "raw_string",
-          "named": true
-        },
-        {
-          "type": "simple_expansion",
-          "named": true
-        },
-        {
-          "type": "string",
-          "named": true
-        },
-        {
           "type": "subscript",
-          "named": true
-        },
-        {
-          "type": "translated_string",
           "named": true
         },
         {
@@ -2451,6 +2587,10 @@
         },
         {
           "type": "concatenation",
+          "named": true
+        },
+        {
+          "type": "subscript",
           "named": true
         },
         {
@@ -2512,6 +2652,10 @@
           },
           {
             "type": "subscript",
+            "named": true
+          },
+          {
+            "type": "ternary_expression",
             "named": true
           },
           {
@@ -2922,6 +3066,14 @@
   },
   {
     "type": "[[",
+    "named": false
+  },
+  {
+    "type": "\\(",
+    "named": false
+  },
+  {
+    "type": "\\)",
     "named": false
   },
   {

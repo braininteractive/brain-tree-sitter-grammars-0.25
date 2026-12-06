@@ -40,31 +40,29 @@ function proto_oneof($, body) {
 function proto_message_value($, bodyStart, bodyEnd) {
   return seq(
     bodyStart,
-    repeat(seq(
-      choice(
-        field("name", $.identifier),
-        // text format: `[pkg.ext]: v` and `[type.googleapis.com/pkg.Msg] { ... }`
-        seq(
-          "[",
-          field("name", $.full_ident),
-          optional(seq("/", field("name", $.full_ident))),
-          "]",
+    repeat(choice(
+      // text format comments (`# ...`) between the fields of an aggregate option value
+      alias($._text_format_comment, $.comment),
+      seq(
+        choice(
+          field("name", $.identifier),
+          $._text_format_bracket_name,
         ),
+        optional(":"),
+        field("value", choice(
+          $.constant,
+          seq(
+            "[",
+            optional(seq(
+              $.constant,
+              repeat(seq(",", $.constant)),
+              optional(","),
+            )),
+            "]",
+          ),
+        )),
+        optional(choice(",", ";")),
       ),
-      optional(":"),
-      field("value", choice(
-        $.constant,
-        seq(
-          "[",
-          optional(seq(
-            $.constant,
-            repeat(seq(",", $.constant)),
-            optional(","),
-          )),
-          "]",
-        ),
-      )),
-      optional(choice(",", ";")),
     )),
     bodyEnd,
   )
@@ -265,10 +263,11 @@ const commonSyntax = {
     )),
     field("type", $._type_name_part),
   ),
-  // `export` and `local` (edition 2024 keywords) still name packages and types
+  // `export` and `local` (edition 2024 keywords) still name packages and types, and protoc reads
+  // `map` not followed by `<` as a type name (`map m = 1;` with `message map {}`)
   _type_name_part: $ => choice(
     $.identifier,
-    alias(choice("export", "local"), $.identifier),
+    alias(choice("export", "local", "map"), $.identifier),
   ),
 
   // ident = letter { letter | decimalDigit | "_" }
@@ -393,6 +392,17 @@ const commonSyntax = {
       /U[0-9a-fA-F]{8}/
     )
   )),
+
+  _text_format_comment: $ => token(seq("#", /.*/)),
+
+  // text format: `[pkg.ext]: v` and `[type.googleapis.com/pkg.Msg] { ... }`
+  // (protoc takes a type URL with several `/` segments: `[buf.build/types/pkg.Msg]`)
+  _text_format_bracket_name: $ => seq(
+    "[",
+    field("name", $.full_ident),
+    repeat(seq("/", field("name", $.full_ident))),
+    "]",
+  ),
 
   comment: $ => token(choice(
     seq("//", /.*/),
@@ -521,6 +531,17 @@ const proto3Syntax = {
   ),
 }
 
+// protoc reads the version as any string literal, so `syntax = "proto" "2";` and
+// `syntax = "proto\x32";` are proto2 files; the canonical literals keep their kinds above
+const syntaxString = {
+  syntax: $ => seq(
+    field("keyword", "syntax"),
+    "=",
+    field("version", $.string),
+    ";",
+  ),
+}
+
 const editionSyntax = {
   syntaxEditions: $ => seq(
     field("keyword", "syntax"),
@@ -548,10 +569,12 @@ module.exports = grammar({
   extras: $ => [$.comment, /\s/],
 
   rules: {
-    source_file: $ => repeat1(choice(
+    // protoc accepts an empty or comment-only file (proto2, no statements)
+    source_file: $ => repeat(choice(
       $.syntax2,
       $.syntax3,
       $.syntaxEditions,
+      $.syntax,
       $.edition,
       $.import,
       $.package,
@@ -566,6 +589,7 @@ module.exports = grammar({
     ...commonSyntax,
     ...proto2Syntax,
     ...proto3Syntax,
+    ...syntaxString,
     ...editionSyntax,
   }
 });

@@ -21,7 +21,7 @@ under the given grammar directories (default: every `tree-sitter-*` dir):
                named nodes that are lost (no longer found, or now inside ERROR)
 
 The harness (tools/bar/harness.c) links the tree-sitter C runtime 0.25.10 from
-the local cargo registry (override with --runtime).
+the local cargo registry (override with --runtime; builds are kept per runtime).
 
 Usage:
   tools/bar/bar_check.py                         # whole collection, all checks
@@ -235,9 +235,10 @@ def run(cmd, **kw):
 
 
 def build_runtime(rt: Path) -> dict:
+    # One object per runtime source dir, so that --runtime never reuses another runtime's build.
     out = {}
     for v, cfg in VARIANTS.items():
-        obj = BUILD / f"runtime-{v}.o"
+        obj = BUILD / f"runtime-{rt.resolve().name}-{v}.o"
         if not obj.exists():
             res = run(["cc", "-c", "-std=c11", "-w", *cfg["cflags"], "-I", rt / "include", "-I", rt / "src",
                        rt / "src" / "lib.c", "-o", obj])
@@ -266,10 +267,10 @@ def build_parser(p: Parser, rt: Path, rt_objs: dict) -> dict:
     bdir = BUILD / "parsers" / p.label.replace("/", "__")
     bdir.mkdir(parents=True, exist_ok=True)
     stamp = max(newest_mtime(p.src), (HERE / "harness.c").stat().st_mtime)
-    # The cache is keyed by the exact sources, not by the label: two different
-    # source dirs (e.g. a crates.io release and a pre-change snapshot) built under
-    # the same label must never share binaries.
-    key = source_key(p.src)
+    # The cache is keyed by the exact sources and the runtime, not by the label: two
+    # different source dirs (e.g. a crates.io release and a pre-change snapshot) built
+    # under the same label, or one source dir linked with two runtimes, never share binaries.
+    key = f"{source_key(p.src)}\n{rt.resolve()}"
     key_file = bdir / "source.key"
     if not key_file.exists() or key_file.read_text() != key:
         for old in bdir.glob("harness-*"):
@@ -595,6 +596,7 @@ def render(parsers: list[Parser], collisions: dict, args) -> str:
 
 
 def main() -> int:
+    global BUILD
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("dirs", nargs="*", help="grammar dirs (default: every tree-sitter-* dir)")
     ap.add_argument("--checks", default="static,symbols,smoke,hostile,determinism,locality")
@@ -602,7 +604,10 @@ def main() -> int:
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 4) // 2))
     ap.add_argument("--runtime", help="tree-sitter 0.25.x crate source dir (has lib/ include/ src/)")
     ap.add_argument("--out", default=str(BUILD), help="report directory")
+    ap.add_argument("--build", default=str(BUILD),
+                    help="build directory (objects, harnesses, generated inputs); give each concurrent run its own")
     args = ap.parse_args()
+    BUILD = Path(args.build).resolve()
     args.checks = set(args.checks.split(","))
 
     dirs = [Path(d).resolve() for d in args.dirs] or sorted(REPO.glob("tree-sitter-*"))

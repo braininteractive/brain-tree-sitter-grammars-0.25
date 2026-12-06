@@ -119,6 +119,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "declaration_tag"
+        },
+        {
+          "type": "SYMBOL",
           "name": "debug_tag"
         },
         {
@@ -832,20 +836,8 @@
           "type": "CHOICE",
           "members": [
             {
-              "type": "SEQ",
-              "members": [
-                {
-                  "type": "SYMBOL",
-                  "name": "else_block"
-                },
-                {
-                  "type": "REPEAT",
-                  "content": {
-                    "type": "SYMBOL",
-                    "name": "_node"
-                  }
-                }
-              ]
+              "type": "SYMBOL",
+              "name": "else_block"
             },
             {
               "type": "BLANK"
@@ -1431,6 +1423,23 @@
           "value": "snippet_name"
         },
         {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "ALIAS",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_snippet_type_parameters"
+              },
+              "named": true,
+              "value": "snippet_type_parameters"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
           "type": "STRING",
           "value": "("
         },
@@ -1618,6 +1627,28 @@
         {
           "type": "SYMBOL",
           "name": "_tag_value"
+        },
+        {
+          "type": "STRING",
+          "value": "}"
+        }
+      ]
+    },
+    "declaration_tag": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "{"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_svelte_raw_text_declaration"
+          },
+          "named": true,
+          "value": "svelte_raw_text"
         },
         {
           "type": "STRING",
@@ -1871,6 +1902,18 @@
     {
       "type": "SYMBOL",
       "name": "_svelte_raw_text_empty"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_svelte_raw_text_declaration"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_snippet_type_parameters"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "attribute_value"
     }
   ],
   "inline": [],

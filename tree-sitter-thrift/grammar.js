@@ -44,6 +44,8 @@ const primitives = [
   'double',
   'string',
   'slist',
+  // Apache Thrift 0.19+ base type
+  'uuid',
 ];
 
 const namespace_languages = [
@@ -277,7 +279,8 @@ module.exports = grammar({
       // `.b.c` holding two identifiers, the first one under a stray `type`
       // field), and node-types had no `namespace` entry. `a` stays `(namespace)`.
       choice(alias(/[A-Za-z_][A-Za-z0-9_.]*/, $.namespace), $.string),
-      optional($.namespace_uri),
+      // Thrift takes any type annotations here; `(uri = ...)` keeps its own node.
+      optional(choice($.namespace_uri, $.annotation_definition)),
       optional(';'),
     ),
 
@@ -496,18 +499,22 @@ module.exports = grammar({
     primitive: _ => choice(...primitives),
 
     container_type: $ => choice($.list, $.map, $.set, $.sink, $.stream),
+    // Apache Thrift: `map cpp_type "std::unordered_map<K, V>" <K, V>`, the same for
+    // set and list, and the deprecated `list<T> cpp_type "..."`.
     list: $ => prec.right(seq(
       'list',
+      optional($._cpp_type),
       '<',
       $.type,
       optional($.annotation_definition),
       '>',
+      optional($._cpp_type),
       optional($.annotation_definition),
       optional($.string),
     )),
     map: $ => prec.right(seq(
       'map',
-      optional($.string),
+      optional(choice($._cpp_type, $.string)),
       '<',
       $.type,
       optional($.annotation_definition),
@@ -519,7 +526,7 @@ module.exports = grammar({
     )),
     set: $ => prec.right(seq(
       'set',
-      optional($.string),
+      optional(choice($._cpp_type, $.string)),
       '<',
       $.type,
       optional($.annotation_definition),
@@ -550,15 +557,18 @@ module.exports = grammar({
       '>',
     )),
 
+    _cpp_type: $ => seq('cpp_type', $.string),
+
+    // Thrift: `TypeAnnotation: tok_identifier TypeAnnotationValue
+    // CommaOrSemicolonOptional`, so each annotation may be followed by `,`, `;`
+    // or nothing: `(a = "1" b = "2")`, `(a = "1"; b)`.
     annotation_definition: $ => seq(
       '(',
-      optional(
-        list_seq(
-          seq($.annotation_identifier, optional(seq('=', $.literal))),
-          ',',
-          true,
-        ),
-      ),
+      repeat(seq(
+        $.annotation_identifier,
+        optional(seq('=', $.literal)),
+        optional($.list_separator),
+      )),
       ')',
     ),
 
@@ -713,10 +723,12 @@ module.exports = grammar({
 
     list_separator: _ => choice(',', ';'),
 
+    // Line comments end at the end of the line, a trailing backslash included
+    // (Thrift and fbthrift both lex `//[^\n]*` and `#[^\n]*`).
     // http://stackoverflow.com/questions/13014947/regex-to-match-a-c-style-multiline-comment/36328890#36328890
     comment: _ => token(choice(
-      seq('#', /(\\(.|\r?\n)|[^\\\n])*/),
-      seq('//', /(\\(.|\r?\n)|[^\\\n])*/),
+      seq('#', /[^\n]*/),
+      seq('//', /[^\n]*/),
       seq('/*', /[^*]*\*+([^/*][^*]*\*+)*/, '/'),
     )),
   },

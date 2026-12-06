@@ -39,8 +39,7 @@ levar
     (command_name
       (word))
     (simple_expansion
-      (variable_name))
-    (word)))
+      (variable_name))))
 
 ===============================
 Quoted command names
@@ -176,15 +175,15 @@ x <x a b c
       (number)))
   (list
     (test_command
-      (redirected_statement
-        (negated_command
+      (negated_command
+        (redirected_statement
           (command
             (command_name
               (word))
             (word)
-            (word)))
-        (file_redirect
-          (word))))
+            (word))
+          (file_redirect
+            (word)))))
     (command
       (command_name
         (word))))
@@ -218,43 +217,29 @@ x <x a b c
   (redirected_statement
     (command
       (command_name
-        (word))
-      (concatenation
-        (word)
-        (word)
-        (word)
-        (number)
-        (word)
         (word)))
     (file_redirect
-      (concatenation
-        (word)
-        (word)
-        (word)
-        (number)
-        (word)
-        (word)))
-    (file_redirect))
-  (redirected_statement
-    (command
-      (command_name
-        (word)))
+      (file_descriptor))
+    (file_redirect
+      (file_descriptor)))
+  (command
+    (command_name
+      (word))
     (file_redirect
       (file_descriptor)
-      (word)
-      (word)
-      (string
-        (string_content))
-      (word)))
-  (redirected_statement
-    (command
-      (command_name
-        (word)))
+      (word))
+    (word)
+    (string
+      (string_content))
+    (word))
+  (command
+    (command_name
+      (word))
     (file_redirect
-      (word)
-      (word)
-      (word)
-      (word))))
+      (word))
+    (word)
+    (word)
+    (word)))
 
 ===============================
 File redirects (noclobber override)

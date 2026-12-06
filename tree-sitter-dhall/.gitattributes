@@ -12,3 +12,8 @@ Makefile linguist-generated
 Package.swift linguist-generated
 pyproject.toml linguist-generated
 setup.py linguist-generated
+
+# upstream tests with CRLF line endings: keep their bytes as they are
+test/corpus/comments.txt -text
+test/corpus/general.txt -text
+test/corpus/strings.txt -text

@@ -19,6 +19,14 @@
 > `dependency_groups`; a string on the left of a marker comparison (`"3.8" <= python_version`);
 > an index URL given through an environment variable (`--index-url ${PIP_INDEX_URL}`).
 > node-types.json: new tokens only.
+> **fork.15 (reference cross-check):** compared with pip's requirements-file parser (pip 25.3:
+> preprocessing, options, requirement lines) on the local corpus: 1592 → 1598 of the 1599 files pip
+> reads agree (the last is a cget file). Fixes: environment markers after a URL or path line
+> (`https://x/a.whl ; python_version < "3.9"`, `./pkg ; sys_platform == "win32"`), and `; ` ends a
+> URL. 1 case in `test/corpus/fork.txt`. Parse states 240 → 243 (one declared conflict);
+> node-types.json additive (`file` may hold `marker_spec`). Real code (local corpus, 1611 files):
+> files with errors 15 → 9, none of them a pip file (Django reST pages, Jinja templates, a cget
+> list); 0 regressions, 0 changed trees.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 

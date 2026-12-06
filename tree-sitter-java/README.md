@@ -44,13 +44,39 @@
 >   deliberately non-compilable tests; 6 text fixtures named `.java`; 5 with NUL bytes inside
 >   string literals, which no generated lexer matches); 18 fixed, 0 regressions, 0 trees changed vs
 >   fork.13. Fresh repos Lucene, Checkstyle and Micronaut (22,563 files): every compilable file clean.
+> - **fork.15 — trees checked against JavaParser and javac** (node-types additive: `catch_type` +
+>   `annotated_type`; token `\x1a`): each file's definitions with their nesting, imports, calls,
+>   bindings, operators, literals, statements, case labels, patterns and comments, with positions,
+>   compared with JavaParser 3.28 (javac 27 and 8 decide validity). Local corpus sample (30,000 files):
+>   29,974 → 29,982 of 29,982 identical; five rounds of fresh repos (44,617 files, from Ant and JavaCC
+>   to the OpenJDK javac tests, Error Prone, Helidon, Kafka and JRuby): every disagreement fixed or
+>   explained. Parse table 1,525 → 1,488 states (guards only after patterns, below).
+>   1. Reserved keywords (JLS 3.9) are never identifiers (tree-sitter `reserved` words): `@A(x = 1) package p;`
+>      followed by an import was a local variable of type `package`; `@A T this` a parameter named `this`.
+>   2. A reference-type cast never applies to `+`/`-` or a prefix `++`/`--` (JLS 15.16): `(a) - b` and
+>      `(x.length) + 1` are a subtraction and an addition; `(short) i++` and `(T) x++` cast `i++`, `x++`.
+>   3. `case null, default` (Java 21). A guard follows patterns only (JLS 14.11.1): `case R() when c:` is a
+>      guarded record pattern, not a call. Upstream test `switch with guarded case` (expressions.txt)
+>      corrected: `case 1 when true` is an ERROR, as in javac and JavaParser.
+>   4. `switch (x) { ... };` is a switch statement and an empty statement (JLS 14.8).
+>   5. `I.super::m` method references (JLS 15.13); `catch (@A E1 | @B E2 e)` (JLS 14.20);
+>      `requires transitive;` (a module named `transitive`); `void _() {}` (a method named `_`, Java 8).
+>   6. Text blocks whose first line starts with `//` or `/*` stay text (JLS 3.10.6); a line comment ends
+>      at a CR (JLS 3.4); whitespace is exactly JLS 3.6 (no vertical tab); a final control-Z is ignored
+>      (JLS 3.5).
+>   Cases: `test/corpus/fork15-xcheck.txt` (14). Local corpus (1,165,087 files) vs fork.14: files with
+>   errors 1,104 → 1,104, 0 regressions; 4,485 clean trees changed: 4,444 CRLF files whose line
+>   comments now end before the CR, 32 casts (`(long) i++`, `(Integer.MAX_VALUE) + 1L`), 4 annotated
+>   `package` declarations followed by an import, 2 `I.super::m`, 2 `switch (...) {...};`, 1 receiver
+>   parameter.
 > - Rust crate: version 0.23.5 → 0.25.0, `links = "tree_sitter_java"`, `cc` 1.2, dev-dependency
 >   `tree-sitter` 0.25; `bindings/rust/lib.rs` keeps the upstream API (`LANGUAGE`, `NODE_TYPES`,
 >   `HIGHLIGHTS_QUERY`, `TAGS_QUERY`) — its doc example now parses a Java 25 snippet;
 >   `bindings/rust/build.rs` unchanged (C11, `parser.c`; no external scanner). Only
 >   `tree_sitter_java` is exported from the compiled object.
 > - Added a synthetic smoke set (`test/corpus_smoke/`) and `tests/smoke.rs`.
-> **Upstream corpus:** 108/108 (124/124 with the 16 fork cases); highlight test 17/17 assertions.
+> **Upstream corpus:** 108/108 (138/138 with the 30 fork cases; `switch with guarded case` corrected in
+> fork.15); highlight test 17/17 assertions.
 > **Smoke set:** Java 25 (final features only, no previews), 16 synthetic files covering compact
 > source files with instance `main` and module imports, flexible constructor bodies, unnamed
 > variables/patterns, nested record patterns, guarded pattern `switch`, sealed hierarchies, records,
@@ -60,6 +86,11 @@
 > **Known gaps:** none found in the Java 25 smoke set or on real code (see fork.13 above). Notes: top-level fields of a compact source
 > file parse as `local_variable_declaration` (upstream models `program` as statements plus methods);
 > preview-only syntax (primitive patterns, the withdrawn string templates) is out of scope.
+> Known limits (fork.15): a unicode escape outside a literal (JLS 3.3 translates `\u0070ublic` or
+> `\u002f\u002f` before lexing; tree-sitter reads the raw text); a raw NUL character inside a literal
+> (tree-sitter reads NUL as the end of the input); a type named like a contextual keyword inside a
+> body (`module m = new module();`, Java ≤ 13 `yield.class`). Literals stay lenient as upstream
+> (`'ab'`, `"\a"`: upstream tests `escape sequences`, `ascii escapes`).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** grammar fixes + regenerated sources + Rust binding/test diff, rebased onto
 > upstream when it moves; each fix is dropped once upstream ships an equivalent.

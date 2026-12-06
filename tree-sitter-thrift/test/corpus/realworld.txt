@@ -124,3 +124,193 @@ service S {
               (primitive)))))
       (identifier)
       (parameters))))
+
+================================================================================
+Annotations separated by semicolons or by nothing
+================================================================================
+
+struct A {
+  1: i32 x (a = "1" b = "2")
+} (c = "3"; d; e = "4",)
+
+--------------------------------------------------------------------------------
+
+(document
+  (struct_definition
+    (identifier)
+    (field
+      (field_id
+        (number))
+      (type
+        (primitive))
+      (identifier)
+      (annotation_definition
+        (annotation_identifier
+          (identifier))
+        (literal
+          (string
+            (string_fragment)))
+        (annotation_identifier
+          (identifier))
+        (literal
+          (string
+            (string_fragment)))))
+    (annotation_definition
+      (annotation_identifier
+        (identifier))
+      (literal
+        (string
+          (string_fragment)))
+      (annotation_identifier
+        (identifier))
+      (annotation_identifier
+        (identifier))
+      (literal
+        (string
+          (string_fragment))))))
+
+================================================================================
+cpp_type on map, set and list
+================================================================================
+
+typedef map cpp_type "std::unordered_map<int, int>" <i32, i32> M
+typedef set cpp_type "std::unordered_set<int>" <i32> S
+typedef list<i32> cpp_type "std::deque<int>" (a = "b") L
+struct A {
+  1: list<i32> cpp_type_list
+}
+
+--------------------------------------------------------------------------------
+
+(document
+  (typedef_definition
+    (definition_type
+      (container_type
+        (map
+          (string
+            (string_fragment))
+          (type
+            (primitive))
+          (type
+            (primitive)))))
+    (typedef_identifier))
+  (typedef_definition
+    (definition_type
+      (container_type
+        (set
+          (string
+            (string_fragment))
+          (type
+            (primitive)))))
+    (typedef_identifier))
+  (typedef_definition
+    (definition_type
+      (container_type
+        (list
+          (type
+            (primitive))
+          (string
+            (string_fragment))
+          (annotation_definition
+            (annotation_identifier
+              (identifier))
+            (literal
+              (string
+                (string_fragment)))))))
+    (typedef_identifier))
+  (struct_definition
+    (identifier)
+    (field
+      (field_id
+        (number))
+      (type
+        (container_type
+          (list
+            (type
+              (primitive)))))
+      (identifier))))
+
+================================================================================
+Type annotations on a namespace
+================================================================================
+
+namespace java foo.bar (java.package = "x")
+namespace xsd test (uri = "http://example.com/ns")
+
+--------------------------------------------------------------------------------
+
+(document
+  (namespace_declaration
+    (namespace_scope)
+    (namespace)
+    (annotation_definition
+      (annotation_identifier
+        (identifier)
+        (identifier))
+      (literal
+        (string
+          (string_fragment)))))
+  (namespace_declaration
+    (namespace_scope)
+    (namespace)
+    (namespace_uri
+      (string
+        (string_fragment)))))
+
+================================================================================
+A line comment ends at the end of the line, even after a backslash
+================================================================================
+
+// ends with a backslash \
+struct A {}
+# also here \
+const i32 X = 1
+
+--------------------------------------------------------------------------------
+
+(document
+  (comment)
+  (struct_definition
+    (identifier))
+  (comment)
+  (const_definition
+    (type
+      (primitive))
+    (identifier)
+    (literal
+      (number))))
+
+================================================================================
+uuid is a base type, and still a name
+================================================================================
+
+typedef uuid Id
+struct A {
+  1: uuid uuid
+  2: list<uuid> ids
+}
+
+--------------------------------------------------------------------------------
+
+(document
+  (typedef_definition
+    (definition_type
+      (primitive))
+    (typedef_identifier))
+  (struct_definition
+    (identifier)
+    (field
+      (field_id
+        (number))
+      (type
+        (primitive))
+      (identifier))
+    (field
+      (field_id
+        (number))
+      (type
+        (container_type
+          (list
+            (type
+              (primitive)))))
+      (identifier))))

@@ -33,13 +33,22 @@ module.exports = grammar({
       choice($._eol, $._eof)
     )),
 
-    property: $ => prec.left(1, seq(
-      $.key,
-      repeat($._space),
-      optional(choice('=', ':')),
-      repeat($._space),
-      optional($.value)
+    // fork: as in java.util.Properties, the key ends only at an unescaped
+    // space, `=` or `:`, so the value starts after a separator (`a${b}=c`
+    // has the key `a${b}`); a line that starts with `=` or `:` has an empty
+    // key (`=v` maps "" to "v")
+    property: $ => prec.left(1, choice(
+      seq(
+        $.key,
+        optional(seq($._separator, optional($.value)))
+      ),
+      seq(choice('=', ':'), repeat($._space), $.value)
     )),
+
+    _separator: $ => choice(
+      seq(repeat1($._space), optional(seq(choice('=', ':'), repeat($._space)))),
+      seq(choice('=', ':'), repeat($._space))
+    ),
 
     key: $ => prec.right(
       repeat1(
@@ -48,10 +57,15 @@ module.exports = grammar({
           $._char,
           $.escape,
           $._index,
-          '['
+          '[',
+          $._key_linebreak
         )
       )
     ),
+
+    // fork: a key goes on after a line continuation, without the leading
+    // white space of the next line (`ke\<newline>  y=v` has the key `key`)
+    _key_linebreak: _ => token(seq('\\', choice('\r\n', '\r', '\n'), /[ \t\f]*/)),
 
     _index: $ => prec.dynamic(1, seq(
       '[', alias(repeat($._char), $.index), ']'
@@ -62,7 +76,8 @@ module.exports = grammar({
       $.escape,
       $.substitution,
       $._linebreak,
-      '${'
+      '${',
+      $._final_backslash
     )),
 
     substitution: $ => prec.dynamic(1, seq(
@@ -88,15 +103,20 @@ module.exports = grammar({
 
     _linebreak: $ => seq('\\', $._eol),
 
+    // fork: a backslash that ends the file is dropped (Java ignores it)
+    _final_backslash: _ => prec(-1, '\\'),
+
     escape: _ => choice(
       /\\[^\r\n]/, /\\u[0-9a-fA-F]{4}/
     ),
 
-    comment: _ => /[#!].*/,
+    // fork: `\r` ends a line too (Java reads CR, LF and CR LF as line
+    // terminators), so neither a comment nor a character runs over it
+    comment: _ => /[#!][^\r\n]*/,
 
     _space: _ => /[ \t\f]/,
 
-    _char: _ => prec(-1, /./),
+    _char: _ => prec(-1, /[^\r\n]/),
 
     _eol: _ => /[\r\n]|\r\n/
   }

@@ -13,6 +13,21 @@
 > **Upstream PR:** pending where noted; n/a for pure pins.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **fork.13 (real-world clean rate):** grammar fixes (node-types additive): decimal, negative and exponent numbers (`@default(0.0)`, `@default(-1)`); `@@map` / `@@schema` block attributes in enums. Clean files: local corpus 94 → 100 of 100; prisma/prisma + dub + documenso + formbricks 597 → 618 of 733 (all 115 left are the new `// use prisma-8` / `prisma-next` contract dialect or its parser's fixtures, not the Prisma Schema Language); prisma-examples + cal.com 84 → 84 of 85 (the one left is a prisma-8 contract).
+> **fork.15 (schema engine cross-check):** compared with `@prisma/prisma-schema-wasm` 6.19 (lint,
+> datamodel and config: models, views, fields with type, list, optional, `@default`, `@id`, `@unique`,
+> `@updatedAt` and native type, enums and values with their db names, composite types, datasources,
+> generators) and 8.1 (lint, for the newest syntax). Fixes (node-types additive: new kind `object`): an
+> empty `//` comment ran on into the next line and hid it (the field after it was lost); `/* ... */`
+> comments (PSL `multi_line_comment`) are a `developer_comment`; object expressions (PSL
+> `object_expression`, partial indexes: `@@unique([email], where: { deletedAt: null })`; members are
+> `type_expression`). Three new corpus cases (`realworld.txt`). Parse table 223 → 239 states, speed
+> unchanged (−2% to −9% CPU, noise). Agreement: local corpus 100/100 (0 changed trees); the engine's own
+> test schemas and fourteen fresh projects (umami, hoppscotch, keystone, langfuse, trigger.dev, rallly,
+> redwood, teable, ghostfolio, papermark, amplication, blitz, wasp, inbox-zero): 362 datamodels agree, 0
+> differ; clean files 581 → 594 of 668, the rest are engine tests of invalid schemas (the engine rejects
+> them too) and a template. Kept on purpose, though the engine's parser rejects them: single quotes,
+> exponents, trailing commas in arguments, `type X = Y` aliases, several fields on one line, `model A {}`
+> on one line (the grammar does not read line ends).
 
 # Tree Sitter Prisma
 

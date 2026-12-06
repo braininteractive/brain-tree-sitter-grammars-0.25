@@ -412,8 +412,8 @@ Parent and combinator selectors
     (block
       (rule_set
         (selectors
-          (tag_name)
-          (nesting_selector))
+          (nesting_selector
+            (tag_name)))
         (block
           (declaration
             (property_name)
@@ -421,8 +421,8 @@ Parent and combinator selectors
       (rule_set
         (selectors
           (class_selector
-            (tag_name)
-            (nesting_selector)
+            (nesting_selector
+              (tag_name))
             (class_name)))
         (block
           (declaration
@@ -475,14 +475,14 @@ Parent and combinator selectors
       (extend_statement
         (nesting_selector)
         (arguments
-          (pseudo_class_selector
+          (child_selector
             (child_selector
-              (child_selector
-                (class_selector
-                  (class_name))
-                (tag_name))
+              (class_selector
+                (class_name))
               (tag_name))
-            (class_name))))
+            (pseudo_class_selector
+              (tag_name)
+              (class_name)))))
       (rule_set
         (selectors
           (pseudo_class_selector
@@ -534,12 +534,12 @@ Operations and interpolation
       (declaration
         (property_name)
         (parenthesized_value
-          (unary_expression
+          (binary_expression
             (binary_expression
-              (binary_expression
-                (variable)
-                (integer_value))
-              (integer_value)))))
+              (unary_expression
+                (variable))
+              (integer_value))
+            (integer_value))))
       (declaration
         (property_name)
         (parenthesized_value

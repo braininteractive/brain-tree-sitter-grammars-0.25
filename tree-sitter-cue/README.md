@@ -7,10 +7,44 @@
 > `parser.c` regenerated with tree-sitter-cli 0.25.10 (ABI 15); external scanner
 > (`src/scanner.c`) kept and still compiled by `bindings/rust/build.rs`; added a
 > synthetic smoke-test corpus (`test/corpus_smoke/`) and `tests/smoke.rs`.
-> No grammar-rule changes.
+> No grammar-rule changes until fork.15 (see below).
 > **Rebase policy:** binding-only diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25 binding.
 > **Upstream PR:** pending (link will be added here once opened).
+> **fork.15 (reference cross-check):** compared with the CUE parser (`cuelang.org/go/cue/parser`
+> v0.18.0, with v0.17.0 for old `X=` aliases: identifiers, numbers, binary operator spans) on the
+> local corpus: 349 of 349 files agree before and after; on the 3181 CUE files of 8 projects
+> (cue-lang/cue, cuelang.org, cue-by-example, holos, hof, kubevela, kubevela/catalog, grafana): 3058
+> → 3092 agree. Fixes, most of them ported by hand from upstream's own fixes of October 2026: a
+> multiplier (`1Ki`, `1.5G`, now on integers too) is an external `multiplier` token read only
+> directly after the number, so a label such as `Pi` on the next line is no longer taken for one;
+> quotes next to interpolations in multiline strings; raw strings, `null`, `true`, `false` and `_`
+> as labels; builtin names as references; nested brackets in attributes; call arguments directly
+> after the operand, so `(k): v` on the next line is a dynamic label; an index may end with a comma;
+> `0x_ff`; unary `==` (CUE v0.15); `~(X)` postfix aliases (v0.18); raw strings with any number of
+> `#` (`##"a"#b"##`, as in hof), whose closing delimiter, escapes (`\##n`) and interpolations
+> (`\##(x)`) take as many `#`; in a raw string only its own quote closes it and a backslash escapes
+> only with its `#` (`#"it'#"#`, `#"a\"#`), `#"""#` is a one-line literal (v0.18), and a backslash
+> at the end of a line of a multiline literal is an `escape_char`; and, from upstream's scanner,
+> nothing is read during error recovery, so a broken file no longer has string content scanned to
+> its end from every position (bar check: `nul_1mb`, `deep_tag_50k` and `error_storm_20k_lines` took
+> 50-60 s or more with fork.14, now pass). Raw strings with one `#` keep their tokens; with more,
+> the grammar's lexer reads the first two `#` and the scanner the rest of the delimiter, counting
+> the `#` (a stack, as interpolations nest), so the scanner is not called where any string may
+> start. Upstream's form, where the scanner reads every opening delimiter and the white space before
+> it, costs about 5% more instructions on all CUE code; this one costs +31 parse states and no
+> measurable time (instructions ×0.996 against fork.14 on the corpus, paired, runtime 0.25.10). In
+> an attribute body `##` stays two characters. Not ported: `if`, `for`, `let`, `try` and `else` as
+> references (upstream's form misreads list comprehensions with several guards), attributes between
+> the package clause and the imports (upstream +110 parse states, the cheapest form found +50; of
+> the 3181 project files only a test file of the CUE parser has them), operators at the start of a
+> line, `a~X?:`, and the experiments (`@experiment(...)`, `func(...) -> T`). 15 cases in
+> `test/corpus/fork.txt`; `numbers.txt` shows the new `multiplier` child. Parse states 749 → 780;
+> node-types.json additive (`multiplier`; `si_unit` field `unit` and child `number`; any primary
+> expression as callee; unary `==`; tokens `#"""#` and `#'''#`); `queries/highlights.scm` highlights
+> `(multiplier)`. Real code (local corpus, 349 files): clean 100% of valid files before and after, 0
+> regressions, 0 changed trees.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 [![Build Status](https://github.com/eonpatapon/tree-sitter-cue/actions/workflows/ci.yml/badge.svg)](https://github.com/eonpatapon/tree-sitter-cue/actions/workflows/ci.yml)
 [![Discord](https://img.shields.io/discord/1063097320771698699?logo=discord)](https://discord.gg/w7nTvsVJhm)

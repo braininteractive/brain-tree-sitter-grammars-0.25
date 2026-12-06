@@ -130,6 +130,21 @@ module.exports = grammar({
     $._raw_bytes_content,
     $._multi_raw_str_content,
     $._multi_raw_bytes_content,
+    $.multiplier,
+    // fork (upstream): never produced; valid only during error recovery,
+    // where the scanner reads nothing (no string content up to the end of
+    // the file from every position)
+    $._error_sentinel,
+    // fork: raw strings with several '#', as in ##"a"#b"##. The grammar's
+    // lexer reads the first two '#'; the scanner reads the rest of the
+    // opening delimiter and counts the '#', so that it finds the closing
+    // delimiter, the interpolations (\##() and the escapes (\##n) of the
+    // string. Raw strings with one '#' are read as before: the scanner is
+    // not called where a string may start, so other code does not pay for it.
+    $._hash_raw_start,
+    $._hash_raw_content,
+    $._hash_raw_end,
+    $._hash_raw_interpolation_start,
   ],
 
   inline: $ => [
@@ -146,6 +161,8 @@ module.exports = grammar({
     [$._embedding, $._label_alias_expr],
     [$._label_name, $.primary_expression],
     [$._label_name, $.string],
+    // fork (upstream): nested attribute brackets
+    [$._attr_item],
   ],
 
   word: $ => $.identifier,
@@ -213,25 +230,27 @@ module.exports = grammar({
       field('name', $.identifier),
       '(',
       optional(choice(',', '-')),
-      repeat(
-        prec.right(choice(
-          commaSep1($._attr_token),
-          seq('(', commaSep($._attr_token), ')'),
-          seq('[', commaSep($._attr_token), ']'),
-          seq('{', commaSep($._attr_token), '}'),
-          seq('<', commaSep($._attr_token), '>'),
-        )),
-      ),
+      repeat($._attr_group),
       ')',
     ),
-    _attr_token: $ => prec.right(choice(
+    // fork (upstream): brackets nest in the body of an attribute, as in
+    // @foo((x)), @foo(a=b(c)) and @foo(a=[1, 2]). Only (), [] and {} nest, as
+    // in CUE: < and > are ordinary characters, as in @test(eq, <4).
+    _attr_group: $ => prec.right(choice(
       $._attr_item,
-      seq($._attr_item, '=', choice($._attr_item, $.attr_path)),
-      seq('(', $._attr_item, ')', '=', choice($._attr_item, $.attr_path)),
+      ',',
+      prec.right(seq('=', optional(choice($._attr_item, $.attr_path, $._attr_brackets)))),
+      $._attr_brackets,
+    )),
+
+    _attr_brackets: $ => prec.right(choice(
+      seq('(', repeat($._attr_group), ')'),
+      seq('[', repeat($._attr_group), ']'),
+      seq('{', repeat($._attr_group), '}'),
     )),
 
     _attr_item: $ => choice(
-      $.string,
+      alias($._attr_string, $.string),
       $.number,
       $.float,
       $.si_unit,
@@ -241,7 +260,8 @@ module.exports = grammar({
       $.bottom,
       $.primitive_type,
       seq('[', ']', alias($._attr_item, $.slice_type)),
-      seq('*', alias($._attr_item, $.pointer_type)),
+      // fork (upstream): a * may stand alone, as in @foo(*[1] | [2]).
+      seq('*', optional(prec.dynamic(1, alias($._attr_item, $.pointer_type)))),
       $.package_path,
       $.identifier,
       prec(-1, /[^0-9_]/),
@@ -304,7 +324,13 @@ module.exports = grammar({
       prec(1, $.keyword_identifier),
       prec(1, alias($.primitive_type, $.identifier)),
       prec(1, alias($.builtin_function, $.identifier)),
+      // fork (upstream): null, true, false and _ name fields too, and a raw
+      // string is a label like any other string ($.null rather than 'null',
+      // so that the null literal stays a single token)
+      prec(1, alias(choice($.null, 'true', 'false', '_'), $.identifier)),
       prec.dynamic(1, alias($._simple_string_lit, $.string)),
+      prec.dynamic(1, alias($._simple_raw_string_lit, $.string)),
+      prec.dynamic(1, alias($._hash_raw_lit, $.string)),
       prec.dynamic(1, $.selector_expression),
       prec.dynamic(1, alias($.parenthesized_expression, $.dynamic)),
     ),
@@ -334,6 +360,8 @@ module.exports = grammar({
       '~',
       choice(
         field('field', $.identifier),
+        // fork: `~(X)` names the field only (CUE v0.18)
+        seq('(', field('field', $.identifier), ')'),
         seq('(', field('label', $.identifier), ',', field('field', $.identifier), ')'),
       ),
     ),
@@ -385,6 +413,7 @@ module.exports = grammar({
     )),
 
     primary_expression: $ => choice(
+      $._builtin_reference,
       $.parenthesized_expression,
       $.selector_expression,
       $.index_expression,
@@ -393,6 +422,10 @@ module.exports = grammar({
       $.identifier,
       $.literal,
     ),
+
+    // fork (upstream): the name of a builtin function used as a reference,
+    // as in x: len, rather than called.
+    _builtin_reference: $ => alias($.builtin_function, $.identifier),
 
     postfix_expression: $ => prec(PREC.call, seq(
       $.primary_expression,
@@ -422,7 +455,8 @@ module.exports = grammar({
     },
 
     unary_expression: $ => {
-      const unary_operators = ['+', '-', '!', '*', '!=', '<', '<=', '>', '>=', '=~', '!~'];
+      // fork: `==` is unary too (CUE v0.15)
+      const unary_operators = ['+', '-', '!', '*', '==', '!=', '<', '<=', '>', '>=', '=~', '!~'];
 
       return choice(...unary_operators.map((operator) => prec(PREC.unary, seq(
         field('operator', operator),
@@ -432,21 +466,25 @@ module.exports = grammar({
 
     parenthesized_expression: $ => seq('(', $.expression, ')'),
 
+    // fork (upstream): a call applies to any operand, as in f(1), int(1) and
+    // [1](0).
     call_expression: $ => prec(PREC.call, seq(
       field('function', choice(
         $.builtin_function,
-        $.selector_expression,
-        $.identifier,
+        $.primary_expression,
       )),
       $.arguments,
     )),
 
-    index_expression: $ => seq(
+    // fork (upstream): an index may end with a comma, as in l[0,] and l[1
+    // followed by a newline (CUE inserts the comma)
+    index_expression: $ => prec(PREC.call, seq(
       $.primary_expression,
       token.immediate('['),
       field('index', $.expression),
+      optional(','),
       ']',
-    ),
+    )),
 
     selector_expression: $ => seq(
       $.primary_expression,
@@ -454,8 +492,11 @@ module.exports = grammar({
       choice($.identifier, alias($._simple_string_lit, $.string)),
     ),
 
+    // fork (upstream): the arguments directly follow the function, as cue fmt
+    // writes them, so that a dynamic label such as (k) on the next line is
+    // not taken as a call.
     arguments: $ => seq(
-      '(',
+      token.immediate('('),
       commaSep(optional($.expression)),
       ')',
     ),
@@ -486,19 +527,20 @@ module.exports = grammar({
     null: _ => 'null',
 
     number: _ => {
+      // fork (upstream): an underscore may follow the base prefix (0x_ff)
       const binary_literal = seq(
-        /0[bB]/,
+        /0[bB]_?/,
         /[01](_?[01])*/,
       );
 
       const hex_literal = seq(
-        /0[xX]/,
+        /0[xX]_?/,
         /[\da-fA-F](_?[\da-fA-F])*/,
       );
 
       const octal_literal = seq(
         optional(choice('-', '+')),
-        /0[oO]/,
+        /0[oO]_?/,
         /[0-7](_?[0-7])*/,
       );
 
@@ -549,14 +591,14 @@ module.exports = grammar({
       return token(choice(decimal_float_literal, hex_float_literal));
     },
 
+    // fork (upstream): a number with a multiplier, as in 1Ki and 1.5G. The
+    // external scanner recognizes the multiplier only directly after the
+    // number, so that a label on the next line, such as Pi, is not taken as
+    // one (an immediate token made of letters is a keyword of identifier,
+    // and keywords ignore immediacy).
     si_unit: $ => seq(
-      $.float,
-      field('unit',
-        token.immediate(seq(
-          choice('K', 'M', 'G', 'T', 'P'),
-          optional('i'),
-        )),
-      ),
+      choice($.float, $.number),
+      field('unit', $.multiplier),
     ),
 
     escape_char: _ => token.immediate(seq(
@@ -587,6 +629,23 @@ module.exports = grammar({
       ),
     ),
 
+    // fork (upstream): in a multiline literal, a backslash at the end of a
+    // line escapes the newline.
+    _escape_newline: _ => token.immediate(seq('\\', repeat('#'), /\r?\n/)),
+
+    // fork: the strings of an attribute body, all but the raw strings with
+    // several '#': there `##` stays two characters, as before.
+    _attr_string: $ => choice(
+      $._simple_string_lit,
+      $._simple_bytes_lit,
+      $._multiline_string_lit,
+      $._multiline_bytes_lit,
+      $._simple_raw_string_lit,
+      $._simple_raw_bytes_lit,
+      $._multiline_raw_string_lit,
+      $._multiline_raw_bytes_lit,
+    ),
+
     string: $ => choice(
       $._simple_string_lit,
       $._simple_bytes_lit,
@@ -596,6 +655,7 @@ module.exports = grammar({
       $._simple_raw_bytes_lit,
       $._multiline_raw_string_lit,
       $._multiline_raw_bytes_lit,
+      $._hash_raw_lit,
     ),
 
     _simple_string_lit: $ => seq(
@@ -625,6 +685,7 @@ module.exports = grammar({
         $._multi_str_content,
         $.interpolation,
         $._escape_unicode,
+        alias($._escape_newline, $.escape_char),
       )),
       token('"""'),
     ),
@@ -636,29 +697,39 @@ module.exports = grammar({
         $.interpolation,
         $.escape_byte,
         $._escape_unicode,
+        alias($._escape_newline, $.escape_char),
       )),
       token('\'\'\''),
     ),
 
-    _simple_raw_string_lit: $ => seq(
-      '#"',
-      repeat(choice(
-        $._raw_str_content,
-        $.raw_interpolation,
-        $._escape_unicode,
-      )),
-      '"#',
+    _simple_raw_string_lit: $ => choice(
+      seq(
+        '#"',
+        repeat(choice(
+          $._raw_str_content,
+          $.raw_interpolation,
+          $._escape_unicode,
+        )),
+        '"#',
+      ),
+      // fork (upstream): three quotes that are not followed by a newline
+      // are the content of a one-line literal, as in #"""# (CUE v0.18).
+      '#"""#',
     ),
 
-    _simple_raw_bytes_lit: $ => seq(
-      '#\'',
-      repeat(choice(
-        $._raw_bytes_content,
-        $.raw_interpolation,
-        $.escape_byte,
-        $._escape_unicode,
-      )),
-      '\'#',
+    _simple_raw_bytes_lit: $ => choice(
+      seq(
+        '#\'',
+        repeat(choice(
+          $._raw_bytes_content,
+          $.raw_interpolation,
+          $.escape_byte,
+          $._escape_unicode,
+        )),
+        '\'#',
+      ),
+      // fork (upstream): as #"""#.
+      '#\'\'\'#',
     ),
 
     _multiline_raw_string_lit: $ => seq(
@@ -667,6 +738,7 @@ module.exports = grammar({
         $._multi_raw_str_content,
         $.raw_interpolation,
         $._escape_unicode,
+        alias($._escape_newline, $.escape_char),
       )),
       token('"""#'),
     ),
@@ -678,13 +750,38 @@ module.exports = grammar({
         $.raw_interpolation,
         $.escape_byte,
         $._escape_unicode,
+        alias($._escape_newline, $.escape_char),
       )),
       token('\'\'\'#'),
     ),
 
+    // fork: the first two '#' of a raw string with several (hidden, as the
+    // rest of its delimiters).
+    _hashes: _ => /##/,
+
+    // fork: a raw string with several '#', string or bytes, on one line or
+    // several: one rule for the four kinds of literal, whose delimiters are
+    // hidden (the scanner knows which kind it reads).
+    _hash_raw_lit: $ => seq(
+      $._hashes,
+      $._hash_raw_start,
+      repeat(choice(
+        $._hash_raw_content,
+        $.raw_interpolation,
+        $.escape_byte,
+        $._escape_unicode,
+        alias($._escape_newline, $.escape_char),
+      )),
+      $._hash_raw_end,
+    ),
+
     interpolation: $ => seq('\\(', $.expression, ')'),
 
-    raw_interpolation: $ => seq('\\#(', $.expression, ')'),
+    raw_interpolation: $ => seq(
+      choice('\\#(', alias($._hash_raw_interpolation_start, '\\#(')),
+      $.expression,
+      ')',
+    ),
 
     comment: _ => token(seq('//', /.*/)),
   },

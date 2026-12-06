@@ -63,7 +63,9 @@ module.exports = grammar({
   name: 'rust',
 
   extras: $ => [
-    /\s/,
+    // Rust's whitespace (Pattern_White_Space): ASCII whitespace, NEL, the LRM/RLM marks and the
+    // line/paragraph separators.
+    /[\s\u0085\u200E\u200F\u2028\u2029]/,
     $.line_comment,
     $.block_comment,
   ],
@@ -100,6 +102,7 @@ module.exports = grammar({
     $._declaration_statement,
     $._reserved_identifier,
     $._expression_ending_with_block,
+    $._macro_name,
   ],
 
   conflicts: $ => [
@@ -114,6 +117,16 @@ module.exports = grammar({
     [$.visibility_modifier],
     [$.visibility_modifier, $.scoped_identifier, $.scoped_type_identifier],
     [$.foreign_mod_item, $.function_modifiers],
+    [$.range_expression],
+    [$.break_expression],
+    // Modifiers that also start a function: `default const C` / `default const fn`,
+    // `const async || {}` / `const async fn`, `default unsafe impl` / `default unsafe fn`.
+    [$._const_keyword, $.function_modifiers],
+    [$._closure_qualifiers, $.function_modifiers],
+    [$._impl_qualifiers, $.function_modifiers],
+    // `const unsafe impl` / `const unsafe trait` / `const unsafe fn`.
+    [$.function_modifiers, $._impl_qualifiers, $._trait_head],
+    [$.function_modifiers, $._trait_head],
   ],
 
   word: $ => $.identifier,
@@ -134,11 +147,13 @@ module.exports = grammar({
     expression_statement: $ => choice(
       seq($._expression, ';'),
       prec(1, $._expression_ending_with_block),
+      prec(1, seq(alias($._braced_macro_invocation, $.macro_invocation), ';')),
     ),
 
     _declaration_statement: $ => choice(
       $.const_item,
       $.macro_invocation,
+      alias($._braced_macro_invocation, $.macro_invocation),
       $.macro_definition,
       $.empty_statement,
       $.attribute_item,
@@ -153,6 +168,7 @@ module.exports = grammar({
       $.function_signature_item,
       $.impl_item,
       $.trait_item,
+      $.trait_alias_item,
       $.associated_type,
       $.let_declaration,
       $.use_declaration,
@@ -163,22 +179,39 @@ module.exports = grammar({
     // Section - Macro definitions
 
     macro_definition: $ => {
+      // Rules end with `;` in `macro_rules!` and with `,` in a `macro` item.
       const rules = seq(
-        repeat(seq($.macro_rule, ';')),
+        repeat(seq($.macro_rule, choice(';', ','))),
         optional($.macro_rule),
       );
 
-      return seq(
-        // Generated code may separate the two tokens: `macro_rules ! name {`.
-        choice('macro_rules!', seq('macro_rules', '!')),
-        field('name', choice(
-          $.identifier,
-          $._reserved_identifier,
-        )),
-        choice(
-          seq('(', rules, ')', ';'),
-          seq('[', rules, ']', ';'),
-          seq('{', rules, '}'),
+      return choice(
+        seq(
+          // Generated code may separate the two tokens: `macro_rules ! name {`.
+          choice('macro_rules!', seq('macro_rules', '!')),
+          field('name', choice(
+            $.identifier,
+            $._reserved_identifier,
+          )),
+          choice(
+            seq('(', rules, ')', ';'),
+            seq('[', rules, ']', ';'),
+            seq('{', rules, '}'),
+          ),
+        ),
+        // A `macro` item (declarative macros 2.0, unstable `decl_macro`): `macro m($e:expr) { ... }`
+        // is a single rule; `macro m { (...) => { ... }, ... }` separates its rules with commas.
+        seq(
+          optional($.visibility_modifier),
+          'macro',
+          field('name', choice(
+            $.identifier,
+            $._reserved_identifier,
+          )),
+          choice(
+            alias($._single_macro_rule, $.macro_rule),
+            seq('{', rules, '}'),
+          ),
         ),
       );
     },
@@ -186,6 +219,12 @@ module.exports = grammar({
     macro_rule: $ => seq(
       field('left', $.token_tree_pattern),
       '=>',
+      field('right', $.token_tree),
+    ),
+
+    // The one rule of `macro m($e:expr) { ... }`: parenthesized parameters, then the body.
+    _single_macro_rule: $ => seq(
+      field('left', alias($._parenthesized_token_tree_pattern, $.token_tree_pattern)),
       field('right', $.token_tree),
     ),
 
@@ -200,10 +239,12 @@ module.exports = grammar({
     ),
 
     token_tree_pattern: $ => choice(
-      seq('(', repeat($._token_pattern), ')'),
+      $._parenthesized_token_tree_pattern,
       seq('[', repeat($._token_pattern), ']'),
       seq('{', repeat($._token_pattern), '}'),
     ),
+
+    _parenthesized_token_tree_pattern: $ => seq('(', repeat($._token_pattern), ')'),
 
     token_binding_pattern: $ => prec(1, seq(
       field('name', $.metavariable),
@@ -306,7 +347,7 @@ module.exports = grammar({
       optional($.visibility_modifier),
       'struct',
       field('name', $._type_identifier),
-      field('type_parameters', optional($.type_parameters)),
+      optional($._item_type_parameters),
       choice(
         seq(
           optional($.where_clause),
@@ -317,7 +358,7 @@ module.exports = grammar({
           optional($.where_clause),
           ';',
         ),
-        ';',
+        seq(optional($.where_clause), ';'),
       ),
     ),
 
@@ -325,7 +366,7 @@ module.exports = grammar({
       optional($.visibility_modifier),
       'union',
       field('name', $._type_identifier),
-      field('type_parameters', optional($.type_parameters)),
+      optional($._item_type_parameters),
       optional($.where_clause),
       field('body', $.field_declaration_list),
     ),
@@ -334,7 +375,7 @@ module.exports = grammar({
       optional($.visibility_modifier),
       'enum',
       field('name', $._type_identifier),
-      field('type_parameters', optional($.type_parameters)),
+      optional($._item_type_parameters),
       optional($.where_clause),
       field('body', $.enum_variant_list),
     ),
@@ -371,6 +412,8 @@ module.exports = grammar({
       field('name', $._field_identifier),
       ':',
       field('type', $._type),
+      // `a: u8 = 1` (unstable `default_field_values`).
+      optional(seq('=', field('default_value', $._expression))),
     ),
 
     ordered_field_declaration_list: $ => seq(
@@ -396,10 +439,13 @@ module.exports = grammar({
       ';',
     ),
 
+    // `const`; `default const` in a specializing impl (unstable `specialization`).
+    _const_keyword: _ => choice('const', seq('default', 'const')),
+
     const_item: $ => seq(
       optional($.visibility_modifier),
-      'const',
-      field('name', $.identifier),
+      $._const_keyword,
+      $._const_name,
       ':',
       field('type', $._type),
       optional(
@@ -408,8 +454,12 @@ module.exports = grammar({
           field('value', $._expression),
         ),
       ),
+      optional($.where_clause),
       ';',
     ),
+
+    // `const C<T>: u32 = 0 where T: Tr;` (unstable `generic_const_items`).
+    _const_name: $ => seq(field('name', $.identifier), optional($._item_type_parameters)),
 
     static_item: $ => seq(
       optional($.visibility_modifier),
@@ -431,16 +481,35 @@ module.exports = grammar({
       ';',
     ),
 
-    type_item: $ => seq(
-      optional($.visibility_modifier),
-      'type',
-      field('name', $._type_identifier),
-      field('type_parameters', optional($.type_parameters)),
+    // `trait A = B + C;` (unstable `trait_alias`).
+    trait_alias_item: $ => seq(
+      $._trait_head,
+      '=',
+      field('bounds', $._type),
       optional($.where_clause),
+      ';',
+    ),
+
+    // `type`; `default type` in a specializing impl (unstable `specialization`).
+    _type_keyword: _ => choice('type', seq('default', 'type')),
+
+    type_item: $ => seq(
+      $._type_head,
       '=',
       field('type', $._type),
       optional($.where_clause),
       ';',
+    ),
+
+    // Shared by `type_item` and `associated_type`; an associated type default may also have
+    // bounds (`type Output: Clone = u8;`).
+    _type_head: $ => seq(
+      optional($.visibility_modifier),
+      $._type_keyword,
+      field('name', $._type_identifier),
+      optional($._item_type_parameters),
+      optional($._bounds),
+      optional($.where_clause),
     ),
 
     function_item: $ => seq(
@@ -448,7 +517,7 @@ module.exports = grammar({
       optional($.function_modifiers),
       'fn',
       field('name', choice($.identifier, $.metavariable)),
-      field('type_parameters', optional($.type_parameters)),
+      optional($._item_type_parameters),
       field('parameters', $.parameters),
       optional(seq('->', field('return_type', $._type))),
       optional($.where_clause),
@@ -460,7 +529,7 @@ module.exports = grammar({
       optional($.function_modifiers),
       'fn',
       field('name', choice($.identifier, $.metavariable)),
-      field('type_parameters', optional($.type_parameters)),
+      optional($._item_type_parameters),
       field('parameters', $.parameters),
       optional(seq('->', field('return_type', $._type))),
       optional($.where_clause),
@@ -470,6 +539,8 @@ module.exports = grammar({
     function_modifiers: $ => repeat1(choice(
       'async',
       'default',
+      // `final fn` in a trait (unstable `final_associated_functions`).
+      'final',
       'const',
       'unsafe',
       // Item safety qualifier inside `unsafe extern` blocks (Rust 2024).
@@ -488,77 +559,117 @@ module.exports = grammar({
     where_predicate: $ => seq(
       field('left', choice(
         $.lifetime,
-        $._type_identifier,
-        $.scoped_type_identifier,
-        $.generic_type,
-        $.reference_type,
-        $.pointer_type,
-        $.tuple_type,
-        $.array_type,
+        $._type,
         $.higher_ranked_trait_bound,
-        alias(choice(...primitiveTypes), $.primitive_type),
       )),
-      field('bounds', $.trait_bounds),
+      field('bounds', choice($.trait_bounds, alias($._empty_trait_bounds, $.empty_trait_bounds))),
     ),
 
     impl_item: $ => seq(
-      optional('unsafe'),
+      optional($._impl_qualifiers),
       'impl',
-      field('type_parameters', optional($.type_parameters)),
-      optional(seq(
-        optional('!'),
-        field('trait', choice(
-          $._type_identifier,
-          $.scoped_type_identifier,
-          $.generic_type,
-        )),
-        'for',
-      )),
+      optional($._item_type_parameters),
+      optional($._impl_trait),
       field('type', $._type),
       optional($.where_clause),
       choice(field('body', $.declaration_list), ';'),
     ),
 
+    // `unsafe impl`; `default impl`, `default unsafe impl` (unstable `specialization`);
+    // `const impl`, `const unsafe impl` (unstable `const_trait_impl`).
+    _impl_qualifiers: _ => choice(
+      'unsafe',
+      seq(choice('default', 'const'), optional('unsafe')),
+    ),
+
+    // `Trait for` in `impl Trait for Type`. A rule of its own, so that the rest of the impl is
+    // parsed by the same states whichever form of trait (and of generic parameters) precedes it.
+    _impl_trait: $ => prec(1, seq(
+      // `impl const Trait for T` (unstable `const_trait_impl`).
+      optional(choice('!', 'const')),
+      field('trait', choice(
+        $._type_identifier,
+        $.scoped_type_identifier,
+        $.generic_type,
+      )),
+      'for',
+    )),
+
     trait_item: $ => seq(
-      optional($.visibility_modifier),
-      optional('unsafe'),
-      'trait',
-      field('name', $._type_identifier),
-      field('type_parameters', optional($.type_parameters)),
-      field('bounds', optional($.trait_bounds)),
+      $._trait_head,
+      optional($._bounds),
       optional($.where_clause),
       field('body', $.declaration_list),
     ),
 
-    associated_type: $ => seq(
-      // `pub type T;` in an extern block (foreign types, e.g. under wasm-bindgen).
+    // The head shared by `trait_item` and `trait_alias_item`.
+    _trait_head: $ => seq(
       optional($.visibility_modifier),
-      'type',
+      // `impl(crate) trait` (unstable `impl_restriction`).
+      optional($.impl_restriction),
+      // `const trait`, `const unsafe trait` (unstable `const_trait_impl`).
+      optional(choice('unsafe', seq('const', optional('unsafe')))),
+      // `auto trait` (unstable `auto_traits`).
+      optional('auto'),
+      'trait',
       field('name', $._type_identifier),
-      field('type_parameters', optional($.type_parameters)),
-      field('bounds', optional($.trait_bounds)),
-      optional($.where_clause),
-      ';',
+      optional($._item_type_parameters),
     ),
+
+    // `pub type T;` in an extern block is one too (foreign types, e.g. under wasm-bindgen).
+    associated_type: $ => seq($._type_head, ';'),
 
     trait_bounds: $ => seq(
       ':',
       sepBy1('+', choice(
         $._type,
+        seq($._bound_modifiers, $._type),
         $.lifetime,
         $.higher_ranked_trait_bound,
       )),
+      // A trailing `+` (`T: Clone +`), only where no further bound follows.
+      optional(prec(-1, '+')),
     ),
+
+    // `T:` bounds by nothing. Where the bounds are optional it stays as a plain `:` token, without a
+    // `bounds` field; a where predicate's required bounds hold it as `empty_trait_bounds`. Bounds
+    // are read greedily, as in rustc: a `:` followed by anything that can start a bound begins
+    // `trait_bounds`.
+    _empty_trait_bounds: _ => prec(-1, ':'),
+
+    _bounds: $ => choice(field('bounds', $.trait_bounds), $._empty_trait_bounds),
 
     higher_ranked_trait_bound: $ => seq(
       'for',
-      field('type_parameters', $.type_parameters),
+      field('type_parameters', choice(
+        $.type_parameters,
+        alias($._empty_type_parameters, $.empty_type_parameters),
+      )),
       field('type', $._type),
     ),
+
+    // Modifiers of a trait bound (unstable): `[const] Destruct`, `~const Default`, `const Clone`
+    // (`const_trait_impl`), `async Fn()` (`async_trait_bounds`). Before `fn`, `const` and `async`
+    // are the qualifiers of a function pointer type instead (`impl const fn()`).
+    _bound_modifiers: _ => prec.right(-1, choice(
+      seq(choice(seq('[', 'const', ']'), seq('~', 'const'), 'const'), optional('async')),
+      'async',
+    )),
 
     removed_trait_bound: $ => seq(
       '?',
       $._type,
+    ),
+
+    // `<>`: an empty generic parameter list (`struct S<>;`, `fn f<>() {}`, `for<> Fn()`). Where
+    // the parameters are optional it stays as plain `<` `>` tokens, without a `type_parameters`
+    // field; a bound's required parameters hold it as `empty_type_parameters`. Like
+    // `type_parameters`, it belongs to the item or bound, not to a function type (`dyn for<> Fn()`).
+    _empty_type_parameters: _ => prec(1, seq('<', '>')),
+
+    _item_type_parameters: $ => choice(
+      field('type_parameters', $.type_parameters),
+      $._empty_type_parameters,
     ),
 
     type_parameters: $ => prec(1, seq(
@@ -598,7 +709,7 @@ module.exports = grammar({
 
     type_parameter: $ => prec(1, seq(
       field('name', $._type_identifier),
-      optional(field('bounds', $.trait_bounds)),
+      optional($._bounds),
       optional(
         seq(
           '=',
@@ -609,11 +720,11 @@ module.exports = grammar({
 
     lifetime_parameter: $ => prec(1, seq(
       field('name', $.lifetime),
-      optional(field('bounds', $.trait_bounds)),
+      optional($._bounds),
     )),
 
     let_declaration: $ => seq(
-      'let',
+      $._let_keyword,
       optional($.mutable_specifier),
       field('pattern', $._pattern),
       optional(seq(
@@ -630,6 +741,9 @@ module.exports = grammar({
       )),
       ';',
     ),
+
+    // `let`, or `super let` (unstable `super_let`).
+    _let_keyword: $ => seq(optional(alias($.super, 'super')), 'let'),
 
     use_declaration: $ => seq(
       optional($.visibility_modifier),
@@ -715,7 +829,7 @@ module.exports = grammar({
 
     extern_modifier: $ => seq(
       'extern',
-      optional($.string_literal),
+      optional(choice($.string_literal, $.raw_string_literal)),
     ),
 
     visibility_modifier: $ => choice(
@@ -735,6 +849,19 @@ module.exports = grammar({
       ),
     ),
 
+    // `impl(crate)`: where a trait may be implemented (unstable `impl_restriction`).
+    impl_restriction: $ => seq(
+      'impl',
+      '(',
+      choice(
+        $.self,
+        $.super,
+        $.crate,
+        seq('in', $._path),
+      ),
+      ')',
+    ),
+
     // Section - Types
 
     _type: $ => choice(
@@ -749,6 +876,8 @@ module.exports = grammar({
       $.array_type,
       $.function_type,
       $._type_identifier,
+      // A type named like a contextual keyword: `struct S { u: union }`, `impl default {}`.
+      alias($._reserved_identifier, $.type_identifier),
       $.macro_invocation,
       $.never_type,
       $.dynamic_type,
@@ -792,8 +921,11 @@ module.exports = grammar({
       '>',
     ),
 
+    // `for<> fn()`: no lifetimes, kept as plain tokens.
+    _empty_for_lifetimes: _ => seq('for', '<', '>'),
+
     function_type: $ => seq(
-      optional($.for_lifetimes),
+      optional(choice($.for_lifetimes, $._empty_for_lifetimes)),
       prec(PREC.call, seq(
         choice(
           field('trait', choice(
@@ -822,11 +954,13 @@ module.exports = grammar({
     generic_function: $ => prec(1, seq(
       field('function', choice(
         $.identifier,
+        // `gen::<T>()`: a function named like a contextual keyword (`gen` before 2024).
+        $._reserved_identifier,
         $.scoped_identifier,
         $.field_expression,
       )),
       '::',
-      field('type_arguments', $.type_arguments),
+      field('type_arguments', choice($.type_arguments, $.empty_type_arguments)),
     )),
 
     generic_type: $ => prec(1, seq(
@@ -835,7 +969,7 @@ module.exports = grammar({
         $._reserved_identifier,
         $.scoped_type_identifier,
       )),
-      field('type_arguments', $.type_arguments),
+      field('type_arguments', choice($.type_arguments, $.empty_type_arguments)),
     )),
 
     generic_type_with_turbofish: $ => seq(
@@ -844,14 +978,18 @@ module.exports = grammar({
         $.scoped_identifier,
       )),
       '::',
-      field('type_arguments', $.type_arguments),
+      field('type_arguments', choice($.type_arguments, $.empty_type_arguments)),
     ),
 
-    bounded_type: $ => prec.left(-1, seq(
-      choice($.lifetime, $._type, $.use_bounds),
-      '+',
-      choice($.lifetime, $._type, $.use_bounds),
-    )),
+    bounded_type: $ => choice(
+      prec.left(-1, seq(
+        choice($.lifetime, $._type, $.use_bounds),
+        '+',
+        choice($.lifetime, $._type, $.use_bounds, seq($._bound_modifiers, $._type)),
+      )),
+      // A trailing `+` (`dyn Send +`), only where no further bound follows.
+      prec(-2, seq(choice($.lifetime, $._type, $.use_bounds), '+')),
+    ),
 
     use_bounds: $ => seq(
       'use',
@@ -879,17 +1017,21 @@ module.exports = grammar({
           $.negative_literal,
           $.block,
         ),
-        optional($.trait_bounds),
+        optional(choice($.trait_bounds, $._empty_trait_bounds)),
       )),
       optional(','),
       '>',
     ),
 
+    // `<>`: an empty list of generic arguments, e.g. `Vec<>`, `f::<>()`.
+    empty_type_arguments: _ => seq(token(prec(1, '<')), '>'),
+
     type_binding: $ => seq(
       field('name', $._type_identifier),
-      field('type_arguments', optional($.type_arguments)),
+      optional(choice(field('type_arguments', $.type_arguments), seq(token(prec(1, '<')), '>'))),
       '=',
-      field('type', $._type),
+      // `Tr<N = 3>` (unstable `associated_const_equality`).
+      field('type', choice($._type, $._literal, $.negative_literal, $.block)),
     ),
 
     reference_type: $ => seq(
@@ -909,7 +1051,8 @@ module.exports = grammar({
 
     abstract_type: $ => seq(
       'impl',
-      optional(seq('for', $.type_parameters)),
+      optional(seq('for', choice($.type_parameters, $._empty_type_parameters))),
+      optional($._bound_modifiers),
       field('trait', prec(1, choice(
         $._type_identifier,
         $.scoped_type_identifier,
@@ -949,11 +1092,16 @@ module.exports = grammar({
       $.type_cast_expression,
       $.call_expression,
       $.return_expression,
+      $.become_expression,
       $.yield_expression,
+      $.yeet_expression,
       $._literal,
       prec.left($.identifier),
       alias(choice(...primitiveTypes), $.identifier),
       prec.left($._reserved_identifier),
+      // `_` in an expression is the left side of a destructuring assignment: `_ = f()`,
+      // also as a closure body (`|x| _ = f(x)`).
+      prec.left(alias('_', $.identifier)),
       $.self,
       $.scoped_identifier,
       $.generic_function,
@@ -962,6 +1110,9 @@ module.exports = grammar({
       $.array_expression,
       $.tuple_expression,
       prec(1, $.macro_invocation),
+      prec(1, alias($._try_macro_invocation, $.macro_invocation)),
+      // 2015 edition: `try` was an identifier (`match try() {}`); `try {` stays a try block.
+      prec.left(alias('try', $.identifier)),
       $.unit_expression,
       $.break_expression,
       $.continue_expression,
@@ -993,16 +1144,37 @@ module.exports = grammar({
     ),
 
     macro_invocation: $ => seq(
-      field('macro', choice(
-        $.scoped_identifier,
-        $.identifier,
-        $._reserved_identifier,
-        // A macro may be named like a primitive type, e.g. `str![...]`.
-        alias(choice(...primitiveTypes), $.identifier),
-      )),
+      field('macro', $._macro_name),
       '!',
       alias($.delim_token_tree, $.token_tree),
     ),
+
+    _macro_name: $ => choice(
+      $.scoped_identifier,
+      $.identifier,
+      $._reserved_identifier,
+      // A macro may be named like a primitive type, e.g. `str![...]`.
+      alias(choice(...primitiveTypes), $.identifier),
+    ),
+
+    // `try!(e)` from 2015-edition code (`try` is a keyword since 2018, spelled `r#try!` there).
+    // Only in expression position, so that a 2015 binding named `try` stays an identifier.
+    _try_macro_invocation: $ => seq(
+      field('macro', alias('try', $.identifier)),
+      '!',
+      alias($.delim_token_tree, $.token_tree),
+    ),
+
+    // A brace-delimited macro invocation that starts a statement is a whole statement, like a
+    // block-like expression: `m! {} - 1` is the statement `m! {}` then `-1`, and `m! {} (a, b)`
+    // is not a call. Only `.` and `?` continue it as an expression (`m! {}.len()`), as in rustc.
+    _braced_macro_invocation: $ => seq(
+      field('macro', $._macro_name),
+      '!',
+      alias($._braced_token_tree, $.token_tree),
+    ),
+
+    _braced_token_tree: $ => prec(1, seq('{', repeat($._delim_tokens), '}')),
 
     delim_token_tree: $ => choice(
       seq('(', repeat($._delim_tokens), ')'),
@@ -1035,6 +1207,8 @@ module.exports = grammar({
       field('path', optional(choice(
         $._path,
         alias($.generic_type_with_turbofish, $.generic_type),
+        // `<S as T>::A { x: 1 }` (unstable `more_qualified_paths`).
+        $.bracketed_type,
       ))),
       '::',
       field('name', $._type_identifier),
@@ -1051,12 +1225,15 @@ module.exports = grammar({
       field('name', $._type_identifier),
     ),
 
-    range_expression: $ => prec.left(PREC.range, choice(
-      seq($._expression, choice('..', '...', '..='), $._expression),
-      seq($._expression, '..'),
-      seq('..', $._expression),
-      '..',
-    )),
+    range_expression: $ => choice(
+      prec.left(PREC.range, seq($._expression, choice('..', '...', '..='), $._expression)),
+      // `a..` (and `..`) is open only when no expression follows: `a..-b`, `a..*b`, `a..(b)` take the
+      // operand (rustc parses the operand whenever the next token can begin an expression).
+      // The open reading survives only where the operand cannot, e.g. `for i in 0.. {}`.
+      prec.dynamic(-1, prec(PREC.range, seq($._expression, '..'))),
+      prec.left(PREC.range, seq(choice('..', '..='), $._expression)),
+      prec.dynamic(-1, prec(PREC.range, '..')),
+    ),
 
     unary_expression: $ => prec(PREC.unary, seq(
       choice('-', '*', '!'),
@@ -1099,13 +1276,13 @@ module.exports = grammar({
       ))));
     },
 
-    assignment_expression: $ => prec.left(PREC.assign, seq(
+    assignment_expression: $ => prec.right(PREC.assign, seq(
       field('left', $._expression),
       '=',
       field('right', $._expression),
     )),
 
-    compound_assignment_expr: $ => prec.left(PREC.assign, seq(
+    compound_assignment_expr: $ => prec.right(PREC.assign, seq(
       field('left', $._expression),
       field('operator', choice('+=', '-=', '*=', '/=', '%=', '&=', '|=', '^=', '<<=', '>>=')),
       field('right', $._expression),
@@ -1127,8 +1304,11 @@ module.exports = grammar({
         $.scoped_type_identifier,
       )),
       '::',
-      field('type_arguments', $.type_arguments),
+      field('type_arguments', choice($.type_arguments, $.empty_type_arguments)),
     ),
+
+    // `become f()` (unstable `explicit_tail_calls`).
+    become_expression: $ => prec.left(seq('become', $._expression)),
 
     return_expression: $ => choice(
       prec.left(seq('return', $._expression)),
@@ -1138,6 +1318,12 @@ module.exports = grammar({
     yield_expression: $ => choice(
       prec.left(seq('yield', $._expression)),
       prec(-1, 'yield'),
+    ),
+
+    // `do yeet` (unstable `yeet_expr`).
+    yeet_expression: $ => choice(
+      prec.left(seq('do', 'yeet', $._expression)),
+      prec(-1, seq('do', 'yeet')),
     ),
 
     call_expression: $ => prec(PREC.call, seq(
@@ -1328,9 +1514,11 @@ module.exports = grammar({
     ),
 
     closure_expression: $ => prec(PREC.closure, seq(
-      optional('static'),
-      optional('async'),
-      optional('move'),
+      // Attributes on the closure itself, e.g. `let g = #[coroutine] || {}` (unstable
+      // `stmt_expr_attributes`). Where a statement, an argument or an element may carry them, they
+      // stay there.
+      repeat(prec(-1, $.attribute_item)),
+      optional($._closure_qualifiers),
       field('parameters', $.closure_parameters),
       choice(
         seq(
@@ -1341,11 +1529,25 @@ module.exports = grammar({
       ),
     )),
 
+    // What precedes a closure's parameters, in rustc's order: a `for<'a>` binder (unstable
+    // `closure_lifetime_binder`), `const` (unstable `const_closures`), `static`, `async`, `move`.
+    // A rule of its own, so that the rest of the closure is parsed by the same states.
+    _closure_qualifiers: $ => choice(
+      seq($.for_lifetimes, optional('const'), optional('static'), optional('async'), optional('move')),
+      seq('const', optional('static'), optional('async'), optional('move')),
+      seq('static', optional('async'), optional('move')),
+      seq('async', optional('move')),
+      'move',
+    ),
+
     closure_parameters: $ => seq(
       '|',
-      sepBy(',', choice(
-        $._pattern,
-        $.parameter,
+      sepBy(',', seq(
+        repeat($.attribute_item),
+        choice(
+          $._pattern,
+          $.parameter,
+        ),
       )),
       optional(','),
       '|',
@@ -1359,7 +1561,10 @@ module.exports = grammar({
     // the bare `break` the callee or left operand of a postfix/binary operator.
     break_expression: $ => choice(
       prec.left(seq('break', optional($.label), $._expression)),
-      prec(-1, seq('break', optional($.label))),
+      // A `break` takes a value whenever an expression follows, except a block in a condition,
+      // which is the body: `if break {}` (rustc's `NO_STRUCT_LITERAL` check). Both readings are
+      // tried; the one without the value survives only where the value cannot.
+      prec.dynamic(-1, seq('break', optional($.label))),
     ),
 
     continue_expression: $ => prec.left(seq('continue', optional($.label))),
@@ -1433,6 +1638,7 @@ module.exports = grammar({
       $.or_pattern,
       $.const_block,
       $.macro_invocation,
+      $.box_pattern,
       '_',
     ),
 
@@ -1442,12 +1648,13 @@ module.exports = grammar({
         $.scoped_identifier,
       ),
       '::',
-      field('type_arguments', $.type_arguments),
+      field('type_arguments', choice($.type_arguments, $.empty_type_arguments)),
     ),
 
     tuple_pattern: $ => seq(
       '(',
-      sepBy(',', choice($._pattern, $.closure_expression)),
+      // A closure is never a pattern: `(|x| x)` is an or-pattern with a leading `|`.
+      sepBy(',', $._pattern),
       optional(','),
       ')',
     ),
@@ -1475,6 +1682,7 @@ module.exports = grammar({
       field('type', choice(
         $._type_identifier,
         $.scoped_type_identifier,
+        alias($.generic_type_with_turbofish, $.generic_type),
       )),
       '{',
       sepBy(',', choice($.field_pattern, $.remaining_field_pattern)),
@@ -1537,8 +1745,9 @@ module.exports = grammar({
     ),
 
     captured_pattern: $ => seq(
-      // A binding may be named like a primitive type, e.g. `bool @ Some(_)`.
-      choice($.identifier, alias(choice(...primitiveTypes), $.identifier)),
+      // A binding may be named like a primitive type or a contextual keyword, e.g. `bool @ Some(_)`,
+      // `raw @ (A | B)`.
+      choice($.identifier, $._reserved_identifier, alias(choice(...primitiveTypes), $.identifier)),
       '@',
       $._pattern,
     ),
@@ -1553,6 +1762,9 @@ module.exports = grammar({
       seq($._pattern, '|', $._pattern),
       seq('|', $._pattern),
     )),
+
+    // `box p` (unstable `box_patterns`).
+    box_pattern: $ => seq('box', $._pattern),
 
     // Section - Literals
 
@@ -1584,7 +1796,8 @@ module.exports = grammar({
         /0b[01_]+/,
         /0o[0-7_]+/,
       ),
-      optional(choice(...numericTypes)),
+      // `f16` and `f128` are float types too: `1f16`, `[0_f128; 4]`.
+      optional(choice(...numericTypes, 'f16', 'f128')),
     )),
 
     string_literal: $ => seq(
@@ -1700,6 +1913,7 @@ module.exports = grammar({
     _reserved_identifier: $ => alias(choice(
       'default',
       'union',
+      'auto',
       'gen',
       'raw',
       'safe',

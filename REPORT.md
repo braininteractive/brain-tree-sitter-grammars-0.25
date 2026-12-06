@@ -1,7 +1,7 @@
 # Tree-sitter Grammar Collection — Delivery Report
 
 **Repository:** `github.com/braininteractive/brain-tree-sitter-grammars-0.25`
-**Authoritative tag:** `v0.25.0-fork.12`
+**Authoritative tag:** `v0.25.0-fork.15` (the moving tag `latest` follows the newest release; VERSIONS.md has each release's notes)
 **Report date:** 2026-08-01
 **Toolchain:** tree-sitter-cli 0.25.10 · Rust stable · clang
 
@@ -33,7 +33,7 @@ A single monorepo of **96 grammar directories / 99 crates** (several are dual-gr
 Every grammar is one Cargo line:
 
 ```toml
-<crate-name> = { git = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25", tag = "v0.25.0-fork.12" }
+<crate-name> = { git = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25", tag = "v0.25.0-fork.15" }
 ```
 
 Cargo locates each crate inside the monorepo by package name. One tag pins the
@@ -171,7 +171,10 @@ regression tests:
 | `v0.25.0-fork.9` | Zero-warning builds |
 | `v0.25.0-fork.10` | +12 everyday formats: ini, dotenv, make, protobuf, angular, jsonc (+trailing-comma fix), gitignore, gitattributes, git-config, gitcommit, starlark, requirements |
 | `v0.25.0-fork.11` | +9 docs/infra families: latex, bibtex, typst, just, nushell, awk, ssh-config, nginx, asciidoc (dual) |
-| **`v0.25.0-fork.12`** | **awk build.rs scanner fix (upstream scaffold bug) + full-collection hard test sweep (current)** |
+| `v0.25.0-fork.12` | awk build.rs scanner fix (upstream scaffold bug) + full-collection hard test sweep |
+| `v0.25.0-fork.13` | First-language forks, new languages, real-code hardening |
+| `v0.25.0-fork.14` | Complete node-types, requested fixes, real-code round 2 |
+| **`v0.25.0-fork.15`** | **52 grammars checked against their languages' own parsers on real code (current)** |
 
 Published tags are never moved; each fix ships as a new tag.
 

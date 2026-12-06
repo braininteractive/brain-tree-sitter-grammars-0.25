@@ -85,14 +85,14 @@ const myUUID MY_GUID = '{00112233-4455-6677-8899-aaBBccDDeeFF}'
   (comment)
   (const_definition
     (type
-      (identifier))
+      (primitive))
     (identifier)
     (literal
       (string
         (string_fragment))))
   (const_definition
     (type
-      (identifier))
+      (primitive))
     (identifier)
     (literal
       (string
@@ -160,7 +160,7 @@ const set<uuid> GUID_SET = [ '{00112233-4455-6677-8899-aaBBccDDeeFF}', '00000000
       (field_id
         (number))
       (type
-        (identifier))
+        (primitive))
       (identifier))
     (field
       (field_id
@@ -326,7 +326,7 @@ const set<uuid> GUID_SET = [ '{00112233-4455-6677-8899-aaBBccDDeeFF}', '00000000
       (container_type
         (set
           (type
-            (identifier)))))
+            (primitive)))))
     (identifier)
     (literal
       (list_literal

@@ -807,24 +807,24 @@ Lists
         (identifier))))
   (expression_statement
     (list
-      (attribute
-        (list_splat
-          (identifier))
-        (identifier))))
+      (list_splat
+        (attribute
+          (identifier)
+          (identifier)))))
   (expression_statement
     (list
-      (attribute
-        (subscript
-          (list_splat
+      (list_splat
+        (attribute
+          (subscript
+            (identifier)
             (identifier))
-          (identifier))
-        (identifier))))
+          (identifier)))))
   (expression_statement
     (list
-      (call
-        (list_splat
-          (identifier))
-        (argument_list)))))
+      (list_splat
+        (call
+          (identifier)
+          (argument_list))))))
 
 ================================================================================
 List comprehensions

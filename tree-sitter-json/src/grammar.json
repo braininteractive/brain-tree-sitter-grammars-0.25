@@ -232,7 +232,7 @@
           },
           {
             "type": "PATTERN",
-            "value": "(\\\"|\\\\|\\/|b|f|n|r|t|u[0-9a-fA-F]{4}|u)"
+            "value": "(\\\"|\\\\|\\/|b|f|n|r|t|u[0-9a-fA-F]{4})"
           }
         ]
       }
@@ -297,16 +297,8 @@
                 "value": "."
               },
               {
-                "type": "CHOICE",
-                "members": [
-                  {
-                    "type": "PATTERN",
-                    "value": "\\d+"
-                  },
-                  {
-                    "type": "BLANK"
-                  }
-                ]
+                "type": "PATTERN",
+                "value": "\\d+"
               },
               {
                 "type": "CHOICE",
@@ -531,7 +523,7 @@
   "extras": [
     {
       "type": "PATTERN",
-      "value": "\\s"
+      "value": "[ \\t\\n\\r]"
     },
     {
       "type": "SYMBOL",

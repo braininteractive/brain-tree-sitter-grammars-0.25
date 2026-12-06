@@ -28,6 +28,18 @@
 > Clean files: local corpus 77.7% (7245/9325) → 99.56% (9284/9325) of all files, 100% of valid
 > ones; googleapis (subset) + envoy api + grpc 996/1035 → 1034/1035 (the one left is invalid on
 > purpose); protobuf + istio/api + bazel + tensorflow 673/807 → 807/807.
+> **fork.15 (cross-check against protoc 36.2):** node-types additive except one relaxation:
+> `source_file` children `required` true → false, so empty and comment-only files parse (protoc
+> accepts them); new kind `syntax` (`version: string`) for a version written as any other string
+> literal (`syntax = "proto" "2";`, `"proto\x32"`: protoc evaluates the literal and then checks the
+> value), the canonical literals keep `syntax2` / `syntax3` / `syntaxEditions`; `message_value` may
+> hold `comment` (text-format `# ...` comments between the fields of an aggregate option value).
+> Now parsed: `map` as a type name when no `<` follows (`map m = 1;`, as protoc reads it) and Any type
+> URLs with several `/` segments (`[buf.build/types/pkg.Msg]`). Parse states 470 → 460, speed
+> unchanged. Structure (definitions, fields with numbers/labels/types, oneofs, enum values, rpcs,
+> extensions, reserved ranges, option lines) agrees with protoc's descriptors on the files both
+> accept: local corpus 9193/9193, twelve fresh projects 1428/1431 (in the 3 others, test edition
+> `UNSTABLE` files, protoc records `int32` fields as `sfixed32`).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-proto

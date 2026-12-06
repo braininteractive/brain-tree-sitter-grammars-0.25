@@ -1,7 +1,9 @@
 module.exports = grammar({
   name: "graphql",
 
-  extras: ($) => [/[\s\uFEFF\u0009\u0020\u000A\u000D]/, $.comma, $.comment],
+  // Ignored tokens: tab, space, line terminators and the byte order mark (no other
+  // Unicode spaces, form feed or vertical tab).
+  extras: ($) => [/[\uFEFF\u0009\u0020\u000A\u000D]/, $.comma, $.comment],
 
   rules: {
     // An empty (or comment-only) file is accepted: tools generate them (e.g.
@@ -178,10 +180,13 @@ module.exports = grammar({
       ),
     root_operation_type_definition: ($) =>
       seq($.operation_type, ":", $.named_type),
+    // Descriptions on operations, fragments and variables: GraphQL September 2025
+    // ("executable descriptions"); never on the `{ ... }` shorthand.
     operation_definition: ($) =>
       choice(
         $.selection_set,
         seq(
+          optional($.description),
           $.operation_type,
           optional($.name),
           optional($.variable_definitions),
@@ -258,6 +263,7 @@ module.exports = grammar({
     variable_definitions: ($) => seq("(", repeat1($.variable_definition), ")"),
     variable_definition: ($) =>
       seq(
+        optional($.description),
         $.variable,
         ":",
         $.type,
@@ -301,9 +307,17 @@ module.exports = grammar({
           repeat(token.immediate(prec(1, /([^"\\]|\\(""")?|"[^"]|""[^"])+/))),
           token.immediate('"""')
         ),
+        // escapes: \" \\ \/ \b \f \n \r \t, \uXXXX and \u{X...}
         seq(
           '"',
-          repeat(token.immediate(prec(1, /([^"\\\n]|\\[^\n])+/))),
+          repeat(
+            token.immediate(
+              prec(
+                1,
+                /([^"\\\n\r]|\\(["\\\/bfnrt]|u[0-9A-Fa-f]{4}|u\{[0-9A-Fa-f]+\}))+/
+              )
+            )
+          ),
           token.immediate('"')
         )
       ),
@@ -328,6 +342,7 @@ module.exports = grammar({
     fragment_spread: ($) => seq("...", $.fragment_name, optional($.directives)),
     fragment_definition: ($) =>
       seq(
+        optional($.description),
         "fragment",
         $.fragment_name,
         $.type_condition,
@@ -389,7 +404,9 @@ module.exports = grammar({
         "ENUM",
         "ENUM_VALUE",
         "INPUT_OBJECT",
-        "INPUT_FIELD_DEFINITION"
+        "INPUT_FIELD_DEFINITION",
+        // accepted by graphql-js 16.15 and Relay (directives on directive definitions)
+        "DIRECTIVE_DEFINITION"
       ),
     type: ($) => choice($.named_type, $.list_type, $.non_null_type),
     named_type: ($) => $.name,

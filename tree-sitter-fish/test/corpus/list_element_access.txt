@@ -212,16 +212,18 @@ List Access - inside brace expansion
 --------------------------------------------------------------------------------
 
 (program
-  (command
-    name: (brace_expansion
-      (variable_expansion
-        (variable_name)
-        (list_element_access
-          (index
-            (integer)))
-        (list_element_access
-          (index
-            (integer)))))))
+  (begin_statement
+    (command
+      name: (concatenation
+        (variable_expansion
+          (variable_name)
+          (list_element_access
+            (index
+              (integer)))
+          (list_element_access
+            (index
+              (integer))))
+        (word)))))
 
 ================================================================================
 List Access - no whitespace between variable expansion and brackets

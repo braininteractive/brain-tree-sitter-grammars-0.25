@@ -634,10 +634,7 @@ Invalid Implicit Keys
  (document
   (flow_node
    (flow_sequence
-    (flow_pair
-     (flow_node
-      (plain_scalar
-       (string_scalar)))
+    (ERROR
      (flow_node
       (plain_scalar
        (string_scalar))))

@@ -36,6 +36,72 @@
 >     99.95%; valid files 99.95% → 100%, the 4 left are ERB templates and a non-Ruby text file);
 >     rails + rubocop 5,359 → 5,361 of 5,361; jekyll + brew 2,656 of 2,657 (the one left is a
 >     shell script named `rake`). 0 regressions against crates.io `tree-sitter-ruby` 0.23.1.
+> - **fork.15 fixes from a cross-check against Ruby's own parser** (Prism, Ruby 3.3 to 4.0; each
+>   with a synthetic corpus case; node-types change additive only):
+>   - Instance, class and global variables and `self` are values, never the method of a call
+>     without parentheses (Ruby's `operation`: an identifier, a constant or `super`, the new
+>     hidden `_operation`): `@a -1`, `@a [0]`, `$a ?1:2`, `$*<<x` are binary, index, conditional
+>     and shift expressions. Case `operators after instance and global variables`.
+>   - Scanner, operators attached to an operand (as `/` already was): `&` is binary (`mask&bits`,
+>     `obj.size&1`; `each &blk` stays a block argument), `%` is the modulo (`total%count`,
+>     `"%d"%[1]`), `<<` is the shift (`list<<item`). Cases `ampersand as binary operator and block
+>     argument`, `percent as modulo operator and as string delimiter`, `left shift operator
+>     without spaces after an operand`.
+>   - Unary `+` in command arguments and after `return` (`puts +1`, `return +"" if done`), as `-`
+>     already was (new external tokens `_unary_plus`, `_unary_plus_num`: `+1.abs` is `(+1).abs`,
+>     `+ 1.days` is `+(1.days)`). Case `unary plus in command arguments`.
+>   - Ruby's `block_call`: calls chained on a command call with a `do` block (`expect(x).to
+>     receive(:y) do ... end.once`, `foo a do end.bar b`) are `call` nodes; a `{` right after
+>     `recv.meth` opens a block (`items.each { a => b }`). Cases `method calls chained on a
+>     command call with a do block`, `brace block after a method call with a receiver`.
+>   - Patterns: `expr => pattern` in a block or an argument, `not x in P`, `defined? x in P`
+>     (`in` at Ruby's `expr` level, `PREC.TEST_PATTERN`); in `path => __FILE__` the value is the
+>     usual `identifier`. Case `pattern tests and matches in blocks and arguments`.
+>   - Scanner, heredocs and percent literals: a `#` that starts no interpolation is content
+>     (`##{x}`); an empty quoted heredoc identifier ends at the first empty line (`<<""`) or line
+>     of blanks (`<<~""`, `<<-""`), also after a line that starts with an interpolation; an end
+>     word on the last line without a line break is the `heredoc_end` (both tested in
+>     `tests/smoke.rs`); `% one ` and `%` + line break take the whitespace as delimiter. Cases
+>     `hash sign before an interpolation in a heredoc`, `heredoc with an empty quoted identifier`,
+>     `heredoc with an empty identifier: line-start interpolation and an indented end`, `percent
+>     string delimited by whitespace`.
+>   - Non-ASCII identifier characters in globals and short interpolations (`$résumé`,
+>     `"#@naïve"`). Case `non-ASCII variable names in short interpolations`.
+>   - Ruby 4.0 (Feature #20925): a line that starts with `&&`, `||`, `and` or `or` continues the
+>     statement, decided in the scanner's line-break check as for a leading `.` (also after comment
+>     lines): `&&` / `||` only after an operand, so `||` after `do` stays empty block parameters;
+>     not `&&=`, `||=`, `andy`, `and?`, `or!`; a label (`and:`) is a keyword argument of the command
+>     call on the previous line. Same `binary` nodes, no node-types change. Cases `logical operators
+>     at the start of a line continue the statement`, `block parameters and other words at the start
+>     of a line`.
+>   - Lambda parameters in parentheses may end with block-local variables (`->(a; b) {}`:
+>     `lambda_parameters` gains the `locals` field of `block_parameters`); an endless method body
+>     may be a `yield`, `return`, `break` or `next` command (`def each = yield :item`); a line
+>     break right after a range operator does not end the range (`(a..` + line break + `b)` is
+>     `a..b`, as in Ruby; `[a..` + line break + `]` stays endless); `!@` names the unary `!`, as
+>     `~@` names `~` (`def !@`, `:!@`, `x.!@`). Cases `lambda literal with block-local
+>     variables`, `endless method with a yield or return command body`, `range with its end on
+>     the next line`, `unary not as a method name with @`.
+>   - Control and meta escapes (`"\C-a\M-\C-x"`, `?\C-\]`, `?\M-\C-a`, `/\c#{x}/`). Case `control
+>     and meta escape sequences`.
+>   - A command call as the `for` value (`for x in fetch :all do`): the `in` value is a
+>     `_statement`, as `while` / `until` conditions. Case `for loop over a command call`.
+>   - `rescue` on the line after a hash key without a value starts the `rescue` clause. Case
+>     `rescue clause after a hash key without a value`.
+>   - `def self=(v)` and `def super=(v)` are setters. Case `setter methods named self and super`.
+>   - Upstream test `chained method calls with blocks but no parens` (expressions.txt) corrected
+>     in place: the last `do ... end` belongs to `.g`, not `.j` (Ruby's `block_call: block_call
+>     call_op2 operation2 command_args do_block`; Prism and `ruby` agree).
+>   - node-types.json: the `in` of `for` gains statement kinds, supertype `_primary` gains
+>     `identifier`, `lambda_parameters` gains the `locals` field; nothing removed. Parse table
+>     6,378 → 6,398 states (`parser.c` +2.0%); speed unchanged (local corpus, 38.9 MB: 8.42 →
+>     8.43 MB/s CPU time, within noise).
+>   - Real code: local corpus 8,362 files, 0 regressions vs fork.14, 5 files changed (all now as
+>     Prism); files whose syntax facts match Prism 8,353 → 8,358 of 8,359 (the last one needs a
+>     local-variable table). Ten public rounds (34,190 files; rounds 8 to 10 on code for Ruby 3.4
+>     and 4.0: ruby/ruby master, three Rails apps on Ruby 4.0, Hanami, dry-types, irb, lrama)
+>     found no class beyond these fixes and the known gaps below; the last two found none.
+>     Prism's own fixtures: 970 of 980 comparable files match.
 > - `Cargo.toml`: version 0.23.1 → 0.25.0, `links = "tree_sitter_ruby"`, `cc` 1.2, `tree-sitter`
 >   dev-dependency 0.25, licence/authors/repository per the fork licence below. Rust binding
 >   (`LanguageFn`, `LANGUAGE`, `NODE_TYPES`, `HIGHLIGHTS_QUERY`, `LOCALS_QUERY`, `TAGS_QUERY`) and
@@ -43,7 +109,8 @@
 > - Added a synthetic smoke corpus (`test/corpus_smoke/`, 14 files) and `tests/smoke.rs`.
 >
 > Exported C symbols: `tree_sitter_ruby`, `tree_sitter_ruby_external_scanner_*` only.
-> **Upstream corpus:** 291/291 (+5 fork cases = 296/296); highlight tests pass.
+> **Upstream corpus:** 291/291, one expectation corrected in fork.15 (+28 fork cases = 319/319);
+> highlight tests pass.
 > **Smoke set:** Ruby **3.4**, 14 files, 0 ERROR / 0 MISSING nodes (all files also pass `ruby -c`):
 > `it` block parameter, hash shorthand `{x:, y:}` / `f(x:, y:)`, anonymous `*`/`**`/`&` and `...`
 > forwarding, endless methods (incl. command bodies), `case/in` with array/hash/find patterns, pins
@@ -52,9 +119,16 @@
 > `%w`/`%W`/`%i`/`%I`/`%q`/`%Q`/`%r`/`%x` literals, escapes, dynamic symbols, `&.`, both block styles,
 > lambdas, `begin/rescue/else/ensure/retry`, modules/mixins, `attr_accessor`, magic comments,
 > `=begin/=end`, `__END__`.
-> **Known gaps:** none for the Ruby 3.4 target. Beyond target: Ruby 4.0 leading `||` / `&&` /
-> `and` / `or` line continuation parses with a `MISSING` node — parked in
-> `test/corpus_gaps/leading_logical_operators.rb`.
+> **Known gaps** (rare forms; examples in `test/corpus_gaps/`): an operator after a parenthesized
+> `return` / `break` / `next` value (`return(x) ? a : b`) applies to `return`, so that a lone
+> `return(x)` keeps its tree; a heredoc started in a one-line interpolation of another heredoc's
+> body reads to the end of the file; in `-> a = b() { a }` the `{` attaches to `b()`. Also
+> `return - 1` is a `binary` (Ruby: `return(-1)`), and local variables are not tracked, so
+> `x [1]` with a local `x` is a call. Other forms from Prism's fixtures that are rejected: from
+> Ruby 4.0, `.()` chained after a `do` block (`f x do end.()`) and an endless method with command
+> arguments as a command argument (`outer def f = g (x) {}`); `-> a: { }`, `alias %s[a] %s[b]`,
+> `def String=`, `?a "a"`, `x y rescue c d`, a non-ASCII heredoc identifier, a backslash-newline
+> right after a heredoc start, a percent literal delimited by a line break next to a heredoc.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** grammar fix + conform/tests diff, rebased onto upstream when it moves; the
 > endless-command fix is dropped if upstream lands an equivalent.

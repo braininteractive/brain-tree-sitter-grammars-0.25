@@ -9,3 +9,6 @@ binding.gyp linguist-generated
 setup.py linguist-generated
 Makefile linguist-generated
 Package.swift linguist-generated
+
+# CR/CRLF line endings are what this test file is about: keep its bytes as they are
+test/corpus/fork_crlf.txt -text

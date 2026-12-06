@@ -103,19 +103,68 @@ static bool scan_block_end(TSLexer *lexer) {
   return false;
 }
 
+static void consume_line(TSLexer *lexer) {
+  while (lexer->lookahead != '\n' && !lexer->eof(lexer)) {
+    consume(lexer);
+  }
+  if (!lexer->eof(lexer)) {
+    consume(lexer);
+  }
+}
+
+// fork: a text block is `|||`, an optional `-`, the end of that line, then
+// lines up to the closing `|||`. As in go-jsonnet, the first non-blank line
+// sets the indentation and every later line that starts with it is content,
+// even one that holds `|||`; the block closes at the first line that does
+// not, where `|||` follows whitespace. The content token stops right before
+// that `|||`. Lines go-jsonnet rejects (an unindented first line, a short
+// line that is not the closing one) are kept as content.
+#define BLOCK_INDENT_MAX 128
+
 static bool scan_block_content(TSLexer *lexer) {
-  while (lexer->lookahead != 0) {
+  consume_line(lexer); // the `-` chomp marker and trailing whitespace
+  char indent[BLOCK_INDENT_MAX];
+  unsigned indent_len = 0;
+  bool have_indent = false;
+  while (!lexer->eof(lexer)) {
+    unsigned n = 0;
+    if (!have_indent) {
+      while ((lexer->lookahead == ' ' || lexer->lookahead == '\t') && n < BLOCK_INDENT_MAX) {
+        indent[n++] = (char)lexer->lookahead;
+        consume(lexer);
+      }
+      if (n == 0 && (lexer->lookahead == '\n' || lexer->lookahead == '\r')) {
+        consume_line(lexer); // a blank line before the first one
+        continue;
+      }
+      have_indent = true;
+      indent_len = n;
+      if (n > 0) {
+        consume_line(lexer);
+        continue;
+      }
+    } else {
+      while (n < indent_len && lexer->lookahead == indent[n]) {
+        consume(lexer);
+        n++;
+      }
+      if (indent_len > 0 && n == indent_len) {
+        consume_line(lexer);
+        continue;
+      }
+    }
+    // Not indented like the block: the closing line, or kept as content.
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+      consume(lexer);
+    }
     if (lexer->lookahead == '|') {
       lexer->mark_end(lexer);
-
       if (scan_block_end(lexer)) {
         return true;
       }
-    } else {
-      consume(lexer);
     }
+    consume_line(lexer);
   }
-
   return false;
 }
 

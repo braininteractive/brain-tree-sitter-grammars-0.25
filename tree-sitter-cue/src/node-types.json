@@ -313,11 +313,7 @@
             "named": true
           },
           {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "selector_expression",
+            "type": "primary_expression",
             "named": true
           }
         ]
@@ -956,13 +952,28 @@
   {
     "type": "si_unit",
     "named": true,
-    "fields": {},
+    "fields": {
+      "unit": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "multiplier",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": false,
       "required": true,
       "types": [
         {
           "type": "float",
+          "named": true
+        },
+        {
+          "type": "number",
           "named": true
         }
       ]
@@ -1245,6 +1256,10 @@
             "named": false
           },
           {
+            "type": "==",
+            "named": false
+          },
+          {
             "type": "=~",
             "named": false
           },
@@ -1323,11 +1338,19 @@
     "named": false
   },
   {
+    "type": "#\"\"\"#",
+    "named": false
+  },
+  {
     "type": "#'",
     "named": false
   },
   {
     "type": "#'''",
+    "named": false
+  },
+  {
+    "type": "#'''#",
     "named": false
   },
   {
@@ -1582,6 +1605,10 @@
   {
     "type": "mod",
     "named": false
+  },
+  {
+    "type": "multiplier",
+    "named": true
   },
   {
     "type": "null",

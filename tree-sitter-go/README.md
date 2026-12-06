@@ -29,7 +29,53 @@
 >   (CodeQL extractor tests); 12 fixed, 0 regressions vs fork.13; 93 files ending without a
 >   newline lose a zero-width anonymous node at the end (no kind or field changes). Fresh repos
 >   golang/go (incl. `test/`), minio and traefik: every file the Go compiler accepts parses clean,
->   except three compiler-test corners listed under Known gaps.
+>   except three compiler-test corners, all fixed in fork.15.
+> - fork.15 fixes from a cross-check against `go/parser` (Go 1.27.4): both trees reduced to
+>   the same facts (declarations, statements and their nesting, the full expression
+>   structure) and compared (corpus: `test/corpus/fork15-crosscheck.txt`, 12 cases;
+>   node-types additive: `selector_expression.operand` gains `struct_type`, `interface_type`,
+>   `parenthesized_type`; `index_expression.index` and `send_statement.value` gain
+>   `literal_value`; `type_instantiation_expression.type` gains `selector_expression`; the
+>   children of `parenthesized_type` also name `struct_type`, `interface_type`, `pointer_type`
+>   and those of `pointer_type` name `struct_type`, all already covered by `_type`):
+>   - fork.15: a conversion or an instantiation binds tighter than a leading `*` or `<-`
+>     (spec, Conversions): `*(*[]byte)(p)` dereferences the conversion `(*[]byte)(p)` (was a
+>     conversion to `*(*[]byte)`), `(*S[K, V]).M` points to `S[K, V]` (was `(*S)[K, V]`).
+>   - fork.15: `<-` associates with the leftmost `chan` (spec, Channel types):
+>     `chan<- chan int` is `chan<- (chan int)` (was `chan (<-chan int)`), `<-chan int(c)` is
+>     `<-(chan int(c))`.
+>   - fork.15: the names of a parameter list are all present or all absent (spec, Function
+>     types): `(trap, a1, …, a9 uintptr)` is ten names of one type (with ten or more names the
+>     first ones became unnamed parameters of types `trap`, `a1`…); a mixed list is an error.
+>   - fork.15: in an `if`, `for` or `switch` header, a type name before `{` opens the block
+>     (spec, Composite literals): `for _, s := range t.xs { f(s) }` followed by a block is
+>     no longer the literal `t.xs{f(s)}` with the next block as its body.
+>   - fork.15: valid code that gave an error: `const ( A = 1 )` and `var ( x = 1 )` on one
+>     line; consecutive labels before `}` (`L: M: }`); method expressions on type literals
+>     (`interface{ M() }.M`, `(*struct{ T }).M`); a parenthesized builtin, `(new)(int)`,
+>     `(make)([]int, n)`; a generic method value with several type arguments, `v.M[A, B]`
+>     (Go 1.27).
+>   - fork.15: `new(expr)` (Go 1.26) also when the operand starts like a type:
+>     `new(*n.Next())`, `new(a[0])`, `new((n + 1))` gave an error; text that reads both ways
+>     stays a type, `new(*T)`, `new(G[int])`.
+>   - fork.15: composite literals whose type is inferred (Go tip, 1.28) also as the value of a
+>     send and as an index, `ch <- {1, 2}`, `m[{1, 1}] = {2, 2}`.
+>   - fork.15: upstream case "Type conversion expressions" corrected to the spec: it expected
+>     `<-chan int(c)` as a conversion to `<-chan int`; the spec's own example reads it as
+>     `<-(chan int(c))` and `go/parser` agrees (the case's input comment is upstream's).
+>   - fork.15: upstream case "String literals" (error recovery): after the unterminated
+>     string, `e` is now kept as a `const_spec` before the ERROR, as a one-line `const ( … )`
+>     group may end without a terminator.
+>   Agreement with `go/parser` (files whose facts are identical, of the files both parse):
+>   local sample of 30,000 files from 254 projects 29,913 → 30,000; golang/go `src/` and
+>   `test/` 11,257 of 11,338 → 11,349 of 11,349; 18 fresh public projects not in the local
+>   corpus (16,129 files) 16,095 of 16,128 → 16,129 of 16,129. Parse states 1,901 → 2,146
+>   (+12.9%); parse time 0.92–0.99 of fork.14's in interleaved runs (same-grammar control
+>   0.99–1.01), so no slower. Local corpus (1,027,183 files) vs fork.14: 0 regressions, the
+>   same 4 deliberately invalid files with errors; 6,560 clean trees change, each in a file
+>   where fork.14 disagreed with `go/parser` and fork.15 agrees (a conversion or instantiation
+>   under `*` in 4,795 files, parameter names in 1,793, a header type name before `{` in 30,
+>   channel direction in 6).
 > - Crate: version 0.25.0 (unchanged), `links = "tree_sitter_go"`, dev-dependency
 >   `tree-sitter = "0.25"`, licence/authors/repository per the fork. Rust binding keeps
 >   upstream's `LANGUAGE`, `NODE_TYPES`, `HIGHLIGHTS_QUERY`, `TAGS_QUERY`; doc example now uses
@@ -42,11 +88,15 @@
 >   and expressions, type switches, `defer`/`recover`, `iota`, variadics) and `tests/smoke.rs`
 >   (zero ERROR / zero MISSING per file, plus expected node kinds).
 >
-> **Upstream corpus:** 67/67 (74/74 with the 7 fork cases). **Smoke corpus:** 13 files,
-> 0 ERROR / 0 MISSING nodes.
-> **Known gaps:** only in Go compiler tests: a method expression on a type literal
-> (`interface{ m() }.m`), two consecutive labels before `}` (`L:\nM:\n}`), and explicit
-> instantiation with several type arguments on a composite-literal operand (`S[T]{}.f[A, B]`).
+> **Upstream corpus:** 67/67, two expectations corrected in fork.15 (see above); 86/86 with
+> the 19 fork cases. **Smoke corpus:** 14 files, 0 ERROR / 0 MISSING nodes.
+> **Known gaps:** none for code the Go compiler accepts. `go/parser` also accepts text that
+> every Go compiler rejects (`.(type)` outside a type switch, `[...]T` outside a literal, a
+> type literal as a value, `const B byte` without a value, `~x` as an operand, a value as a
+> type-switch case, a conversion with two arguments, `new(T...)`); those give an ERROR
+> here. Kept on purpose: statements and declarations without a package clause (snippets);
+> not checked: invalid escapes in literals, `for a, b, c := range`, `go`/`defer` of a
+> non-call.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** conform/tests diff plus the grammar fixes above, rebased onto upstream
 > when it moves; each fix is dropped once upstream ships an equivalent.

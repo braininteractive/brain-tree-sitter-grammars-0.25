@@ -34,3 +34,67 @@ help=Substitutions are written ${}, e.g. ${name}
     (value
       (substitution
         (key)))))
+
+============================
+Substitution syntax in a key
+============================
+
+log4j.category.${package}.services=info
+mvn\:org.example/lib/${version} = 5
+
+---
+
+(file
+  (property
+    (key)
+    (value))
+  (property
+    (key
+      (escape))
+    (value)))
+
+=========
+Empty key
+=========
+
+=value
+: other
+
+---
+
+(file
+  (property
+    (value))
+  (property
+    (value)))
+
+==============================
+Key continued on the next line
+==============================
+
+ke\
+    y=value
+fruits apple, \
+    banana
+
+---
+
+(file
+  (property
+    (key)
+    (value))
+  (property
+    (key)
+    (value)))
+
+================================
+Backslash at the end of the file
+================================
+
+key=value\
+---
+
+(file
+  (property
+    (key)
+    (value)))

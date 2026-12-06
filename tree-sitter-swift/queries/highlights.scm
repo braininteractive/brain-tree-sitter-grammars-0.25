@@ -17,6 +17,9 @@
 ; Identifiers
 (type_identifier) @type
 
+; A module selector before a name: `Swift::Int`, `Swift::print(x)`
+(module_selector) @module
+
 [
   (self_expression)
   (super_expression)
@@ -70,12 +73,9 @@
   "protocol"
   "extension"
   "indirect"
-  "nonisolated"
   "override"
   "convenience"
   "required"
-  "some"
-  "any"
   "weak"
   "unowned"
   "didSet"
@@ -91,6 +91,18 @@
   (else)
   (as_operator)
 ] @keyword
+
+; Contextual keywords are names too (`func f(any: Int)`, `[some, other]`): keywords only where they act as such,
+; so that a name keeps its own highlight. `async` (`queue.async { }`) is the exception: its keyword parents are
+; large rules, and restricting it to them would double the compile time of this query.
+(member_modifier
+  "nonisolated" @keyword)
+
+(opaque_type
+  "some" @keyword)
+
+(existential_type
+  "any" @keyword)
 
 [
   "enum"
@@ -179,10 +191,19 @@
 
 [
   "while"
-  "repeat"
   "continue"
   "break"
 ] @keyword.repeat
+
+; `repeat` is a name too (`.repeat(count: 2)`): a keyword only where it acts as one
+[
+  (repeat_while_statement
+    "repeat" @keyword.repeat)
+  (type_pack_expansion
+    "repeat" @keyword.repeat)
+  (value_pack_expansion
+    "repeat" @keyword.repeat)
+]
 
 (guard_statement
   "guard" @keyword.conditional)
@@ -196,7 +217,7 @@
 (switch_entry
   "case" @keyword)
 
-(switch_entry
+(control_transfer_statement
   "fallthrough" @keyword)
 
 (switch_entry
@@ -309,6 +330,21 @@
   ">"
   "<<"
   ">>"
+  "&<<"
+  "&>>"
+  "&+"
+  "&-"
+  "&*"
+  "&+="
+  "&-="
+  "&*="
+  "<<="
+  ">>="
+  "&<<="
+  "&>>="
+  "&="
+  "|="
+  "^="
   "<="
   ">="
   "++"

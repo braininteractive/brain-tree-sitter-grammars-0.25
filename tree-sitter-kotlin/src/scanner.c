@@ -1,3 +1,4 @@
+#include "tree_sitter/alloc.h"
 #include "tree_sitter/parser.h"
 
 #include <string.h>
@@ -19,6 +20,13 @@ enum TokenType {
     ACCESSOR_SEMI,
     MULTILINE_DOLLAR_STRING_CONTENT,
     Q_BEFORE_COLONS,
+    STRING_DOLLARS,
+    NOT_IN,
+    MODIFIER_LINE_BREAK,
+    CATCH,
+    FINALLY,
+    LAMBDA_AFTER_CALLEE,
+    BRACE_CONTINUES,
 };
 
 #define MAX_WORD_SIZE 16
@@ -35,6 +43,37 @@ static bool scan_word(TSLexer *lexer, const char *const word) {
         skip(lexer);
     }
     return true;
+}
+
+// Called just after `?.`: does a function type with a nullable receiver go on, `Any?.(Int) -> R`?
+// Then `?` and `.` are two tokens, as in a type Kotlin never joins them into a safe call.
+static bool function_type_follows(TSLexer *lexer) {
+    while (iswspace(lexer->lookahead)) {
+        advance(lexer);
+    }
+    if (lexer->lookahead != '(') {
+        return false;
+    }
+    unsigned depth = 0;
+    do {
+        if (lexer->eof(lexer)) {
+            return false;
+        }
+        if (lexer->lookahead == '(') {
+            depth++;
+        } else if (lexer->lookahead == ')') {
+            depth--;
+        }
+        advance(lexer);
+    } while (depth > 0);
+    while (iswspace(lexer->lookahead)) {
+        advance(lexer);
+    }
+    if (lexer->lookahead != '-') {
+        return false;
+    }
+    advance(lexer);
+    return lexer->lookahead == '>';
 }
 
 static bool scan_words(TSLexer *lexer, const char *const *words, char scanned_word[MAX_WORD_SIZE], uint8_t *index) {
@@ -83,10 +122,21 @@ enum {
     WORD_AS,
     WORD_WHERE,
     WORD_FIELD,
+    WORD_CATCH,
+    WORD_FINALLY,
+};
+
+// The words that start a declaration after its modifiers, and the modifiers MODIFIER_WORDS leaves out
+static const char *const DECLARATION_WORDS[] = {
+    "class", "interface", "fun", "val", "var", "object", "typealias", NULL,
+};
+
+static const char *const OTHER_MODIFIER_WORDS[] = {
+    "sealed", "data", "enum", "inner", "value", "annotation", "const", "operator", "tailrec", "infix", NULL,
 };
 
 static const char *const CONTINUATION_WORDS[] = {
-    "else", "in", "instanceof", "get", "set", "constructor", "by", "as", "where", "field", NULL,
+    "else", "in", "instanceof", "get", "set", "constructor", "by", "as", "where", "field", "catch", "finally", NULL,
 };
 
 static inline void skip_blanks(TSLexer *lexer) {
@@ -157,6 +207,42 @@ static void skip_annotation(TSLexer *lexer) {
     }
 }
 
+static inline bool is_label_start(int32_t c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+}
+
+// Where a lambda may follow the callee of a call, `f { }`: not where a `{` goes on by itself, after
+// value arguments or a delegate (nor during error recovery, when every symbol is valid)
+static inline bool lambda_may_follow_callee(const bool *valid_symbols) {
+    return valid_symbols[LAMBDA_AFTER_CALLEE] && !valid_symbols[BRACE_CONTINUES];
+}
+
+static inline bool may_start_lambda(int32_t c) { return c == '{' || c == '@' || is_label_start(c); }
+
+// Does a lambda argument start here? As Kotlin's annotatedLambda: annotations, a label, then
+// the `{` (`{ }`, `loop@ { }`, `@Ann { }`).
+static bool lambda_follows(TSLexer *lexer) {
+    while (lexer->lookahead == '@') {
+        skip_annotation(lexer);
+        while (iswspace(lexer->lookahead)) {
+            skip(lexer);
+        }
+    }
+    if (is_label_start(lexer->lookahead)) {
+        do {
+            skip(lexer);
+        } while (is_label_start(lexer->lookahead) || (lexer->lookahead >= '0' && lexer->lookahead <= '9'));
+        if (lexer->lookahead != '@') {
+            return false;
+        }
+        skip(lexer);
+        while (iswspace(lexer->lookahead)) {
+            skip(lexer);
+        }
+    }
+    return lexer->lookahead == '{';
+}
+
 // Skips annotations and modifier words (and the blanks and line breaks
 // between them); stops at the first other word, which is read into `word`.
 static void skip_annotations_and_modifiers(TSLexer *lexer, char word[MAX_WORD_SIZE]) {
@@ -200,6 +286,71 @@ static void skip_annotations_and_modifiers(TSLexer *lexer, char word[MAX_WORD_SI
             return;
         }
     }
+}
+
+// Called with the first word of a line after the modifiers in MODIFIER_WORDS: do the other
+// modifiers and a declaration keyword follow (`class A`, `data class A`, `fun f()`)?
+static bool is_declaration_start(TSLexer *lexer, char word[MAX_WORD_SIZE]) {
+    while (!scan_words(lexer, DECLARATION_WORDS, word, NULL)) {
+        if (!scan_words(lexer, OTHER_MODIFIER_WORDS, word, NULL)) {
+            return false;
+        }
+        memset(word, 0, MAX_WORD_SIZE);
+        skip_annotations_and_modifiers(lexer, word);
+    }
+    return true;
+}
+
+// Called just after the word `field` that starts a line, after its modifiers: does an explicit
+// backing field start (`field = x`, `field: T`) rather than a use of a name (`field == x`)?
+static bool is_backing_field(TSLexer *lexer) {
+    skip_blanks(lexer);
+    if (lexer->lookahead == '=') {
+        skip(lexer);
+        return lexer->lookahead != '=';
+    }
+    return lexer->lookahead == ':';
+}
+
+// Skips blanks, line breaks and comments (`// …`, `/* … */`, nested ones too), as Kotlin's parser
+// does between the tokens of a declaration. False if it stops at a `/` that starts no comment or
+// runs out of lookahead budget.
+static bool skip_space_and_comments(TSLexer *lexer) {
+    unsigned budget = LOOKAHEAD_BUDGET;
+    while (budget > 0 && !lexer->eof(lexer)) {
+        if (iswspace(lexer->lookahead)) {
+            skip(lexer);
+            budget--;
+            continue;
+        }
+        if (lexer->lookahead != '/') {
+            return true;
+        }
+        skip(lexer);
+        budget--;
+        if (lexer->lookahead == '/') {
+            while (budget > 0 && !lexer->eof(lexer) && lexer->lookahead != '\n') {
+                skip(lexer);
+                budget--;
+            }
+        } else if (lexer->lookahead == '*') {
+            skip(lexer);
+            for (unsigned depth = 1; depth > 0 && budget > 0 && !lexer->eof(lexer); budget--) {
+                int32_t c = lexer->lookahead;
+                skip(lexer);
+                if (c == '*' && lexer->lookahead == '/') {
+                    skip(lexer);
+                    depth--;
+                } else if (c == '/' && lexer->lookahead == '*') {
+                    skip(lexer);
+                    depth++;
+                }
+            }
+        } else {
+            return false;
+        }
+    }
+    return budget > 0;
 }
 
 // Called just after the word `get` or `set` that starts a line: does the rest
@@ -258,7 +409,11 @@ static bool is_accessor(TSLexer *lexer, bool is_set) {
             skip(lexer);
         }
     }
-    skip_blanks(lexer);
+    // the type or body may come after comments or on a later line, as in Kotlin
+    // (`get()` then `{`, `set(value) // why` then `= …`)
+    if (!skip_space_and_comments(lexer)) {
+        return false;
+    }
     if (lexer->lookahead == '=') {
         skip(lexer);
         return lexer->lookahead != '=';
@@ -286,17 +441,53 @@ static bool is_used_as_identifier(TSLexer *lexer) {
     }
 }
 
-void *tree_sitter_kotlin_ng_external_scanner_create() { return NULL; }
+typedef struct {
+    // After a block comment that starts a line in a statement position (`g()` then `/* c */ h()`): the
+    // column the comment ends in, plus one; else 0. The scan right after it acts on that line break.
+    uint32_t column_after_comment;
+} Scanner;
 
-void tree_sitter_kotlin_ng_external_scanner_destroy(void *payload) {}
+void *tree_sitter_kotlin_ng_external_scanner_create() { return ts_calloc(1, sizeof(Scanner)); }
 
-unsigned tree_sitter_kotlin_ng_external_scanner_serialize(void *payload, char *buffer) { return 0; }
+void tree_sitter_kotlin_ng_external_scanner_destroy(void *payload) { ts_free(payload); }
 
-void tree_sitter_kotlin_ng_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {}
+unsigned tree_sitter_kotlin_ng_external_scanner_serialize(void *payload, char *buffer) {
+    memcpy(buffer, payload, sizeof(Scanner));
+    return sizeof(Scanner);
+}
+
+void tree_sitter_kotlin_ng_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {
+    Scanner *scanner = (Scanner *)payload;
+    scanner->column_after_comment = 0;
+    if (length == sizeof(Scanner)) {
+        memcpy(scanner, buffer, sizeof(Scanner));
+    }
+}
 
 bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
+    Scanner *scanner = (Scanner *)payload;
+    bool after_line_start_comment = scanner->column_after_comment != 0 &&
+                                    lexer->get_column(lexer) + 1 == scanner->column_after_comment;
+    scanner->column_after_comment = 0;
+    bool comment_starts_line = false;
+
     // (Not during error recovery, when every symbol is valid: scanning string
     // text to the end of the file at each recovery step is quadratic.)
+    // `$` signs that open no interpolation in a multi-dollar string are text (`$$"5$$"`); a run
+    // before a name or `{` is left to the grammar, which takes the interpolation and extra `$` signs.
+    if (valid_symbols[STRING_DOLLARS] && !valid_symbols[SEMI] && lexer->lookahead == '$') {
+        while (lexer->lookahead == '$') {
+            advance(lexer);
+        }
+        if (iswalpha(lexer->lookahead) || lexer->lookahead == '_' || lexer->lookahead == '`' ||
+            lexer->lookahead == '{') {
+            return false;
+        }
+        lexer->mark_end(lexer);
+        lexer->result_symbol = STRING_DOLLARS;
+        return true;
+    }
+
     if (valid_symbols[MULTILINE_STRING_CONTENT] && !valid_symbols[SEMI]) {
         bool did_advance = false;
         lexer->result_symbol = MULTILINE_STRING_CONTENT;
@@ -305,7 +496,8 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
                 case '$':
                     lexer->mark_end(lexer);
                     advance(lexer);
-                    if (iswalpha(lexer->lookahead) || lexer->lookahead == '{') {
+                    if (iswalpha(lexer->lookahead) || lexer->lookahead == '_' || lexer->lookahead == '`' ||
+                        lexer->lookahead == '{') {
                         return did_advance;
                     }
                     did_advance = true;
@@ -365,7 +557,12 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
     if (valid_symbols[SEMI] || valid_symbols[CLASS_MEMBER_SEMI]) {
         lexer->result_symbol = valid_symbols[SEMI] ? SEMI : CLASS_MEMBER_SEMI;
         lexer->mark_end(lexer);
-        bool saw_newline = false;
+        bool saw_newline = after_line_start_comment;
+        char scanned_word_after_semi[MAX_WORD_SIZE] = {0};
+        // The statement may end with a name like `sealed` or `inline` that could also be a modifier:
+        // Kotlin reads a modifier when a declaration starts the next line, `sealed` then `class A`
+        // (not during error recovery, when every symbol is valid)
+        bool modifier_may_end_line = valid_symbols[MODIFIER_LINE_BREAK] && !valid_symbols[MULTILINE_STRING_CONTENT];
         for (;;) {
             if (lexer->eof(lexer)) {
                 return true;
@@ -374,6 +571,16 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
             if (lexer->lookahead == ';') {
                 advance(lexer);
                 lexer->mark_end(lexer);
+                // `var x = 0; private set`, `get() = a; set(value) = b`: an accessor after the `;`
+                if (valid_symbols[ACCESSOR_SEMI]) {
+                    skip_annotations_and_modifiers(lexer, scanned_word_after_semi);
+                    bool is_get = strncmp(scanned_word_after_semi, "get", MAX_WORD_SIZE) == 0;
+                    bool is_set = strncmp(scanned_word_after_semi, "set", MAX_WORD_SIZE) == 0;
+                    if (((is_get && valid_symbols[GET]) || (is_set && valid_symbols[SET])) &&
+                        is_accessor(lexer, is_set)) {
+                        lexer->result_symbol = ACCESSOR_SEMI;
+                    }
+                }
                 return true;
             }
 
@@ -406,21 +613,27 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
             skip(lexer);
         }
         if (lexer->lookahead == '/') {
+            comment_starts_line = saw_newline;
             goto comment;
         }
 
         if (!saw_newline) {
+            // a lambda right after the callee on the same line: `f { }`, `xs.forEach loop@{ }`
+            if (lambda_may_follow_callee(valid_symbols) && may_start_lambda(lexer->lookahead)) {
+                lexer->result_symbol = LAMBDA_AFTER_CALLEE;
+                return lambda_follows(lexer);
+            }
             switch (lexer->lookahead) {
                 case '!':
                     skip(lexer);
                     goto continue_not_is_from_semi;
                 case '?':
-                    if (valid_symbols[Q_DOT]) {
+                    if (valid_symbols[Q_DOT] || valid_symbols[Q_BEFORE_COLONS]) {
                         goto q_dot_from_semi;
                     }
                     return false;
                 case 'i':
-                    return scan_word(lexer, "import");
+                    return scan_word(lexer, "import") && !iswalnum(lexer->lookahead) && lexer->lookahead != '_';
                 case ';':
                     advance(lexer);
                     lexer->mark_end(lexer);
@@ -444,6 +657,11 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
             case ':':
                 skip(lexer);
                 return lexer->lookahead == ':';
+            // the parameters of a primary constructor on the next line: `class A` then `(val x: Int)`
+            // (a `constructor` may follow, and no expression ends here: a soft keyword `constructor`
+            // could also be an infix call after an expression)
+            case '(':
+                return !valid_symbols[CONSTRUCTOR] || valid_symbols[Q_DOT];
             case ',':
             case '.':
             case '*':
@@ -451,26 +669,24 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
             case '>':
             case '<':
             case '=':
-            case '{':
             case '[':
             case '|':
             case '&':
             case '/':
                 return false;
-            // Insert a semicolon before `--` and `++`, but not before binary `+` or `-`.
-            // Insert before +/-{float}
+            // A `+` or `-` at the start of a line starts a new statement (`-x`, `++i`): Kotlin
+            // continues an expression on the next line only after `.`, `?.`, `?:`, `&&`, `||`,
+            // `as`, `:`. Not before `->` (a when branch or lambda parameters on the next line).
             case '+':
-                skip(lexer);
-                if (lexer->lookahead == '+') {
-                    return true;
-                }
-                return iswdigit(lexer->lookahead);
+                return true;
             case '-':
                 skip(lexer);
-                if (lexer->lookahead == '-') {
-                    return true;
-                }
-                return iswdigit(lexer->lookahead);
+                return lexer->lookahead != '>';
+            // A `{` on the next line goes on where it can by itself: a body (`class A` then `{`), a
+            // block, the lambda after value arguments (`f(x)` then `{ }`). After any other callee the
+            // line break ends the call, as in Kotlin: `x = y` then `{ }` is a lambda of its own.
+            case '{':
+                return lambda_may_follow_callee(valid_symbols);
             // Don't insert a semicolon before `!=`, but do insert one before a unary `!`.
             case '!':
                 skip(lexer);
@@ -503,6 +719,8 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
             case 'c':
             case 'b':
             case 'w':
+            case 'd':
+            case 't':
                 while (scan_words(lexer, MODIFIER_WORDS, scanned_word, NULL)) {
                     after_modifier = true;
                     memset(scanned_word, 0, MAX_WORD_SIZE);
@@ -516,13 +734,18 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
                     }
                 }
 
+                if (modifier_may_end_line && is_declaration_start(lexer, scanned_word)) {
+                    lexer->result_symbol = MODIFIER_LINE_BREAK;
+                    return true;
+                }
+
                 uint8_t index = -1;
                 bool res = scan_words(lexer, CONTINUATION_WORDS, scanned_word, &index);
 
                 // fork.14: no modifier precedes `as`, `in`, `else`, `by`, `where`, ...: the line
                 // starts with a variable named like a modifier, `actual as T`, `open in xs`.
                 if (after_modifier && res && index != WORD_GET && index != WORD_SET &&
-                    index != WORD_CONSTRUCTOR) {
+                    index != WORD_CONSTRUCTOR && index != WORD_FIELD) {
                     return true;
                 }
 
@@ -535,7 +758,7 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
                     // a primary constructor may follow the class name on the next line, also in a
                     // nested class (where a secondary constructor of the outer class could too)
                     if ((valid_symbols[CLASS_MEMBER_SEMI] && !valid_symbols[CONSTRUCTOR]) ||
-                        lexer->lookahead == '.' || lexer->lookahead == '=') {
+                        lexer->lookahead == '.' || lexer->lookahead == '?' || lexer->lookahead == '=') {
                         return true;
                     }
                 }
@@ -555,27 +778,15 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
                 // `get` / `set` on a new line: a property accessor, or a variable or function named so
                 else if (index == WORD_GET || index == WORD_SET) {
                     bool is_set = index == WORD_SET;
-                    if (!valid_symbols[is_set ? SET : GET] || !is_accessor(lexer, is_set)) {
-                        return true;
-                    }
-                    if (valid_symbols[ACCESSOR_SEMI]) {
+                    if (valid_symbols[ACCESSOR_SEMI] && valid_symbols[is_set ? SET : GET] &&
+                        is_accessor(lexer, is_set)) {
                         lexer->result_symbol = ACCESSOR_SEMI;
-                        return true;
                     }
-                    return false;
+                    return true;
                 }
                 // An explicit backing field: `val state: StateFlow<T>` then `field = MutableStateFlow(x)`
                 else if (index == WORD_FIELD) {
-                    if (!valid_symbols[FIELD]) {
-                        return true;
-                    }
-                    skip_blanks(lexer);
-                    if (lexer->lookahead == '=') {
-                        skip(lexer);
-                        if (lexer->lookahead == '=') {
-                            return true;
-                        }
-                    } else if (lexer->lookahead != ':') {
+                    if (!valid_symbols[FIELD] || !is_backing_field(lexer)) {
                         return true;
                     }
                     if (valid_symbols[ACCESSOR_SEMI]) {
@@ -589,6 +800,10 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
                          is_used_as_identifier(lexer)) {
                     return true;
                 }
+                // `catch` or `finally` on the line after a `catch` block: the `try` goes on
+                else if (index == WORD_CATCH || index == WORD_FINALLY) {
+                    return !valid_symbols[index == WORD_CATCH ? CATCH : FINALLY];
+                }
                 // If `in` was found and this specific external keyword is valid,
                 // return a semi since it's being used in a range test
                 else if (index == WORD_IN && valid_symbols[IN]) {
@@ -600,8 +815,14 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
                 lexer->mark_end(lexer);
                 return true;
             case '@':
-                if (valid_symbols[CONSTRUCTOR] || valid_symbols[GET] || valid_symbols[SET]) {
+                if (valid_symbols[CONSTRUCTOR] || valid_symbols[GET] || valid_symbols[SET] || valid_symbols[FIELD] ||
+                    modifier_may_end_line) {
                     skip_annotations_and_modifiers(lexer, scanned_word);
+                    // `inline` then `@Ann fun f()`
+                    if (modifier_may_end_line && is_declaration_start(lexer, scanned_word)) {
+                        lexer->result_symbol = MODIFIER_LINE_BREAK;
+                        return true;
+                    }
                     // A primary constructor on the next line: `class A\n    @Inject internal constructor()`
                     if (valid_symbols[CONSTRUCTOR] && strncmp(scanned_word, "constructor", MAX_WORD_SIZE) == 0) {
                         return false;
@@ -609,13 +830,17 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
                     // An annotated accessor on the next line: `    @Synchronized set(value) {`
                     bool is_get = strncmp(scanned_word, "get", MAX_WORD_SIZE) == 0;
                     bool is_set = strncmp(scanned_word, "set", MAX_WORD_SIZE) == 0;
-                    if (((is_get && valid_symbols[GET]) || (is_set && valid_symbols[SET])) &&
+                    if (valid_symbols[ACCESSOR_SEMI] &&
+                        ((is_get && valid_symbols[GET]) || (is_set && valid_symbols[SET])) &&
                         is_accessor(lexer, is_set)) {
-                        if (valid_symbols[ACCESSOR_SEMI]) {
-                            lexer->result_symbol = ACCESSOR_SEMI;
-                            return true;
-                        }
-                        return false;
+                        lexer->result_symbol = ACCESSOR_SEMI;
+                        return true;
+                    }
+                    // An annotated explicit backing field on the next line: `    @Anno field = x`
+                    if (valid_symbols[ACCESSOR_SEMI] && valid_symbols[FIELD] &&
+                        strncmp(scanned_word, "field", MAX_WORD_SIZE) == 0 && is_backing_field(lexer)) {
+                        lexer->result_symbol = ACCESSOR_SEMI;
+                        return true;
                     }
                 }
                 return true;
@@ -627,6 +852,15 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
 
     while (iswspace(lexer->lookahead)) {
         skip(lexer);
+    }
+
+    // a lambda right after the callee where line breaks end no statement: `g(f` then `{ })` (not
+    // an `in` that starts a range test)
+    if (lambda_may_follow_callee(valid_symbols) && may_start_lambda(lexer->lookahead) &&
+        !(lexer->lookahead == 'i' && valid_symbols[IN])) {
+        lexer->result_symbol = LAMBDA_AFTER_CALLEE;
+        lexer->mark_end(lexer);
+        return lambda_follows(lexer);
     }
 
     // `String?::length`: emit the `?` alone, so `?::` is not lexed as `?:` `:`
@@ -649,23 +883,25 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
                 advance(lexer);
                 lexer->result_symbol = Q_DOT;
                 lexer->mark_end(lexer);
-                return true;
+                return !function_type_follows(lexer);
             }
         }
         return false;
     }
 
-    if (valid_symbols[NOT_IS]) {
+    // `!is`, `!in`: not the start of `!isEmpty()`, `!inside`
+    if (valid_symbols[NOT_IS] || valid_symbols[NOT_IN]) {
         if (lexer->lookahead == '!') {
             advance(lexer);
         continue_not_is_from_semi:
             if (lexer->lookahead == 'i') {
                 advance(lexer);
-                if (lexer->lookahead == 's') {
+                if ((lexer->lookahead == 's' && valid_symbols[NOT_IS]) ||
+                    (lexer->lookahead == 'n' && valid_symbols[NOT_IN])) {
+                    lexer->result_symbol = lexer->lookahead == 's' ? NOT_IS : NOT_IN;
                     advance(lexer);
-                    lexer->result_symbol = NOT_IS;
                     lexer->mark_end(lexer);
-                    return !iswalnum(lexer->lookahead);
+                    return !iswalnum(lexer->lookahead) && lexer->lookahead != '_';
                 }
             }
         }
@@ -678,18 +914,28 @@ bool tree_sitter_kotlin_ng_external_scanner_scan(void *payload, TSLexer *lexer, 
                 advance(lexer);
                 lexer->result_symbol = IN;
                 lexer->mark_end(lexer);
-                return !iswalnum(lexer->lookahead);
+                return !iswalnum(lexer->lookahead) && lexer->lookahead != '_';
             }
         }
     }
 
 q_dot_from_semi:
-    if (valid_symbols[Q_DOT]) {
+    if (valid_symbols[Q_DOT] || valid_symbols[Q_BEFORE_COLONS]) {
         while (iswspace(lexer->lookahead)) {
             skip(lexer);
         }
         if (lexer->lookahead == '?') {
             advance(lexer);
+            // `val d = String?::length`: the `?` alone
+            if (lexer->lookahead == ':' && valid_symbols[Q_BEFORE_COLONS]) {
+                lexer->mark_end(lexer);
+                advance(lexer);
+                lexer->result_symbol = Q_BEFORE_COLONS;
+                return lexer->lookahead == ':';
+            }
+            if (!valid_symbols[Q_DOT]) {
+                return false;
+            }
             while (iswspace(lexer->lookahead)) {
                 skip(lexer);
             }
@@ -697,8 +943,11 @@ q_dot_from_semi:
                 advance(lexer);
                 lexer->result_symbol = Q_DOT;
                 lexer->mark_end(lexer);
-                return true;
+                return !function_type_follows(lexer);
             }
+            // a `?` without `.` (`x as? T?` at the end of a line) is left to the grammar: it
+            // must not be scanned into a comment that follows
+            return false;
         }
     }
 
@@ -717,9 +966,10 @@ comment:
         bool after_star = false;
         unsigned nesting_depth = 1;
         for (;;) {
+            if (lexer->eof(lexer)) {
+                return false;
+            }
             switch (lexer->lookahead) {
-                case '\0':
-                    return false;
                 case '*':
                     advance(lexer);
                     after_star = true;
@@ -732,6 +982,9 @@ comment:
                         if (nesting_depth == 0) {
                             lexer->result_symbol = BLOCK_COMMENT;
                             lexer->mark_end(lexer);
+                            if (comment_starts_line) {
+                                scanner->column_after_comment = lexer->get_column(lexer) + 1;
+                            }
                             return true;
                         }
                     } else {

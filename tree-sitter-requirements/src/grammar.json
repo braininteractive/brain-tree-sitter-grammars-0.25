@@ -94,17 +94,51 @@
           "name": "requirement"
         },
         {
-          "type": "SYMBOL",
-          "name": "url"
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "url"
+            },
+            {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "marker_spec"
+                },
+                {
+                  "type": "BLANK"
+                }
+              ]
+            }
+          ]
         },
         {
-          "type": "ALIAS",
-          "content": {
-            "type": "PATTERN",
-            "value": "[./]\\S*"
-          },
-          "named": true,
-          "value": "path"
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "ALIAS",
+              "content": {
+                "type": "PATTERN",
+                "value": "[./][^\\s;]*"
+              },
+              "named": true,
+              "value": "path"
+            },
+            {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "marker_spec"
+                },
+                {
+                  "type": "BLANK"
+                }
+              ]
+            }
+          ]
         },
         {
           "type": "SYMBOL",
@@ -440,7 +474,11 @@
               },
               {
                 "type": "PATTERN",
-                "value": "\\S"
+                "value": "[^\\s;]"
+              },
+              {
+                "type": "PATTERN",
+                "value": ";\\S"
               }
             ]
           }
@@ -1659,6 +1697,9 @@
     ],
     [
       "_version_list"
+    ],
+    [
+      "_statement"
     ]
   ],
   "precedences": [],

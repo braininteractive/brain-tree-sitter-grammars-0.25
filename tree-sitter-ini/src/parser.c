@@ -311,8 +311,8 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
   switch (state) {
     case 0:
       if (eof) ADVANCE(9);
-      if (lookahead == '\n') ADVANCE(26);
-      if (lookahead == '\r') ADVANCE(1);
+      if (lookahead == '\n') ADVANCE(25);
+      if (lookahead == '\r') ADVANCE(26);
       if (lookahead == ':') ADVANCE(17);
       if (lookahead == '=') ADVANCE(16);
       if (lookahead == '[') ADVANCE(10);
@@ -320,42 +320,39 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
       if (lookahead == '\t' ||
           lookahead == ' ') SKIP(0);
       if (lookahead == '#' ||
-          lookahead == ';') ADVANCE(22);
+          lookahead == ';') ADVANCE(21);
       END_STATE();
     case 1:
-      if (lookahead == '\n') ADVANCE(26);
+      if (lookahead == '\n') ADVANCE(25);
+      if (lookahead == '\r') ADVANCE(26);
+      if (lookahead == '\t' ||
+          lookahead == ' ') ADVANCE(18);
+      if (lookahead == '#' ||
+          lookahead == ';') ADVANCE(19);
+      if (lookahead != 0) ADVANCE(19);
       END_STATE();
     case 2:
-      if (lookahead == '\n') ADVANCE(26);
-      if (lookahead == '\r') ADVANCE(1);
+      if (lookahead == '\n') ADVANCE(25);
+      if (lookahead == '\r') ADVANCE(26);
       if (lookahead == '\t' ||
           lookahead == ' ') SKIP(2);
       if (lookahead == '#' ||
-          lookahead == ';') ADVANCE(22);
-      if (lookahead != 0) ADVANCE(21);
+          lookahead == ';') ADVANCE(21);
+      if (lookahead != 0) ADVANCE(20);
       END_STATE();
     case 3:
-      if (lookahead == '\n') ADVANCE(26);
-      if (lookahead == '\r') ADVANCE(1);
+      if (lookahead == '\n') ADVANCE(25);
+      if (lookahead == '\r') ADVANCE(26);
       if (lookahead == '\t' ||
           lookahead == ' ') SKIP(3);
       if (lookahead == '#' ||
-          lookahead == ';') ADVANCE(22);
+          lookahead == ';') ADVANCE(21);
       if (lookahead != 0 &&
           (lookahead < '\t' || '\r' < lookahead) &&
           lookahead != '=' &&
           lookahead != '[') ADVANCE(15);
       END_STATE();
     case 4:
-      if (lookahead == '\n') ADVANCE(26);
-      if (lookahead == '\r') ADVANCE(18);
-      if (lookahead == '\t' ||
-          lookahead == ' ') ADVANCE(19);
-      if (lookahead == '#' ||
-          lookahead == ';') ADVANCE(20);
-      if (lookahead != 0) ADVANCE(20);
-      END_STATE();
-    case 5:
       if (lookahead == '\n') ADVANCE(13);
       if (lookahead == '\r') ADVANCE(12);
       if (lookahead == '[') ADVANCE(8);
@@ -366,14 +363,21 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
       if (lookahead != 0 &&
           lookahead != ']') ADVANCE(13);
       END_STATE();
-    case 6:
-      if (lookahead == ' ') ADVANCE(6);
+    case 5:
+      if (lookahead == ' ') ADVANCE(5);
       if (lookahead == ':') ADVANCE(7);
       if (lookahead != 0 &&
           (lookahead < '\t' || '\r' < lookahead) &&
           lookahead != '#' &&
           lookahead != ':' &&
           lookahead != ';' &&
+          lookahead != '=') ADVANCE(15);
+      END_STATE();
+    case 6:
+      if (lookahead == ':') ADVANCE(6);
+      if (lookahead != 0 &&
+          (lookahead < '\t' || '\r' < lookahead) &&
+          lookahead != ' ' &&
           lookahead != '=') ADVANCE(15);
       END_STATE();
     case 7:
@@ -427,13 +431,10 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
       END_STATE();
     case 15:
       ACCEPT_TOKEN(aux_sym_setting_token1);
-      if (lookahead == ' ') ADVANCE(6);
-      if (lookahead == ':') ADVANCE(7);
+      if (lookahead == ' ') ADVANCE(5);
+      if (lookahead == ':') ADVANCE(6);
       if (lookahead != 0 &&
           (lookahead < '\t' || '\r' < lookahead) &&
-          lookahead != '#' &&
-          lookahead != ':' &&
-          lookahead != ';' &&
           lookahead != '=') ADVANCE(15);
       END_STATE();
     case 16:
@@ -444,58 +445,59 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
       END_STATE();
     case 18:
       ACCEPT_TOKEN(aux_sym_setting_token2);
-      if (lookahead == '\n') ADVANCE(26);
-      if (lookahead != 0) ADVANCE(20);
+      if (lookahead == '\t' ||
+          lookahead == ' ') ADVANCE(18);
+      if (lookahead == '#' ||
+          lookahead == ';') ADVANCE(19);
+      if (lookahead != 0 &&
+          lookahead != '\t' &&
+          lookahead != '\n' &&
+          lookahead != '\r') ADVANCE(19);
       END_STATE();
     case 19:
       ACCEPT_TOKEN(aux_sym_setting_token2);
-      if (lookahead == '\r') ADVANCE(18);
-      if (lookahead == '\t' ||
-          lookahead == ' ') ADVANCE(19);
-      if (lookahead == '#' ||
-          lookahead == ';') ADVANCE(20);
       if (lookahead != 0 &&
-          lookahead != '\t' &&
-          lookahead != '\n') ADVANCE(20);
+          lookahead != '\n' &&
+          lookahead != '\r') ADVANCE(19);
       END_STATE();
     case 20:
-      ACCEPT_TOKEN(aux_sym_setting_token2);
-      if (lookahead != 0 &&
-          lookahead != '\n') ADVANCE(20);
-      END_STATE();
-    case 21:
       ACCEPT_TOKEN(aux_sym__continued_value_token1);
       if (lookahead != 0 &&
-          lookahead != '\n') ADVANCE(21);
+          lookahead != '\n' &&
+          lookahead != '\r') ADVANCE(20);
+      END_STATE();
+    case 21:
+      ACCEPT_TOKEN(aux_sym_comment_token1);
       END_STATE();
     case 22:
       ACCEPT_TOKEN(aux_sym_comment_token1);
-      END_STATE();
-    case 23:
-      ACCEPT_TOKEN(aux_sym_comment_token1);
       if (lookahead != 0 &&
           lookahead != '\n' &&
-          lookahead != '\r') ADVANCE(25);
+          lookahead != '\r') ADVANCE(24);
       END_STATE();
-    case 24:
+    case 23:
       ACCEPT_TOKEN(aux_sym_comment_token2);
       if (lookahead == '\t' ||
-          lookahead == ' ') ADVANCE(24);
+          lookahead == ' ') ADVANCE(23);
       if (lookahead == '#' ||
-          lookahead == ';') ADVANCE(23);
+          lookahead == ';') ADVANCE(22);
       if (lookahead != 0 &&
           lookahead != '\t' &&
           lookahead != '\n' &&
-          lookahead != '\r') ADVANCE(25);
+          lookahead != '\r') ADVANCE(24);
       END_STATE();
-    case 25:
+    case 24:
       ACCEPT_TOKEN(aux_sym_comment_token2);
       if (lookahead != 0 &&
           lookahead != '\n' &&
-          lookahead != '\r') ADVANCE(25);
+          lookahead != '\r') ADVANCE(24);
+      END_STATE();
+    case 25:
+      ACCEPT_TOKEN(aux_sym__blank_token1);
       END_STATE();
     case 26:
       ACCEPT_TOKEN(aux_sym__blank_token1);
+      if (lookahead == '\n') ADVANCE(25);
       END_STATE();
     default:
       return false;
@@ -515,7 +517,7 @@ static const TSLexerMode ts_lex_modes[STATE_COUNT] = {
   [9] = {.lex_state = 0},
   [10] = {.lex_state = 0},
   [11] = {.lex_state = 0, .external_lex_state = 2},
-  [12] = {.lex_state = 4, .external_lex_state = 3},
+  [12] = {.lex_state = 1, .external_lex_state = 3},
   [13] = {.lex_state = 0, .external_lex_state = 2},
   [14] = {.lex_state = 0, .external_lex_state = 2},
   [15] = {.lex_state = 0, .external_lex_state = 4},
@@ -538,9 +540,9 @@ static const TSLexerMode ts_lex_modes[STATE_COUNT] = {
   [32] = {.lex_state = 2},
   [33] = {.lex_state = 0, .external_lex_state = 5},
   [34] = {.lex_state = 0},
-  [35] = {.lex_state = 5},
+  [35] = {.lex_state = 4},
   [36] = {.lex_state = 0},
-  [37] = {.lex_state = 24},
+  [37] = {.lex_state = 23},
   [38] = {.lex_state = 0, .external_lex_state = 4},
   [39] = {.lex_state = 0, .external_lex_state = 4},
   [40] = {.lex_state = 3},
@@ -1191,7 +1193,7 @@ static const TSParseActionEntry ts_parse_actions[] = {
   [28] = {.entry = {.count = 1, .reusable = true}}, REDUCE(aux_sym_document_repeat3, 2, 0, 0),
   [30] = {.entry = {.count = 2, .reusable = true}}, REDUCE(aux_sym_document_repeat3, 2, 0, 0), SHIFT_REPEAT(35),
   [33] = {.entry = {.count = 1, .reusable = true}}, REDUCE(sym_section, 2, 0, 0),
-  [35] = {.entry = {.count = 1, .reusable = false}}, SHIFT(18),
+  [35] = {.entry = {.count = 1, .reusable = true}}, SHIFT(18),
   [37] = {.entry = {.count = 1, .reusable = false}}, SHIFT(37),
   [39] = {.entry = {.count = 1, .reusable = false}}, SHIFT(41),
   [41] = {.entry = {.count = 1, .reusable = true}}, SHIFT(28),

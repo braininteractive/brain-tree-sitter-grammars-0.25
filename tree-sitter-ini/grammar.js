@@ -56,15 +56,17 @@ module.exports = grammar({
     //   setting_value per line: every such line after `name =` with nothing
     //   after the `=`; after a value on the same line, only lines without `=`
     //   (an indented `key = value` stays a setting of its own);
-    // - a name may hold `[` after its first character (`extension[] = x`).
+    // - a name may hold `[` after its first character (`extension[] = x`);
+    // - fork.15: a name may hold `;` or `#` inside a word (`test;3 = 345`, as
+    //   configparser and inih read it); after a blank they start a comment.
     setting: $ => seq(
       $._setting_start,
-      alias(/[^;#=\s\[]([^;#=:\s]|:+[^;#=:\s])*( +([^;#=:\s]|:+[^;#=:\s])+)*/, $.setting_name),
+      alias(/[^;#=\s\[]([^=:\s]|:+[^=:\s])*( +([^;#=:\s]|:+[^;#=:\s])([^=:\s]|:+[^=:\s])*)*/, $.setting_name),
       optional(seq(
         choice('=', ':'),
         optional(choice(
           seq(
-            alias(/.+/, $.setting_value),
+            alias(/[^\r\n]+/, $.setting_value),
             repeat(seq($._continuation, $._continued_value)),
           ),
           repeat1(seq($._block_continuation, $._continued_value)),
@@ -73,10 +75,12 @@ module.exports = grammar({
       $._line_end,
     ),
 
-    _continued_value: $ => alias(/[^ \t\r\n#;].*/, $.setting_value),
+    _continued_value: $ => alias(/[^ \t\r\n#;][^\r\n]*/, $.setting_value),
 
     comment: $ => seq(/[;#]/, alias(/[^\r\n]*/, $.text), $._line_end),
 
-    _blank: () => field('blank', /\r?\n/),
+    // fork: a line ends at LF, CR LF or a lone CR (Python reads text files
+    // with universal newlines); a value never takes the CR of a CR LF
+    _blank: () => field('blank', /\r?\n|\r/),
   }
 });

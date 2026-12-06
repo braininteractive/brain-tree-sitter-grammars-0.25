@@ -115,9 +115,46 @@
 > (`:global(main:not(.wide))`). Corpus cases `test/corpus/realworld.txt` (3). Fresh downloads, not in the
 > corpus: open-props, mdn/css-examples, tailwindcss, mdn/learning-area, GoogleChrome/samples:
 > 370/370 clean; shadcn/ui: 71/71 (fork.13: 60/71).
+> **fork.15 (cross-check against a reference parser):** every local `.css` file, and 3,775 `.css`
+> files freshly cloned from 95 projects (17 rounds, deleted after), were also parsed with csstree and
+> the trees compared; each disagreement was fixed or classified. Files that agree with csstree:
+> 8,327 → 11,327 of the 11,458 compared. Full local corpus against fork.14: 11,484 → **11,485
+> clean**, 0 regressions, 3,155 changed trees, all from the fixes below (compound selectors 2,889,
+> units before a slash 195, `only`/`not` media queries 39, calc precedence 23, `@IMPORT` 5, escaped
+> spaces 4). `grammar.js`, `src/scanner.c`; node-types additive only (`nesting_selector` may hold
+> the compound it ends; token `&`); STATE_COUNT 905 → 938 (+3.6%).
+> Fixes: a simple selector binds tighter than a combinator (`a b:hover` is `a` and `b:hover`;
+> `a ns|b.c` is `a` and `(ns|b).c`; Selectors 4); `&` may end a compound (`div&`, `.a&`; CSS
+> Nesting), alone it stays a leaf; `*` and `/` bind tighter than `+` and `-` (`calc(1px + 2px * 3)`;
+> CSS Values 4 §10.1); a unit before a slash (`12px/1.5`, `1em/normal`, `50%/10%` are divisions; the
+> `unit` now comes from the scanner, so it wins over a longer `plain_value` and takes no part in
+> error recovery); `not` and `only` cover the whole media query (`not screen and (color)`; Media
+> Queries 4 `<media-query>`); at-rule names in any letter case (`@MEDIA`; CSS Syntax 3), except
+> `@charset "`; `type(<length>)` and `%` in `attr()` (CSS Values 5); `@scope to (…)` (CSS Cascade 6);
+> `::slotted()` and `::cue()` take selectors; several grid line names (`[a b]`); an escaped space
+> in a value (`Font Awesome\ 5`); a unit starting with an escape (`1\/2`); `/*` inside a string
+> (`content: "/* "`); Tailwind `!bg-black/50` and `@md:flex` in `@apply`; commas in an unknown
+> at-rule's values (`@mixin focus-ring base, 0;`, postcss-mixins).
+> Corrected upstream tests (same names, trees fixed in place): `Binary arithmetic operators`
+> (declarations.txt; CSS Values 4 §10.1) and `Media statements` (statements.txt; Media Queries 4:
+> `not` covers `screen and (…)`). Corrected fork tests: `CSS Modules :global and :local`
+> (realworld.txt; compound grouping); `If with else alone and combined conditions` (if.txt: its
+> input `not media(print) and …` is now `(not media(print)) and …`, as CSS Values 5
+> `<boolean-expr>` requires). New corpus cases `test/corpus/xcheck.txt` (18); corpus 100/100
+> (upstream 40/40).
+> Speed: `@utility tab-*` is now an external token (fork.14's regex token took part in error
+> recovery: a 4k-line storm of `<a> ) ] }` took 5 s, now 0.01 s); the look-ahead that tells a
+> pseudo-class colon from a declaration colon (upstream code) scanned to the next `{`, `;`, `}` or
+> EOF once per colon, and now runs only where a declaration may continue (new never-produced
+> external `_ambiguous_colon`): `deep_indent_2k` (2,000 lines of `a:`, 2 MB) 16 s → 0.04 s CPU
+> with runtime 0.25 and 9.5 s → 0.04 s with 0.27.1, same tree; 1 MB of random bytes 0.30 → 0.29 s
+> (0.25) and 0.60 → 0.35 s (0.27.1).
 > **Known gaps** (parked in `test/corpus_gaps/`): `{}`-block custom property values
-> (`--x: { … }`); `&` after a type/class selector in one compound (`div&`, `.x&`). Not CSS, parked for
-> reference: postcss-nested `&-suffix`.
+> (`--x: { … }`). Not CSS, parked for reference: postcss-nested `&-suffix`. Known limits (fork.15):
+> a `/` between letters stays inside one `plain_value`, as upstream (`center/1em`,
+> `top/var(--x)`); a `$` in a value (`--x: $white`, a Sass variable left in compiled CSS);
+> `<general-enclosed>` with arbitrary content (`@container (.foo)`), escaped custom-media names
+> (`@custom-media --\66  (…)`) and the withdrawn `@nest`, seen only in parser test fixtures.
 > Notes: the grammar has no fields and no supertypes; `//` line comments are accepted as
 > `js_comment` (non-standard, as upstream).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.

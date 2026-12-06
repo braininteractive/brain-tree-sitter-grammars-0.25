@@ -9,6 +9,18 @@
 
 const CSS = require('tree-sitter-css/grammar');
 
+// Operator precedence, as in Less's own parser: `*` and `/` bind tighter than `+` and
+// `-`; comparisons (guards) take sums; `and` binds tighter than `or`; a negation
+// applies to the operand that follows it.
+const PREC = {
+  or: 1,
+  and: 2,
+  comparison: 3,
+  additive: 4,
+  multiplicative: 5,
+  unary: 6,
+};
+
 module.exports = grammar(CSS, {
   name: 'less',
 
@@ -22,6 +34,12 @@ module.exports = grammar(CSS, {
     $._leading_child_combinator,
     $._leading_sibling_combinator,
     $._leading_adjacent_sibling_combinator,
+    // Less reads `+` and `-` as operators when no space precedes them or a space
+    // follows them (`@a+1`, `@a + 1`, `10px-5px`); a `-` right before a variable, a
+    // property reference or a parenthesis otherwise negates it (`@a -@b` is two values).
+    $._binary_plus,
+    $._binary_minus,
+    $._unary_minus,
   ]),
 
   conflicts: $ => [
@@ -116,7 +134,7 @@ module.exports = grammar(CSS, {
       choice(';', $.block),
     ),
 
-    _at_rule_prelude: $ => choice($._query, alias($._page_pseudo_class, $.pseudo_class_selector)),
+    _at_rule_prelude: $ => choice($._query, alias($._page_pseudo_class, $.pseudo_class_selector), $.string_value),
 
     _page_pseudo_class: $ => seq(
       alias($._pseudo_class_selector_colon, ':'),
@@ -128,7 +146,7 @@ module.exports = grammar(CSS, {
         '@keyframes',
         alias(/@[-a-z]+keyframes/, $.at_keyword),
       ),
-      alias(choice($.identifier, $._concatenated_identifier, $.variable, $._escaped_string), $.keyframes_name),
+      alias(choice($.identifier, $._concatenated_identifier, $.variable, $._escaped_string, $.string_value), $.keyframes_name),
       $.keyframe_block_list,
     ),
 
@@ -182,13 +200,14 @@ module.exports = grammar(CSS, {
     _selector: ($, original) => choice(
       original,
       prec(-2, alias($._concatenated_identifier, $.tag_name)),
-      // A parent selector after a compound selector: `a&`, `tr&.in`.
-      prec.left(seq($._selector, $.nesting_selector)),
     ),
 
+    // The parent selector, also after a compound selector it belongs to: `a&`, `tr&.in`.
+    nesting_selector: $ => prec(1, seq(optional($._selector), '&')),
+
+    // A suffix after a parent selector: `&-item`, `&__title`, `a&-x`.
     class_selector: $ => prec(1, seq(
-      optional($._selector),
-      choice('.', $.nesting_selector),
+      choice(seq(optional($._selector), '.'), $.nesting_selector),
       alias(choice($.identifier, $._concatenated_identifier, $._dash_concatenated_identifier), $.class_name),
     )),
 
@@ -204,21 +223,23 @@ module.exports = grammar(CSS, {
       alias(choice($.identifier, $._concatenated_identifier), $.id_name),
     )),
 
-    pseudo_class_selector: $ => seq(
+    // A pseudo-class, a pseudo-element or an attribute belongs to the compound
+    // selector it follows (`a > b:hover` is `a > (b:hover)`), like a class or an id.
+    pseudo_class_selector: $ => prec(1, seq(
       optional($._selector),
       alias($._pseudo_class_selector_colon, ':'),
       alias(choice($.identifier, $._concatenated_identifier), $.class_name),
       optional(alias($.pseudo_class_arguments, $.arguments)),
-    ),
+    )),
 
-    pseudo_element_selector: $ => seq(
+    pseudo_element_selector: $ => prec(1, seq(
       optional($._selector),
       '::',
       alias(choice($.identifier, $._concatenated_identifier), $.tag_name),
       optional(alias($.pseudo_element_arguments, $.arguments)),
-    ),
+    )),
 
-    attribute_selector: $ => seq(
+    attribute_selector: $ => prec(1, seq(
       optional($._selector),
       '[',
       alias(choice($.identifier, $._concatenated_identifier, $.namespace_selector), $.attribute_name),
@@ -228,7 +249,7 @@ module.exports = grammar(CSS, {
         optional(alias(/[iIsS]/, $.plain_value)),
       )),
       ']',
-    ),
+    )),
 
     // A rule set nested in a block, whose selectors may start with a combinator
     // (`> li`, `+ .item`). Only there: a leading combinator at the top level would
@@ -401,7 +422,8 @@ module.exports = grammar(CSS, {
       $.value_value,
       $.property_value,
       prec(-1, choice(
-        $.nesting_selector,
+        // A bare parent selector as a value (`:extend(&)`, a guard on `&`).
+        alias('&', $.nesting_selector),
         $._concatenated_identifier,
         $.list_value,
       )),
@@ -443,10 +465,10 @@ module.exports = grammar(CSS, {
       ']',
     ),
 
-    unary_expression: $ => prec(0, seq(
-      choice('-', '+'),
-      $._value,
-    )),
+    unary_expression: $ => choice(
+      prec(PREC.unary, seq(alias($._unary_minus, '-'), $._value)),
+      seq(choice('-', '+'), $._value),
+    ),
 
     parameters: $ => seq(
       '(',
@@ -469,16 +491,24 @@ module.exports = grammar(CSS, {
 
     rest_parameter: $ => seq(optional($.variable), '...'),
 
-    each_statement: $ => seq(
+    // `each(@list, { … })`, `each(a b c, .(@v, @k, @i) { … })`, `each(1px 2px, 3px; { … })`.
+    // As after any call, the semicolon is optional.
+    each_statement: $ => prec.right(seq(
       'each',
       '(',
       // A list, or a mixin call returning one: `each(.icons(), { … })`.
-      choice($._value, alias($._mixin_value_call, $.call_expression)),
-      ',',
-      $.block,
+      choice(
+        seq(repeat1($._value), repeat(seq(',', repeat1($._value)))),
+        alias($._mixin_value_call, $.call_expression),
+      ),
+      choice(',', ';'),
+      choice($.block, $.anonymous_mixin),
       ')',
-      ';',
-    ),
+      optional(';'),
+    )),
+
+    // A mixin with no name, the second argument of `each()`: `.(@value, @key, @index) { … }`.
+    anonymous_mixin: $ => seq(choice('.', '#'), $.parameters, $.block),
 
     // mixin
     mixin_statement: $ => seq($._mixin_call, ';'),
@@ -569,11 +599,18 @@ module.exports = grammar(CSS, {
       $.block,
     ),
 
-    binary_expression: $ => prec.left(1, seq(
-      $._value,
-      choice('+', '-', '*', '/', '==', '=', '<', '>', '!=', '<=', '>=', '=<', 'and', 'or'),
-      $._value,
-    )),
+    binary_expression: $ => choice(
+      prec.left(PREC.or, seq($._value, 'or', $._value)),
+      prec.left(PREC.and, seq($._value, 'and', $._value)),
+      prec.left(PREC.comparison, seq($._value, choice('==', '=', '<', '>', '!=', '<=', '>=', '=<'), $._value)),
+      prec.left(PREC.additive, seq(
+        $._value,
+        choice('+', '-', alias($._binary_plus, '+'), alias($._binary_minus, '-')),
+        $._value,
+      )),
+      // `./` divides also where `/` is a separator (Less 4 `math: parens-division`).
+      prec.left(PREC.multiplicative, seq($._value, choice('*', '/', './'), $._value)),
+    ),
 
     // `when (@a > 0)`, `when (iscolor(@c)) and (@d)`, `when not (@a), (@b)`.
     when_condition: $ => seq(
@@ -642,7 +679,9 @@ module.exports = grammar(CSS, {
     plain_value: _ => token(seq(
       repeat(choice(
         /[-_]/,
-        /\/[^\*\s,;!{}()\[\]]/, // Slash not followed by a '*' (which would be a comment)
+        // A slash not followed by a '*' (a comment), nor by a variable, a property
+        // reference or a number (a division: `12px/@line-height`, `2em/1em`).
+        /\/[^\*\s,;!{}()\[\]@$0-9.+-]/,
       )),
       /[a-zA-Z]/,
       repeat(choice(

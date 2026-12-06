@@ -1,0 +1,195 @@
+================================================================================
+Inclusive range
+================================================================================
+
+fn f(a: u32) {
+    for i in 0..=a {}
+    let r = a + 1..=a * 2;
+    let s = 1..a;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    (function
+      (identifier)
+      (parameters
+        (parameter
+          (identifier)
+          (type_identifier
+            (primitive_type)))))
+    (block
+      (expression_statement
+        (for_expression
+          (identifier)
+          (range_expression
+            (numeric_literal)
+            (identifier))
+          (block)))
+      (let_declaration
+        (identifier)
+        (range_expression
+          (binary_expression
+            (identifier)
+            (numeric_literal))
+          (binary_expression
+            (identifier)
+            (numeric_literal))))
+      (let_declaration
+        (identifier)
+        (range_expression
+          (numeric_literal)
+          (identifier))))))
+
+================================================================================
+Break with a value in parentheses or after a sign
+================================================================================
+
+fn f() -> (u32, u32) {
+    let a = loop {
+        break (1, 2);
+    };
+    loop {
+        break ();
+    }
+    let b = loop {
+        break -1;
+    };
+    a
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    (function
+      (identifier)
+      (parameters)
+      (tuple_type
+        (type_identifier
+          (primitive_type))
+        (type_identifier
+          (primitive_type))))
+    (block
+      (let_declaration
+        (identifier)
+        (loop_expression
+          (block
+            (expression_statement
+              (break_expression
+                (tuple_expression
+                  (numeric_literal)
+                  (numeric_literal)))))))
+      (expression_statement
+        (loop_expression
+          (block
+            (expression_statement
+              (break_expression
+                (unit_expression))))))
+      (let_declaration
+        (identifier)
+        (loop_expression
+          (block
+            (expression_statement
+              (break_expression
+                (negative_literal
+                  (numeric_literal)))))))
+      (identifier))))
+
+================================================================================
+Struct pattern rest with a trailing comma or alone
+================================================================================
+
+fn f(p: Point) {
+    let Point { .. } = p;
+    let Point { x, .., } = p;
+    match p {
+        Point { x: 0, .. } => {},
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    (function
+      (identifier)
+      (parameters
+        (parameter
+          (identifier)
+          (type_identifier))))
+    (block
+      (let_declaration
+        (struct_pattern
+          (type_identifier))
+        (identifier))
+      (let_declaration
+        (struct_pattern
+          (type_identifier)
+          (field_pattern
+            (shorthand_field_identifier)))
+        (identifier))
+      (expression_statement
+        (match_expression
+          (identifier)
+          (match_block
+            (match_arm
+              (match_arm_content
+                (match_pattern
+                  (struct_pattern
+                    (type_identifier)
+                    (field_pattern
+                      (field_identifier)
+                      (numeric_literal))))
+                (block)))))))))
+
+================================================================================
+Reference types and reference expressions
+================================================================================
+
+fn f(x: &u32, y: @&u32) -> Option<&u64> {
+    let a = &&x;
+    let b = a & &x;
+    p && q
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    (function
+      (identifier)
+      (parameters
+        (parameter
+          (identifier)
+          (reference_type
+            (type_identifier
+              (primitive_type))))
+        (parameter
+          (identifier)
+          (snapshot_type
+            (reference_type
+              (type_identifier
+                (primitive_type))))))
+      (generic_type
+        (type_identifier)
+        (type_arguments
+          (reference_type
+            (type_identifier
+              (primitive_type))))))
+    (block
+      (let_declaration
+        (identifier)
+        (unary_expression
+          (unary_expression
+            (identifier))))
+      (let_declaration
+        (identifier)
+        (binary_expression
+          (identifier)
+          (unary_expression
+            (identifier))))
+      (binary_expression
+        (identifier)
+        (identifier)))))

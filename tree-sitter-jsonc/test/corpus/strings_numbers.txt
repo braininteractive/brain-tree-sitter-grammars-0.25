@@ -1,0 +1,89 @@
+==================
+Comment markers inside strings
+==================
+
+{
+  "//": "a key that starts like a line comment",
+  "extends": ["/*"],
+  "pattern": "\"//x\" and \n// more"
+}
+
+---
+
+(document
+  (object
+    (pair
+      key: (string
+        (string_content))
+      value: (string
+        (string_content)))
+    (pair
+      key: (string
+        (string_content))
+      value: (array
+        (string
+          (string_content))))
+    (pair
+      key: (string
+        (string_content))
+      value: (string
+        (string_content
+          (escape_sequence)
+          (escape_sequence)
+          (escape_sequence))))))
+
+==================
+Form feed and unicode escapes
+==================
+
+["\f", "\u00e9\u00E9x", "\/"]
+
+---
+
+(document
+  (array
+    (string
+      (string_content
+        (escape_sequence)))
+    (string
+      (string_content
+        (escape_sequence)
+        (escape_sequence)))
+    (string
+      (string_content
+        (escape_sequence)))))
+
+==================
+JSON numbers
+==================
+
+[-0, 0, 0.5, -1.5e10, 1E+2, 2e-3, 12345678901234567890]
+
+---
+
+(document
+  (array
+    (number)
+    (number)
+    (number)
+    (number)
+    (number)
+    (number)
+    (number)))
+
+==================
+Hexadecimal is not a JSONC number
+==================
+
+[0x1F]
+
+---
+
+(document
+  (array
+    (ERROR
+      (number)
+      (UNEXPECTED 'x'))
+    (number)
+    (ERROR
+      (UNEXPECTED 'F'))))

@@ -13,6 +13,8 @@ enum TokenType {
     LEADING_SIBLING_COMBINATOR,
     LEADING_ADJACENT_SIBLING_COMBINATOR,
     MAP_KEY,
+    WILDCARD_IDENTIFIER,
+    AMBIGUOUS_COLON,
 };
 
 static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
@@ -126,6 +128,36 @@ static bool colon_starts_selector(TSLexer *lexer) {
         }
         advance(lexer);
     }
+}
+
+static inline bool is_wildcard_name_start(int32_t c) {
+    return c < 128 && (iswalpha(c) || c == '_');
+}
+
+// A name pattern in an at-rule prelude, `tab-*` in `@utility tab-* { … }`: an identifier
+// (`--x` or `-?[a-zA-Z_]…`) directly followed by `*`.
+static bool scan_wildcard_identifier(TSLexer *lexer) {
+    if (lexer->lookahead == '-') {
+        advance(lexer);
+        if (lexer->lookahead == '-') {
+            advance(lexer);
+        } else if (!is_wildcard_name_start(lexer->lookahead)) {
+            return false;
+        }
+    } else if (!is_wildcard_name_start(lexer->lookahead)) {
+        return false;
+    }
+    while ((lexer->lookahead < 128 && iswalnum(lexer->lookahead)) || lexer->lookahead == '-' ||
+           lexer->lookahead == '_') {
+        advance(lexer);
+    }
+    if (lexer->lookahead != '*') {
+        return false;
+    }
+    advance(lexer);
+    lexer->mark_end(lexer);
+    lexer->result_symbol = WILDCARD_IDENTIFIER;
+    return true;
 }
 
 // `url(`, matched without case, when the parenthesis follows immediately.
@@ -265,7 +297,8 @@ bool tree_sitter_scss_external_scanner_scan(void *payload, TSLexer *lexer, const
             if (iswspace(lexer->lookahead) || lexer->lookahead == '{') {
                 return false;
             }
-            return colon_starts_selector(lexer);
+            // Where no declaration can continue, `a :hover` is a descendant pseudo-class.
+            return !valid_symbols[AMBIGUOUS_COLON] || colon_starts_selector(lexer);
         }
         return false;
     }
@@ -304,6 +337,15 @@ bool tree_sitter_scss_external_scanner_scan(void *payload, TSLexer *lexer, const
         return false;
     }
 
+    if (valid_symbols[WILDCARD_IDENTIFIER] && !valid_symbols[DESCENDANT_OP]) {
+        while (iswspace(lexer->lookahead)) {
+            skip(lexer);
+        }
+        if (lexer->lookahead != ':') {
+            return scan_wildcard_identifier(lexer);
+        }
+    }
+
     if (valid_symbols[PSEUDO_CLASS_SELECTOR_COLON]) {
         while (iswspace(lexer->lookahead)) {
             skip(lexer);
@@ -319,8 +361,10 @@ bool tree_sitter_scss_external_scanner_scan(void *payload, TSLexer *lexer, const
             if (iswspace(lexer->lookahead) || lexer->lookahead == '{') {
                 return false;
             }
-            // We need a { to be a pseudo class selector, a ; indicates a property
-            if (colon_starts_selector(lexer)) {
+            // Where no declaration can continue, the colon starts a pseudo-class: no look-ahead, so
+            // that a selector with many colons is read once (not once per colon). Elsewhere, we
+            // need a { to be a pseudo class selector, a ; indicates a property.
+            if (!valid_symbols[AMBIGUOUS_COLON] || colon_starts_selector(lexer)) {
                 lexer->result_symbol = PSEUDO_CLASS_SELECTOR_COLON;
                 return true;
             }

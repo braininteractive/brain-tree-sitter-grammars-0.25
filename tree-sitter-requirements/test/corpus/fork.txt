@@ -130,3 +130,39 @@ requests>=2.31
     (version_spec
       (version_cmp)
       (version))))
+
+================================================================================
+markers after a URL or path line
+================================================================================
+
+git+https://example.com/x/y.git ; python_version >= '2.7'
+https://example.com/a;b/y-1.0.tar.gz; sys_platform == 'linux'
+./vendor/y ; os_name == 'nt'
+y @ https://example.com/y-1.0.tar.gz; extra == 'test'
+
+--------------------------------------------------------------------------------
+
+(file
+  (url)
+  (marker_spec
+    (marker_var)
+    (version_cmp)
+    (quoted_string))
+  (url)
+  (marker_spec
+    (marker_var)
+    (version_cmp)
+    (quoted_string))
+  (path)
+  (marker_spec
+    (marker_var)
+    (version_cmp)
+    (quoted_string))
+  (requirement
+    (package)
+    (url_spec
+      (url))
+    (marker_spec
+      (marker_var)
+      (version_cmp)
+      (quoted_string))))

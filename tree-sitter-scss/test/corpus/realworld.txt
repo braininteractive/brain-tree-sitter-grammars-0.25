@@ -686,11 +686,11 @@ Control flow
     (binary_expression
       (binary_expression
         (binary_expression
-          (binary_expression
-            (variable)
-            (integer_value))
-          (variable))
-        (integer_value))
+          (variable)
+          (integer_value))
+        (binary_expression
+          (variable)
+          (integer_value)))
       (unary_expression
         (variable)))
     (block
@@ -891,10 +891,10 @@ a {
       (declaration
         (property_name)
         (parenthesized_value
-          (unary_expression
-            (binary_expression
-              (variable)
-              (integer_value))))
+          (binary_expression
+            (unary_expression
+              (variable))
+            (integer_value)))
         (binary_expression
           (parenthesized_value
             (unary_expression
@@ -1110,15 +1110,15 @@ li:nth-child(2n + 1), li:nth-last-child(-n + 2) {
     (block
       (at_root_statement
         (selectors
-          (pseudo_class_selector
-            (descendant_selector
-              (attribute_selector
-                (attribute_name)
-                (string_value))
+          (descendant_selector
+            (attribute_selector
+              (attribute_name)
+              (string_value))
+            (pseudo_class_selector
               (tag_name
                 (interpolation
-                  (nesting_selector))))
-            (class_name)))
+                  (nesting_selector)))
+              (class_name))))
         (block
           (declaration
             (property_name)

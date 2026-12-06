@@ -36,6 +36,10 @@ const PREC = {
   SELECT: 0,
 };
 
+const ASSIGNMENT_OPERATORS = [
+  '=', '+=', '-=', '*=', '/=', '%=', '&=', '^=', '|=', '<<=', '>>=', '>>>=', '??=',
+];
+
 const decimalDigitSequence = /([0-9][0-9_]*[0-9]|[0-9])/;
 
 const stringEncoding = /(u|U)8/;
@@ -54,19 +58,23 @@ export default grammar({
     [$.tuple_pattern, $.parameter],
     [$.tuple_pattern, $._simple_name],
 
-    [$.lvalue_expression, $._name],
+    [$._lvalue_core, $._name],
     [$.parameter, $.lvalue_expression],
+    [$.parameter, $._lvalue_core],
     // C# 14 null-conditional assignment: `obj?.x = v` requires
     // `conditional_access_expression` to appear in both lvalue and
     // non-lvalue contexts. Tree-sitter needs GLR for the decision.
-    [$.lvalue_expression, $.non_lvalue_expression],
+    [$._lvalue_core, $.non_lvalue_expression],
 
     [$.type, $.attribute],
     [$.type, $.nullable_type],
-    [$.type, $.nullable_type, $.array_creation_expression],
     [$.type, $._array_base_type],
-    [$.type, $._array_base_type, $.array_creation_expression],
     [$.type, $.array_creation_expression],
+    // `new T[n][]`: the second rank extends the array type.
+    [$._array_base_type, $.array_creation_expression],
+    [$.nullable_type, $.array_creation_expression],
+    // `(A<B>)[x]`: a cast of a collection expression or an element access.
+    [$._simple_name, $.cast_expression],
     [$.type, $._pointer_base_type],
 
     [$.qualified_name, $.member_access_expression],
@@ -74,22 +82,32 @@ export default grammar({
 
     [$._array_base_type, $.stackalloc_expression],
 
-    [$.constant_pattern, $.non_lvalue_expression],
-    [$.constant_pattern, $._expression_statement_expression],
-    [$.constant_pattern, $.lvalue_expression],
-    [$.constant_pattern, $._name],
-    [$.constant_pattern, $.lvalue_expression, $._name],
+    // `x is (1)`: a parenthesized pattern or a parenthesized constant.
+    [$.expression, $.parenthesized_expression],
+    [$.expression, $._parenthesized_lvalue_expression],
 
+    // `x is nameof(Y)` is a constant; a type named `nameof` would be positional.
+    [$._name_invocation_pattern, $._reserved_identifier],
     [$.type, $._name_invocation_pattern, $.recursive_pattern],
     [$.attribute, $.type, $._name_invocation_pattern, $.recursive_pattern],
 
     [$.parenthesized_pattern, $._parenthesized_pattern_with_designation],
 
     [$.expression_element, $.argument],
-    [$.spread_element, $.range_expression],
-    [$._list_pattern_body, $.collection_expression],
+
+    // After a section's statements, `default` opens the next section (`default:`)
+    // or a statement (`default(T).M();`): the token after it decides.
+    [$.switch_section],
+    [$.modifier, $._destructor_modifier],
 
     [$._reserved_identifier, $.modifier],
+    // `union` names a type, or opens a C# 15 union declaration.
+    [$._reserved_identifier, $.union_declaration],
+    // `nint` and `nuint` name the native integer types, or a variable.
+    [$._predefined_type, $._reserved_identifier],
+    [$._predefined_type, $._reserved_identifier, $._implicit_parameter],
+    // `record` names a type, or opens a record declaration.
+    [$._reserved_identifier, $._record_declaration_initializer],
     [$.preproc_if_in_expression, $.preproc_if_in_initializer],
     [$.preproc_if_in_expression, $.preproc_if_in_collection],
     [$.preproc_if_in_expression, $.preproc_if_in_argument_list],
@@ -163,6 +181,10 @@ export default grammar({
     $.preproc_inactive_branch,
     // A directive line that ends the file without a newline.
     $._preproc_eof,
+    // `?` of `a?[i]` when no `:` follows the bracket's expression (the compiler
+    // then reads a null-conditional element access, not `c ? [x] : y`).
+    $._conditional_element_question,
+    $._cast_close_paren,
   ],
 
   extras: $ => [
@@ -189,6 +211,7 @@ export default grammar({
     $._object_creation_type,
     $._nullable_base_type,
     $._parameter_type_with_modifiers,
+    $._pointer_indirection_operand,
     $._top_level_item_no_statement,
   ],
 
@@ -305,8 +328,11 @@ export default grammar({
     // bogus `:`, or `attribute_target_specifier`), prefer the target-specifier
     // reading. `_reserved_identifier` still wins when no `:` follows, so
     // `[field]` continues to parse as collection_expression with identifier.
-    attribute_target_specifier: _ => prec(1, seq(
-      choice('field', 'event', 'method', 'param', 'property', 'return', 'type', 'typevar'),
+    // Any identifier or keyword is a target (§23.3); an unknown one is only a
+    // warning, and generators read targets such as `[set: A]`.
+    attribute_target_specifier: $ => prec(1, seq(
+      choice('field', 'event', 'method', 'param', 'property', 'return', 'type', 'typevar',
+        alias($._identifier_token, $.identifier)),
       ':',
     )),
 
@@ -335,6 +361,7 @@ export default grammar({
       $.interface_declaration,
       $.delegate_declaration,
       $.record_declaration,
+      $.union_declaration,
     ),
 
     class_declaration: $ => seq(
@@ -453,6 +480,21 @@ export default grammar({
       seq(':', $.primary_constructor_base_type, optional(seq(',', commaSep1($._name)))),
     ),
 
+    // C# 15: `union Pet(Cat, Dog);` lists the case types of the union.
+    union_declaration: $ => seq(
+      repeat($._attribute_list),
+      repeat($.modifier),
+      'union',
+      field('name', $._identifier),
+      field('type_parameters', optional($.type_parameter_list)),
+      field('cases', $.union_case_list),
+      optional($.base_list),
+      repeat($.type_parameter_constraints_clause),
+      $._declaration_list_body,
+    ),
+
+    union_case_list: $ => seq('(', commaSep1($.type), ')'),
+
     _declaration_list_body: $ => choice(
       seq(field('body', $.declaration_list), $._optional_semi),
       ';',
@@ -466,6 +508,8 @@ export default grammar({
     modifier: _ => prec.right(choice(
       'abstract',
       'async',
+      // C# 15: closed class hierarchies.
+      'closed',
       'const',
       'extern',
       'file',
@@ -479,6 +523,8 @@ export default grammar({
       'public',
       'readonly',
       'required',
+      // C# 15: an extern method or a member that is safe to use from safe code.
+      'safe',
       // 'ref',     // `ref` as a modifier can only be used on struct declarations. Other than that it's a ref type or a ref parameter in a declaration.
       // 'scoped',  // `scoped` is either part of a scoped type or a scoped parameter. Both of which are handled outside of `modifier`.
       'sealed',
@@ -586,6 +632,7 @@ export default grammar({
       $.event_declaration,
       $.event_field_declaration,
       $.record_declaration,
+      $.union_declaration,
       $.constructor_declaration,
       $.destructor_declaration,
       $.indexer_declaration,
@@ -642,6 +689,8 @@ export default grammar({
     _extension_member_declaration: $ => choice(
       $.method_declaration,
       $.property_declaration,
+      // C# 15
+      $.indexer_declaration,
       $.operator_declaration,
       // `#if`/`#elif`/`#else`/`#endif` around members, as in a declaration_list.
       $.preproc_if,
@@ -673,12 +722,18 @@ export default grammar({
     destructor_declaration: $ => seq(
       repeat($._attribute_list),
       // fork.14: `unsafe ~T()` (C# spec: destructor modifiers are `extern` and `unsafe`)
-      optional(choice('extern', 'unsafe', seq('extern', 'unsafe'), seq('unsafe', 'extern'))),
+      repeat($._destructor_modifier),
       '~',
       field('name', $._identifier),
       field('parameters', $.parameter_list),
       $._function_body,
     ),
+
+    // A hidden rule, not two anonymous tokens: after `extern` the next token
+    // (`unsafe`) does not tell a destructor from a member with modifiers
+    // (`extern unsafe ~C()` vs `extern unsafe static void F()`), so both
+    // readings continue until `~` or the member type (declared conflict).
+    _destructor_modifier: _ => choice('extern', 'unsafe'),
 
     method_declaration: $ => seq(
       repeat($._attribute_list),
@@ -796,12 +851,15 @@ export default grammar({
     parameter: $ => seq(
       repeat($._attribute_list),
       optional($._parameter_type_with_modifiers),
-      field('name', $._identifier),
+      // `async` names a parameter too: `(async, ct) => F(async, ct)`.
+      field('name', choice($._identifier, $._async_identifier)),
       optional(seq('=', $.expression)),
     ),
 
     _parameter_array: $ => seq(
       repeat($._attribute_list),
+      // fork.15: `scoped params ReadOnlySpan<T> x` (C# 13 params collections)
+      optional(alias('scoped', $.modifier)),
       'params',
       field('type', $.type),
       field('name', $._identifier),
@@ -877,10 +935,15 @@ export default grammar({
       commaSep1(alias($.using_variable_declarator, $.variable_declarator)),
     ),
 
-    variable_declarator: $ => seq(
-      choice(field('name', $._identifier), $.tuple_pattern),
-      optional($.bracketed_argument_list),
-      optional(seq('=', $.expression)),
+    variable_declarator: $ => choice(
+      seq(
+        field('name', $._identifier),
+        optional($.bracketed_argument_list),
+        optional(seq('=', $.expression)),
+      ),
+      // fork.15: a deconstruction has an initializer (`var (a, b) = t;`), so
+      // `F(x, async);` calls `F` and declares nothing.
+      seq($.tuple_pattern, '=', $.expression),
     ),
 
     // A declaration whose last initializer is `#if A x; #else y; #endif`.
@@ -949,6 +1012,13 @@ export default grammar({
       field('name', $._simple_name),
     )),
 
+    // A qualified name that ends in type arguments: `A.B<C>`.
+    _generic_qualified_name: $ => prec(PREC.DOT, seq(
+      field('qualifier', $._name),
+      '.',
+      field('name', $.generic_name),
+    )),
+
     generic_name: $ => prec.dynamic(PREC.GENERIC, seq($._identifier, $.type_argument_list)),
 
     type_argument_list: $ => seq(
@@ -967,7 +1037,7 @@ export default grammar({
       $.nullable_type,
       $.pointer_type,
       $.function_pointer_type,
-      $.predefined_type,
+      $._predefined_type,
       $.tuple_type,
       $.ref_type,
       $.scoped_type,
@@ -986,7 +1056,7 @@ export default grammar({
       $.nullable_type,
       $.pointer_type,
       $.function_pointer_type,
-      $.predefined_type,
+      $._predefined_type,
       $.tuple_type,
     ),
 
@@ -996,12 +1066,19 @@ export default grammar({
       ']',
     ),
 
-    nullable_type: $ => seq(field('type', $._nullable_base_type), '?'),
+    // The scanner lexes `?[` before an element-access-shaped bracket as the `?` of a
+    // conditional access; in `new T?[n]` that `?` makes the element type nullable.
+    nullable_type: $ => seq(
+      field('type', $._nullable_base_type),
+      // `?[` that reads like an element access is still `?` of a type in
+      // `new T?[n]` and `new T[]?[n]`, the only places both readings parse.
+      choice('?', prec.dynamic(1, alias($._conditional_element_question, '?'))),
+    ),
 
     _nullable_base_type: $ => choice(
       $.array_type,
       $._name,
-      $.predefined_type,
+      $._predefined_type,
       $.tuple_type,
     ),
 
@@ -1012,7 +1089,7 @@ export default grammar({
       $.nullable_type,
       $.pointer_type,
       $.function_pointer_type,
-      $.predefined_type,
+      $._predefined_type,
       $.tuple_type,
     ),
 
@@ -1065,10 +1142,18 @@ export default grammar({
       'uint',
       'ulong',
       'ushort',
-      'nint',
-      'nuint',
       'void',
     )),
+
+    // fork.15: to the compiler `nint` and `nuint` are names that mean the native integer
+    // types when nothing else of that name is in scope, so they also name a variable
+    // (`if (nint < 0)`) or an alias (`using nint = System.Int32;`). Where both parse, the
+    // type wins, as before.
+    _predefined_type: $ => choice(
+      $.predefined_type,
+      alias('nint', $.predefined_type),
+      alias('nuint', $.predefined_type),
+    ),
 
     ref_type: $ => seq(
       'ref',
@@ -1083,7 +1168,7 @@ export default grammar({
       $.array_type,
       $.pointer_type,
       $.function_pointer_type,
-      $.predefined_type,
+      $._predefined_type,
       $.tuple_type,
     ),
 
@@ -1136,11 +1221,12 @@ export default grammar({
       alias($.preproc_if_in_top_level, $.preproc_if),
     )),
 
-    break_statement: _ => seq('break', ';'),
+    // C# 15: `break outer;` leaves the statement labeled `outer`.
+    break_statement: $ => seq('break', optional($._identifier), ';'),
 
     checked_statement: $ => seq(choice('checked', 'unchecked'), $.block),
 
-    continue_statement: _ => seq('continue', ';'),
+    continue_statement: $ => seq('continue', optional($._identifier), ';'),
 
     do_statement: $ => seq(
       'do',
@@ -1154,7 +1240,10 @@ export default grammar({
 
     empty_statement: _ => ';',
 
-    expression_statement: $ => seq($._expression_statement_expression, ';'),
+    expression_statement: $ => choice(
+      seq($._expression_statement_expression, ';'),
+      alias($._assignment_ending_in_preproc, $.assignment_expression),
+    ),
 
     fixed_statement: $ => seq('fixed', '(', $.variable_declaration, ')', $.statement),
 
@@ -1223,7 +1312,7 @@ export default grammar({
 
     switch_body: $ => seq('{', repeat($.switch_section), '}'),
 
-    switch_section: $ => prec.left(seq(
+    switch_section: $ => seq(
       choice(
         seq(
           'case',
@@ -1236,7 +1325,7 @@ export default grammar({
       ),
       ':',
       repeat($.statement),
-    )),
+    ),
 
     throw_statement: $ => seq('throw', optional($.expression), ';'),
 
@@ -1324,9 +1413,11 @@ export default grammar({
           field('alternative', $.statement),
         ),
         // `if (a) { } #if X else if (b) { } #endif`: the `else` lives in the block.
-        // A plain `else` may still follow `#endif` and continue the chain.
+        // Several such blocks may follow each other (`#if X else if (b) { }
+        // #endif #if Y else if (c) { } #endif`), and a plain `else` may still
+        // follow `#endif` and continue the chain.
         seq(
-          alias($.preproc_if_in_else, $.preproc_if),
+          repeat1(alias($.preproc_if_in_else, $.preproc_if)),
           optional(seq(
             'else',
             field('alternative', $.statement),
@@ -1393,49 +1484,43 @@ export default grammar({
       $._variable_designation,
     ),
 
+    // A constant pattern's expression stops before the relational operators, as in
+    // the compiler: `x is null || y` is `(x is null) || y`, `x is 1 + 2` keeps the sum.
+    // The constant of a pattern is an expression whose operators bind tighter
+    // than the relational ones: the compiler parses it at shift precedence, so
+    // `x is a + b == c` compares the pattern's result and `x is A.B ? p : q`
+    // keeps `A.B` whole. Reducing the constant ends the pattern, so it competes
+    // with every longer operator on precedence alone.
     constant_pattern: $ => choice(
-      $.binary_expression,
-      $.checked_expression,
-      $.default_expression,
-      $.interpolated_string_expression,
-      $.parenthesized_expression,
-      $.postfix_unary_expression,
-      $.prefix_unary_expression,
-      $.sizeof_expression,
-      $.tuple_expression,
-      $.typeof_expression,
-      $.member_access_expression,
+      prec.left(PREC.REL, $.expression),
       alias($._name_invocation_pattern, $.invocation_expression),
-      alias($._complex_invocation_expression, $.invocation_expression),
-      $.cast_expression,
-      $._simple_name,
-      $.literal,
     ),
 
-    // Invocation with name - creates conflict with recursive_pattern's Name(positional_pattern_clause)
-    _name_invocation_pattern: $ => seq(
-      field('function', $._name),
-      field('arguments', $.argument_list),
-    ),
-
-    // Invocation where function is not a simple name
-    _complex_invocation_expression: $ => prec(PREC.INVOCATION, seq(
-      field('function', choice(
-        $.member_access_expression,
-        $.element_access_expression,
-        $.invocation_expression,
-        $.parenthesized_expression,
-        $.conditional_access_expression,
-        $.cast_expression,
+    // The only invocation that is a constant: `x is nameof(Y)`. Any other
+    // `Name(…)` in a pattern is a positional pattern (`x is Point(0, _)`), so the
+    // invocation reading of a name loses wherever the positional one parses.
+    _name_invocation_pattern: $ => choice(
+      prec.dynamic(2, seq(
+        field('function', alias('nameof', $.identifier)),
+        field('arguments', $.argument_list),
       )),
-      field('arguments', $.argument_list),
-    )),
+      prec.dynamic(-1, seq(
+        field('function', $._name),
+        field('arguments', $.argument_list),
+      )),
+    ),
 
     discard: _ => '_',
 
     parenthesized_pattern: $ => seq('(', $.pattern, ')'),
 
-    var_pattern: $ => seq('var', $._variable_designation),
+    // `p is var (x, y)` deconstructs: a var pattern, not an is-expression `p is var`
+    // invoked with `(x, y)` (whose `implicit_type` carries dynamic precedence 1).
+    // `var x` keeps upstream's reading, a declaration_pattern typed `implicit_type`.
+    var_pattern: $ => choice(
+      seq('var', prec(1, choice($.discard, field('name', $._identifier)))),
+      prec.dynamic(2, seq('var', $.parenthesized_variable_designation)),
+    ),
 
     // Precedence above _variable_designation so `case int when x:` reduces
     // to a type pattern before `when` instead of using `when` as a name.
@@ -1449,21 +1534,23 @@ export default grammar({
       prec.right(1, seq($._list_pattern_body, $._variable_designation)),
     ),
 
-    _list_pattern_body: $ => seq(
+    // `[` in a pattern always starts a list pattern: `x is []` is never a
+    // constant collection expression.
+    _list_pattern_body: $ => prec(1, seq(
       '[',
       optional(seq(
         commaSep1(choice($.pattern, $.slice_pattern)),
         optional(','),
       )),
       ']',
-    ),
+    )),
 
     // C# 11 slice pattern: `..` optionally followed by a subpattern that
     // binds the captured slice. `[a, .. var rest, z]`, `[..]` (bare),
     // `[.. List<int> rest]` (declaration_pattern), etc.
     slice_pattern: $ => choice(
-      prec(PREC.RANGE + 1, '..'),
-      prec.right(seq('..', $.pattern)),
+      alias($._element_dotdot, '..'),
+      prec.right(seq(alias($._element_dotdot, '..'), $.pattern)),
     ),
 
     recursive_pattern: $ => prec.left(choice(
@@ -1475,7 +1562,7 @@ export default grammar({
         $._variable_designation,
       )),
       // name followed by positional pattern WITHOUT variable designation
-      prec.dynamic(-1, seq(
+      prec.dynamic(1, seq(
         field('type', $._name),
         $.positional_pattern_clause,
         optional($.property_pattern_clause),
@@ -1535,14 +1622,16 @@ export default grammar({
       $.pattern,
     )),
 
-    relational_pattern: $ => choice(
+    // The operand is a shift-level expression: `x is > 0 && y` ends the pattern at `&&`.
+    relational_pattern: $ => prec.left(PREC.REL, choice(
       seq('<', $.expression),
       seq('<=', $.expression),
       seq('>', $.expression),
       seq('>=', $.expression),
-    ),
+    )),
 
-    negated_pattern: $ => seq('not', $.pattern),
+    // `not` binds tighter than `and` and `or`: `not null and not ""` is `(not null) and (not "")`.
+    negated_pattern: $ => prec(PREC.UNARY, seq('not', $.pattern)),
 
     and_pattern: $ => prec.left(PREC.AND, seq(
       field('left', $.pattern),
@@ -1591,6 +1680,7 @@ export default grammar({
       $.as_expression,
       $.cast_expression,
       $.checked_expression,
+      $.unsafe_expression,
       $.collection_expression,
       $.switch_expression,
       $.throw_expression,
@@ -1601,11 +1691,6 @@ export default grammar({
       $.typeof_expression,
       $.makeref_expression,
       $.ref_expression,
-      // Address-of (see `_address_of_expression` below): aliased to
-      // `prefix_unary_expression` to preserve the public AST shape.
-      // Parallels `_pointer_indirection_expression` (the `*` operator),
-      // which is similarly aliased back into `lvalue_expression`.
-      alias($._address_of_expression, $.prefix_unary_expression),
       $.reftype_expression,
       $.refvalue_expression,
       $.stackalloc_expression,
@@ -1623,12 +1708,20 @@ export default grammar({
 
     lvalue_expression: $ => choice(
       'this',
+      $._lvalue_core,
+      // `*p` is a variable (§24.6.2). Its operand is a whole unary operand: `*p.q`
+      // is `*(p.q)`. As an assignment target it is `_pointer_indirection_expression`.
+      alias($._dereference_expression, $.prefix_unary_expression),
+    ),
+
+    // The variables that are not a dereference: an assignment target, an operand
+    // of the dereference of an assignment target.
+    _lvalue_core: $ => choice(
       $.member_access_expression,
       $.tuple_expression,
       $._simple_name,
       $.element_access_expression,
       alias($.bracketed_argument_list, $.element_binding_expression),
-      alias($._pointer_indirection_expression, $.prefix_unary_expression),
       alias($._parenthesized_lvalue_expression, $.parenthesized_expression),
       // C# 14 null-conditional assignment: `obj?.x = v`, `obj?[i] = v`.
       // https://learn.microsoft.com/en-us/dotnet/csharp/whats-new/csharp-14#null-conditional-assignment
@@ -1656,25 +1749,26 @@ export default grammar({
 
     assignment_expression: $ => seq(
       // A call returning by reference is assignable: `Unsafe.Add(ref p, 1) = v`.
-      field('left', choice($.lvalue_expression, $.invocation_expression)),
-      field('operator',
-        choice(
-          '=',
-          '+=',
-          '-=',
-          '*=',
-          '/=',
-          '%=',
-          '&=',
-          '^=',
-          '|=',
-          '<<=',
-          '>>=',
-          '>>>=',
-          '??=',
-        ),
-      ),
+      field('left', choice(
+        'this',
+        $._lvalue_core,
+        $.invocation_expression,
+        alias($._pointer_indirection_expression, $.prefix_unary_expression),
+      )),
+      field('operator', choice(...ASSIGNMENT_OPERATORS)),
       field('right', $.expression),
+    ),
+
+    // `x ??= #if A a; #else b; #endif`: the `;` is inside each branch.
+    _assignment_ending_in_preproc: $ => seq(
+      field('left', choice(
+        'this',
+        $._lvalue_core,
+        $.invocation_expression,
+        alias($._pointer_indirection_expression, $.prefix_unary_expression),
+      )),
+      field('operator', choice(...ASSIGNMENT_OPERATORS)),
+      field('right', alias($.preproc_if_in_statement_tail, $.preproc_if)),
     ),
 
     binary_expression: $ => choice(
@@ -1719,65 +1813,55 @@ export default grammar({
     )),
 
     prefix_unary_expression: $ => prec(PREC.UNARY, seq(
-      // `&` and `*` are intentionally NOT in this choice list:
-      //   * `&` → `_address_of_expression` (operand restricted to lvalue
-      //           — see comment on that rule for the #413 rationale)
-      //   * `*` → `_pointer_indirection_expression` (same shape,
-      //           restricted to lvalue, surfaced in `lvalue_expression`)
-      // Both are aliased back to `prefix_unary_expression` so the
-      // public AST is unaffected.
-      choice('++', '--', '+', '-', '!', '~', '^'),
+      choice('++', '--', '+', '-', '!', '~', '^', '&'),
       $.expression,
     )),
 
+    _dereference_expression: $ => prec(PREC.UNARY, seq('*', $.expression)),
+
+    // `*` before an assignment target: `*p = v`, `*s.q = v`, `*p++ = v`, `*(T*)p = v`.
+    // Everywhere else `*` is a prefix_unary_expression with a full operand. This
+    // operand stops before `=`: `*(T*)p = 1` assigns to the dereference, it does
+    // not dereference a cast of `p = 1`.
     _pointer_indirection_expression: $ => prec.right(PREC.UNARY, seq(
       '*',
-      choice(
-        $.lvalue_expression,
-        // `*(p + 1)` and `*(T*)p`. The operand is not an lvalue, so the #413
-        // restriction above shut them out. They stay legal here, but with a
-        // negative dynamic precedence so `(a) * (b + c)` still reads as a
-        // multiplication rather than a cast of a dereference.
-        prec.dynamic(-2, $.parenthesized_expression),
-        prec.dynamic(-2, alias($._pointer_cast_expression, $.cast_expression)),
-        // `*p++ = v`: the increment binds tighter than the dereference.
-        alias($._postfix_increment_of_lvalue, $.postfix_unary_expression),
-      ),
+      $._pointer_indirection_operand,
     )),
 
-    _postfix_increment_of_lvalue: $ => prec(PREC.POSTFIX, seq($.lvalue_expression, choice('++', '--'))),
+    _pointer_indirection_operand: $ => choice(
+      $._lvalue_core,
+      $.invocation_expression,
+      // `*p++ = v`: the increment binds tighter than the dereference.
+      $.postfix_unary_expression,
+      // `*(p + 1) = v`; below `_parenthesized_lvalue_expression` where both parse.
+      prec.dynamic(-2, $.parenthesized_expression),
+      prec.dynamic(-2, alias($._pointer_cast_expression, $.cast_expression)),
+      alias($._pointer_indirection_expression, $.prefix_unary_expression),
+      alias($._address_of_expression, $.prefix_unary_expression),
+      alias($._prefix_increment_expression, $.prefix_unary_expression),
+    ),
 
     _pointer_cast_expression: $ => prec(PREC.CAST, seq(
       '(',
       field('type', $.pointer_type),
-      ')',
-      // Not a full `expression`: `*(T*)p = 1` must stay an assignment to the
-      // dereference, not a cast of `p = 1`.
-      field('value', choice(
-        $.lvalue_expression,
-        $.parenthesized_expression,
-        // fork.14: `ref *(int*)0` (a null reference)
-        $.integer_literal,
-        alias($._address_of_expression, $.prefix_unary_expression),
-        // `*(ulong*)(void*)p = v`
-        alias($._pointer_cast_expression, $.cast_expression),
-      )),
+      choice(')', alias($._cast_close_paren, ')')),
+      // fork.14: `*(int*)0 = v` (a null reference), `*(T**)this = null` (a struct
+      // whose first field is a pointer)
+      field('value', choice($._pointer_indirection_operand, $.integer_literal, 'this')),
     )),
 
-    // Address-of is split out from `prefix_unary_expression` so that
-    // `&` can't act as a fallback when the lexer would otherwise
-    // emit `&&`. Its operand is restricted to an lvalue (same shape
-    // as the spec's `address-of-expression`). This is the fix for
-    // tree-sitter#413: `(a) && (b > 0)` was misparsed as
-    // `cast(a, &(&(b > 0)))` because the cast state accepted `&` as
-    // a unary start and the lexer split `&&` into two `&` tokens.
-    // With this split, `&` is only valid before an lvalue, which
-    // `(b > 0)` is not — so the cast interpretation can no longer
-    // consume the trailing parenthesized expression and `&&` must
-    // be emitted as a single token for the binary path to succeed.
+    // `*--p = v`, `*++p = v`: an increment takes a variable.
+    _prefix_increment_expression: $ => prec.right(PREC.UNARY, seq(
+      choice('++', '--'),
+      $._lvalue_core,
+    )),
+
+    // In the operand of a pointer cast that is itself dereferenced, `&` takes an
+    // lvalue: `*(int*)&f = v` assigns through the cast, it does not take the
+    // address of `f = v`. Everywhere else `&` is a prefix_unary_expression.
     _address_of_expression: $ => prec.right(PREC.UNARY, seq(
       '&',
-      $.lvalue_expression,
+      $._lvalue_core,
     )),
 
     query_expression: $ => seq($.from_clause, $._query_body),
@@ -1862,6 +1946,12 @@ export default grammar({
         alias($._conditional_member_question, '?'),
         $.member_binding_expression,
       )),
+      // `-a?[0]`, `(T)a?[0]`, `x + a?[0]`: the access binds like `a?.b`.
+      prec.right(PREC.DOT, seq(
+        field('condition', $.expression),
+        alias($._conditional_element_question, '?'),
+        alias($.bracketed_argument_list, $.element_binding_expression),
+      )),
       prec.right(PREC.CONDITIONAL, seq(
         field('condition', $.expression),
         '?',
@@ -1890,12 +1980,45 @@ export default grammar({
       field('pattern', $.pattern),
     )),
 
-    cast_expression: $ => prec(PREC.CAST, prec.dynamic(1, seq( // higher than invocation, lower than binary
-      '(',
-      field('type', $.type),
-      ')',
-      field('value', $.expression),
-    ))),
+    // §12.9.7: `(A)b` and `(A)(b)` are casts, `(A) - b` and `(A)[0]` are not. When
+    // the parenthesized type could also be an expression, the cast is taken only
+    // before a token that can start its operand and cannot continue an expression;
+    // the scanner reads that token and lexes the `)` of such a cast. A type that is
+    // never an expression casts whatever follows (`(int)-x`); where a parenthesized
+    // expression also reads the text, `(A) - b`, that reading wins.
+    cast_expression: $ => prec(PREC.CAST, choice(
+      // A pointer type is never an expression, so `(T*)` always casts what follows.
+      // Same prefix as the dereferenced cast of an assignment target, `*(T*)p = v`.
+      seq(
+        '(',
+        field('type', $.pointer_type),
+        choice(')', alias($._cast_close_paren, ')')),
+        field('value', $.expression),
+      ),
+      prec.dynamic(1, seq(
+        '(',
+        field('type', $.type),
+        alias($._cast_close_paren, ')'),
+        field('value', $.expression),
+      )),
+      prec.dynamic(-1, seq(
+        '(',
+        field('type', $.type),
+        ')',
+        field('value', $.expression),
+      )),
+      // A generic type before a collection expression is a cast, as in Roslyn:
+      // `(List<int>)[1, 2]`. Without type arguments, `(A)[0]` stays an element access.
+      prec(0, prec.dynamic(1, seq(
+        '(',
+        field('type', choice($.generic_name, alias($._generic_qualified_name, $.qualified_name))),
+        ')',
+        field('value', $.collection_expression),
+      ))),
+    )),
+
+    // C# 15: `unsafe(e)` evaluates `e` in an unsafe context.
+    unsafe_expression: $ => seq('unsafe', '(', $.expression, ')'),
 
     checked_expression: $ => seq(
       choice('checked', 'unchecked'),
@@ -1994,10 +2117,18 @@ export default grammar({
     // `$"{d:HH:mm \"UTC\"z}"`.
     interpolation_format_clause: _ => seq(':', /([^}"\\]|\\["\\]?)+/),
 
-    member_access_expression: $ => prec(PREC.DOT, seq(
-      field('expression', choice($.expression, $.predefined_type, $._name)),
-      choice('.', '->'),
-      field('name', $._simple_name),
+    member_access_expression: $ => prec(PREC.DOT, choice(
+      seq(
+        field('expression', choice($.expression, $._predefined_type, $._name)),
+        '.',
+        field('name', $._simple_name),
+      ),
+      // `->` follows a pointer, never a type name: `a.b->c` is `(a.b)->c`.
+      seq(
+        field('expression', $.expression),
+        '->',
+        field('name', $._simple_name),
+      ),
     )),
 
     member_binding_expression: $ => seq(
@@ -2005,18 +2136,21 @@ export default grammar({
       field('name', $._simple_name),
     ),
 
+    // `new T` needs an argument list or an initializer (CS1526).
     object_creation_expression: $ => prec.right(seq(
       'new',
       field('type', $.type),
-      field('arguments', optional($.argument_list)),
-      field('initializer', optional($.initializer_expression)),
+      choice(
+        seq(field('arguments', $.argument_list), field('initializer', optional($.initializer_expression))),
+        field('initializer', $.initializer_expression),
+      ),
     )),
 
     // inline
     _object_creation_type: $ => choice(
       $._name,
       $.nullable_type,
-      $.predefined_type,
+      $._predefined_type,
     ),
 
     parenthesized_expression: $ => seq(
@@ -2164,11 +2298,22 @@ export default grammar({
     collection_element: $ => choice(
       $.expression_element,
       $.spread_element,
+      $.with_element,
     ),
+
+    // C# 15: `[with(capacity), a, b]` passes arguments to the collection's
+    // constructor or factory. At the start of an element `with(` is never a call.
+    with_element: $ => prec(1, seq('with', $.argument_list)),
 
     expression_element: $ => prec(1, $.expression),
 
-    spread_element: $ => prec.dynamic(1, prec(PREC.RANGE, seq('..', $.expression))),
+    spread_element: $ => seq(alias($._element_dotdot, '..'), $.expression),
+
+    // `..` that opens an element of a collection expression or a list pattern.
+    // There it always starts a spread (or slice) whose operand is a whole
+    // expression: `[.. a ?? []]` spreads `a ?? []`, it does not hold the range
+    // `..a`. A range in that position needs parentheses: `[(..a)]`.
+    _element_dotdot: _ => token(prec(1, '..')),
 
     initializer_expression: $ => seq(
       '{',
@@ -2397,9 +2542,11 @@ export default grammar({
     // each use aliases the keyword token itself.
     _contextual_keyword: _ => choice(
       'alias',
+      'nameof',
       'allows',
       'ascending',
       'by',
+      prec.dynamic(-1, 'closed'),
       'descending',
       'equals',
       // attribute_target_specifier keywords — contextual only when followed
@@ -2427,12 +2574,19 @@ export default grammar({
       // and `required = 0;` (required members). Where both readings parse, as in
       // `public partial C(int x);`, the modifier reading wins.
       prec.dynamic(-1, 'partial'),
+      prec.dynamic(-1, 'nint'),
+      prec.dynamic(-1, 'nuint'),
       'property',
+      // fork.15: `record.SetValue(1, v);` where a record declaration can start (an `#if`
+      // group in a method body, a top-level statement). The declaration wins where both parse.
+      prec.dynamic(-1, 'record'),
       prec.dynamic(-1, 'required'),
+      prec.dynamic(-1, 'safe'),
       'scoped',
       'select',
       'type',
       'typevar',
+      prec.dynamic(-1, 'union'),
       'unmanaged',
       'var',
       'when',
@@ -2472,6 +2626,10 @@ export default grammar({
     ),
 
     preproc_arg: _ => token(prec(-1, /\S([^/\n]|\/[^*]|\\\r?\n)*/)),
+    // fork.15: the text of `#region`, `#endregion`, `#error` and `#warning` is a
+    // message that runs to the end of the line (C# spec, pp_message): `#region
+    // text/*` opens no comment. A comment that starts the text stays a comment.
+    _preproc_message: _ => token(prec(-1, /\S[^\n]*/)),
     preproc_directive: _ => /#[ \t]*[a-zA-Z0-9]\w*/,
 
     _preproc_expression: $ => choice(
@@ -2515,13 +2673,13 @@ export default grammar({
 
     preproc_region: $ => seq(
       preprocessor('region'),
-      optional(field('content', $.preproc_arg)),
+      optional(field('content', alias($._preproc_message, $.preproc_arg))),
       $._preproc_line_end,
     ),
 
     preproc_endregion: $ => seq(
       preprocessor('endregion'),
-      optional(field('content', $.preproc_arg)),
+      optional(field('content', alias($._preproc_message, $.preproc_arg))),
       $._preproc_line_end,
     ),
 
@@ -2560,6 +2718,16 @@ export default grammar({
               $.integer_literal,
             ))),
         seq('checksum', $.string_literal, $.string_literal, $.string_literal),
+        // Other pragma text is implementation-defined (C# spec, pragma
+        // directives): a compiler that does not understand it may warn, never
+        // fail, e.g. `#pragma warning suppress 56503` (CS1634, a warning).
+        // A leading word is lexed as a name (keywords are valid here), the
+        // rest of the line is `content`.
+        seq(
+          optional('warning'),
+          optional($._identifier),
+          optional(field('content', $.preproc_arg)),
+        ),
       ),
       $._preproc_line_end,
     ),
@@ -2573,13 +2741,13 @@ export default grammar({
 
     preproc_error: $ => seq(
       preprocessor('error'),
-      $.preproc_arg,
+      alias($._preproc_message, $.preproc_arg),
       $._preproc_line_end,
     ),
 
     preproc_warning: $ => seq(
       preprocessor('warning'),
-      $.preproc_arg,
+      alias($._preproc_message, $.preproc_arg),
       $._preproc_line_end,
     ),
 

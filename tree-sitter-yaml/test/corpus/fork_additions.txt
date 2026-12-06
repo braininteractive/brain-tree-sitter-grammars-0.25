@@ -277,3 +277,189 @@ note: 'first line
               (string_scalar)))
           (flow_node
             (single_quote_scalar)))))))
+
+================================================================================
+Flow explicit entry with a key alone or a value alone (fork)
+================================================================================
+
+a: [? b, ? c : d]
+e: {? f, ? : g}
+
+--------------------------------------------------------------------------------
+
+(stream
+  (document
+    (block_node
+      (block_mapping
+        (block_mapping_pair
+          key: (flow_node
+            (plain_scalar
+              (string_scalar)))
+          value: (flow_node
+            (flow_sequence
+              (flow_pair
+                key: (flow_node
+                  (plain_scalar
+                    (string_scalar))))
+              (flow_pair
+                key: (flow_node
+                  (plain_scalar
+                    (string_scalar)))
+                value: (flow_node
+                  (plain_scalar
+                    (string_scalar)))))))
+        (block_mapping_pair
+          key: (flow_node
+            (plain_scalar
+              (string_scalar)))
+          value: (flow_node
+            (flow_mapping
+              (flow_pair
+                key: (flow_node
+                  (plain_scalar
+                    (string_scalar))))
+              (flow_pair
+                value: (flow_node
+                  (plain_scalar
+                    (string_scalar)))))))))))
+
+================================================================================
+Key starting with a dash after an indentless sequence (fork)
+================================================================================
+
+k:
+- a
+-b: c
+--d: e
+
+--------------------------------------------------------------------------------
+
+(stream
+  (document
+    (block_node
+      (block_mapping
+        (block_mapping_pair
+          key: (flow_node
+            (plain_scalar
+              (string_scalar)))
+          value: (block_node
+            (block_sequence
+              (block_sequence_item
+                (flow_node
+                  (plain_scalar
+                    (string_scalar)))))))
+        (block_mapping_pair
+          key: (flow_node
+            (plain_scalar
+              (string_scalar)))
+          value: (flow_node
+            (plain_scalar
+              (string_scalar))))
+        (block_mapping_pair
+          key: (flow_node
+            (plain_scalar
+              (string_scalar)))
+          value: (flow_node
+            (plain_scalar
+              (string_scalar))))))))
+
+================================================================================
+Block scalar header comment left of deeper content (fork)
+================================================================================
+
+key: > # folded
+          text
+          more
+next: 1
+
+--------------------------------------------------------------------------------
+
+(stream
+  (document
+    (block_node
+      (block_mapping
+        (block_mapping_pair
+          key: (flow_node
+            (plain_scalar
+              (string_scalar)))
+          value: (block_node
+            (block_scalar
+              (comment))))
+        (block_mapping_pair
+          key: (flow_node
+            (plain_scalar
+              (string_scalar)))
+          value: (flow_node
+            (plain_scalar
+              (integer_scalar))))))))
+
+================================================================================
+Flow sequence pair with a single-line implicit key (fork)
+================================================================================
+
+- [ foo bar: a, &k "q":b, ? c
+    d : e, f: g
+    h ]
+- { i
+    j: k }
+
+--------------------------------------------------------------------------------
+
+(stream
+  (document
+    (block_node
+      (block_sequence
+        (block_sequence_item
+          (flow_node
+            (flow_sequence
+              (flow_pair
+                key: (flow_node
+                  (plain_scalar
+                    (string_scalar)))
+                value: (flow_node
+                  (plain_scalar
+                    (string_scalar))))
+              (flow_pair
+                key: (flow_node
+                  (anchor
+                    (anchor_name))
+                  (double_quote_scalar))
+                value: (flow_node
+                  (plain_scalar
+                    (string_scalar))))
+              (flow_pair
+                key: (flow_node
+                  (plain_scalar
+                    (string_scalar)))
+                value: (flow_node
+                  (plain_scalar
+                    (string_scalar))))
+              (flow_pair
+                key: (flow_node
+                  (plain_scalar
+                    (string_scalar)))
+                value: (flow_node
+                  (plain_scalar
+                    (string_scalar)))))))
+        (block_sequence_item
+          (flow_node
+            (flow_mapping
+              (flow_pair
+                key: (flow_node
+                  (plain_scalar
+                    (string_scalar)))
+                value: (flow_node
+                  (plain_scalar
+                    (string_scalar)))))))))))
+
+================================================================================
+Flow sequence pair key split after its properties (fork)
+:error
+================================================================================
+
+[ &x
+  k: v ]
+
+--------------------------------------------------------------------------------
+
+

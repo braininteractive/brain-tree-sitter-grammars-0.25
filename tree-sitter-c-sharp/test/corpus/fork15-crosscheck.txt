@@ -1,0 +1,1433 @@
+================================================================================
+Dotted constant pattern before a conditional
+================================================================================
+
+var a = x is A.B.C ? 1 : 2;
+var b = x is not A.B.C && y;
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (conditional_expression
+            condition: (is_pattern_expression
+              expression: (identifier)
+              pattern: (constant_pattern
+                (member_access_expression
+                  expression: (member_access_expression
+                    expression: (identifier)
+                    name: (identifier))
+                  name: (identifier))))
+            consequence: (integer_literal)
+            alternative: (integer_literal))))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (binary_expression
+            left: (is_pattern_expression
+              expression: (identifier)
+              pattern: (negated_pattern
+                (constant_pattern
+                  (member_access_expression
+                    expression: (member_access_expression
+                      expression: (identifier)
+                      name: (identifier))
+                    name: (identifier)))))
+            right: (identifier)))))))
+
+================================================================================
+Pattern constant ends before a lower-precedence operator
+================================================================================
+
+var a = x is null || y;
+var b = x is 1 + 2 == z;
+var c = x is 1 << 2;
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (binary_expression
+            left: (is_pattern_expression
+              expression: (identifier)
+              pattern: (constant_pattern
+                (null_literal)))
+            right: (identifier))))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (binary_expression
+            left: (is_pattern_expression
+              expression: (identifier)
+              pattern: (constant_pattern
+                (binary_expression
+                  left: (integer_literal)
+                  right: (integer_literal))))
+            right: (identifier))))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (is_pattern_expression
+            expression: (identifier)
+            pattern: (constant_pattern
+              (binary_expression
+                left: (integer_literal)
+                right: (integer_literal)))))))))
+
+================================================================================
+Negated pattern binds tighter than and
+================================================================================
+
+var a = x is not null and not string;
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (is_pattern_expression
+            expression: (identifier)
+            pattern: (and_pattern
+              left: (negated_pattern
+                (constant_pattern
+                  (null_literal)))
+              right: (negated_pattern
+                (type_pattern
+                  type: (predefined_type))))))))))
+
+================================================================================
+Positional pattern without a type
+================================================================================
+
+var a = x is (1, 2);
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (is_pattern_expression
+            expression: (identifier)
+            pattern: (recursive_pattern
+              (positional_pattern_clause
+                (subpattern
+                  (constant_pattern
+                    (integer_literal)))
+                (subpattern
+                  (constant_pattern
+                    (integer_literal)))))))))))
+
+================================================================================
+Positional pattern with a type
+================================================================================
+
+var a = x is Point(0, _);
+switch (x) {
+  case Shape.Done(_):
+    break;
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (is_pattern_expression
+            expression: (identifier)
+            pattern: (recursive_pattern
+              type: (identifier)
+              (positional_pattern_clause
+                (subpattern
+                  (constant_pattern
+                    (integer_literal)))
+                (subpattern
+                  (discard)))))))))
+  (global_statement
+    (switch_statement
+      value: (identifier)
+      body: (switch_body
+        (switch_section
+          (recursive_pattern
+            type: (qualified_name
+              qualifier: (identifier)
+              name: (identifier))
+            (positional_pattern_clause
+              (subpattern
+                (discard))))
+          (break_statement))))))
+
+================================================================================
+Var pattern with a parenthesized designation
+================================================================================
+
+var a = p is var (u, v);
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (is_pattern_expression
+            expression: (identifier)
+            pattern: (var_pattern
+              (parenthesized_variable_designation
+                name: (identifier)
+                name: (identifier)))))))))
+
+================================================================================
+Nameof constant in a switch expression arm
+================================================================================
+
+var a = x switch { nameof(b.C) => 1, _ => 2 };
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (switch_expression
+            (identifier)
+            (switch_expression_arm
+              (constant_pattern
+                (invocation_expression
+                  function: (identifier)
+                  arguments: (argument_list
+                    (argument
+                      (member_access_expression
+                        expression: (identifier)
+                        name: (identifier))))))
+              (integer_literal))
+            (switch_expression_arm
+              (discard)
+              (integer_literal))))))))
+
+================================================================================
+Conditional element access binds like member access
+================================================================================
+
+var a = -x?[0];
+var b = (T)x?[0];
+var c = y + x?[0].z;
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (prefix_unary_expression
+            (conditional_access_expression
+              condition: (identifier)
+              (element_binding_expression
+                (argument
+                  (integer_literal)))))))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (cast_expression
+            type: (identifier)
+            value: (conditional_access_expression
+              condition: (identifier)
+              (element_binding_expression
+                (argument
+                  (integer_literal)))))))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (binary_expression
+            left: (identifier)
+            right: (member_access_expression
+              expression: (conditional_access_expression
+                condition: (identifier)
+                (element_binding_expression
+                  (argument
+                    (integer_literal))))
+              name: (identifier))))))))
+
+================================================================================
+Nullable element type in an array creation
+================================================================================
+
+var a = new object?[n + 1][];
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (array_creation_expression
+            type: (array_type
+              type: (array_type
+                type: (nullable_type
+                  type: (predefined_type))
+                rank: (array_rank_specifier
+                  (binary_expression
+                    left: (identifier)
+                    right: (integer_literal))))
+              rank: (array_rank_specifier))))))))
+
+================================================================================
+Parenthesized name before a binary operator
+================================================================================
+
+var a = (x) - y;
+var b = (x) & y;
+var c = (x)[0];
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (binary_expression
+            left: (parenthesized_expression
+              (identifier))
+            right: (identifier))))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (binary_expression
+            left: (parenthesized_expression
+              (identifier))
+            right: (identifier))))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (element_access_expression
+            expression: (parenthesized_expression
+              (identifier))
+            subscript: (bracketed_argument_list
+              (argument
+                (integer_literal)))))))))
+
+================================================================================
+Cast of a parenthesized name
+================================================================================
+
+var a = (x)y;
+var b = (x)(y);
+var c = (A.B)(c);
+var d = (A)[];
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (cast_expression
+            type: (identifier)
+            value: (identifier))))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (cast_expression
+            type: (identifier)
+            value: (parenthesized_expression
+              (identifier)))))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (cast_expression
+            type: (qualified_name
+              qualifier: (identifier)
+              name: (identifier))
+            value: (parenthesized_expression
+              (identifier)))))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (cast_expression
+            type: (identifier)
+            value: (collection_expression)))))))
+
+================================================================================
+Parenthesized query source before a query keyword
+================================================================================
+
+var a = from v in (s) where v select v;
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (query_expression
+            (from_clause
+              name: (identifier)
+              (parenthesized_expression
+                (identifier)))
+            (where_clause
+              (identifier))
+            (select_clause
+              (identifier))))))))
+
+================================================================================
+Address-of an element or a member
+================================================================================
+
+var a = &x[0];
+var b = &p->q;
+fixed (byte* c = &d.e[0]) { }
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (prefix_unary_expression
+            (element_access_expression
+              expression: (identifier)
+              subscript: (bracketed_argument_list
+                (argument
+                  (integer_literal)))))))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (prefix_unary_expression
+            (member_access_expression
+              expression: (identifier)
+              name: (identifier)))))))
+  (global_statement
+    (fixed_statement
+      (variable_declaration
+        type: (pointer_type
+          type: (predefined_type))
+        (variable_declarator
+          name: (identifier)
+          (prefix_unary_expression
+            (element_access_expression
+              expression: (member_access_expression
+                expression: (identifier)
+                name: (identifier))
+              subscript: (bracketed_argument_list
+                (argument
+                  (integer_literal)))))))
+      (block))))
+
+================================================================================
+Spread of a whole expression
+================================================================================
+
+int[] a = [.. b ?? [], 1];
+int[] c = [.. d ? e : f];
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (array_type
+          type: (predefined_type)
+          rank: (array_rank_specifier))
+        (variable_declarator
+          name: (identifier)
+          (collection_expression
+            (collection_element
+              (spread_element
+                (binary_expression
+                  left: (identifier)
+                  right: (collection_expression))))
+            (collection_element
+              (expression_element
+                (integer_literal))))))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (array_type
+          type: (predefined_type)
+          rank: (array_rank_specifier))
+        (variable_declarator
+          name: (identifier)
+          (collection_expression
+            (collection_element
+              (spread_element
+                (conditional_expression
+                  condition: (identifier)
+                  consequence: (identifier)
+                  alternative: (identifier))))))))))
+
+================================================================================
+Range at the start of a collection element
+================================================================================
+
+System.Range[] a = [i..j, (..k)];
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (array_type
+          type: (qualified_name
+            qualifier: (identifier)
+            name: (identifier))
+          rank: (array_rank_specifier))
+        (variable_declarator
+          name: (identifier)
+          (collection_expression
+            (collection_element
+              (expression_element
+                (range_expression
+                  (identifier)
+                  (identifier))))
+            (collection_element
+              (expression_element
+                (parenthesized_expression
+                  (range_expression
+                    (identifier)))))))))))
+
+================================================================================
+Async as a lambda parameter name
+================================================================================
+
+F((async, ct) => G(async, ct));
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (expression_statement
+      (invocation_expression
+        function: (identifier)
+        arguments: (argument_list
+          (argument
+            (lambda_expression
+              parameters: (parameter_list
+                (parameter
+                  name: (identifier))
+                (parameter
+                  name: (identifier)))
+              body: (invocation_expression
+                function: (identifier)
+                arguments: (argument_list
+                  (argument
+                    (identifier))
+                  (argument
+                    (identifier)))))))))))
+
+================================================================================
+Raw interpolation after literal braces
+================================================================================
+
+var a = $$"""{{{x}}}""";
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (interpolated_string_expression
+            (interpolation_start)
+            (interpolation_quote)
+            (string_content)
+            (interpolation
+              (interpolation_brace)
+              (identifier)
+              (interpolation_brace))
+            (string_content)
+            (interpolation_quote)))))))
+
+================================================================================
+Pointer member access after a dotted name
+================================================================================
+
+a.b->c(1);
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (expression_statement
+      (invocation_expression
+        function: (member_access_expression
+          expression: (member_access_expression
+            expression: (identifier)
+            name: (identifier))
+          name: (identifier))
+        arguments: (argument_list
+          (argument
+            (integer_literal)))))))
+
+================================================================================
+Default expression statement in a switch section
+================================================================================
+
+switch (k) {
+  case 1:
+    default(E).F();
+    break;
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (switch_statement
+      value: (identifier)
+      body: (switch_body
+        (switch_section
+          (constant_pattern
+            (integer_literal))
+          (expression_statement
+            (invocation_expression
+              function: (member_access_expression
+                expression: (default_expression
+                  type: (identifier))
+                name: (identifier))
+              arguments: (argument_list)))
+          (break_statement))))))
+
+================================================================================
+Object creation needs arguments or an initializer
+================================================================================
+
+var a = new(b, async);
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (implicit_object_creation_expression
+            (argument_list
+              (argument
+                (identifier))
+              (argument
+                (identifier)))))))))
+
+================================================================================
+Nullable array element type in an array creation
+================================================================================
+
+var a = new T[]?[n];
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (array_creation_expression
+            type: (array_type
+              type: (nullable_type
+                type: (array_type
+                  type: (identifier)
+                  rank: (array_rank_specifier)))
+              rank: (array_rank_specifier
+                (identifier)))))))))
+
+================================================================================
+Cast of a collection expression to a generic type
+================================================================================
+
+var a = (List<int>)[x];
+var b = (A)[x];
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (cast_expression
+            type: (generic_name
+              (identifier)
+              (type_argument_list
+                (predefined_type)))
+            value: (collection_expression
+              (collection_element
+                (expression_element
+                  (identifier)))))))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (element_access_expression
+            expression: (parenthesized_expression
+              (identifier))
+            subscript: (bracketed_argument_list
+              (argument
+                (identifier)))))))))
+
+================================================================================
+Attribute target that is not a known location
+================================================================================
+
+class C {
+  [set: A]
+  int b;
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (field_declaration
+        (attribute_list
+          (attribute_target_specifier
+            (identifier))
+          (attribute
+            name: (identifier)))
+        (variable_declaration
+          type: (predefined_type)
+          (variable_declarator
+            name: (identifier)))))))
+
+================================================================================
+Extern and unsafe modifiers before a method or a destructor
+================================================================================
+
+class C {
+  extern unsafe static void F(int* p);
+  unsafe extern ~C();
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        (modifier)
+        (modifier)
+        (modifier)
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (pointer_type
+              type: (predefined_type))
+            name: (identifier))))
+      (destructor_declaration
+        name: (identifier)
+        parameters: (parameter_list)))))
+
+================================================================================
+Pragma with implementation-defined text
+================================================================================
+
+#pragma warning suppress 56503
+#pragma vendor option 1
+#pragma warning
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (preproc_pragma
+    (identifier)
+    content: (preproc_arg))
+  (preproc_pragma
+    (identifier)
+    content: (preproc_arg))
+  (preproc_pragma))
+
+================================================================================
+Assignment whose value is a statement-ending if block
+================================================================================
+
+a ??=
+#if X
+  b;
+#else
+  c + d;
+#endif
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (expression_statement
+      (assignment_expression
+        left: (identifier)
+        right: (preproc_if
+          condition: (identifier)
+          (identifier)
+          alternative: (preproc_else
+            (binary_expression
+              left: (identifier)
+              right: (identifier))))))))
+
+================================================================================
+Else-if chain continued by consecutive if blocks
+================================================================================
+
+if (a) { }
+#if X
+else if (b) { }
+#endif
+#if Y
+else if (c) { }
+#endif
+else { }
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (if_statement
+      condition: (identifier)
+      consequence: (block)
+      (preproc_if
+        condition: (identifier)
+        (if_statement
+          condition: (identifier)
+          consequence: (block)))
+      (preproc_if
+        condition: (identifier)
+        (if_statement
+          condition: (identifier)
+          consequence: (block)))
+      alternative: (block))))
+
+================================================================================
+Dereference of a member, element, call or increment
+================================================================================
+
+unsafe class C {
+  void M(S s, int** pp, int* p) {
+    var a = *s.q + 1;
+    var b = *pp[1];
+    var c = *(float*)s.P.T();
+    var d = *p++;
+    ref int e = ref *(int*)0;
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    (modifier)
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (identifier)
+            name: (identifier))
+          (parameter
+            type: (pointer_type
+              type: (pointer_type
+                type: (predefined_type)))
+            name: (identifier))
+          (parameter
+            type: (pointer_type
+              type: (predefined_type))
+            name: (identifier)))
+        body: (block
+          (local_declaration_statement
+            (variable_declaration
+              type: (implicit_type)
+              (variable_declarator
+                name: (identifier)
+                (binary_expression
+                  left: (prefix_unary_expression
+                    (member_access_expression
+                      expression: (identifier)
+                      name: (identifier)))
+                  right: (integer_literal)))))
+          (local_declaration_statement
+            (variable_declaration
+              type: (implicit_type)
+              (variable_declarator
+                name: (identifier)
+                (prefix_unary_expression
+                  (element_access_expression
+                    expression: (identifier)
+                    subscript: (bracketed_argument_list
+                      (argument
+                        (integer_literal))))))))
+          (local_declaration_statement
+            (variable_declaration
+              type: (implicit_type)
+              (variable_declarator
+                name: (identifier)
+                (prefix_unary_expression
+                  (cast_expression
+                    type: (pointer_type
+                      type: (predefined_type))
+                    value: (invocation_expression
+                      function: (member_access_expression
+                        expression: (member_access_expression
+                          expression: (identifier)
+                          name: (identifier))
+                        name: (identifier))
+                      arguments: (argument_list)))))))
+          (local_declaration_statement
+            (variable_declaration
+              type: (implicit_type)
+              (variable_declarator
+                name: (identifier)
+                (prefix_unary_expression
+                  (postfix_unary_expression
+                    (identifier))))))
+          (local_declaration_statement
+            (variable_declaration
+              type: (ref_type
+                type: (predefined_type))
+              (variable_declarator
+                name: (identifier)
+                (ref_expression
+                  (prefix_unary_expression
+                    (cast_expression
+                      type: (pointer_type
+                        type: (predefined_type))
+                      value: (integer_literal))))))))))))
+
+================================================================================
+Dereference as an assignment target
+================================================================================
+
+unsafe class C {
+  void M(S s, int** pp, float** fp, int[] a, int* p) {
+    *s.q = 1;
+    *pp[0] = 2;
+    *fp[0]++ = 3;
+    *(int*)pp[0] = 4;
+    *(int*)s.P.T() = 5;
+    *&a[0] = 6;
+    (*p) = 7;
+    *(void**)this = null;
+    *--p = 8;
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    (modifier)
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (identifier)
+            name: (identifier))
+          (parameter
+            type: (pointer_type
+              type: (pointer_type
+                type: (predefined_type)))
+            name: (identifier))
+          (parameter
+            type: (pointer_type
+              type: (pointer_type
+                type: (predefined_type)))
+            name: (identifier))
+          (parameter
+            type: (array_type
+              type: (predefined_type)
+              rank: (array_rank_specifier))
+            name: (identifier))
+          (parameter
+            type: (pointer_type
+              type: (predefined_type))
+            name: (identifier)))
+        body: (block
+          (expression_statement
+            (assignment_expression
+              left: (prefix_unary_expression
+                (member_access_expression
+                  expression: (identifier)
+                  name: (identifier)))
+              right: (integer_literal)))
+          (expression_statement
+            (assignment_expression
+              left: (prefix_unary_expression
+                (element_access_expression
+                  expression: (identifier)
+                  subscript: (bracketed_argument_list
+                    (argument
+                      (integer_literal)))))
+              right: (integer_literal)))
+          (expression_statement
+            (assignment_expression
+              left: (prefix_unary_expression
+                (postfix_unary_expression
+                  (element_access_expression
+                    expression: (identifier)
+                    subscript: (bracketed_argument_list
+                      (argument
+                        (integer_literal))))))
+              right: (integer_literal)))
+          (expression_statement
+            (assignment_expression
+              left: (prefix_unary_expression
+                (cast_expression
+                  type: (pointer_type
+                    type: (predefined_type))
+                  value: (element_access_expression
+                    expression: (identifier)
+                    subscript: (bracketed_argument_list
+                      (argument
+                        (integer_literal))))))
+              right: (integer_literal)))
+          (expression_statement
+            (assignment_expression
+              left: (prefix_unary_expression
+                (cast_expression
+                  type: (pointer_type
+                    type: (predefined_type))
+                  value: (invocation_expression
+                    function: (member_access_expression
+                      expression: (member_access_expression
+                        expression: (identifier)
+                        name: (identifier))
+                      name: (identifier))
+                    arguments: (argument_list))))
+              right: (integer_literal)))
+          (expression_statement
+            (assignment_expression
+              left: (prefix_unary_expression
+                (prefix_unary_expression
+                  (element_access_expression
+                    expression: (identifier)
+                    subscript: (bracketed_argument_list
+                      (argument
+                        (integer_literal))))))
+              right: (integer_literal)))
+          (expression_statement
+            (assignment_expression
+              left: (parenthesized_expression
+                (prefix_unary_expression
+                  (identifier)))
+              right: (integer_literal)))
+          (expression_statement
+            (assignment_expression
+              left: (prefix_unary_expression
+                (cast_expression
+                  type: (pointer_type
+                    type: (pointer_type
+                      type: (predefined_type)))))
+              right: (null_literal)))
+          (expression_statement
+            (assignment_expression
+              left: (prefix_unary_expression
+                (prefix_unary_expression
+                  (identifier)))
+              right: (integer_literal))))))))
+
+================================================================================
+Empty interpolated string
+================================================================================
+
+var a = $"";
+F($"", $"x{y}", $"");
+var b = $"{(c ? $"" : "d")}";
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (interpolated_string_expression
+            (interpolation_start))))))
+  (global_statement
+    (expression_statement
+      (invocation_expression
+        function: (identifier)
+        arguments: (argument_list
+          (argument
+            (interpolated_string_expression
+              (interpolation_start)))
+          (argument
+            (interpolated_string_expression
+              (interpolation_start)
+              (string_content)
+              (interpolation
+                (interpolation_brace)
+                (identifier)
+                (interpolation_brace))))
+          (argument
+            (interpolated_string_expression
+              (interpolation_start)))))))
+  (global_statement
+    (local_declaration_statement
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (interpolated_string_expression
+            (interpolation_start)
+            (interpolation
+              (interpolation_brace)
+              (parenthesized_expression
+                (conditional_expression
+                  condition: (identifier)
+                  consequence: (interpolated_string_expression
+                    (interpolation_start))
+                  alternative: (string_literal
+                    (string_literal_content))))
+              (interpolation_brace))))))))
+
+================================================================================
+Scoped params parameter
+================================================================================
+
+static class E
+{
+    static void M(this int b, scoped params ReadOnlySpan<string> tags) { }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    (modifier)
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        (modifier)
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            (modifier)
+            type: (predefined_type)
+            name: (identifier))
+          (modifier)
+          type: (generic_name
+            (identifier)
+            (type_argument_list
+              (predefined_type)))
+          name: (identifier))
+        body: (block)))))
+
+================================================================================
+Conditional group without code in a list
+================================================================================
+
+enum E
+{
+#if A
+    // first
+#else
+    // second
+#endif
+    X = 0,
+}
+
+class C
+{
+    void M()
+    {
+        F(
+#if A
+#else
+#endif
+            1);
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (enum_declaration
+    name: (identifier)
+    body: (enum_member_declaration_list
+      (preproc_if_directive
+        condition: (identifier))
+      (comment)
+      (preproc_inactive_branch)
+      (enum_member_declaration
+        name: (identifier)
+        value: (integer_literal))))
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list)
+        body: (block
+          (expression_statement
+            (invocation_expression
+              function: (identifier)
+              arguments: (argument_list
+                (preproc_if_directive
+                  condition: (identifier))
+                (preproc_inactive_branch)
+                (argument
+                  (integer_literal))))))))))
+
+================================================================================
+Directive message with a slash and a star
+================================================================================
+
+class C
+{
+#region image/* formats
+    int x;
+#endregion image/*
+}
+
+#warning see docs/* for details
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (preproc_region
+        content: (preproc_arg))
+      (field_declaration
+        (variable_declaration
+          type: (predefined_type)
+          (variable_declarator
+            name: (identifier))))
+      (preproc_endregion
+        content: (preproc_arg))))
+  (preproc_warning
+    (preproc_arg)))
+
+================================================================================
+Call with a variable named async as its last argument
+================================================================================
+
+class C
+{
+    void M(bool async)
+    {
+        Run(task, async);
+        var (a, b) = pair;
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (predefined_type)
+            name: (identifier)))
+        body: (block
+          (expression_statement
+            (invocation_expression
+              function: (identifier)
+              arguments: (argument_list
+                (argument
+                  (identifier))
+                (argument
+                  (identifier)))))
+          (local_declaration_statement
+            (variable_declaration
+              type: (implicit_type)
+              (variable_declarator
+                (tuple_pattern
+                  name: (identifier)
+                  name: (identifier))
+                (identifier)))))))))
+
+================================================================================
+Record as a variable name in a conditional group
+================================================================================
+
+class C
+{
+    void M(Row record)
+    {
+#if TRACE
+        record.Write(0, 1);
+#endif
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (identifier)
+            name: (identifier)))
+        body: (block
+          (preproc_if
+            condition: (identifier)
+            (expression_statement
+              (invocation_expression
+                function: (member_access_expression
+                  expression: (identifier)
+                  name: (identifier))
+                arguments: (argument_list
+                  (argument
+                    (integer_literal))
+                  (argument
+                    (integer_literal)))))))))))
+
+================================================================================
+Native integer names as variables
+================================================================================
+
+using nuint = System.UInt64;
+
+class C
+{
+    nint f;
+
+    bool M(long nint)
+    {
+        return nint > 0 && nint % 2 == 0;
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(compilation_unit
+  (using_directive
+    name: (identifier)
+    (qualified_name
+      qualifier: (identifier)
+      name: (identifier)))
+  (class_declaration
+    name: (identifier)
+    body: (declaration_list
+      (field_declaration
+        (variable_declaration
+          type: (predefined_type)
+          (variable_declarator
+            name: (identifier))))
+      (method_declaration
+        returns: (predefined_type)
+        name: (identifier)
+        parameters: (parameter_list
+          (parameter
+            type: (predefined_type)
+            name: (identifier)))
+        body: (block
+          (return_statement
+            (binary_expression
+              left: (binary_expression
+                left: (identifier)
+                right: (integer_literal))
+              right: (binary_expression
+                left: (binary_expression
+                  left: (identifier)
+                  right: (integer_literal))
+                right: (integer_literal)))))))))

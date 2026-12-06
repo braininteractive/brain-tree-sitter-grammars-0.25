@@ -2282,6 +2282,37 @@ end
       (body_statement
         (integer)))))
 
+================================================================
+lambda literal with block-local variables
+================================================================
+
+-> (item; seen) { seen }
+->(first, second = 1; count, total) do
+  total
+end
+
+---
+
+(program
+  (lambda
+    parameters: (lambda_parameters
+      (identifier)
+      locals: (identifier))
+    body: (block
+      body: (block_body
+        (identifier))))
+  (lambda
+    parameters: (lambda_parameters
+      (identifier)
+      (optional_parameter
+        name: (identifier)
+        value: (integer))
+      locals: (identifier)
+      locals: (identifier))
+    body: (do_block
+      body: (body_statement
+        (identifier)))))
+
 ====================
 non-ascii identifiers
 ====================
@@ -2402,3 +2433,196 @@ other = [:$', :$@, :$=, :$$, :$?, :$", :$\]
       (simple_symbol)
       (simple_symbol)
       (simple_symbol))))
+
+================================================================
+percent as modulo operator and as string delimiter
+================================================================
+
+total%count
+"%d"%[1]
+total %= 3
+x = %=a b=
+
+---
+
+(program
+  (binary
+    left: (identifier)
+    right: (identifier))
+  (binary
+    left: (string
+      (string_content))
+    right: (array
+      (integer)))
+  (operator_assignment
+    left: (identifier)
+    right: (integer))
+  (assignment
+    left: (identifier)
+    right: (string
+      (string_content))))
+
+================================================================
+hash sign before an interpolation in a heredoc
+================================================================
+
+text = <<~DOC
+  #{first}##{second}
+DOC
+
+---
+
+(program
+  (assignment
+    left: (identifier)
+    right: (heredoc_beginning))
+  (heredoc_body
+    (heredoc_content)
+    (interpolation
+      (identifier))
+    (heredoc_content)
+    (interpolation
+      (identifier))
+    (heredoc_content)
+    (heredoc_end)))
+
+================================================================
+non-ASCII variable names in short interpolations
+================================================================
+
+$résumé = 1
+größe = "#$résumé #@naïve"
+
+---
+
+(program
+  (assignment
+    left: (global_variable)
+    right: (integer))
+  (assignment
+    left: (identifier)
+    right: (string
+      (interpolation
+        (global_variable))
+      (string_content)
+      (interpolation
+        (instance_variable)))))
+
+================================================================
+heredoc with an empty quoted identifier
+================================================================
+
+text = <<""
+line #{value}
+
+done
+
+---
+
+(program
+  (assignment
+    left: (identifier)
+    right: (heredoc_beginning))
+  (heredoc_body
+    (heredoc_content)
+    (interpolation
+      (identifier))
+    (heredoc_content)
+    (heredoc_end))
+  (identifier))
+
+================================================================
+heredoc with an empty identifier: line-start interpolation and an indented end
+================================================================
+
+banner = <<""
+#{title}
+\tbody
+
+notes = <<~""
+  #{first}
+  \nsecond
+  
+puts notes
+
+---
+
+(program
+  (assignment
+    left: (identifier)
+    right: (heredoc_beginning))
+  (heredoc_body
+    (heredoc_content)
+    (interpolation
+      (identifier))
+    (heredoc_content)
+    (escape_sequence)
+    (heredoc_content)
+    (heredoc_end))
+  (assignment
+    left: (identifier)
+    right: (heredoc_beginning))
+  (heredoc_body
+    (heredoc_content)
+    (interpolation
+      (identifier))
+    (heredoc_content)
+    (escape_sequence)
+    (heredoc_content)
+    (heredoc_end))
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (identifier))))
+
+================================================================
+control and meta escape sequences
+================================================================
+
+pattern = /\c#{name}/
+keys = "\C-a\M-\C-x\c\M-y#{name}"
+control = ?\C-\]
+meta = ?\M-\C-a
+
+---
+
+(program
+  (assignment
+    left: (identifier)
+    right: (regex
+      (escape_sequence)
+      (string_content)))
+  (assignment
+    left: (identifier)
+    right: (string
+      (escape_sequence)
+      (escape_sequence)
+      (escape_sequence)
+      (interpolation
+        (identifier))))
+  (assignment
+    left: (identifier)
+    right: (character))
+  (assignment
+    left: (identifier)
+    right: (character)))
+
+================================================================
+percent string delimited by whitespace
+================================================================
+
+words = % one 
+lines = %
+two
+
+---
+
+(program
+  (assignment
+    left: (identifier)
+    right: (string
+      (string_content)))
+  (assignment
+    left: (identifier)
+    right: (string
+      (string_content))))

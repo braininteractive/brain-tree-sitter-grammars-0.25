@@ -22,6 +22,21 @@
 > **Upstream PR:** pending (modernization is upstream-PR material if upstream revives).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **fork.13 (real-world clean rate):** grammar fixes (node-types additive; one relaxation: `source_file` children `required` true → false, so empty and comment-only documents parse): several directives on a field; `\"` escapes, and `#` inside strings no longer starts a comment; `extend schema @dir` without braces and with several root types; legacy empty `{}` field sets. Clean files: local corpus 634 → 662 of 671 (all valid files; the 9 left are 5 JavaScript files named `.graphql` and 4 copies of a non-standard `user()` test); graphql-engine + codegen + federation + graphql-java 423 → 445 of 497 (the 52 left are deliberately invalid parser tests); GitHub docs, Shopify, Saleor, Artsy, octokit, graphql-js 65 → 74 of 74.
+> **fork.15 (cross-check against graphql-js 16.15 `parse`):** node-types additive only
+> (`operation_definition`, `fragment_definition` and `variable_definition` may hold a `description`).
+> Now parsed: descriptions on operations, fragments and variable definitions (GraphQL September
+> 2025; never on the `{ ... }` shorthand) and the `DIRECTIVE_DEFINITION` directive location. Now
+> rejected as graphql-js does: string escapes other than `\" \\ \/ \b \f \n \r \t \uXXXX \u{...}`,
+> a carriage return inside a `"` string, and form feed, vertical tab or other Unicode spaces as ignored
+> whitespace. `queries/graphql/formatter.scm`: the input-object patterns named `input_value_definition`
+> as a direct child of `input_object_type_definition`, which this grammar never produces (`tree-sitter
+> test` failed on the impossible pattern); they now go through `input_fields_definition`, like the
+> object-type patterns.
+> Parse states 402 → 419 (+4%, the executable descriptions), speed within noise (+1–2%). Projection
+> (operations, fragments, fields with their path, arguments, values, directives, variables, SDL
+> definitions, fields, input values, enum values, unions, interfaces, root types, directive definitions,
+> descriptions) agrees with graphql-js on every file both accept: local corpus 675/675, eleven fresh
+> projects 5265/5265.
 
 # GraphQL Treesitter Grammar
 

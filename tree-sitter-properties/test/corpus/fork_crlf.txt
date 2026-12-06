@@ -1,0 +1,16 @@
+============================
+Carriage return line endings
+============================
+
+# commentkey=value! anotherk2 v2
+---
+
+(file
+  (comment)
+  (property
+    (key)
+    (value))
+  (comment)
+  (property
+    (key)
+    (value)))

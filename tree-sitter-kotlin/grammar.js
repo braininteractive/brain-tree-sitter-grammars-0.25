@@ -14,9 +14,15 @@ const PREC = {
   ADD: 10,
   MULTIPLY: 11,
   AS: 12,
-  CALL: 13,
-  UNARY: 14,
+  PREFIX: 13,
+  POSTFIX: 14,
+  CALL: 14,
 };
+
+// Soft keywords that are also names (`val value = 1`, `enum class Mode { inner, value }`)
+const SOFT_KEYWORD_NAMES = [
+  'actual', 'annotation', 'const', 'data', 'enum', 'expect', 'inner', 'get', 'set', 'operator', 'value',
+];
 
 // Multi-dollar string prefixes (`$$"..."`, `$$$"""..."""`) supported.
 const MULTI_DOLLAR = [2, 3, 4];
@@ -53,57 +59,61 @@ module.exports = grammar({
   conflicts: $ => [
     [$.class_body, $.enum_class_body],
 
-    [$.binary_expression, $.call_expression],
-    [$.binary_expression, $.in_expression, $.call_expression],
-    [$.binary_expression, $.infix_expression, $.call_expression],
-    [$.binary_expression, $.range_expression, $.call_expression],
+    // `a < b` or `a<T>(x)`: after a name or a postfix expression, the `<` of a comparison or
+    // of type arguments, also in a delegate (`by lazyOf<T>(x)`)
+    [$.primary_expression, $.call_expression],
+    [$.expression, $.call_expression],
+    [$._simple_user_type, $.primary_expression, $.call_expression],
+    [$._delegate_call, $.primary_expression, $.call_expression],
+    [$._delegate_call, $.expression, $.call_expression],
+    [$._delegate_call, $._simple_user_type, $.primary_expression, $.call_expression],
 
     [$.user_type],
+    [$.user_type, $._unannotated_user_type],
     [$._simple_user_type, $.primary_expression],
     [$.type, $._receiver_type],
 
-    [$.modifiers, $.annotated_lambda],
-    [$.modifiers, $.annotated_expression],
 
     [$.delegation_specifier, $.type_modifiers],
     [$.annotated_expression, $.type_modifiers],
-    [$.annotated_expression, $.type_modifiers, $.when_subject],
-    [$.annotated_expression, $.type_modifiers, $.modifiers],
+    [$.annotated_expression, $.when_subject],
+    // the annotations of a statement: of a loop, a declaration or an expression
+    [$.variable_declaration, $._annotated_statement, $.modifiers, $.annotated_expression],
+    [$.variable_declaration, $._annotated_statement, $.annotated_expression],
+    [$._annotated_statement, $.modifiers, $.annotated_expression],
+    [$._annotated_statement, $.modifiers, $.annotated_expression, $._annotated_block],
     [$.parameter_modifiers, $.type_modifiers],
-    [$.function_modifier, $.type_modifiers],
     [$.function_modifier, $._reserved_identifier],
     [$.variable_declaration, $.type_modifiers],
-    [$.variable_declaration, $.type_modifiers, $.modifiers, $.annotated_expression],
-    [$.variable_declaration, $.type_modifiers, $.annotated_expression],
     [$.variable_declaration],
 
     [$.function_value_parameters, $.function_type_parameters],
     [$.parenthesized_type, $.function_type_parameters],
     [$.parenthesized_type],
-    [$.parameter, $._lambda_destructured_variable],
+    [$.parenthesized_type, $._unannotated_parenthesized_type],
+    [$.primary_expression, $._lambda_destructured_variable],
     [$.type_modifiers, $.annotated_expression, $._lambda_destructured_variable],
+    [$.annotated_expression, $._lambda_destructured_variable],
     [$._simple_user_type, $.primary_expression, $._lambda_destructured_variable],
-    [$._simple_user_type, $._lambda_destructured_variable],
-    [$.function_type_parameters, $._lambda_destructuring],
     [$.type, $._receiver_type, $._modifier_identifier],
     [$.type, $._modifier_identifier],
     [$._receiver_type, $._modifier_identifier],
 
     [$.class_modifier, $._reserved_identifier],
+    [$.class_modifier, $._modifier_identifier],
     [$.inheritance_modifier, $._modifier_identifier],
+    [$.parameter_modifier, $._modifier_identifier],
+    [$.parameter_modifiers],
     [$.member_modifier, $._modifier_identifier],
     [$.visibility_modifier, $._modifier_identifier],
-    [$.function_modifier, $.type_modifiers, $._modifier_identifier],
     [$.type_modifiers, $._modifier_identifier],
     [$.function_modifier, $._modifier_identifier],
-    [$.modifiers, $.function_type],
     [$.context_parameters, $._modifier_identifier],
     [$.platform_modifier, $._reserved_identifier],
     [$.property_modifier, $._reserved_identifier],
 
-    [$.explicit_delegation, $.expression],
     [$.qualified_identifier],
-    [$.constructor_invocation, $._unescaped_annotation],
+    [$.constructor_invocation, $.annotation],
     [$.nullable_type],
     [$.non_nullable_type],
     [$.function_type],
@@ -132,19 +142,43 @@ module.exports = grammar({
     'field',
     // used to check if we can parse a comment
     '$',
-    // an empty token the scanner puts before a property accessor on a new
-    // line, so the line break cannot be read as a continuation of the
-    // initializer or getter body before it (`@Synchronized set(value) {`)
+    // a token the scanner puts before a property accessor: empty on a new line, so the line
+    // break cannot be read as a continuation of the initializer or getter body before it
+    // (`@Synchronized set(value) {`), or a `;` before it (`var x = 0; private set`)
     $._accessor_semi,
     // content of a multi-dollar raw string (`$$"""..."""`): stops at every `$`
     $._multiline_dollar_string_content,
     // the `?` of a nullable receiver type in a callable reference (`String?::length`)
     $._q_before_colons,
+    // `$` signs that open no interpolation in a multi-dollar string, `$$"5$$"`: text
+    $._string_dollars,
+    // `!in`, not the start of `!inside`
+    $._not_in,
+    // an empty token the scanner puts at the line break after a modifier that could also be a
+    // name, when a declaration starts the next line: `sealed` then `class A`
+    $._modifier_line_break,
+    // used to check if a `catch` or `finally` on the next line continues a `try`
+    'catch',
+    'finally',
+    // an empty token the scanner puts before a lambda right after the callee (`f { }`) where no line
+    // break comes first: Kotlin ends the call at a line break there (`x = y` then `{ }` on the next
+    // line is a lambda of its own)
+    $._lambda_after_callee,
+    // never scanned: valid where a `{` goes on by itself, also on the next line: the trailing lambda
+    // after value or type arguments (`f(x)` then `{ }`), the class body after a delegate, the body
+    // of an anonymous function
+    $._brace_continues,
   ],
 
   inline: $ => [
+    $._generic_callee,
+    // inlined into `annotation`, so that the dynamic precedence of an annotation with arguments
+    // lands on a real reduction: a hidden unit reduction is dropped from the parse table
+    $._unescaped_annotation,
     $._statements,
     $._identifier,
+    $._branch,
+    $._loop_branch,
   ],
 
   precedences: $ => [
@@ -164,15 +198,16 @@ module.exports = grammar({
 
   word: $ => $.identifier,
 
-  // fork.14: hard keywords (Kotlin spec, "Keywords and operators"; not yet the loop keywords,
-  // whose statements this grammar does not accept everywhere Kotlin does) are never names, so that a
+  // fork.14: hard keywords (Kotlin spec, "Keywords and operators"; fork.15: the loop keywords
+  // too, now that loops stand wherever Kotlin accepts them) are never names, so that a
   // keyword is not read as an identifier where it is not valid: without this, after
   // `@Ann data` the parser kept `class` as the name of an infix call and could prefer it to
   // the declaration `@Ann data class T(@A(x) @B(y) val a: Int)`.
   reserved: {
     global: _ => [
-      'as', 'class', 'else', 'fun', 'if', 'in', 'interface', 'is', 'object', 'package', 'return',
-      'super', 'this', 'throw', 'try', 'typealias', 'val', 'var', 'when',
+      'as', 'break', 'class', 'continue', 'do', 'else', 'for', 'fun', 'if', 'in', 'interface', 'is',
+      'object', 'package', 'return', 'super', 'this', 'throw', 'try', 'typealias', 'val', 'var', 'when',
+      'while',
     ],
     // after `.`, `?.` and `::` every word is a name, as before (`Type::class` keeps its tree)
     properties: _ => [],
@@ -184,7 +219,7 @@ module.exports = grammar({
       repeat($.file_annotation),
       optional($.package_header),
       repeat($.import),
-      repeat(seq($.statement, $._semi)),
+      repeat(seq(choice($.statement, alias($._property_with_accessors, $.property_declaration)), $._semi)),
     ),
 
     file_annotation: $ => seq(
@@ -242,13 +277,24 @@ module.exports = grammar({
       optional($.class_body),
     )),
 
-    property_declaration: $ => prec.right(seq(
-      optional($.modifiers),
-      choice('val', 'var'),
-      optional($.type_parameters),
-      optional(seq($._receiver_type, optional('.'))),
-      choice($.variable_declaration, $.multi_variable_declaration),
-      optional($.type_constraints),
+    property_declaration: $ => choice(
+      $._property_declaration,
+      seq(alias($._full_destructuring, $.multi_variable_declaration), '=', $.expression),
+    ),
+
+    // fork.15: a property, local in a block or a lambda: no accessors, so `set` on the line after
+    // `val set = s` is the variable
+    _property_declaration: $ => prec.right(seq(
+      $._property_head,
+      optional(choice(
+        seq('=', $.expression),
+        $.property_delegate,
+      )),
+    )),
+
+    // A member or top-level property with accessors or an explicit backing field
+    _property_with_accessors: $ => prec.right(seq(
+      $._property_head,
       choice(
         seq(
           optional(choice(
@@ -256,24 +302,36 @@ module.exports = grammar({
             $.property_delegate,
           )),
           optional(';'),
-          optional($._accessors),
+          $._accessors,
         ),
         // an explicit backing field, in place of an initializer
         seq(optional($._accessor_semi), $.backing_field, optional($._accessors)),
       ),
     )),
 
+    _property_head: $ => seq(
+      optional($.modifiers),
+      choice('val', 'var'),
+      optional($.type_parameters),
+      optional(seq($._receiver_type, optional('.'))),
+      choice($.variable_declaration, $.multi_variable_declaration),
+      optional($.type_constraints),
+    ),
+
     _accessors: $ => prec.right(choice(
       seq(optional($._accessor_semi), $.getter, optional(seq(optional($._accessor_semi), $.setter))),
       seq(optional($._accessor_semi), $.setter, optional(seq(optional($._accessor_semi), $.getter))),
     )),
 
-    // `val state: StateFlow<State>` followed by `field = MutableStateFlow(State())`
+    // `val state: StateFlow<State>` followed by `field = MutableStateFlow(State())`; also with
+    // modifiers (`@Anno field = x`, `lateinit field: T`) or only a type (`field: MutableList<T>`)
     backing_field: $ => seq(
+      optional($.modifiers),
       'field',
-      optional(seq(':', $.type)),
-      '=',
-      $.expression,
+      choice(
+        seq(':', $.type, optional(seq('=', $.expression))),
+        seq('=', $.expression),
+      ),
     ),
 
     type_alias: $ => prec.right(seq(
@@ -390,21 +448,62 @@ module.exports = grammar({
       optional(seq(':', $.type)),
     )),
 
-    multi_variable_declaration: $ => seq(
+    multi_variable_declaration: $ => choice(
+      seq('(', optionalCommaSep1(alias($._destructuring_entry, $.variable_declaration)), ')'),
+      // positional destructuring in brackets (Kotlin 2.x): `val [first, second] = list`
+      seq('[', optionalCommaSep1($.variable_declaration), ']'),
+    ),
+
+    // An entry of a destructuring in parentheses may take another property than its name
+    // (name-based destructuring, Kotlin 2.x): `val (n = name, age) = person`
+    _destructuring_entry: $ => prec(1, seq(
+      repeat($.annotation),
+      $._identifier,
+      optional(seq(':', $.type)),
+      optional(seq('=', $._identifier)),
+    )),
+
+    // The full form of a name-based destructuring (Kotlin 2.x): `(val n = name, var age) = person`
+    _full_destructuring: $ => seq(
       '(',
-      optionalCommaSep1($.variable_declaration),
+      commaSep1(alias($._full_destructuring_entry, $.variable_declaration)),
+      optional(','),
       ')',
     ),
+
+    _full_destructuring_entry: $ => seq(choice('val', 'var'), $._destructuring_entry),
 
     property_delegate: $ => seq(
       'by',
       $.expression,
     ),
 
+    // The `{` after a delegate opens the class body (`class A : I by d { }`, `object : I by f() { }`,
+    // `I by (d as I) { }`): in Kotlin a delegate takes no trailing lambda, so it ends there. The
+    // usual forms take the body on the next line too (`class A : I by d` then `{`).
     explicit_delegation: $ => seq(
       $.type,
       'by',
-      $.primary_expression,
+      choice(
+        prec(2, seq(
+          choice(
+            $._identifier,
+            $.navigation_expression,
+            $.parenthesized_expression,
+            $.this_expression,
+            $.as_expression,
+          ),
+          optional($._brace_continues),
+        )),
+        prec(1, seq($.primary_expression, optional($._lambda_after_callee))),
+        alias($._delegate_call, $.call_expression),
+      ),
+    ),
+
+    // a call as a delegate: its arguments end it
+    _delegate_call: $ => choice(
+      prec.right(PREC.CALL + 1, seq($.expression, $.value_arguments)),
+      seq($._generic_callee, prec.dynamic(1, $.type_arguments), prec.right(PREC.CALL + 1, $.value_arguments)),
     ),
 
     getter: $ => prec.right(seq(
@@ -449,11 +548,17 @@ module.exports = grammar({
       'for',
       '(',
       repeat($.annotation),
-      choice($.variable_declaration, $.multi_variable_declaration),
+      choice(
+        $.variable_declaration,
+        $.multi_variable_declaration,
+        // the full form of a name-based destructuring: `for ((val k = key, val v = value) in map)`
+        alias($._full_destructuring, $.multi_variable_declaration),
+      ),
       'in',
       $.expression,
       ')',
-      optional(choice($.block, $.statement)),
+      // a loop has a body, possibly on the next line, as in Kotlin
+      choice($.block, alias($._annotated_block, $.annotated_expression), $.statement, ';'),
     )),
 
     while_statement: $ => prec.right(seq(
@@ -462,13 +567,13 @@ module.exports = grammar({
       '(',
       field('condition', $.expression),
       ')',
-      optional(choice($.block, $.statement, ';')),
+      choice($.block, alias($._annotated_block, $.annotated_expression), $.statement, ';'),
     )),
 
     do_while_statement: $ => prec.right(seq(
       optional($.label),
       'do',
-      optional(choice($.block, $.statement, ';')),
+      optional(choice($.block, alias($._annotated_block, $.annotated_expression), $.statement, ';')),
       'while',
       '(',
       field('condition', $.expression),
@@ -483,6 +588,7 @@ module.exports = grammar({
 
     class_member_declaration: $ => choice(
       $.declaration,
+      alias($._property_with_accessors, $.property_declaration),
       $.companion_object,
       $.anonymous_initializer,
       $.secondary_constructor,
@@ -500,7 +606,12 @@ module.exports = grammar({
 
     enum_entry: $ => seq(
       optional($.modifiers),
-      choice($.identifier, alias('enum', $.identifier)),
+      // any name but `constructor`, which starts a member there (`enum class E { ; constructor() }`)
+      choice(
+        $.identifier,
+        alias(choice(...SOFT_KEYWORD_NAMES, 'companion'), $.identifier),
+        $._modifier_identifier,
+      ),
       optional($.value_arguments),
       optional($.class_body),
     ),
@@ -529,7 +640,46 @@ module.exports = grammar({
       $.for_statement,
       $.while_statement,
       $.do_while_statement,
+      alias($._if_with_loop, $.if_expression),
+      alias($._annotated_statement, $.annotated_expression),
       $.expression,
+    ),
+
+    // An `if` with a loop as a branch, `if (x) for (i in l) f(i) else g()`. A loop is a statement
+    // (Kotlin's controlStructureBody), so such an `if` stands where a statement does.
+    _if_with_loop: $ => prec.right(seq(
+      'if',
+      '(',
+      field('condition', $.expression),
+      ')',
+      choice(
+        $._loop_branch,
+        seq($._loop_branch, optional(';'), 'else', choice($._loop_branch, $._branch, ';')),
+        seq(optional($._branch), optional(';'), 'else', $._loop_branch),
+      ),
+    )),
+
+    _loop_branch: $ => choice(
+      $.for_statement,
+      $.while_statement,
+      $.do_while_statement,
+      alias($._if_with_loop, $.if_expression),
+      alias($._annotated_statement, $.annotated_expression),
+    ),
+
+    // `@Suppress("x") for (...) { }`, `@Suppress("x")` before `a = b`: annotations prefix any
+    // statement in Kotlin, a loop, an `if` with a loop branch or an assignment too, and apply to all
+    // of it
+    _annotated_statement: $ => seq(
+      $.annotation,
+      choice(
+        $.for_statement,
+        $.while_statement,
+        $.do_while_statement,
+        alias($._if_with_loop, $.if_expression),
+        $.assignment,
+        $._annotated_statement,
+      ),
     ),
 
     // fork.14: the modifiers of a class parameter. Unlike `modifiers`, the last soft keyword may
@@ -549,21 +699,28 @@ module.exports = grammar({
     modifiers: $ => prec.right(repeat1(choice(
       $.annotation,
       $.context_parameters,
-      $.class_modifier,
-      $.member_modifier,
-      $.function_modifier,
-      $.property_modifier,
-      $.visibility_modifier,
-      $.inheritance_modifier,
-      $.parameter_modifier,
-      $.platform_modifier,
+      seq(
+        choice(
+          $.class_modifier,
+          $.member_modifier,
+          $.function_modifier,
+          $.property_modifier,
+          $.visibility_modifier,
+          $.inheritance_modifier,
+          $.parameter_modifier,
+          $.platform_modifier,
+        ),
+        // a modifier alone on its line, which a statement could also end with as a name:
+        // `sealed` then `class A`
+        optional($._modifier_line_break),
+      ),
     ))),
 
     // `context(logger: Logger, _: Scope)`, or the older `context(Logger)`
     context_parameters: $ => seq(
       'context',
       '(',
-      commaSep1(choice($.parameter, $.type)),
+      commaSep1(choice(seq(optional($.parameter_modifiers), $.parameter), $.type)),
       optional(','),
       ')',
     ),
@@ -641,12 +798,14 @@ module.exports = grammar({
     ),
 
     use_site_target: _ => seq(
-      choice('field', 'property', 'get', 'set', 'receiver', 'param', 'setparam', 'delegate'),
+      choice('all', 'field', 'property', 'get', 'set', 'receiver', 'param', 'setparam', 'delegate'),
       ':',
     ),
 
     _unescaped_annotation: $ => choice(
-      $.constructor_invocation,
+      // `@Suppress("x")` on the line before an expression is one annotation with its arguments,
+      // not `@Suppress` applied to the parenthesized expression `("x")`
+      prec.dynamic(1, $.constructor_invocation),
       $.type,
     ),
 
@@ -661,13 +820,17 @@ module.exports = grammar({
 
     user_type: $ => seq(
       optional($.type_modifiers),
-      sep1(
-        $._simple_user_type,
-        '.',
-      ),
+      $._simple_user_type,
+      repeat(seq('.', $._qualified_user_type)),
     ),
 
-    _simple_user_type: $ => prec.right(seq($._identifier, optional($.type_arguments))),
+    _simple_user_type: $ => prec.right(seq($._identifier, optional(prec.dynamic(1, $.type_arguments)))),
+
+    // after a `.` every word is a name, as in a member access: `io.realm.internal.Impl`
+    _qualified_user_type: $ => prec.right(seq(
+      reserved('properties', $.identifier),
+      optional(prec.dynamic(1, $.type_arguments)),
+    )),
 
     nullable_type: $ => seq(
       optional($.type_modifiers),
@@ -742,6 +905,9 @@ module.exports = grammar({
       $.index_expression,
       $.return_expression,
       $.throw_expression,
+      // fork.15: `break`, `continue@outer` are jumps (Kotlin's jumpExpression), not names
+      $.break_expression,
+      $.continue_expression,
     ),
 
     primary_expression: $ => choice(
@@ -777,18 +943,19 @@ module.exports = grammar({
       $.anonymous_function,
     ),
 
-    unary_expression: $ => prec.left(PREC.UNARY, choice(
-      seq(
+    // Postfix operators bind tighter than prefix ones: `-a.b` is `-(a.b)`, `!x!!` is `!(x!!)`.
+    unary_expression: $ => choice(
+      prec.right(PREC.PREFIX, seq(
         field('operator', choice('++', '--', '+', '-', '!')),
         field('argument', $.expression),
-      ),
-      seq(
+      )),
+      prec.left(PREC.POSTFIX, seq(
         field('argument', $.expression),
         field('operator', choice('++', '--', '!!')),
-      ),
-    )),
+      )),
+    ),
 
-    annotated_expression: $ => seq($.annotation, $.expression),
+    annotated_expression: $ => prec.right(seq($.annotation, $.expression)),
 
     labeled_expression: $ => seq($.label, $.expression),
 
@@ -824,7 +991,7 @@ module.exports = grammar({
 
     in_expression: $ => prec.left(PREC.IN, seq(
       field('left', $.expression),
-      choice('in', '!in'),
+      choice('in', alias($._not_in, '!in')),
       field('right', $.expression),
     )),
 
@@ -855,14 +1022,43 @@ module.exports = grammar({
       $.expression,
     )),
 
-    call_expression: $ => prec.left(PREC.CALL, seq(
-      $.expression,
-      optional($.type_arguments),
-      choice(
-        $.value_arguments,
-        seq(optional($.value_arguments), $.annotated_lambda),
+    // Right-associative, so that a lambda after the arguments is the trailing lambda of the same
+    // call (`f(x) { }`, also on the next line), not a call of the result of `f(x)`. A lambda right
+    // after the callee (`f { }`) is one only on the same line, as in Kotlin.
+    call_expression: $ => choice(
+      prec.right(PREC.CALL, seq(
+        $.expression,
+        choice(
+          $.value_arguments,
+          seq($.value_arguments, optional($._brace_continues), $.annotated_lambda),
+          seq($._lambda_after_callee, $.annotated_lambda),
+        ),
+      )),
+      // `f<T>(x)` and `f<T> { }` are calls, as in Kotlin, not the comparisons `f < T > (x)`.
+      // The `<` is a comparison or type arguments until what follows the `>` decides: it takes
+      // no precedence, and type arguments win where both readings parse.
+      seq(
+        $._generic_callee,
+        prec.dynamic(1, $.type_arguments),
+        prec.right(PREC.CALL, choice(
+          $.value_arguments,
+          seq(optional($.value_arguments), optional($._brace_continues), $.annotated_lambda),
+        )),
       ),
-    )),
+    ),
+
+    // What type arguments follow in a call: a name or a postfix expression, as in Kotlin;
+    // `a ?: b<T>()` and `a + b<T>()` call `b`, never `a ?: b` or `a + b`
+    _generic_callee: $ => choice(
+      $._identifier,
+      $.navigation_expression,
+      $.call_expression,
+      $.index_expression,
+      $.string_literal,
+      $.multiline_string_literal,
+      $.parenthesized_expression,
+      $.this_expression,
+    ),
 
     annotated_lambda: $ => seq(
       repeat($.annotation),
@@ -887,15 +1083,22 @@ module.exports = grammar({
     // `{ (a, b) -> ... }`; without the precedence of variable_declaration, so
     // that `{ (f)(x) }` and `{ (x) { ... } }` can still be expressions
     _lambda_destructuring: $ => seq(
-      '(',
-      optionalCommaSep1(alias($._lambda_destructured_variable, $.variable_declaration)),
-      ')',
+      choice(
+        seq('(', optionalCommaSep1(alias($._lambda_destructured_variable, $.variable_declaration)), ')'),
+        // positional destructuring in brackets (Kotlin 2.x): `{ [first, second] -> }`
+        seq('[', optionalCommaSep1(alias($._lambda_destructured_variable, $.variable_declaration)), ']'),
+        // the full form of a name-based destructuring: `{ (val n = name, val age) -> }`
+        $._full_destructuring,
+      ),
+      optional(seq(':', $.type)),
     ),
 
     _lambda_destructured_variable: $ => seq(
       repeat($.annotation),
       $._identifier,
       optional(seq(':', $.type)),
+      // name-based destructuring (Kotlin 2.x): `{ (n = name, age) -> }`
+      optional(seq('=', $._identifier)),
     ),
 
     anonymous_function: $ => prec.right(seq(
@@ -904,6 +1107,8 @@ module.exports = grammar({
       $.function_value_parameters,
       optional(seq(':', $.type)),
       optional($.type_constraints),
+      // the body, also on the next line: `fun(x: Int)` then `{`
+      optional($._brace_continues),
       optional($.function_body),
     )),
 
@@ -934,27 +1139,30 @@ module.exports = grammar({
       field('condition', $.expression),
       ')',
       choice(
-        $.block,
-        $.expression,
-        $.assignment,
+        $._branch,
         ';',
         seq(
-          optional(choice(
-            $.block,
-            $.expression,
-            $.assignment,
-          )),
+          optional($._branch),
           optional(';'),
           'else',
-          choice(
-            $.block,
-            $.expression,
-            $.assignment,
-            ';',
-          ),
+          choice($._branch, ';'),
         ),
       ),
     )),
+
+    _branch: $ => choice(
+      $.block,
+      alias($._annotated_block, $.annotated_expression),
+      $.expression,
+      $.assignment,
+    ),
+
+    // annotations before the braces of a control structure body: a block there, as in Kotlin
+    // (`else @Suppress("x") { ... }`), not a lambda
+    _annotated_block: $ => seq(
+      $.annotation,
+      choice($.block, alias($._annotated_block, $.annotated_expression)),
+    ),
 
     parenthesized_expression: $ => seq('(', $.expression, ')'),
 
@@ -994,7 +1202,7 @@ module.exports = grammar({
         seq('else', optional($.when_guard)),
       ),
       '->',
-      choice($.block, $.statement),
+      choice($.block, alias($._annotated_block, $.annotated_expression), $.statement),
       optional($._semi),
     ),
 
@@ -1008,7 +1216,7 @@ module.exports = grammar({
     ),
 
     range_test: $ => seq(
-      choice(alias($._in, 'in'), '!in'),
+      choice(alias($._in, 'in'), alias($._not_in, '!in')),
       $.expression,
     ),
 
@@ -1033,18 +1241,21 @@ module.exports = grammar({
       $.identifier,
       ':',
       $.type,
+      optional(','),
       ')',
       $.block,
     ),
 
     finally_block: $ => seq('finally', $.block),
 
+    // The value starts on the same line, as in Kotlin: `return` then `{ }` on the next line is a
+    // lambda of its own; `return { }` returns the lambda.
     return_expression: $ => prec.right(seq(
       choice(
         'return',
         seq('return@', field('label', $.identifier)),
       ),
-      optional($.expression),
+      optional(seq(optional($._lambda_after_callee), $.expression)),
     )),
 
     throw_expression: $ => seq(
@@ -1063,15 +1274,33 @@ module.exports = grammar({
     ),
 
     callable_reference: $ => seq(
-      optional($._receiver_type),
+      // the receiver type takes no annotations: `@A x::y` annotates the expression, as in Kotlin
+      optional(choice(
+        alias($._unannotated_user_type, $.user_type),
+        alias($._unannotated_nullable_type, $.nullable_type),
+        alias($._unannotated_parenthesized_type, $.parenthesized_type),
+      )),
       '::',
       choice($.identifier, 'class'),
     ),
 
+    _unannotated_user_type: $ => seq($._simple_user_type, repeat(seq('.', $._qualified_user_type))),
+
+    _unannotated_nullable_type: $ => seq(
+      choice(
+        alias($._unannotated_user_type, $.user_type),
+        alias($._unannotated_parenthesized_type, $.parenthesized_type),
+      ),
+      // `String?::length`: the scanner splits `?::`, which would lex as `?:` `:`
+      choice('?', alias($._q_before_colons, '?')),
+    ),
+
+    _unannotated_parenthesized_type: $ => seq('(', $.type, ')'),
+
     navigation_expression: $ => prec(PREC.CALL, seq(
       $.expression,
       choice('.', alias($._q_dot, '?.'), '::'),
-      reserved('properties', $.identifier),
+      choice(reserved('properties', $.identifier), $.parenthesized_expression),
     )),
 
     object_literal: $ => seq(
@@ -1082,7 +1311,8 @@ module.exports = grammar({
 
     string_literal: $ => choice(
       seq(
-        '"',
+        // `$"a $b"`: an interpolation prefix of one `$` is the plain string
+        choice('"', '$"'),
         repeat(choice(
           stringContent($),
           $.escape_sequence,
@@ -1095,9 +1325,7 @@ module.exports = grammar({
         '$'.repeat(n) + '"',
         repeat(choice(
           stringContent($),
-          // `$$` followed by no name: text (`$$"$$\"..."`)
-          alias(token.immediate(prec(1, new RegExp('\\$'.repeat(n) + '(\\\\.|[^a-zA-Z_{$\\\\"])'))),
-            $.string_content),
+          alias($._string_dollars, $.string_content),
           $.escape_sequence,
           alias($[`_interpolation_${n}`], $.interpolation),
         )),
@@ -1107,7 +1335,7 @@ module.exports = grammar({
 
     multiline_string_literal: $ => choice(
       seq(
-        '"""',
+        choice('"""', '$"""'),
         repeat(choice(
           alias($._multiline_string_content, $.string_content),
           $.interpolation,
@@ -1118,6 +1346,7 @@ module.exports = grammar({
         '$'.repeat(n) + '"""',
         repeat(choice(
           alias($._multiline_dollar_string_content, $.string_content),
+          alias($._string_dollars, $.string_content),
           alias('$', $.string_content),
           alias($[`_interpolation_${n}`], $.interpolation),
         )),
@@ -1126,8 +1355,15 @@ module.exports = grammar({
     ),
 
     interpolation: $ => choice(
-      seq('$', $._identifier),
+      seq('$', $._interpolated_name),
       seq('${', $.expression, '}'),
+    ),
+
+    // The name after `$` in a string (`"$name"`, `"$this"`, ``"$`a b`"``): it follows the `$`
+    // immediately and takes precedence over string text, which could also match it.
+    _interpolated_name: $ => choice(
+      alias(token.immediate(prec(2, /[\p{L}_][\p{L}_\p{Nd}]*|`[^\r\n`]+`/u)), $.identifier),
+      alias(token.immediate(prec(2, 'this')), $.this_expression),
     ),
 
     ...Object.fromEntries(MULTI_DOLLAR.map(n => [
@@ -1135,7 +1371,7 @@ module.exports = grammar({
       // fork.14: extra leading dollars are text, `$$"$$a$$$b"` is a, `$`, b: they are kept in the
       // opening token (still the anonymous `$$` / `$${`).
       $ => choice(
-        seq(alias(token(new RegExp('\\$'.repeat(n) + '\\$*')), '$'.repeat(n)), $._identifier),
+        seq(alias(token(new RegExp('\\$'.repeat(n) + '\\$*')), '$'.repeat(n)), $._interpolated_name),
         seq(alias(token(new RegExp('\\$'.repeat(n) + '\\$*\\{')), '$'.repeat(n) + '{'), $.expression, '}'),
       ),
     ])),
@@ -1158,7 +1394,7 @@ module.exports = grammar({
     ))),
 
     number_literal: _ => {
-      const separator = '_';
+      const separator = /_+/;
       const decimal = /[0-9]+/;
       const hex = /[0-9a-fA-F]/;
       const bin = /[01]/;
@@ -1172,15 +1408,16 @@ module.exports = grammar({
           seq(/0[xX]/, hexDigits),
           seq(/0[bB]/, binDigits),
         ),
-        optional(/([lL]|[uU][lL]?)/),
+        // kotlinc also takes underscores before an unsigned suffix: `0b0_0001_u`
+        optional(choice(/[lL]/, seq(optional(separator), /[uU][lL]?/))),
       ));
     },
 
     float_literal: _ => {
-      const separator = '_';
+      const separator = /_+/;
       const decimal = /[0-9]+/;
-      const exponent = /[eE][+-]?[0-9]+/;
       const decimalDigits = seq(repeat1(decimal), repeat(seq(separator, repeat1(decimal))));
+      const exponent = seq(/[eE][+-]?/, decimalDigits);
 
       return token(seq(
         choice(
@@ -1217,20 +1454,7 @@ module.exports = grammar({
     )),
 
     _reserved_identifier: $ => prec.dynamic(1, alias(
-      choice(
-        'actual',
-        'annotation',
-        'constructor',
-        'const',
-        'data',
-        'enum',
-        'expect',
-        'inner',
-        'get',
-        'set',
-        'operator',
-        'value',
-      ),
+      choice('constructor', ...SOFT_KEYWORD_NAMES),
       $.identifier,
     )),
 
@@ -1249,6 +1473,15 @@ module.exports = grammar({
         'suspend',
         'context',
         'dynamic',
+        'sealed',
+        'lateinit',
+        'tailrec',
+        'infix',
+        'inline',
+        'external',
+        'vararg',
+        'noinline',
+        'crossinline',
       ),
       $.identifier,
     )),

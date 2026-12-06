@@ -3,12 +3,25 @@
 > **Provenance (fork):** forked from <https://github.com/gbprod/tree-sitter-gitcommit>
 > (commit `49715a9e6f19ce3d33b875aacdd6ad8ddaee0ffe`, 2026-05-13).
 > **Changes vs upstream:** pin-style — already ABI 15 + LanguageFn (external scanner
-> kept verbatim); version aligned to 0.25.0. Handles conventional commits, trailers,
+> kept verbatim until fork.15, see below); version aligned to 0.25.0. Handles conventional commits, trailers,
 > scissors/verbose diffs, status comments; added a synthetic smoke-test corpus
 > (test/corpus_smoke/, 10 files) and tests/smoke.rs. Upstream corpus: 64/64; smoke
 > corpus: 0.00% error nodes under the cargo <5% gate.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25-line release.
+> **fork.15 (reference cross-check):** compared with git itself (the message left by `git
+> stripspace`, `git interpret-trailers --parse --no-divider`) on git-generated message files and
+> real commits: subject and message agree. Fixes: the subject, or a last comment line, may end the
+> input without a newline (a zero-width end-of-input token and the text of a last comment line, both
+> from `src/scanner.c`, so the lexer does not grow); body lines right after the subject, without the
+> blank line, are message lines (git takes them as more of the first paragraph). The upstream test
+> `Error if not a new line after subject` is updated in place: its second line is a `message_line`,
+> no longer an `ERROR`. 2 cases in `test/corpus/subject.txt`. Parse states 387 → 390;
+> node-types.json unchanged. Known design difference: a `Token: value` line is a `trailer` wherever
+> it is, while git reads trailers only in the last paragraph. Message files (57, git-generated and
+> synthetic): 51 → 53 agree with git, the 4 others differ in trailers only; 1290 real commit
+> messages of 8 projects agree on subject, body and comments.
+> **Licence:** upstream is WTFPL, kept unchanged (not relicensed).
 
 # tree-sitter-gitcommit
 

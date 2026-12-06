@@ -631,31 +631,31 @@ type Union = (import("./a").A | import("./b").B)[];
   (lexical_declaration
     (variable_declarator
       name: (identifier)
-      value: (call_expression
-        function: (await_expression
-          (identifier))
-        type_arguments: (type_arguments
-          (type_query
-            (call_expression
-              function: (import)
-              arguments: (arguments
-                (string
-                  (string_fragment))))))
-        arguments: (arguments))))
+      value: (await_expression
+        (call_expression
+          function: (identifier)
+          type_arguments: (type_arguments
+            (type_query
+              (call_expression
+                function: (import)
+                arguments: (arguments
+                  (string
+                    (string_fragment))))))
+          arguments: (arguments)))))
   (lexical_declaration
     (variable_declarator
       name: (identifier)
-      value: (binary_expression
-        left: (binary_expression
-          left: (identifier)
-          right: (member_expression
+      value: (call_expression
+        function: (identifier)
+        type_arguments: (type_arguments
+          (member_expression
             object: (call_expression
               function: (import)
               arguments: (arguments
                 (string
                   (string_fragment))))
             property: (property_identifier)))
-        right: (parenthesized_expression
+        arguments: (arguments
           (string
             (string_fragment))))))
   (type_alias_declaration

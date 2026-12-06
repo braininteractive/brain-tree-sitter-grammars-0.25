@@ -52,8 +52,8 @@ i7: 0b0101_0001
 
 (source_file 
  (field (label (identifier)) (value (number)))
- (field (label (identifier)) (value (si_unit (float))))
- (field (label (identifier)) (value (si_unit (float))))
+ (field (label (identifier)) (value (si_unit (float) (multiplier))))
+ (field (label (identifier)) (value (si_unit (float) (multiplier))))
  (field (label (identifier)) (value (number)))
  (field (label (identifier)) (value (number)))
  (field (label (identifier)) (value (number)))
@@ -89,3 +89,18 @@ f11: -.25
  (field (label (identifier)) (value (float)))
  (field (label (identifier)) (value (float)))
  (field (label (identifier)) (value (float))))
+
+================================================================================
+Integer with a multiplier
+================================================================================
+
+a: 1K
+b: 512Mi
+c: <=2Gi
+
+---
+
+(source_file
+  (field (label (identifier)) (value (si_unit (number) (multiplier))))
+  (field (label (identifier)) (value (si_unit (number) (multiplier))))
+  (field (label (identifier)) (value (unary_expression (si_unit (number) (multiplier))))))

@@ -11,9 +11,11 @@ const binary_integer = /0b[01](_?[01])*/;
 const float_fractional_part = /[.][0-9](_?[0-9])*/;
 const float_exponent_part = seq(/[eE]/, decimal_integer_in_float_exponent_part);
 
-const rfc3339_date = /([0-9]+)-(0[1-9]|1[012])-(0[1-9]|[12][0-9]|3[01])/;
+// Fork change: RFC 3339 date-fullyear is exactly four digits (upstream accepted any count).
+const rfc3339_date = /([0-9]{4})-(0[1-9]|1[012])-(0[1-9]|[12][0-9]|3[01])/;
 const rfc3339_delimiter = /[ tT]/;
-const rfc3339_time = /([01][0-9]|2[0-3]):([0-5][0-9]):([0-5][0-9]|60)([.][0-9]+)?/;
+// Fork change: seconds are optional (TOML 1.1); a fraction needs seconds.
+const rfc3339_time = /([01][0-9]|2[0-3]):([0-5][0-9])(:([0-5][0-9]|60)([.][0-9]+)?)?/;
 const rfc3339_offset = /([zZ])|([+-]([01][0-9]|2[0-3]):[0-5][0-9])/;
 
 module.exports = grammar({
@@ -118,9 +120,17 @@ module.exports = grammar({
         ),
         $._multiline_basic_string_end,
       ),
+    // Fork change: `\e` and `\xHH` (TOML 1.1); `\u`/`\U` take Unicode scalar
+    // values only (no surrogates D800-DFFF, nothing above 10FFFF).
     escape_sequence: $ =>
-      token.immediate(/\\([btnfr"\\]|u[0-9a-fA-F]{4}|U[0-9a-fA-F]{8})/),
-    _escape_line_ending: $ => token.immediate(seq(/\\/, newline)),
+      token.immediate(seq('\\', choice(
+        /[btnfre"\\]/,
+        /x[0-9a-fA-F]{2}/,
+        /u([0-9a-cA-Ce-fE-F][0-9a-fA-F]{3}|[dD][0-7][0-9a-fA-F]{2})/,
+        /U(0000([0-9a-cA-Ce-fE-F][0-9a-fA-F]{3}|[dD][0-7][0-9a-fA-F]{2})|000[1-9a-fA-F][0-9a-fA-F]{4}|0010[0-9a-fA-F]{4})/,
+      ))),
+    // Fork change: whitespace may follow the line-ending backslash (TOML 1.0).
+    _escape_line_ending: $ => token.immediate(seq(/\\[ \t]*/, newline)),
     _literal_string: $ =>
       seq(
         '\'',
@@ -192,16 +202,19 @@ module.exports = grammar({
         ']',
       ),
 
-    inline_table: $ =>
-      seq(
-        '{',
-        optional(
-          seq(
-            alias($._inline_pair, $.pair),
-            repeat(seq(',', alias($._inline_pair, $.pair))),
-          ),
+    // Fork change: newlines (hence comments) and a trailing comma are allowed
+    // inside inline tables (TOML 1.1). The contents are a hidden rule, so their
+    // parse states are shared by every place an inline table can appear.
+    inline_table: $ => seq('{', optional($._inline_table_body), '}'),
+    _inline_table_body: $ =>
+      choice(
+        repeat1(newline),
+        seq(
+          $._inline_table_entry,
+          repeat(seq(',', $._inline_table_entry)),
+          optional(seq(',', repeat(newline))),
         ),
-        '}',
       ),
+    _inline_table_entry: $ => seq(repeat(newline), alias($._inline_pair, $.pair), repeat(newline)),
   },
 });

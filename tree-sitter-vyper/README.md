@@ -27,6 +27,33 @@ tree-sitter-vyper
 > the precedence the alias shared with `as_pattern`), so it gets an entry. Additive: one kind added. Same
 > tree; parse table 1,809 → 1,817 states. Local corpus (426 files) against fork.13: 0 regressions,
 > 0 changed trees. Corpus: `realworld.txt` (`As pattern target`). Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
+> **fork.15 cross-check against vyper's own parser:** every file was parsed by vyper 0.4.3 (and 0.5.0b2,
+> 0.3.10, 0.1.0b17 for code of those versions: `vyper.ast.parse_to_ast`, and the Python AST of vyper's
+> pre-parsed source) and by this grammar; definitions, imports, calls, assignments, every statement and
+> the nesting of every expression were compared line by line, and each difference traced to its cause.
+> Corpus: `test/corpus/fork_crosscheck.txt`, one case per fix. node-types additive only: children of
+> `parenthesized_expression` +`list_pattern` / `list_splat_pattern` / `tuple_pattern`; supertype `pattern`
+> +`parenthesized_expression`; token `contract`.
+>   1. Precedence: `^` binds between `|` and `&` (upstream swapped `&` and `^`: `a ^ b & c` read as
+>      `(a ^ b) & c`); `extcall` / `staticcall` bind tighter than `**` (`staticcall p.f() ** 2` is
+>      `(staticcall p.f()) ** 2`; vyper reads them as Python's `await`).
+>   2. A parenthesized target is the target (`(a) = b`; upstream: a one-item `tuple_pattern`).
+>   3. Layout as in Python's tokenizer, which vyper parses with: a line between brackets indented less
+>      than its block (`x = (a +` / `b)`) no longer closes the block: the scanner returns the brackets
+>      and counts them (a saturating 16-bit count, serialized in two bytes); indentation levels are
+>      serialized in two bytes (one byte wrapped a column past 255, and the next statement went into
+>      the wrong block).
+>   4. Vyper 0.1 syntax: `contract X:` / `contract X():` declarations of external contracts (an
+>      `interface_definition`, the kind they became in 0.2; `contract` stays usable as a name) and
+>      `log.Event(...)` (a `log_statement`, as `log Event(...)` in 0.2+).
+>   Real code: the local corpus (426 files): 426 clean, as with fork.14 (0 regressions, 0 changed trees);
+>   trees identical to vyper's on all 426. 18 public projects outside it (385 files, 4 rounds): clean
+>   364 → 385, identical to vyper's 364 → 382 (the 3 others are Vyper 0.1 betas that 0.1.0b17 rejects
+>   on builtin signatures; their trees match). Cost: parse table 1,817 → 1,836 states (+1.0%), 13
+>   external tokens (was 10); parse speed unchanged (CPU time, 426 files, best of 9: 18.74 → 18.76 MB/s).
+>   Still accepted although vyper rejects it in every version: `;` between statements and the Python
+>   forms vyper's AST does not take (`while`, `lambda`, comprehensions, `del`, f-strings, sets): the
+>   grammar keeps them from its Python origin, as removing them would remove node kinds.
 
 [![build](https://github.com/madlabman/tree-sitter-vyper/actions/workflows/ci.yml/badge.svg)](https://github.com/madlabman/tree-sitter-vyper/actions/workflows/ci.yml)
 

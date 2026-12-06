@@ -1,0 +1,869 @@
+================================================================================
+Bitwise operator precedence (fork)
+================================================================================
+
+a | b ^ c & d
+a & b ^ c | d
+a << b | c >> d & e ^ f
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (binary_operator
+      left: (identifier)
+      right: (binary_operator
+        left: (identifier)
+        right: (binary_operator
+          left: (identifier)
+          right: (identifier)))))
+  (expression_statement
+    (binary_operator
+      left: (binary_operator
+        left: (binary_operator
+          left: (identifier)
+          right: (identifier))
+        right: (identifier))
+      right: (identifier)))
+  (expression_statement
+    (binary_operator
+      left: (binary_operator
+        left: (identifier)
+        right: (identifier))
+      right: (binary_operator
+        left: (binary_operator
+          left: (binary_operator
+            left: (identifier)
+            right: (identifier))
+          right: (identifier))
+        right: (identifier)))))
+
+================================================================================
+Await operand precedence (fork)
+================================================================================
+
+async def f():
+    await x ** 2
+    -await x
+    await x.y() ** -z
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (expression_statement
+        (binary_operator
+          left: (await
+            (identifier))
+          right: (integer)))
+      (expression_statement
+        (unary_operator
+          argument: (await
+            (identifier))))
+      (expression_statement
+        (binary_operator
+          left: (await
+            (call
+              function: (attribute
+                object: (identifier)
+                attribute: (identifier))
+              arguments: (argument_list)))
+          right: (unary_operator
+            argument: (identifier)))))))
+
+================================================================================
+Format specifiers starting with an equals sign (fork)
+================================================================================
+
+f"{x:=10}"
+f"{(x:=10)}"
+f"{x:=^{w}}"
+f"{d[a:b]}"
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (string
+      (string_start)
+      (interpolation
+        expression: (identifier)
+        format_specifier: (format_specifier))
+      (string_end)))
+  (expression_statement
+    (string
+      (string_start)
+      (interpolation
+        expression: (parenthesized_expression
+          (named_expression
+            name: (identifier)
+            value: (integer))))
+      (string_end)))
+  (expression_statement
+    (string
+      (string_start)
+      (interpolation
+        expression: (identifier)
+        format_specifier: (format_specifier
+          (format_expression
+            expression: (identifier))))
+      (string_end)))
+  (expression_statement
+    (string
+      (string_start)
+      (interpolation
+        expression: (subscript
+          value: (identifier)
+          subscript: (slice
+            start: (identifier)
+            stop: (identifier))))
+      (string_end))))
+
+================================================================================
+Type alias statements and calls of type (fork)
+================================================================================
+
+type(obj).attr = value
+type(self)(x)[k] = v
+type X[T] = list[T]
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (assignment
+      left: (attribute
+        object: (call
+          function: (identifier)
+          arguments: (argument_list
+            (identifier)))
+        attribute: (identifier))
+      right: (identifier)))
+  (expression_statement
+    (assignment
+      left: (subscript
+        value: (call
+          function: (call
+            function: (identifier)
+            arguments: (argument_list
+              (identifier)))
+          arguments: (argument_list
+            (identifier)))
+        subscript: (identifier))
+      right: (identifier)))
+  (type_alias_statement
+    left: (type
+      (generic_type
+        (identifier)
+        (type_parameter
+          (type
+            (identifier)))))
+    right: (type
+      (generic_type
+        (identifier)
+        (type_parameter
+          (type
+            (identifier)))))))
+
+================================================================================
+Keyword patterns with as and or patterns (fork)
+================================================================================
+
+match p:
+    case C(k=D() as d, j=1 | 2):
+        pass
+
+--------------------------------------------------------------------------------
+
+(module
+  (match_statement
+    subject: (identifier)
+    body: (block
+      alternative: (case_clause
+        (case_pattern
+          (class_pattern
+            (dotted_name
+              (identifier))
+            (case_pattern
+              (keyword_pattern
+                (identifier)
+                (as_pattern
+                  (case_pattern
+                    (class_pattern
+                      (dotted_name
+                        (identifier))))
+                  (identifier))))
+            (case_pattern
+              (keyword_pattern
+                (identifier)
+                (union_pattern
+                  (integer)
+                  (integer))))))
+        consequence: (block
+          (pass_statement))))))
+
+================================================================================
+Star expressions with attribute, call and subscript operands (fork)
+================================================================================
+
+[*a.b, *f(), *a[0].c, *a + b]
+*a.b, c = d
+x[*f()]
+x = *a, *b.c
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (list
+      (list_splat
+        (attribute
+          object: (identifier)
+          attribute: (identifier)))
+      (list_splat
+        (call
+          function: (identifier)
+          arguments: (argument_list)))
+      (list_splat
+        (attribute
+          object: (subscript
+            value: (identifier)
+            subscript: (integer))
+          attribute: (identifier)))
+      (list_splat
+        (binary_operator
+          left: (identifier)
+          right: (identifier)))))
+  (expression_statement
+    (assignment
+      left: (pattern_list
+        (list_splat_pattern
+          (attribute
+            object: (identifier)
+            attribute: (identifier)))
+        (identifier))
+      right: (identifier)))
+  (expression_statement
+    (subscript
+      value: (identifier)
+      subscript: (list_splat
+        (call
+          function: (identifier)
+          arguments: (argument_list)))))
+  (expression_statement
+    (assignment
+      left: (identifier)
+      right: (expression_list
+        (list_splat
+          (identifier))
+        (list_splat
+          (attribute
+            object: (identifier)
+            attribute: (identifier)))))))
+
+================================================================================
+Starred annotations with operators (fork)
+================================================================================
+
+def f(*args: *int | str): pass
+def g(*args: *a.B): pass
+x: tuple[*Ts, *int | str]
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    name: (identifier)
+    parameters: (parameters
+      (typed_parameter
+        (list_splat_pattern
+          (identifier))
+        type: (type
+          (list_splat
+            (binary_operator
+              left: (identifier)
+              right: (identifier))))))
+    body: (block
+      (pass_statement)))
+  (function_definition
+    name: (identifier)
+    parameters: (parameters
+      (typed_parameter
+        (list_splat_pattern
+          (identifier))
+        type: (type
+          (list_splat
+            (attribute
+              object: (identifier)
+              attribute: (identifier))))))
+    body: (block
+      (pass_statement)))
+  (expression_statement
+    (assignment
+      left: (identifier)
+      type: (type
+        (generic_type
+          (identifier)
+          (type_parameter
+            (type
+              (splat_type
+                (identifier)))
+            (type
+              (list_splat
+                (binary_operator
+                  left: (identifier)
+                  right: (identifier))))))))))
+
+================================================================================
+Parenthesized assignment and for targets (fork)
+================================================================================
+
+(a) = b
+for (k) in d:
+    pass
+x = (y) = 1
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (assignment
+      left: (parenthesized_expression
+        (identifier))
+      right: (identifier)))
+  (for_statement
+    left: (parenthesized_expression
+      (identifier))
+    right: (identifier)
+    body: (block
+      (pass_statement)))
+  (expression_statement
+    (assignment
+      left: (identifier)
+      right: (assignment
+        left: (parenthesized_expression
+          (identifier))
+        right: (integer)))))
+
+================================================================================
+Parenthesized with items with a trailing comma (fork)
+================================================================================
+
+with (open(a) as f,):
+    pass
+with (open(a) as f, open(b) as g,):
+    pass
+
+--------------------------------------------------------------------------------
+
+(module
+  (with_statement
+    (with_clause
+      (with_item
+        value: (as_pattern
+          (call
+            function: (identifier)
+            arguments: (argument_list
+              (identifier)))
+          alias: (as_pattern_target
+            (identifier)))))
+    body: (block
+      (pass_statement)))
+  (with_statement
+    (with_clause
+      (with_item
+        value: (as_pattern
+          (call
+            function: (identifier)
+            arguments: (argument_list
+              (identifier)))
+          alias: (as_pattern_target
+            (identifier))))
+      (with_item
+        value: (as_pattern
+          (call
+            function: (identifier)
+            arguments: (argument_list
+              (identifier)))
+          alias: (as_pattern_target
+            (identifier)))))
+    body: (block
+      (pass_statement))))
+
+================================================================================
+Union of subscripted types (fork)
+================================================================================
+
+x: list[str] | str | None
+def f() -> dict[str, int] | None: pass
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (assignment
+      left: (identifier)
+      type: (type
+        (union_type
+          (type
+            (union_type
+              (type
+                (generic_type
+                  (identifier)
+                  (type_parameter
+                    (type
+                      (identifier)))))
+              (type
+                (identifier))))
+          (type
+            (none))))))
+  (function_definition
+    name: (identifier)
+    parameters: (parameters)
+    return_type: (type
+      (union_type
+        (type
+          (generic_type
+            (identifier)
+            (type_parameter
+              (type
+                (identifier))
+              (type
+                (identifier)))))
+        (type
+          (none))))
+    body: (block
+      (pass_statement))))
+
+================================================================================
+Assignment expression values (fork)
+================================================================================
+
+(name := x if True else y)
+(name := lambda: 1)
+f(a := b if c else d)
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (parenthesized_expression
+      (named_expression
+        name: (identifier)
+        value: (conditional_expression
+          (identifier)
+          (true)
+          (identifier)))))
+  (expression_statement
+    (parenthesized_expression
+      (named_expression
+        name: (identifier)
+        value: (lambda
+          body: (integer)))))
+  (expression_statement
+    (call
+      function: (identifier)
+      arguments: (argument_list
+        (named_expression
+          name: (identifier)
+          value: (conditional_expression
+            (identifier)
+            (identifier)
+            (identifier)))))))
+
+================================================================================
+Group patterns (fork)
+================================================================================
+
+match x:
+    case (1 | 2) as one_two:
+        pass
+    case ((y)):
+        pass
+    case (z,):
+        pass
+    case ():
+        pass
+
+--------------------------------------------------------------------------------
+
+(module
+  (match_statement
+    subject: (identifier)
+    body: (block
+      alternative: (case_clause
+        (case_pattern
+          (as_pattern
+            (case_pattern
+              (case_pattern
+                (union_pattern
+                  (integer)
+                  (integer))))
+            (identifier)))
+        consequence: (block
+          (pass_statement)))
+      alternative: (case_clause
+        (case_pattern
+          (case_pattern
+            (case_pattern
+              (dotted_name
+                (identifier)))))
+        consequence: (block
+          (pass_statement)))
+      alternative: (case_clause
+        (case_pattern
+          (tuple_pattern
+            (case_pattern
+              (dotted_name
+                (identifier)))))
+        consequence: (block
+          (pass_statement)))
+      alternative: (case_clause
+        (case_pattern
+          (tuple_pattern))
+        consequence: (block
+          (pass_statement))))))
+
+================================================================================
+Slices in annotations (fork)
+================================================================================
+
+x: a[1:2]
+def g() -> a[b:c]: pass
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (assignment
+      left: (identifier)
+      type: (type
+        (subscript
+          value: (identifier)
+          subscript: (slice
+            start: (integer)
+            stop: (integer))))))
+  (function_definition
+    name: (identifier)
+    parameters: (parameters)
+    return_type: (type
+      (subscript
+        value: (identifier)
+        subscript: (slice
+          start: (identifier)
+          stop: (identifier))))
+    body: (block
+      (pass_statement))))
+
+================================================================================
+With items holding assignment expressions (fork)
+================================================================================
+
+with (item := 42,):
+    pass
+with (a := b):
+    pass
+
+--------------------------------------------------------------------------------
+
+(module
+  (with_statement
+    (with_clause
+      (with_item
+        value: (tuple
+          (named_expression
+            name: (identifier)
+            value: (integer)))))
+    body: (block
+      (pass_statement)))
+  (with_statement
+    (with_clause
+      (with_item
+        value: (parenthesized_expression
+          (named_expression
+            name: (identifier)
+            value: (identifier)))))
+    body: (block
+      (pass_statement))))
+
+================================================================================
+Nested f-strings spanning lines (fork)
+================================================================================
+
+if a:
+    if b:
+        msg = f"""{
+  f"{x}" +
+  y
+}"""
+
+--------------------------------------------------------------------------------
+
+(module
+  (if_statement
+    condition: (identifier)
+    consequence: (block
+      (if_statement
+        condition: (identifier)
+        consequence: (block
+          (expression_statement
+            (assignment
+              left: (identifier)
+              right: (string
+                (string_start)
+                (interpolation
+                  expression: (binary_operator
+                    left: (string
+                      (string_start)
+                      (interpolation
+                        expression: (identifier))
+                      (string_end))
+                    right: (identifier)))
+                (string_end)))))))))
+
+================================================================================
+Backslash continuation before indentation (fork)
+================================================================================
+
+if a:
+    \
+        b
+    \
+c
+class K:
+\
+    pass
+
+--------------------------------------------------------------------------------
+
+(module
+  (if_statement
+    condition: (identifier)
+    (line_continuation)
+    consequence: (block
+      (expression_statement
+        (identifier))
+      (line_continuation)
+      (expression_statement
+        (identifier))))
+  (class_definition
+    name: (identifier)
+    (line_continuation)
+    body: (block
+      (pass_statement))))
+
+================================================================================
+Lines inside brackets indented less than their block (fork)
+================================================================================
+
+def f():
+    x = (a +
+b)
+    y = (obj.
+attr)
+    z = (a if b
+else c)
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (expression_statement
+        (assignment
+          left: (identifier)
+          right: (parenthesized_expression
+            (binary_operator
+              left: (identifier)
+              right: (identifier)))))
+      (expression_statement
+        (assignment
+          left: (identifier)
+          right: (parenthesized_expression
+            (attribute
+              object: (identifier)
+              attribute: (identifier)))))
+      (expression_statement
+        (assignment
+          left: (identifier)
+          right: (parenthesized_expression
+            (conditional_expression
+              (identifier)
+              (identifier)
+              (identifier))))))))
+
+================================================================================
+Group patterns in unions, keywords and mapping values (fork)
+================================================================================
+
+match x:
+    case (0 as z) | (1 as z):
+        pass
+    case C(k=(1 | 2)):
+        pass
+    case {"k": (v)}:
+        pass
+
+--------------------------------------------------------------------------------
+
+(module
+  (match_statement
+    subject: (identifier)
+    body: (block
+      alternative: (case_clause
+        (case_pattern
+          (union_pattern
+            (case_pattern
+              (as_pattern
+                (case_pattern
+                  (integer))
+                (identifier)))
+            (case_pattern
+              (as_pattern
+                (case_pattern
+                  (integer))
+                (identifier)))))
+        consequence: (block
+          (pass_statement)))
+      alternative: (case_clause
+        (case_pattern
+          (class_pattern
+            (dotted_name
+              (identifier))
+            (case_pattern
+              (keyword_pattern
+                (identifier)
+                (case_pattern
+                  (union_pattern
+                    (integer)
+                    (integer)))))))
+        consequence: (block
+          (pass_statement)))
+      alternative: (case_clause
+        (case_pattern
+          (dict_pattern
+            key: (string
+              (string_start)
+              (string_content)
+              (string_end))
+            value: (case_pattern
+              (case_pattern
+                (dotted_name
+                  (identifier))))))
+        consequence: (block
+          (pass_statement))))))
+
+================================================================================
+Line continuation before a string (fork)
+================================================================================
+
+x = \
+    "a"
+y = \
+    f"{z}"
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (assignment
+      left: (identifier)
+      (line_continuation)
+      right: (string
+        (string_start)
+        (string_content)
+        (string_end))))
+  (expression_statement
+    (assignment
+      left: (identifier)
+      (line_continuation)
+      right: (string
+        (string_start)
+        (interpolation
+          expression: (identifier))
+        (string_end)))))
+
+================================================================================
+Exception group clause without a type (fork)
+================================================================================
+
+try:
+    pass
+except*:
+    pass
+
+--------------------------------------------------------------------------------
+
+(module
+  (try_statement
+    body: (block
+      (pass_statement))
+    (except_clause
+      (ERROR)
+      (block
+        (pass_statement)))))
+
+================================================================================
+String prefixes of no Python version (fork)
+================================================================================
+
+x = fb"a"
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (assignment
+      left: (identifier)
+      (ERROR
+        (identifier))
+      right: (string
+        (string_start)
+        (string_content)
+        (string_end)))))
+
+================================================================================
+Closing bracket that does not match the opening one (fork)
+================================================================================
+
+x = [f(a]
+y = 1
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (assignment
+      left: (identifier)
+      right: (list
+        (call
+          function: (identifier)
+          arguments: (argument_list
+            (identifier)
+            (MISSING ")"))))))
+  (expression_statement
+    (assignment
+      left: (identifier)
+      right: (integer))))
+
+================================================================================
+Unclosed bracket at the end of the file (fork)
+================================================================================
+
+def f():
+    g(
+
+--------------------------------------------------------------------------------
+
+(module
+  (function_definition
+    name: (identifier)
+    parameters: (parameters)
+    (ERROR
+      (identifier))
+    body: (block)))

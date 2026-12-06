@@ -380,3 +380,42 @@ foo x in 5 # FIXME: should be parsed as `(foo x) in 5` instead of `foo (x in 5)`
 (program
   (call (identifier) (argument_list (test_pattern (identifier) (integer)))) (comment)
 )
+
+================================================================
+pattern tests and matches in blocks and arguments
+================================================================
+
+assert_pattern { config => { name: String } }
+not value in Integer
+defined? value in nil
+gem_spec "a", path => __FILE__
+
+---
+
+(program
+  (call
+    method: (identifier)
+    block: (block
+      body: (block_body
+        (match_pattern
+          value: (identifier)
+          pattern: (hash_pattern
+            (keyword_pattern
+              key: (hash_key_symbol)
+              value: (constant)))))))
+  (unary
+    operand: (test_pattern
+      value: (identifier)
+      pattern: (constant)))
+  (test_pattern
+    value: (unary
+      operand: (identifier))
+    pattern: (nil))
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (string
+        (string_content))
+      (pair
+        key: (identifier)
+        value: (identifier)))))

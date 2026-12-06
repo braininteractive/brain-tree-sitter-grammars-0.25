@@ -85,9 +85,7 @@ disable = first,
       (setting_name)
       (setting_value)
       (setting_value)
-      (setting_value))
-    (setting
-      (setting_name)
+      (setting_value)
       (setting_value))))
 
 ================================================================================
@@ -193,3 +191,54 @@ key = value
       (setting_value)))
   (comment
     (text)))
+
+================================================================================
+continuation lines with an equals sign
+================================================================================
+
+[tool:pytest]
+addopts = -ra
+    --cov=pkg
+    --cov-report=term
+markers = slow
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (section_name
+      (text))
+    (setting
+      (setting_name)
+      (setting_value)
+      (setting_value)
+      (setting_value))
+    (setting
+      (setting_name)
+      (setting_value))))
+
+================================================================================
+comment characters inside a name
+================================================================================
+
+[languages]
+C# = csharp
+flag ; a name without a value, then a comment
+test;3 = 345
+
+--------------------------------------------------------------------------------
+
+(document
+  (section
+    (section_name
+      (text))
+    (setting
+      (setting_name)
+      (setting_value))
+    (setting
+      (setting_name))
+    (comment
+      (text))
+    (setting
+      (setting_name)
+      (setting_value))))

@@ -185,8 +185,8 @@ logical_blocks
 		(element (start_tag (tag_name)) (text) (end_tag (tag_name)))
 		(else_block
 			(else_start (block_tag))
+			(element (start_tag (tag_name)) (text) (end_tag (tag_name)))
 		)
-		(element (start_tag (tag_name)) (text) (end_tag (tag_name)))
 		(each_end (block_end_tag))
   )
 	(each_statement

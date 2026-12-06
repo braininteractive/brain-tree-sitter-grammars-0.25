@@ -1,0 +1,52 @@
+================================================================================
+try macro and try identifier (2015 edition)
+================================================================================
+
+fn f(try: &Fn() -> u8) -> Result<u8, ()> {
+    let mut try = 0;
+    let x = try!(g());
+    match try() {}
+    let y = try { 1 };
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        pattern: (identifier)
+        type: (reference_type
+          type: (function_type
+            trait: (type_identifier)
+            parameters: (parameters)
+            return_type: (primitive_type)))))
+    return_type: (generic_type
+      type: (type_identifier)
+      type_arguments: (type_arguments
+        (primitive_type)
+        (unit_type)))
+    body: (block
+      (let_declaration
+        (mutable_specifier)
+        pattern: (identifier)
+        value: (integer_literal))
+      (let_declaration
+        pattern: (identifier)
+        value: (macro_invocation
+          macro: (identifier)
+          (token_tree
+            (identifier)
+            (token_tree))))
+      (expression_statement
+        (match_expression
+          value: (call_expression
+            function: (identifier)
+            arguments: (arguments))
+          body: (match_block)))
+      (let_declaration
+        pattern: (identifier)
+        value: (try_block
+          (block
+            (integer_literal)))))))

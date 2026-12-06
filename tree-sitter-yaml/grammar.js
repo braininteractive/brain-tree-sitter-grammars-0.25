@@ -87,6 +87,7 @@ module.exports = grammar({
     [$._r_flw_map_itm, $._r_sgl_flw_col_itm],
     [$._r_flw_njl_ann_par, $._r_sgl_flw_njl_ann_par],
     [$._r_flw_exp_par, $._r_sgl_flw_exp_par],
+    [$._r_flw_jsl_ann_par, $._r_sgl_flw_jsl_ann_par],
     [$._r_dqt_str, $._r_sgl_dqt_str],
     [$._r_sqt_str, $._r_sgl_sqt_str],
     [$._r_pln_flw_val, $._r_sgl_pln_flw_val],
@@ -359,6 +360,7 @@ module.exports = grammar({
     _br_flw_njl_val_flw: $ => choice($._br_als_val, $._br_prp_val, $._br_pln_flw_val),
 
     _r_sgl_flw_njl_val_flw: $ => choice($._r_als_val, $._r_sgl_prp_val, $._r_sgl_pln_flw_val),
+    _br_sgl_flw_njl_val_flw: $ => choice($._br_als_val, $._br_sgl_prp_val, $._br_sgl_pln_flw_val),
 
     // flow sequence
 
@@ -415,8 +417,13 @@ module.exports = grammar({
 
     // flow collection item
 
-    _r_flw_seq_itm: $ => choice($._r_flw_val_flw, $._r_flw_exp_par, $._r_flw_imp_r_par, $._r_flw_njl_ann_par),
-    _br_flw_seq_itm: $ => choice($._br_flw_val_flw, $._br_flw_exp_par, $._br_flw_imp_r_par, $._br_flw_njl_ann_par),
+    _r_flw_seq_itm: $ => choice($._r_flw_val_flw, $._r_flw_exp_par, $._r_flw_seq_imp_par, $._r_flw_njl_ann_par),
+    _br_flw_seq_itm: $ => choice($._br_flw_val_flw, $._br_flw_exp_par, $._br_flw_seq_imp_par, $._br_flw_njl_ann_par),
+
+    // Fork change: the implicit key of a pair inside a flow sequence is a single line
+    // (YAML 1.2 ns-flow-pair-entry, flow-key context); upstream took any flow node.
+    _r_flw_seq_imp_par: $ => choice(seq(field('key', $._r_sgl_flw_jsl_val), $._r_flw_jsl_ann_par), seq(field('key', $._r_sgl_flw_njl_val_flw), $._r_flw_njl_ann_par)),
+    _br_flw_seq_imp_par: $ => choice(seq(field('key', $._br_sgl_flw_jsl_val), $._r_flw_jsl_ann_par), seq(field('key', $._br_sgl_flw_njl_val_flw), $._r_flw_njl_ann_par)),
 
     _r_flw_map_itm: $ => choice($._r_flw_val_flw, $._r_flw_exp_par, $._r_flw_imp_r_par, $._r_flw_imp_br_par, $._r_flw_njl_ann_par),
     _br_flw_map_itm: $ => choice($._br_flw_val_flw, $._br_flw_exp_par, $._br_flw_imp_r_par, $._br_flw_imp_br_par, $._br_flw_njl_ann_par),
@@ -425,10 +432,25 @@ module.exports = grammar({
 
     // explicit flow pair
 
-    _r_flw_exp_par: $ => seq($._r_flw_key_bgn, optional(choice($._r_flw_imp_r_par, $._r_flw_imp_br_par, $._br_flw_imp_r_par, $._br_flw_imp_br_par))),
-    _br_flw_exp_par: $ => seq($._br_flw_key_bgn, optional(choice($._r_flw_imp_r_par, $._r_flw_imp_br_par, $._br_flw_imp_r_par, $._br_flw_imp_br_par))),
+    // Fork change: after `?` the entry may also be a key alone (`[? a]`, `{? a, b}`)
+    // or an empty key with a value (`{? : v}`), as YAML 1.2 ns-flow-map-explicit-entry
+    // allows; upstream required both a key and `:`.
+    _r_flw_exp_par: $ => seq($._r_flw_key_bgn, optional(choice(
+      $._r_flw_imp_r_par, $._r_flw_imp_br_par, $._br_flw_imp_r_par, $._br_flw_imp_br_par,
+      field('key', choice($._r_flw_val_flw, $._br_flw_val_flw)),
+      $._r_flw_njl_ann_par, $._br_flw_njl_ann_par,
+    ))),
+    _br_flw_exp_par: $ => seq($._br_flw_key_bgn, optional(choice(
+      $._r_flw_imp_r_par, $._r_flw_imp_br_par, $._br_flw_imp_r_par, $._br_flw_imp_br_par,
+      field('key', choice($._r_flw_val_flw, $._br_flw_val_flw)),
+      $._r_flw_njl_ann_par, $._br_flw_njl_ann_par,
+    ))),
 
-    _r_sgl_flw_exp_par: $ => seq($._r_flw_key_bgn, optional($._r_sgl_flw_imp_par)),
+    _r_sgl_flw_exp_par: $ => seq($._r_flw_key_bgn, optional(choice(
+      $._r_sgl_flw_imp_par,
+      field('key', $._r_sgl_flw_val_flw),
+      $._r_sgl_flw_njl_ann_par,
+    ))),
 
     // implicit flow pair
 
@@ -529,6 +551,7 @@ module.exports = grammar({
     _br_pln_flw_val: $ => choice($._br_pln_flw, seq($._br_prp, choice($._r_pln_flw, $._br_pln_flw))),
 
     _r_sgl_pln_flw_val: $ => choice($._r_sgl_pln_flw, seq($._r_sgl_prp, $._r_sgl_pln_flw)),
+    _br_sgl_pln_flw_val: $ => choice($._br_sgl_pln_flw, seq($._br_sgl_prp, $._r_sgl_pln_flw)),
 
     _r_pln_flw: $ => choice($._r_sgl_pln_flw, $._r_mtl_pln_flw),
     _br_pln_flw: $ => choice($._br_sgl_pln_flw, $._br_mtl_pln_flw),
@@ -598,11 +621,12 @@ module.exports.grammar = global_alias(global_alias(module.exports.grammar, {
   ..._('flow_mapping', '_r_flw_map', '_br_flw_map', '_r_sgl_flw_map', '_br_sgl_flw_map', '_b_sgl_flw_map'),
   ..._(['flow_pair'], '_r_flw_exp_par', '_br_flw_exp_par', '_r_sgl_flw_exp_par',
     '_r_flw_imp_r_par', '_r_flw_imp_br_par', '_br_flw_imp_r_par', '_br_flw_imp_br_par', '_r_sgl_flw_imp_par',
+    '_r_flw_seq_imp_par', '_br_flw_seq_imp_par',
     '_r_flw_njl_ann_par', '_br_flw_njl_ann_par', '_r_sgl_flw_njl_ann_par'),
   ..._('flow_node', '_r_dqt_str_val', '_br_dqt_str_val', '_r_sgl_dqt_str_val', '_br_sgl_dqt_str_val', '_b_sgl_dqt_str_val'),
   ..._('flow_node', '_r_sqt_str_val', '_br_sqt_str_val', '_r_sgl_sqt_str_val', '_br_sgl_sqt_str_val', '_b_sgl_sqt_str_val'),
   ..._('flow_node', '_r_pln_blk_val', '_br_pln_blk_val', '_r_sgl_pln_blk_val', '_br_sgl_pln_blk_val', '_b_sgl_pln_blk_val',
-    '_r_pln_flw_val', '_br_pln_flw_val', '_r_sgl_pln_flw_val'),
+    '_r_pln_flw_val', '_br_pln_flw_val', '_r_sgl_pln_flw_val', '_br_sgl_pln_flw_val'),
   ..._('double_quote_scalar', '_r_dqt_str', '_br_dqt_str', '_r_sgl_dqt_str', '_br_sgl_dqt_str', '_b_sgl_dqt_str'),
   ..._('single_quote_scalar', '_r_sqt_str', '_br_sqt_str', '_r_sgl_sqt_str', '_br_sgl_sqt_str', '_b_sgl_sqt_str'),
   ..._('plain_scalar', '_r_mtl_pln_blk', '_br_mtl_pln_blk', '_r_sgl_pln_blk', '_br_sgl_pln_blk', '_b_sgl_pln_blk',

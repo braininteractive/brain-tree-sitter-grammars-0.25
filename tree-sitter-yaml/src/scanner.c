@@ -916,7 +916,11 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
             leading_spaces = 0;
             skp_nwl(scanner, lexer);
         } else if (allow_comment && lexer->lookahead == '#') {
-            if (valid_symbols[BR_BLK_STR_CTN] && valid_symbols[BL] && scanner->cur_col <= cur_ind) {
+            // Fork change: a comment on the header row (`key: | # note`) never ends
+            // the block scalar, however deep its content is indented; only a comment
+            // on a later row indented no more than the content does.
+            if (valid_symbols[BR_BLK_STR_CTN] && valid_symbols[BL] && scanner->cur_row != scanner->row &&
+                scanner->cur_col <= cur_ind) {
                 POP_IND();
                 RET_SYM(BL);
             }
@@ -1297,6 +1301,15 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
         bool is_s_drs_end = is_s;
         if (is_r_blk_seq_bgn || is_br_blk_seq_bgn || is_b_blk_seq_bgn || is_s_drs_end) {
             adv(scanner, lexer);
+            // Fork change: a `-` not followed by white space is no sequence entry
+            // (`-b: c`, `--flag: x`, `-: y`), so an indentless sequence at this
+            // column ends before it; the block-end check above left it open because
+            // it only looked at the `-`. The block end is zero-width, marked before `-`.
+            if (!is_wht(lexer->lookahead) && valid_symbols[BL] && !has_tab_ind && bgn_col == cur_ind &&
+                cur_ind == prt_ind && cur_ind_typ == IND_SEQ) {
+                POP_IND();
+                RET_SYM(BL);
+            }
             if (is_wht(lexer->lookahead)) {
                 if (is_r_blk_seq_bgn) {
                     PUSH_BGN_IND(IND_SEQ);

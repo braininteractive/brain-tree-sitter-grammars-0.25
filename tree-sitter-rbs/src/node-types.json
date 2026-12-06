@@ -184,6 +184,14 @@
       "required": true,
       "types": [
         {
+          "type": "alias_type",
+          "named": true
+        },
+        {
+          "type": "builtin_type",
+          "named": true
+        },
+        {
           "type": "class_type",
           "named": true
         },
@@ -192,7 +200,31 @@
           "named": true
         },
         {
+          "type": "intersection_type",
+          "named": true
+        },
+        {
+          "type": "optional_type",
+          "named": true
+        },
+        {
+          "type": "proc",
+          "named": true
+        },
+        {
+          "type": "record_type",
+          "named": true
+        },
+        {
           "type": "singleton_type",
+          "named": true
+        },
+        {
+          "type": "tuple_type",
+          "named": true
+        },
+        {
+          "type": "union_type",
           "named": true
         }
       ]
@@ -362,6 +394,21 @@
     }
   },
   {
+    "type": "constant_bang",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "constant",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "constant_setter",
     "named": true,
     "fields": {},
@@ -446,6 +493,21 @@
     }
   },
   {
+    "type": "default_type",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "type",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "extend_member",
     "named": true,
     "fields": {
@@ -477,6 +539,21 @@
   },
   {
     "type": "generics_bound",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "bound_type",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "generics_lower_bound",
     "named": true,
     "fields": {},
     "children": {
@@ -962,6 +1039,14 @@
         {
           "type": "identifier",
           "named": true
+        },
+        {
+          "type": "identifier_bang",
+          "named": true
+        },
+        {
+          "type": "identifier_suffix",
+          "named": true
         }
       ]
     }
@@ -1064,6 +1149,10 @@
           "named": true
         },
         {
+          "type": "decl",
+          "named": true
+        },
+        {
           "type": "interface_decl",
           "named": true
         },
@@ -1138,6 +1227,10 @@
       "types": [
         {
           "type": "constant",
+          "named": true
+        },
+        {
+          "type": "constant_bang",
           "named": true
         },
         {
@@ -1240,6 +1333,10 @@
       "types": [
         {
           "type": "generics_bound",
+          "named": true
+        },
+        {
+          "type": "generics_lower_bound",
           "named": true
         },
         {
@@ -1406,7 +1503,15 @@
       "required": true,
       "types": [
         {
+          "type": "default_type",
+          "named": true
+        },
+        {
           "type": "generics_bound",
+          "named": true
+        },
+        {
+          "type": "generics_lower_bound",
           "named": true
         },
         {
@@ -1481,6 +1586,10 @@
         },
         {
           "type": "type",
+          "named": true
+        },
+        {
+          "type": "var_name",
           "named": true
         }
       ]
@@ -1664,8 +1773,28 @@
         "required": false,
         "types": [
           {
+            "type": "false",
+            "named": false
+          },
+          {
+            "type": "integer_literal",
+            "named": true
+          },
+          {
             "type": "record_key",
             "named": true
+          },
+          {
+            "type": "string_literal",
+            "named": true
+          },
+          {
+            "type": "symbol_literal",
+            "named": true
+          },
+          {
+            "type": "true",
+            "named": false
           }
         ]
       },
@@ -1699,6 +1828,10 @@
         },
         {
           "type": "type",
+          "named": true
+        },
+        {
+          "type": "var_name",
           "named": true
         }
       ]
@@ -1792,11 +1925,15 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": true,
       "types": [
         {
           "type": "class_name",
+          "named": true
+        },
+        {
+          "type": "type_arguments",
           "named": true
         }
       ]
@@ -1980,6 +2117,10 @@
           "named": true
         },
         {
+          "type": "type",
+          "named": true
+        },
+        {
           "type": "union_type",
           "named": true
         }
@@ -2034,6 +2175,14 @@
       "types": [
         {
           "type": "constant",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "interface",
           "named": true
         },
         {
@@ -2314,6 +2463,10 @@
     "named": false
   },
   {
+    "type": "=>",
+    "named": false
+  },
+  {
     "type": "=~",
     "named": false
   },
@@ -2492,11 +2645,11 @@
   },
   {
     "type": "interface",
-    "named": true
+    "named": false
   },
   {
     "type": "interface",
-    "named": false
+    "named": true
   },
   {
     "type": "ivar_name",

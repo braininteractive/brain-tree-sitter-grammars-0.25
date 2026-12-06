@@ -75,8 +75,9 @@
 >   Exported C symbols: `tree_sitter_typescript`, `tree_sitter_tsx` and their
 >   `*_external_scanner_*` functions only.
 >
-> **Tests:** upstream corpus **112/112**, unmodified (+ 26 fork cases in `test/corpus/modern_syntax.txt`,
-> one of them TSX = 138/138). Smoke set `test/corpus_smoke/`:
+> **Tests:** upstream corpus **112/112**, unmodified (+ 60 fork cases: 26 in `test/corpus/modern_syntax.txt`,
+> one of them TSX, 10 in `realworld.txt`, 24 in `cross_check.txt` = 172/172; all but one typescript-only case
+> also pass with the TSX parser). Smoke set `test/corpus_smoke/`:
 > **30 synthetic TypeScript 5.9 files**: 15 TypeScript (13 `.ts`, 2 `.d.ts`; one file per recent
 > release 4.9-5.9 plus everyday code) and 15 TSX (components, custom hooks, context + reducer,
 > `forwardRef` / `useImperativeHandle`, generic and polymorphic components, controlled forms,
@@ -116,14 +117,65 @@
 > 3,101 `.ts`); the one left nests five type-argument lists with a comma inside a call
 > (`f<A<B<C<D<x, y>>>>>()`), past the parser's limit on parallel stack versions.
 >
+> **fork.15 (cross-check against the reference parsers):** trees compared with the TypeScript compiler's
+> AST (definitions and their nesting, imports, calls and callees, bindings, operators, statement kinds) on
+> a sample of 30,000 `.ts` and 30,000 `.tsx` corpus files, validity also checked with @babel/parser, then
+> six rounds of fresh projects until two rounds in a row found nothing new. Fixes
+> (`common/define-grammar.js`, `common/scanner.h`): type arguments follow a left-hand-side expression only,
+> as in tsc (parseCallExpressionRest, parseMemberExpressionRest): `await f<T>(x)`, `!f<T>(x)` and
+> `a + f<T>(x)` call `f` (fork.14: a call of `await f`, of `!f`, of `a + f`), `a + f<T>` instantiates `f`,
+> `new C()<T>` instantiates the new expression, and `f<T>?.()`, `f<T>?.p`, `f<T>?.[0]` chain on `f<T>`;
+> an expression after the `>` on the same line makes a comparison (`a < b > -c`), while after a line break
+> the type arguments end the expression (`f<T>` + line break + `g()`: the scanner marks a line break after
+> a `>` comparison operator with the new zero-width external `_comparison_line_break`, and that comparison
+> gives way); `new C<T>(a)` and `new C<T>` keep their type arguments; `!` binds like a member access
+> (`a < b!`, `a === b!.id`, `new a.b!.C()`; fork.14: `(a < b)!`); `as` and `satisfies` at the precedence
+> of the relational operators, below `await` (`a || b as T` is `a || (b as T)`, `await y as T` is
+> `(await y) as T`); `x as A.B.C` takes the whole qualified name; `readonly T[] | null` (fork.14:
+> `readonly (T[] | null)`); `new () => A & B` returns the intersection; mapped-type keys named like a
+> keyword (`[type in K]`); `declare module 'm';` owns its semicolon (fork.14: a stray `empty_statement`);
+> `abstract override x: T` (tsc's modifier order); a destructured parameter in a function type
+> (`({ a: b }) => C`, formerly a known gap) and object-type members separated by line breaks: their
+> separator is the new external `_type_member_automatic_semicolon`, never inserted before `}`, which
+> replaces upstream's look-ahead for `}` + `:` (that look-ahead also broke
+> `c ? function () { return } : d`). From the JavaScript fork: `await (x).m()` and `await` + line break +
+> operand, a bare `return` + line break, `for (x of a, b)` is an error, `import.defer()`, after a
+> declaration without initializer, an import or an export clause (`export type { T } from "t"` too) a line
+> starting with a regex, a template, `+` or `-` starts the next statement, and no semicolon is inserted in
+> a for statement's header (`_for_header` here too): `for (var x` + line break + `of y)` parses (fork.14:
+> ERROR), and `tree-sitter fuzz` no longer finds `for (let x` + line break + `of y)` read as a declaration
+> after an incremental reparse.
+> **Accepted node-types change** (listed for fork.15 in `tools/release-accepted-changes.txt`):
+> `instantiation_expression`'s unnamed child is now a `primary_expression` or a `new_expression` (it was any
+> `expression`, which let `a + f<T>` instantiate the sum); node-types otherwise unchanged. The fork test
+> "Typeof import and import types as type arguments" (`test/corpus/modern_syntax.txt`) pinned
+> `await f<typeof import("m")>()` as a call of `await f`; it now expects tsc's tree (`await` of the call).
+> Parse states: typescript 7,558 → 7,767 (+2.8%), tsx 7,766 → 7,983 (+2.8%); parse speed unchanged (best
+> of 11 interleaved runs on 1,500 files: `.ts` 2,421 → 2,395 ms, `.tsx` 2,136 → 2,187 ms). Sample files
+> whose tree matches tsc's AST (compared: accepted by tsc, parsed without error): `.ts` 29,200 of 29,777
+> → 29,774 of 29,782 (the 8 left are Babel parser fixtures: 7 with a modifier or contextual keyword +
+> line break, see Known gaps, and 1 error fixture), `.tsx` 29,463 → 29,979 of 29,979. Full corpus: `.ts`
+> 69,190 → **69,200 clean** of 69,642, `.tsx` 40,648 of 40,668; 0 regressions; 10 fixed (the 4 `.d.ts`
+> files of the former gap and 6 Babel instantiation-expression fixtures, 4 of them `a<b>.c`, which tsc
+> parses to the same tree with error TS1477); 2,026 clean trees changed (1,344 `.ts`, 682 `.tsx`). Each of
+> these 2,036 files was compared with tsc's AST (files by fix: `await` operands 1,006, `!` 659, type
+> operators 108, type arguments 80, `as` / `satisfies` 80, semicolons such as `declare module 'm';` 68):
+> the 2,026 that tsc accepts all match it now (fork.14: none did), and of the 10 Babel error fixtures that
+> tsc rejects, 6 get tsc's tree (`a<b>.c`, `+a! ** b`) and 4 (`new a?.b()`) are read differently. Corpus
+> cases `test/corpus/cross_check.txt` (24).
+>
 > **Known gaps** (snippets in `test/corpus_gaps/`, not read by the smoke test), all pre-existing
-> upstream, each < 0.03% of files: a renamed binding in a destructured function-type parameter
-> (`({ strapi: Strapi }) => S`, 4; TypeScript reports it as error TS2842 too); arbitrary
-> expressions inside `@( ... )` (`@(list[0])`); a type assertion in a destructuring target
-> (`[a as T] = v`, 1 file); `export default abstract class {}`; source phase imports
-> (`import source x from`, not supported by TypeScript either). New with the `<` line rule (none seen in real code): a class method
-> whose type parameters start on the line after its name (`m` + `<T>(x: T) {}`), like upstream's existing
-> rule for `(`.
+> upstream, each < 0.03% of files: arbitrary expressions inside `@( ... )` (`@(list[0])`); a type
+> assertion in a destructuring target (`[a as T] = v`, 1 file); `export default abstract class {}`;
+> `new new C()()` (the outer `new` takes the call of the inner one as its constructor); `namespace N` +
+> line break + `{` (the braces become a separate block, 1 file); source phase imports
+> (`import source x from`, not supported by TypeScript either). New with the `<` line rule (none seen in
+> real code): a class method whose type parameters start on the line after its name (`m` +
+> `<T>(x: T) {}`), like upstream's existing rule for `(`. Read differently from tsc, only in parser test
+> fixtures (`modifier_line_break.ts`): a modifier or a contextual keyword followed by a line break
+> (`declare namespace` + line break + a name and `declare abstract` + line break + `class` are
+> identifiers for tsc; `static` + line break + a field name is one static field for tsc, two fields here;
+> `get` + line break + a method signature in an interface is an accessor for tsc).
 >
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 >

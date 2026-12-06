@@ -54,6 +54,84 @@
 > files (22 Quarkus Qute templates that happened to parse no longer do), 59 files gain the class
 > declarations they had lost. Fresh repos okhttp + kotlinx.coroutines + detekt (3,887 files): 100%,
 > 53 trees improved; Exposed + kotlinpoet + kotlinx.serialization (1,908): all but 2 Mustache templates.
+> **fork.15 (cross-check against the Kotlin compiler's parser):** every local `.kt`/`.kts` file
+> (10,224), and 71,749 files freshly cloned from 89 projects (17 rounds, deleted after), were also
+> parsed with the PSI parser of the Kotlin 2.5.0 compiler (`KtPsiFactory`, parse only) and the trees
+> compared (declarations, calls, bindings, statements, lambdas, annotations, nesting); every
+> disagreement was fixed or classified. Local files that agree with the compiler: 6,219 → 9,957 of
+> 10,224 (left: 266 Qute templates and 1 file with the known gap below); in the last two rounds
+> every valid file agreed but for that gap and a lambda on the line after an expression, fixed
+> since. Full local corpus against fork.14: 9,958 → 9,958 clean, 0 regressions, 3,742 changed trees,
+> all from the fixes below (by cause; a file may have several: a trailing lambda joins the call of
+> its arguments 2,715, `$name` read as an interpolation 1,719, prefix vs postfix operators 673, a
+> local declaration after an annotation with arguments 301, `break`/`continue` 282, type arguments
+> after an expression 32, the range of `!in` 29, the class body after a delegate 26, annotated
+> statements 11, a lambda on the line after an expression 3, six more with 1 or 2 files; 8 Qute
+> templates get 1 more error node). `grammar.js`, `src/scanner.c`; node-types additive (new kinds
+> `break_expression`, `continue_expression`; some kinds allow more children, e.g. a loop in
+> `if_expression`, `modifiers` in `backing_field`), except that `callable_reference` no longer lists
+> a `type_modifiers` child, which only mis-parses produced (`@A X::class.java` is an
+> `annotated_expression`, as in the compiler); STATE_COUNT 12,186 → 11,126 (−9%), parser.c 25.5 →
+> 22.2 MB, parse speed up (paired runs over the 10,224 files, 10 each: 3.63 s → 3.07 s CPU, −15%;
+> realworld 10.1 → 13.4 MB/s, median of 3).
+> Fixes (Kotlin grammar rule names): `break` and `continue` (`@label`) are jump expressions
+> (`jumpExpression`; upstream defined them but never reached them); loops are statements wherever a
+> statement may stand: an `if` branch (`if (a) for (…) f() else g()`), annotated (`@A for (…)`), a
+> body on the next line (`controlStructureBody`), and `for`, `while`, `do`, `break`, `continue` are
+> reserved words like the other hard keywords; a body `@A { … }` is an annotated block, not a
+> lambda; postfix operators bind tighter than prefix ones (`-a.b()`, `!x!!`;
+> `prefixUnaryExpression`); a trailing lambda belongs to the call of its arguments, also on the next
+> line (`get("/")` then `{ … }`, also after type arguments; `callSuffix`), while after any other
+> expression a line break before `{` ends the call, as in the compiler (`x = y` then `{ … }` is a
+> lambda of its own, and so is `return` then `{ … }`; `annotatedLambda`, `jumpExpression`); type
+> arguments follow any postfix expression, a literal or a parenthesized callee (`b ?: c<T>()`,
+> `"k"<Int>()`) and a callable-reference receiver may have them (`Map.Entry<K, V>::key`) or be
+> nullable at the end of a statement (`String?::length`), and an annotation before a callable
+> reference annotates the whole expression; any word is a segment of a qualified type (`x as
+> io.internal.Impl`, `a.data::class`); `as T?.() -> R` is a function type (the compiler never joins
+> `?.` inside a type); the annotations of a statement cover all of it (`@Suppress("X") a = b`); a
+> local declaration after an annotation with arguments on its own line; a parenthesized expression
+> after an annotation with arguments (`f(@A("x") (b as T))`); `class A : I by d { … }` and `by (e) {
+> … }`: the braces are the class body; modifier and soft keywords as names where they cannot be
+> modifiers (`val inline = 1`, `sealed.x()`, enum entries `public`, `data`, `companion`,
+> qualified-type segments), a modifier alone on its line before a declaration (`sealed` then `class
+> A`); `!inSequence`, `!is_ready` are negated names (only `!in`/`!is` + non-name char is the
+> operator); Kotlin 2 destructuring (`val [a, b] = l`, `val (n = name) = p`, `(val a = x, var b) =
+> p`, in lambdas `{ [a, b] -> }`, `{ (val n = name) -> }` and in `for` loops), a typed destructured
+> lambda parameter (`{ (k, v): Entry<K, V> -> }`); `$name` right after `$` is always an
+> interpolation, also before text (`"$name, …"`), and so are `$this` and `` $`a b` ``; `$"…"`, and
+> dollar runs that open no interpolation in multi-dollar strings (`$$"5$$"`); `_` runs in numbers
+> and before `u` (`1__000`, `0b1_u`); the `all:` use-site target; explicit backing fields with
+> modifiers or only a type (`lateinit field: T`); annotated context parameters; `catch (e: E,)`;
+> `x.(f.block)()` (`navigationSuffix`).
+> Scanner (line breaks): `-x`, `++x` and a block comment start a new statement on a new line;
+> `catch`/`finally` on the line after a `catch` block continue the `try`; `return importList[i]` (a
+> name starting with `import`); a local property takes no accessor (`val set = s` then `set`); an
+> accessor after `;` on the same line (`var x = 0; private set`); a primary constructor on the next
+> line (`class A` then `(val x: Int)`); the type or body of an accessor on a later line or after a
+> comment, as in Kotlin (`get()` then `{`, `set(value) // why` then `= …`); `as? T?` before a
+> comment; a NUL byte inside a block comment.
+> Corrected upstream test (same name, tree fixed in place): `Loops` (declarations.txt: `break`,
+> `break@loop` are `break_expression`s, `jumpExpression`). Corrected fork tests
+> (fork_realworld.txt): `Variables and functions named get, set, where, by` (`get("/") { … }` is one
+> call, `callSuffix`) and `Dollar run without a name in a multi-dollar string` (`\"` after a dollar
+> run is an escape). New corpus cases `test/corpus/fork15-xcheck.txt` (53) and
+> `fork15-xcheck-nul.txt` (1, holds a raw NUL byte); corpus 98/98 (upstream 22/22). The last parked
+> gap (a typed destructured lambda parameter) is fixed, so `test/corpus_gaps/` is gone.
+> **Known gaps (fork.15):** an annotation before an expression that goes on to the next line (`@A
+> "k"` then `to v`) covers all of it (1 of the 10,224 local files); the compiler annotates only the
+> first operand, by a rule that depends on the statement position, and the precedence-only forms
+> tried break annotated declarations or valid files. Found by synthetic probes (no local file): a
+> class body on the line after a delegate other than a name, a member, a call, `this`, a
+> parenthesized or an `as` expression (`by v!!` then `{`) is read as a lambda after the class
+> (fork.14: a lambda of the delegate), since a `{` that may follow any expression there costs more
+> parse states than fork.14 had.
+> Differences by design: `true`, `false` and `null` are identifiers, as upstream; top-level
+> statements are accepted in `.kt` files; after extra dollars (`$$$x` in a `$$` string) the
+> interpolation starts at the first dollar; `f(a < b, c > d)` is two comparisons (the compiler reads
+> type arguments `a<b, c>`); in `@A T.() -> Unit` the annotation stays on the receiver; `.kts`
+> statements on one line need `;`, as the Kotlin grammar says (the compiler's script mode accepts
+> `group "x"`).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-kotlin

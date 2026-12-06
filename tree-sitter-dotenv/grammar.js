@@ -27,6 +27,7 @@ module.exports = grammar({
         field("key", choice(
           $.identifier,
           alias("export", $.identifier),
+          alias($._other_key, $.identifier),
         )),
         "=",
         optional(field("value", $._value)),
@@ -37,6 +38,7 @@ module.exports = grammar({
         field("key", choice(
           $.identifier,
           alias("export", $.identifier),
+          alias($._other_key, $.identifier),
         )),
         "=",
         optional(field("value", $._value)),
@@ -47,6 +49,7 @@ module.exports = grammar({
         field("key", choice(
           $.identifier,
           alias("export", $.identifier),
+          alias($._other_key, $.identifier),
         )),
         $._end_of_assignment,
       ),
@@ -55,6 +58,7 @@ module.exports = grammar({
         field("key", choice(
           $.identifier,
           alias("export", $.identifier),
+          alias($._other_key, $.identifier),
         )),
         $._end_of_assignment,
       )),
@@ -63,10 +67,19 @@ module.exports = grammar({
     comment: _ => /\#[^\n]*/,
 
     identifier: _ => /[A-Za-z_][A-Za-z0-9_]*/,
+    // fork: keys with dots or dashes, or starting with a digit (`my.key`,
+    // `my-key`, `1KEY`); python-dotenv and the dotenv package both take them
+    _other_key: _ => /[A-Za-z0-9_]*[.\-][A-Za-z0-9_.\-]*|[0-9][A-Za-z0-9_.\-]*/,
     variable: $ => seq('$', choice(
       $.identifier,
       // `${maven.property}` placeholders allow dots and dashes
-      seq('{', alias(/[A-Za-z_][A-Za-z0-9_.\-]*/, $.identifier), '}')
+      seq(
+        '{',
+        alias(/[A-Za-z_][A-Za-z0-9_.\-]*/, $.identifier),
+        // fork: `${NAME:-default}` and the other POSIX forms (`:?`, `:+`, `:=`)
+        optional(alias(/:[-=?+][^}\r\n]*/, $.expansion)),
+        '}',
+      ),
     )),
 
     _value: $ => choice(
@@ -95,15 +108,20 @@ module.exports = grammar({
 
     _unquoted_part: $ => choice(
       alias($.value, $.string_content),
+      // fork: several words before or after a variable (`Hello world $USER`)
+      $._unquoted_string,
       $.variable,
       alias($._lone_dollar, $.string_content),
     ),
 
-    _unquoted_string: $ => alias(/[^\#\s\"\'\$]+(?:[ \t]+[^\#\s\"\'\$]+)+/, $.string_content),
+    // fork: after its first character a word may hold quotes and `#`; only
+    // whitespace before `#` starts a comment (python-dotenv, docker compose)
+    _unquoted_string: $ => alias(/[^#\s"'$][^\s$]*(?:[ \t]+[^#\s$][^\s$]*)+/, $.string_content),
 
     _literal_string: $ => seq(
       "'",
-      optional(alias(/[^']+/, $.string_content)),
+      // fork: `\'` and `\\` are escapes inside single quotes (python-dotenv, dotenv)
+      optional(alias(/([^'\\]|\\(.|\r?\n))+/, $.string_content)),
       "'",
     ),
 
@@ -137,6 +155,7 @@ module.exports = grammar({
     boolean: _ => token(choice('true', 'false')),
 
     // a backslash escapes the next character (`\$HOME`, `price\$`)
-    value: _ => /([^#\s"'$\\]|\\[^\r\n]?)+/,
+    // fork: quotes and `#` may follow the first character (`it's`, `{"a":1}`, `a#b`)
+    value: _ => /([^#\s"'$\\]|\\[^\r\n]?)([^\s$\\]|\\[^\r\n]?)*/,
   },
 });

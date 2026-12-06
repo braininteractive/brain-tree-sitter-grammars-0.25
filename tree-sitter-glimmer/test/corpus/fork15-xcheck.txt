@@ -1,0 +1,150 @@
+========================================
+Negative number literals
+========================================
+{{format-number -8}}
+<Pager @offset={{-1.5}} />
+{{x top=-1}}
+---
+
+(template
+  (mustache_statement
+    (helper_invocation
+      helper: (identifier)
+      argument: (number_literal)))
+  (text_node)
+  (element_node
+    (element_node_void
+      (tag_name)
+      (attribute_node
+        (attribute_name)
+        (mustache_statement
+          (number_literal)))))
+  (text_node)
+  (mustache_statement
+    (helper_invocation
+      helper: (identifier)
+      (hash_pair
+        key: (identifier)
+        value: (number_literal)))))
+
+========================================
+Whitespace control after else
+========================================
+{{#if this.ok~}}
+  yes
+{{~else~}}
+  no
+{{~/if}}
+---
+
+(template
+  (block_statement
+    (block_statement_start
+      path: (identifier)
+      argument: (path_expression
+        (identifier)
+        (identifier)))
+    program: (text_node)
+    program: (mustache_statement
+      (identifier))
+    program: (text_node)
+    (block_statement_end
+      path: (identifier))))
+
+========================================
+Escaped mustaches are text
+========================================
+<code>\{{ghost_head}}</code> \{{x}}
+---
+
+(template
+  (element_node
+    (element_node_start
+      (tag_name))
+    (text_node)
+    (element_node_end
+      (tag_name)))
+  (text_node))
+
+========================================
+Mustaches and blocks in style and script elements
+========================================
+<style>
+  .a { width: {{this.width}}px; }
+  {{#if this.wide}}
+    .b { flex: 1; }
+  {{/if}}
+</style>
+<script>
+  window.config = {{{this.json}}};
+</script>
+---
+
+(template
+  (style_element
+    (start_tag
+      (tag_name))
+    (raw_text)
+    (mustache_statement
+      (path_expression
+        (identifier)
+        (identifier)))
+    (raw_text)
+    (block_statement
+      (block_statement_start
+        path: (identifier)
+        argument: (path_expression
+          (identifier)
+          (identifier)))
+      program: (text_node)
+      program: (text_node)
+      program: (text_node)
+      program: (text_node)
+      program: (text_node)
+      (block_statement_end
+        path: (identifier)))
+    (raw_text)
+    (end_tag
+      (tag_name)))
+  (text_node)
+  (script_element
+    (start_tag
+      (tag_name))
+    (raw_text)
+    (mustache_statement
+      (path_expression
+        (identifier)
+        (identifier)))
+    (raw_text)
+    (end_tag
+      (tag_name))))
+
+========================================
+Comments with one dash or none, mustaches on a new line in a value
+========================================
+{{!- a note -}}
+{{!}}
+<p class="a
+  {{if this.on 'on'}}">{{!-- {{x}} --}}</p>
+---
+
+(template
+  (comment_statement)
+  (comment_statement)
+  (text_node)
+  (element_node
+    (element_node_start
+      (tag_name)
+      (attribute_node
+        (attribute_name)
+        (concat_statement
+          (mustache_statement
+            (helper_invocation
+              helper: (identifier)
+              argument: (path_expression
+                (identifier)
+                (identifier))
+              argument: (string_literal))))))
+    (comment_statement)
+    (element_node_end
+      (tag_name))))

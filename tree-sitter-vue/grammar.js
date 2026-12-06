@@ -14,6 +14,7 @@ export default grammar(HTML, {
     $._template_start_tag_name,
     $._text_fragment,
     $._interpolation_text,
+    $._v_pre,
   ]),
 
   rules: {
@@ -23,6 +24,7 @@ export default grammar(HTML, {
       $.doctype,
       $.entity,
       $.text,
+      alias($._rcdata_text, $.text),
       $.element,
       $.script_element,
       $.style_element,
@@ -109,30 +111,70 @@ export default grammar(HTML, {
       $.directive_attribute,
     ),
 
-    directive_attribute: $ => prec.right(seq(
-      choice(
-        seq(
-          $.directive_name,
-          optional(seq(
-            immediateLiterals(1, ':'),
-            choice($.directive_value, $.dynamic_directive_value),
-          )),
+    // The base's attribute name, below every other token: where a directive
+    // argument can follow without whitespace, the argument is preferred to an
+    // attribute name that would run on (`v-on:update:model-value`). Raising the
+    // argument instead would let error recovery read any run of characters, such
+    // as `{{{{…`, as one argument (time quadratic in the length of the run).
+    attribute_name: (_, original) => token(prec(-1, original)),
+
+    // Vue reads a directive argument up to whitespace, `/`, `>`, `=` or `.`:
+    // it may hold `:` (`@update:model-value`), which the tree keeps as a
+    // separator, or be empty (`v-bind:="attrs"`, `:="attrs"`, `@.stop="f"`).
+    // A slot name keeps its dots (`#item.name`, `v-slot:item.name`).
+    directive_attribute: $ => prec.right(choice(
+      seq(
+        choice(
+          seq($.directive_name, repeat(seq(immediateLiterals(1, ':'), optional($._directive_argument)))),
+          // Vue compiles nothing inside an element that holds `v-pre`.
+          seq(alias(token(prec(1, 'v-pre')), $.directive_name), $._v_pre),
+          seq(
+            alias(token(prec(1, 'v-slot')), $.directive_name),
+            repeat(seq(immediateLiterals(1, ':'), optional($._slot_argument))),
+          ),
+          seq(
+            tokenLiterals(1, ':', '.', '@'),
+            choice(alias($._shorthand_argument, $.directive_value), $.dynamic_directive_value),
+            repeat(seq(immediateLiterals(1, ':'), optional($._directive_argument))),
+          ),
+          seq(
+            tokenLiterals(1, '#'),
+            $._slot_argument,
+            repeat(seq(immediateLiterals(1, ':'), optional($._slot_argument))),
+          ),
         ),
-        repeat1(seq(
-          tokenLiterals(1, ':', '.', '@', '#'),
-          choice($.directive_value, $.dynamic_directive_value),
-        )),
+        optional($.directive_modifiers),
+        optional($._directive_attribute_value),
       ),
-      optional($.directive_modifiers),
-      optional(seq(
-        '=',
-        choice($.attribute_value, $.quoted_attribute_value),
-      )),
+      // A shorthand without an argument still has modifiers or a value.
+      seq(
+        tokenLiterals(1, ':', '.', '@', '#'),
+        choice(
+          seq($.directive_modifiers, optional($._directive_attribute_value)),
+          $._directive_attribute_value,
+        ),
+      ),
     )),
+
+    _directive_attribute_value: $ => seq(
+      '=',
+      choice($.attribute_value, $.quoted_attribute_value),
+    ),
+
+    _directive_argument: $ => choice($.directive_value, $.dynamic_directive_value),
+
+    _slot_argument: $ => choice(alias($._slot_name, $.directive_value), $.dynamic_directive_value),
 
     directive_name: _ => token(prec(1, /v-[^<>'"=/\s:.]+/)),
 
-    directive_value: _ => /[^<>"'/=\s:.]+/,
+    // A leading `[` opens a dynamic argument instead.
+    directive_value: _ => token.immediate(/[^<>"'/=\s:.\[][^<>"'/=\s:.]*/),
+
+    // After a shorthand, Vue also reads an argument that starts with `:`
+    // (`::foo`, `::`).
+    _shorthand_argument: _ => token.immediate(prec(1, choice(/:[^<>"'/=\s.\[]*/, /[^<>"'/=\s:.\[][^<>"'/=\s:.]*/))),
+
+    _slot_name: _ => token.immediate(prec(1, /[^<>"'/=\s:\[][^<>"'/=\s:]*/)),
 
     dynamic_directive_value: $ => seq(
       token.immediate(prec(1, '[')),

@@ -377,3 +377,38 @@ end
                     (class_type
                       (class_name
                         (constant)))))))))))))
+
+================================================================================
+annotations with brackets, bars and angle brackets
+================================================================================
+
+class Foo
+  %a[bracket {text}] %a|bar text| %a<angle text>
+  def m: () -> void
+end
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (class_decl
+      (class_name
+        (constant))
+      (members
+        (member
+          (annotations
+            (annotation
+              (annotation_text))
+            (annotation
+              (annotation_text))
+            (annotation
+              (annotation_text)))
+          (method_member
+            (method_name
+              (identifier))
+            (method_types
+              (method_type
+                (method_type_body
+                  (parameters)
+                  (type
+                    (builtin_type)))))))))))

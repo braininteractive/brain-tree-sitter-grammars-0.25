@@ -325,3 +325,42 @@ end
               (class_type
                 (class_name
                   (constant))))))))))
+
+================================================================================
+instance and class variables starting with an underscore
+================================================================================
+
+class Runnable
+  self.@_info_handler: untyped
+  @_name: String
+  @@_count: Integer
+end
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (class_decl
+      (class_name
+        (constant))
+      (members
+        (member
+          (ivar_member
+            (self)
+            (ivar_name)
+            (type
+              (builtin_type))))
+        (member
+          (ivar_member
+            (ivar_name)
+            (type
+              (class_type
+                (class_name
+                  (constant))))))
+        (member
+          (ivar_member
+            (cvar_name)
+            (type
+              (class_type
+                (class_name
+                  (constant))))))))))

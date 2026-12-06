@@ -4,6 +4,10 @@ module.exports = grammar({
 
   extras: ($) => [$.comment, /\s/],
 
+  // fork.15: the newline that ends a directive may also be the end of the
+  // file (src/scanner.c); the sentinel marks error recovery
+  externals: ($) => ["\n", $._error_sentinel],
+
   rules: {
     source_file: ($) => repeat($._directive),
 
@@ -50,9 +54,15 @@ module.exports = grammar({
       ),
 
     // fork: a one-character identifier is allowed too (`module _`, written by
-    // tools such as bingo); `(`, `)` and `=>` still lex as their own tokens.
-    _identifier: ($) => token(/[^\s,\[\]/][^\s,\[\]]*/),
-
+    // tools such as bingo).
+    // fork.15: the characters of modfile's identifiers: no blank and none of
+    // `( ) [ ] { } ,`, not starting with a quote (a quoted string is a string
+    // literal), and `//` ends it (a comment starts); an absolute path
+    // (`=> /abs/dir`) and a trailing `/` are part of it.
+    _identifier: ($) =>
+      token(
+        /([^\s()\[\]{},\/"`]|\/[^\s()\[\]{},\/])([^\s()\[\]{},\/]|\/[^\s()\[\]{},\/])*\/?/,
+      ),
     _string_or_ident: ($) => choice($._string_literal, $._identifier),
 
     module_path: ($) => $._string_or_ident,
@@ -78,7 +88,7 @@ module.exports = grammar({
         "require",
         choice(
           $.require_spec,
-          seq("(", "\n", repeat($.require_spec), ")", "\n"),
+          block($.require_spec),
         ),
       ),
 
@@ -89,7 +99,7 @@ module.exports = grammar({
         "exclude",
         choice(
           $.exclude_spec,
-          seq("(", "\n", repeat($.exclude_spec), ")", "\n"),
+          block($.exclude_spec),
         ),
       ),
 
@@ -100,7 +110,7 @@ module.exports = grammar({
         "replace",
         choice(
           $.replace_spec,
-          seq("(", "\n", repeat($.replace_spec), ")", "\n"),
+          block($.replace_spec),
         ),
       ),
 
@@ -118,15 +128,16 @@ module.exports = grammar({
       ),
 
     tool_directive: ($) =>
-      seq("tool", choice($.tool, seq("(", "\n", repeat($.tool), ")", "\n"))),
+      seq("tool", choice($.tool, block($.tool))),
 
-    file_path: ($) => $._identifier,
+    // fork.15: a quoted path (`=> "../my dir"`, `ignore "./a b"`), as modfile reads it
+    file_path: ($) => $._string_or_ident,
 
     retract_directive: ($) =>
       seq(
         "retract",
         choice(
-          seq("(", "\n", repeat($.retract_spec), ")", "\n"),
+          block($.retract_spec),
           $.retract_spec,
         ),
       ),
@@ -141,7 +152,7 @@ module.exports = grammar({
       seq(
         "ignore",
         choice(
-          seq("(", "\n", repeat($.ignore_spec), ")", "\n"),
+          block($.ignore_spec),
           $.ignore_spec,
         ),
       ),
@@ -154,7 +165,7 @@ module.exports = grammar({
         "godebug",
         choice(
           $.godebug_spec,
-          seq("(", "\n", repeat($.godebug_spec), ")", "\n"),
+          block($.godebug_spec),
         ),
       ),
 
@@ -173,3 +184,9 @@ module.exports = grammar({
     comment: ($) => seq("//", /.*/),
   },
 });
+
+// fork.15: a block may also be empty and on one line (`require ()`), as
+// modfile reads it
+function block(rule) {
+  return seq("(", optional(seq("\n", repeat(rule))), ")", "\n");
+}

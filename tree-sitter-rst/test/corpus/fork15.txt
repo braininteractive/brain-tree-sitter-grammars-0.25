@@ -1,0 +1,985 @@
+================================================================================
+Lists continue across blank lines between their items
+================================================================================
+
+- a
+- b
+
+- c
+
+1. x
+
+2. y
+
+term
+   definition
+
+other term
+   definition
+
+:field: value
+
+:other: value
+
+--------------------------------------------------------------------------------
+
+(document
+  (bullet_list
+    (list_item
+      (body
+        (paragraph)))
+    (list_item
+      (body
+        (paragraph)))
+    (list_item
+      (body
+        (paragraph))))
+  (enumerated_list
+    (list_item
+      (body
+        (paragraph)))
+    (list_item
+      (body
+        (paragraph))))
+  (definition_list
+    (list_item
+      (term)
+      (definition
+        (paragraph)))
+    (list_item
+      (term)
+      (definition
+        (paragraph))))
+  (field_list
+    (field
+      (field_name)
+      (field_body
+        (paragraph)))
+    (field
+      (field_name)
+      (field_body
+        (paragraph)))))
+
+================================================================================
+Another bullet, format or sequence starts a new list
+================================================================================
+
+- a
+* b
+
+1. a
+
+1. b
+
+#. c
+
+h. letter
+
+i. letter
+
+--------------------------------------------------------------------------------
+
+(document
+  (bullet_list
+    (list_item
+      (body
+        (paragraph))))
+  (bullet_list
+    (list_item
+      (body
+        (paragraph))))
+  (enumerated_list
+    (list_item
+      (body
+        (paragraph))))
+  (enumerated_list
+    (list_item
+      (body
+        (paragraph)))
+    (list_item
+      (body
+        (paragraph))))
+  (enumerated_list
+    (list_item
+      (body
+        (paragraph)))
+    (list_item
+      (body
+        (paragraph)))))
+
+================================================================================
+An enumerator followed by an unindented line is text
+================================================================================
+
+4. PSF is making Python available to Licensee on an "AS IS"
+basis.
+
+A. Einstein was a really
+smart dude.
+
+1. one
+2. two
+3. three
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph)
+  (paragraph)
+  (enumerated_list
+    (list_item
+      (body
+        (paragraph)))
+    (list_item
+      (body
+        (paragraph)))
+    (list_item
+      (body
+        (paragraph)))))
+
+================================================================================
+Blank lines between items of a list in a block quote
+================================================================================
+
+Text
+
+  - quoted item
+
+  - another quoted item
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph)
+  (block_quote
+    (bullet_list
+      (list_item
+        (body
+          (paragraph)))
+      (list_item
+        (body
+          (paragraph))))))
+
+================================================================================
+Field names in other scripts
+================================================================================
+
+:作者: 姓名
+
+:Translator: name
+
+--------------------------------------------------------------------------------
+
+(document
+  (field_list
+    (field
+      (field_name)
+      (field_body
+        (paragraph)))
+    (field
+      (field_name)
+      (field_body
+        (paragraph)))))
+
+================================================================================
+A list item ends before a block indented less than its text
+================================================================================
+
+1. clone the repository:
+
+  .. code-block:: bash
+
+    git clone url
+
+2. install
+
+--------------------------------------------------------------------------------
+
+(document
+  (enumerated_list
+    (list_item
+      (body
+        (paragraph))))
+  (block_quote
+    (directive
+      (type)
+      (body
+        (arguments)
+        (content))))
+  (enumerated_list
+    (list_item
+      (body
+        (paragraph)))))
+
+================================================================================
+Email addresses
+================================================================================
+
+:Author: Jane Doe <jane.doe-x@example.org>
+
+Mail first.last@example.com, not a@b.
+
+--------------------------------------------------------------------------------
+
+(document
+  (field_list
+    (field
+      (field_name)
+      (field_body
+        (paragraph
+          (standalone_hyperlink)))))
+  (paragraph
+    (standalone_hyperlink)))
+
+================================================================================
+A line of only :: after a paragraph line
+================================================================================
+
+The canvas is defined as follows:
+::
+
+    <canvas id="c"></canvas>
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (literal_block)))
+
+================================================================================
+Underlines shorter than four characters and the title
+================================================================================
+
+Foo **bar**
++++
+
+A
+-
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (strong))
+  (section
+    (title)))
+
+================================================================================
+Substitution references at the start of fields and list items
+================================================================================
+
+:Version: |release|
+
+- |Fix| a bug
+
+--------------------------------------------------------------------------------
+
+(document
+  (field_list
+    (field
+      (field_name)
+      (field_body
+        (paragraph
+          (substitution_reference)))))
+  (bullet_list
+    (list_item
+      (body
+        (paragraph
+          (substitution_reference))))))
+
+================================================================================
+A hyperlink target ends at a blank line
+================================================================================
+
+.. _target: https://example.org/
+
+  Indented paragraph.
+
+--------------------------------------------------------------------------------
+
+(document
+  (target
+    (name)
+    (link))
+  (block_quote
+    (paragraph)))
+
+================================================================================
+A backslash in an inline literal
+================================================================================
+
+A backslash ``\`` in a literal.
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (literal)))
+
+================================================================================
+A list item ends at a line indented less than its text
+================================================================================
+
+1. Redistributions of source code must retain the above
+  copyright notice.
+
+- item
+ continuation
+
+--------------------------------------------------------------------------------
+
+(document
+  (enumerated_list
+    (list_item
+      (body
+        (paragraph))))
+  (block_quote
+    (paragraph))
+  (bullet_list
+    (list_item
+      (body
+        (paragraph))))
+  (block_quote
+    (paragraph)))
+
+================================================================================
+A tab after an enumerator goes to the next tab stop
+================================================================================
+
+1.	First item,
+	continued.
+
+2.	Second.
+
+--------------------------------------------------------------------------------
+
+(document
+  (enumerated_list
+    (list_item
+      (body
+        (paragraph)))
+    (list_item
+      (body
+        (paragraph)))))
+
+================================================================================
+An enumerated list may start at 0
+================================================================================
+
+0. Zero
+
+1. One
+
+--------------------------------------------------------------------------------
+
+(document
+  (enumerated_list
+    (list_item
+      (body
+        (paragraph)))
+    (list_item
+      (body
+        (paragraph)))))
+
+================================================================================
+A role without interpreted text after it is text
+================================================================================
+
+Text :ref:` Setup<setup>`, :pr:` #1` and :ref:`` b.
+
+End :ref:`a
+b` and :ref:`c
+
+d`.
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph)
+  (paragraph
+    (interpreted_text
+      (role)))
+  (paragraph))
+
+================================================================================
+Whitespace after the directive of a substitution definition
+================================================================================
+
+.. |a| image::  ../x.png
+    :target: ../y.html
+
+.. |b| replace::	text
+
+--------------------------------------------------------------------------------
+
+(document
+  (substitution_definition
+    (substitution)
+    (directive
+      (type)
+      (body
+        (arguments)
+        (options
+          (field
+            (field_name)
+            (field_body
+              (paragraph)))))))
+  (substitution_definition
+    (substitution)
+    (directive
+      (type)
+      (body
+        (arguments)))))
+
+================================================================================
+A paragraph line followed by a more indented line
+================================================================================
+
+A paragraph line
+    then a more indented line.
+
+--------------------------------------------------------------------------------
+
+(document
+  (definition_list
+    (list_item
+      (term)
+      (definition
+        (paragraph)))))
+
+================================================================================
+A hyperlink target link over several lines
+================================================================================
+
+.. _a: https://example.org/
+   long/path
+.. __: https://example.org/
+   other
+
+See a_ and `b`__.
+
+--------------------------------------------------------------------------------
+
+(document
+  (target
+    (name)
+    (link))
+  (target
+    (name)
+    (link))
+  (paragraph
+    (reference)
+    (reference)))
+
+================================================================================
+Attribution lines
+================================================================================
+
+Text.
+
+    A quote.
+
+    -- An Author,
+       of a book
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph)
+  (block_quote
+    (paragraph)
+    (attribution)))
+
+================================================================================
+A line of a line block ends at a blank line
+================================================================================
+
+| first line
+  continued
+
+  an indented paragraph
+
+--------------------------------------------------------------------------------
+
+(document
+  (line_block
+    (line))
+  (block_quote
+    (paragraph)))
+
+================================================================================
+Escaped markup characters are text
+================================================================================
+
+\*a* and \`b` and \|c| and \[1]_ and d\ *e* and \(*f*)
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (emphasis)
+    (emphasis)))
+
+================================================================================
+Standalone URIs of the schemes docutils knows
+================================================================================
+
+See HTTP://example.org, mailto:a@example.org, Foo:bar and file::
+
+    literal
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (standalone_hyperlink)
+    (standalone_hyperlink)
+    (literal_block)))
+
+================================================================================
+A role right after a word character is text
+================================================================================
+
+A word:ref:`x` and (:ref:`y`,:ref:`z`) and a-b:ref:`w`.
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (interpreted_text)
+    (interpreted_text
+      (role))
+    (interpreted_text)
+    (interpreted_text)))
+
+================================================================================
+A target name with a space before its colon
+================================================================================
+
+.. _`a b` : https://example.org/a
+.. _c : https://example.org/c
+
+See `a b`_ and c_.
+
+--------------------------------------------------------------------------------
+
+(document
+  (target
+    (name)
+    (link))
+  (target
+    (name)
+    (link))
+  (paragraph
+    (reference)
+    (reference)))
+
+================================================================================
+An email address ends before the end of inline markup
+================================================================================
+
+Mail a@bc.d@ and x_@name@ and e@fg.
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (standalone_hyperlink)
+    (standalone_hyperlink)))
+
+================================================================================
+A run of colons before a literal block
+================================================================================
+
+An example:::
+
+    literal
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (literal_block)))
+
+================================================================================
+Start-strings between matching quotes or brackets are text
+================================================================================
+
+Use '*' or (*) or "``" or [*] or <|> or «*» or ‘**’ here, and *this*.
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (emphasis)))
+
+================================================================================
+An explicit markup start alone on its line starts a comment
+================================================================================
+
+..
+   [x] not a citation
+
+..
+   _t: not a target
+
+--------------------------------------------------------------------------------
+
+(document
+  (comment)
+  (comment))
+
+================================================================================
+A list item with no text after its marker
+================================================================================
+
+-
+  first
+
+  more
+-
+
+   second
+
+#.
+   third
+
+--------------------------------------------------------------------------------
+
+(document
+  (bullet_list
+    (list_item
+      (body
+        (paragraph)
+        (paragraph)))
+    (list_item
+      (body
+        (paragraph))))
+  (enumerated_list
+    (list_item
+      (body
+        (paragraph)))))
+
+================================================================================
+A double colon inside a word
+================================================================================
+
+See a::b_ and ::func:`f` and c::`d` and e::f.
+
+.. _a\:\:b: https://example.org
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (reference)
+    (interpreted_text
+      (role))
+    (interpreted_text))
+  (target
+    (name)
+    (link)))
+
+================================================================================
+A doctest block with a prompt alone on its line
+================================================================================
+
+>>>
+
+>>> x
+>>>
+
+text
+
+--------------------------------------------------------------------------------
+
+(document
+  (doctest_block)
+  (doctest_block)
+  (paragraph))
+
+===
+abc
+===
+
+--------------------------------------------------------------------------------
+
+(document)
+
+================================================================================
+The options of a directive end at a blank line
+================================================================================
+
+.. code:: text
+   :caption: A caption
+
+          indented more
+     content
+
+text
+
+--------------------------------------------------------------------------------
+
+(document
+  (directive
+    (type)
+    (body
+      (arguments)
+      (options
+        (field
+          (field_name)
+          (field_body
+            (paragraph))))
+      (content)))
+  (paragraph))
+
+================================================================================
+A simple reference name is made of words and single punctuation
+================================================================================
+
+See x`y`_ and #`z`_ and a-b.c_ and d:e_.
+
+.. _a-b.c: https://example.org
+.. _d\:e: https://example.org
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (reference)
+    (reference))
+  (target
+    (name)
+    (link))
+  (target
+    (name)
+    (link)))
+
+================================================================================
+A URI ends before a substitution reference
+================================================================================
+
+See https://example.org/|version|/doc and https://example.org/a?b=1#c, too.
+
+.. |version| replace:: 1.0
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (standalone_hyperlink)
+    (substitution_reference)
+    (standalone_hyperlink))
+  (substitution_definition
+    (substitution)
+    (directive
+      (type)
+      (body
+        (arguments)))))
+
+================================================================================
+A URI of an unknown scheme is text, also the URIs after it
+================================================================================
+
+Pins TX:GPIO27 and RX:GPIO26, see a:b_ or x@example.org
+and https://example.org; but *here* https://example.org/2 is one.
+
+.. _a\:b: https://example.org
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (reference)
+    (standalone_hyperlink)
+    (standalone_hyperlink)
+    (emphasis)
+    (standalone_hyperlink))
+  (target
+    (name)
+    (link)))
+
+================================================================================
+A target name does not start with whitespace
+================================================================================
+
+.. _ name: https://example.org
+
+--------------------------------------------------------------------------------
+
+(document
+  (comment))
+
+================================================================================
+Whitespace after a footnote label
+================================================================================
+
+.. [1]  A footnote.
+.. [c]  A citation.
+
+--------------------------------------------------------------------------------
+
+(document
+  (footnote
+    (label)
+    (body
+      (paragraph)))
+  (citation
+    (label)
+    (body
+      (paragraph))))
+
+================================================================================
+A target name may hold colons
+================================================================================
+
+.. _https://example.org: https://example.org
+.. _a:: not a target
+
+--------------------------------------------------------------------------------
+
+(document
+  (target
+    (name)
+    (link))
+  (comment))
+
+================================================================================
+Two vertical bars start no substitution reference
+================================================================================
+
+a || b and |c| too.
+
+.. |c| replace:: d
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (substitution_reference))
+  (substitution_definition
+    (substitution)
+    (directive
+      (type)
+      (body
+        (arguments)))))
+
+================================================================================
+An escaped backslash before markup
+================================================================================
+
+Use \\*all\\* and \\ *e*.
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (emphasis)))
+
+================================================================================
+A bracket after a word starts no footnote reference
+================================================================================
+
+x[1]_ and a[*b*] and (see [1]_).
+
+.. [1] f
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (emphasis)
+    (footnote_reference))
+  (footnote
+    (label)
+    (body
+      (paragraph))))
+
+================================================================================
+A role after a dot or a plus sign is text
+================================================================================
+
+a.:ref:`b` and c+:ref:`d` and e-:ref:`f` and g_:ref:`h`.
+
+.. _g: https://example.org
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (interpreted_text)
+    (interpreted_text)
+    (interpreted_text
+      (role))
+    (reference)
+    (interpreted_text
+      (role)))
+  (target
+    (name)
+    (link)))
+
+================================================================================
+Interpreted text in a field name of a definition
+================================================================================
+
+term
+    :`name`: value
+
+    text
+
+--------------------------------------------------------------------------------
+
+(document
+  (definition_list
+    (list_item
+      (term)
+      (definition
+        (field_list
+          (field
+            (field_name
+              (interpreted_text))
+            (field_body
+              (paragraph))))
+        (paragraph)))))
+
+================================================================================
+Words that start like enumerators
+================================================================================
+
+a.b_ and v.w@example.org.
+
+.. _a.b: https://example.org
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (reference)
+    (standalone_hyperlink))
+  (target
+    (name)
+    (link)))
+
+================================================================================
+Characters that start no markup are text with the word after them
+================================================================================
+
+_word_ and a||b and _`t`
+
+|| c
+
+* F**T text
+
+_x_ y
+
+--------------------------------------------------------------------------------
+
+(document
+  (paragraph
+    (inline_target))
+  (paragraph)
+  (bullet_list
+    (list_item
+      (body
+        (paragraph))))
+  (paragraph))

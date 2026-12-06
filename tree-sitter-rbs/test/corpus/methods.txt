@@ -1013,3 +1013,388 @@ end
                           (class_type
                             (class_name
                               (constant))))))))))))))))
+
+================================================================================
+keyword names that are reserved words or capitalised
+================================================================================
+
+class Ractor
+  def new: (self: S, singleton: bool, class: String, N: Integer) -> void
+  def build_alias: (Methods, Methods::instance_type, member: String) -> void
+end
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (class_decl
+      (class_name
+        (constant))
+      (members
+        (member
+          (method_member
+            (method_name
+              (identifier))
+            (method_types
+              (method_type
+                (method_type_body
+                  (parameters
+                    (keywords
+                      (required_keywords
+                        (keyword
+                          (identifier))
+                        (type
+                          (class_type
+                            (class_name
+                              (constant))))
+                        (keywords
+                          (required_keywords
+                            (keyword
+                              (identifier))
+                            (type
+                              (builtin_type))
+                            (keywords
+                              (required_keywords
+                                (keyword
+                                  (identifier))
+                                (type
+                                  (class_type
+                                    (class_name
+                                      (constant))))
+                                (keywords
+                                  (required_keywords
+                                    (keyword
+                                      (identifier))
+                                    (type
+                                      (class_type
+                                        (class_name
+                                          (constant)))))))))))))
+                  (type
+                    (builtin_type)))))))
+        (member
+          (method_member
+            (method_name
+              (identifier))
+            (method_types
+              (method_type
+                (method_type_body
+                  (parameters
+                    (required_positionals
+                      (parameter
+                        (type
+                          (class_type
+                            (class_name
+                              (constant)))))
+                      (parameter
+                        (type
+                          (alias_type
+                            (alias_name
+                              (namespace
+                                (constant))
+                              (identifier))))))
+                    (keywords
+                      (required_keywords
+                        (keyword
+                          (identifier))
+                        (type
+                          (class_type
+                            (class_name
+                              (constant)))))))
+                  (type
+                    (builtin_type)))))))))))
+
+================================================================================
+keyword parameters with names, and quoted parameter names
+================================================================================
+
+module GC
+  def start: (?immediate_sweep: boolish immediate_sweep, name: String name) -> nil
+  def each_object: (Integer `private`, ?Module `module`) -> void
+end
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (module_decl
+      (module_name
+        (constant))
+      (members
+        (member
+          (method_member
+            (method_name
+              (identifier))
+            (method_types
+              (method_type
+                (method_type_body
+                  (parameters
+                    (keywords
+                      (optional_keywords
+                        (keyword
+                          (identifier))
+                        (type
+                          (alias_type
+                            (alias_name
+                              (identifier))))
+                        (var_name
+                          (identifier))
+                        (keywords
+                          (required_keywords
+                            (keyword
+                              (identifier))
+                            (type
+                              (class_type
+                                (class_name
+                                  (constant))))
+                            (var_name
+                              (identifier)))))))
+                  (type
+                    (builtin_type)))))))
+        (member
+          (method_member
+            (method_name
+              (identifier))
+            (method_types
+              (method_type
+                (method_type_body
+                  (parameters
+                    (required_positionals
+                      (parameter
+                        (type
+                          (class_type
+                            (class_name
+                              (constant))))
+                        (var_name
+                          (identifier))))
+                    (optional_positionals
+                      (parameter
+                        (type
+                          (class_type
+                            (class_name
+                              (constant))))
+                        (var_name
+                          (identifier)))))
+                  (type
+                    (builtin_type)))))))))))
+
+================================================================================
+trailing comma after the last parameter
+================================================================================
+
+class Encoder
+  def encode: (
+    String source,
+    ?invalid: Symbol,
+  ) -> String
+end
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (class_decl
+      (class_name
+        (constant))
+      (members
+        (member
+          (method_member
+            (method_name
+              (identifier))
+            (method_types
+              (method_type
+                (method_type_body
+                  (parameters
+                    (required_positionals
+                      (parameter
+                        (type
+                          (class_type
+                            (class_name
+                              (constant))))
+                        (var_name
+                          (identifier))))
+                    (keywords
+                      (optional_keywords
+                        (keyword
+                          (identifier))
+                        (type
+                          (class_type
+                            (class_name
+                              (constant)))))))
+                  (type
+                    (class_type
+                      (class_name
+                        (constant)))))))))))))
+
+================================================================================
+overloads added to the ones defined elsewhere
+================================================================================
+
+class BigDecimal
+  def /: (BigDecimal) -> BigDecimal
+       | ...
+end
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (class_decl
+      (class_name
+        (constant))
+      (members
+        (member
+          (method_member
+            (method_name
+              (operator))
+            (method_types
+              (method_type
+                (method_type_body
+                  (parameters
+                    (required_positionals
+                      (parameter
+                        (type
+                          (class_type
+                            (class_name
+                              (constant)))))))
+                  (type
+                    (class_type
+                      (class_name
+                        (constant)))))))))))))
+
+================================================================================
+method named self
+================================================================================
+
+class TracePoint
+  def self: () -> untyped
+end
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (class_decl
+      (class_name
+        (constant))
+      (members
+        (member
+          (method_member
+            (method_name
+              (identifier))
+            (method_types
+              (method_type
+                (method_type_body
+                  (parameters)
+                  (type
+                    (builtin_type)))))))))))
+
+================================================================================
+block without parameters
+================================================================================
+
+class Thread
+  def run: () { -> void } -> void
+end
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (class_decl
+      (class_name
+        (constant))
+      (members
+        (member
+          (method_member
+            (method_name
+              (identifier))
+            (method_types
+              (method_type
+                (method_type_body
+                  (parameters)
+                  (block
+                    (type
+                      (builtin_type)))
+                  (type
+                    (builtin_type)))))))))))
+
+================================================================================
+capitalised parameter name, keyword names ending in ! or ?, constant method name with !
+================================================================================
+
+class Model
+  def valid?: (?untyped? Symbol) -> bool
+  def listen: (?ignore!: Regexp, ?log?: bool) -> void
+  def String!: (String) -> void
+end
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (class_decl
+      (class_name
+        (constant))
+      (members
+        (member
+          (method_member
+            (method_name
+              (identifier_suffix
+                (identifier)))
+            (method_types
+              (method_type
+                (method_type_body
+                  (parameters
+                    (optional_positionals
+                      (parameter
+                        (type
+                          (optional_type
+                            (type
+                              (builtin_type))))
+                        (var_name
+                          (identifier)))))
+                  (type
+                    (builtin_type)))))))
+        (member
+          (method_member
+            (method_name
+              (identifier))
+            (method_types
+              (method_type
+                (method_type_body
+                  (parameters
+                    (keywords
+                      (optional_keywords
+                        (keyword
+                          (identifier_bang
+                            (identifier)))
+                        (type
+                          (class_type
+                            (class_name
+                              (constant))))
+                        (keywords
+                          (optional_keywords
+                            (keyword
+                              (identifier_suffix
+                                (identifier)))
+                            (type
+                              (builtin_type)))))))
+                  (type
+                    (builtin_type)))))))
+        (member
+          (method_member
+            (method_name
+              (constant_bang
+                (constant)))
+            (method_types
+              (method_type
+                (method_type_body
+                  (parameters
+                    (required_positionals
+                      (parameter
+                        (type
+                          (class_type
+                            (class_name
+                              (constant)))))))
+                  (type
+                    (builtin_type)))))))))))

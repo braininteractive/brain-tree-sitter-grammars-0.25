@@ -1,0 +1,526 @@
+============================
+Character references in text
+============================
+
+<template><p>a &amp; b &#60; c</p></template>
+
+---
+
+(document
+  (template_element
+    (start_tag
+      (tag_name))
+    (element
+      (start_tag
+        (tag_name))
+      (text)
+      (entity)
+      (text)
+      (entity)
+      (text)
+      (end_tag
+        (tag_name)))
+    (end_tag
+      (tag_name))))
+
+==================================
+Void element ends at its start tag
+==================================
+
+<template><div><img src="a.png"> caption <!-- c --><br></div></template>
+
+---
+
+(document
+  (template_element
+    (start_tag
+      (tag_name))
+    (element
+      (start_tag
+        (tag_name))
+      (element
+        (start_tag
+          (tag_name)
+          (attribute
+            (attribute_name)
+            (quoted_attribute_value
+              (attribute_value)))))
+      (text)
+      (comment)
+      (element
+        (start_tag
+          (tag_name)))
+      (end_tag
+        (tag_name)))
+    (end_tag
+      (tag_name))))
+
+===================================
+Components named like void elements
+===================================
+
+<template><Input v-model="x"><b>a</b></Input><Link to="/">b</Link></template>
+
+---
+
+(document
+  (template_element
+    (start_tag
+      (tag_name))
+    (element
+      (start_tag
+        (tag_name)
+        (directive_attribute
+          (directive_name)
+          (quoted_attribute_value
+            (attribute_value))))
+      (element
+        (start_tag
+          (tag_name))
+        (text)
+        (end_tag
+          (tag_name)))
+      (end_tag
+        (tag_name)))
+    (element
+      (start_tag
+        (tag_name)
+        (attribute
+          (attribute_name)
+          (quoted_attribute_value
+            (attribute_value))))
+      (text)
+      (end_tag
+        (tag_name)))
+    (end_tag
+      (tag_name))))
+
+===================
+No implied end tags
+===================
+
+<template><p><div>a</div></p><ul><li>a<li>b</li></li></ul></template>
+
+---
+
+(document
+  (template_element
+    (start_tag
+      (tag_name))
+    (element
+      (start_tag
+        (tag_name))
+      (element
+        (start_tag
+          (tag_name))
+        (text)
+        (end_tag
+          (tag_name)))
+      (end_tag
+        (tag_name)))
+    (element
+      (start_tag
+        (tag_name))
+      (element
+        (start_tag
+          (tag_name))
+        (text)
+        (element
+          (start_tag
+            (tag_name))
+          (text)
+          (end_tag
+            (tag_name)))
+        (end_tag
+          (tag_name)))
+      (end_tag
+        (tag_name)))
+    (end_tag
+      (tag_name))))
+
+============================================
+Shorthand directives separated by whitespace
+============================================
+
+<template><Comp :a :b="y" @c /></template>
+
+---
+
+(document
+  (template_element
+    (start_tag
+      (tag_name))
+    (element
+      (self_closing_tag
+        (tag_name)
+        (directive_attribute
+          (directive_value))
+        (directive_attribute
+          (directive_value)
+          (quoted_attribute_value
+            (attribute_value)))
+        (directive_attribute
+          (directive_value))))
+    (end_tag
+      (tag_name))))
+
+==============================
+Directive argument with colons
+==============================
+
+<template><Comp v-on:update:model-value="f" :xlink:href="u" /></template>
+
+---
+
+(document
+  (template_element
+    (start_tag
+      (tag_name))
+    (element
+      (self_closing_tag
+        (tag_name)
+        (directive_attribute
+          (directive_name)
+          (directive_value)
+          (directive_value)
+          (quoted_attribute_value
+            (attribute_value)))
+        (directive_attribute
+          (directive_value)
+          (directive_value)
+          (quoted_attribute_value
+            (attribute_value)))))
+    (end_tag
+      (tag_name))))
+
+==================================
+Less-than sign in an interpolation
+==================================
+
+<template><p>{{ a <b ? x : y }}</p></template>
+
+---
+
+(document
+  (template_element
+    (start_tag
+      (tag_name))
+    (element
+      (start_tag
+        (tag_name))
+      (interpolation
+        (raw_text))
+      (end_tag
+        (tag_name)))
+    (end_tag
+      (tag_name))))
+
+==========================
+Textarea and title content
+==========================
+
+<template><textarea>a <b> &amp; {{ c }}</textarea><title>t <i></title></template>
+
+---
+
+(document
+  (template_element
+    (start_tag
+      (tag_name))
+    (element
+      (start_tag
+        (tag_name))
+      (text)
+      (entity)
+      (text)
+      (interpolation
+        (raw_text))
+      (end_tag
+        (tag_name)))
+    (element
+      (start_tag
+        (tag_name))
+      (text)
+      (end_tag
+        (tag_name)))
+    (end_tag
+      (tag_name))))
+
+====================
+Custom block content
+====================
+
+<docs>
+# Title <b>
+</docs>
+<i18n lang="json">{"a": "<b>"}</i18n>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name))
+    (text)
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (text)
+    (end_tag
+      (tag_name))))
+
+============================
+Template in another language
+============================
+
+<template lang="pug">
+div(:a="b") {{ c }}
+</template>
+
+---
+
+(document
+  (template_element
+    (start_tag
+      (tag_name)
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (text)
+    (end_tag
+      (tag_name))))
+
+====================
+Namespaced component
+====================
+
+<template><Form.Input v-model="x" /><my_el></my_el></template>
+
+---
+
+(document
+  (template_element
+    (start_tag
+      (tag_name))
+    (element
+      (self_closing_tag
+        (tag_name)
+        (directive_attribute
+          (directive_name)
+          (quoted_attribute_value
+            (attribute_value)))))
+    (element
+      (start_tag
+        (tag_name))
+      (end_tag
+        (tag_name)))
+    (end_tag
+      (tag_name))))
+
+================================
+Directive with an empty argument
+================================
+
+<template><Comp :="attrs" @="handlers" v-bind:="more" @.stop="f" /></template>
+
+---
+
+(document
+  (template_element
+    (start_tag
+      (tag_name))
+    (element
+      (self_closing_tag
+        (tag_name)
+        (directive_attribute
+          (quoted_attribute_value
+            (attribute_value)))
+        (directive_attribute
+          (quoted_attribute_value
+            (attribute_value)))
+        (directive_attribute
+          (directive_name)
+          (quoted_attribute_value
+            (attribute_value)))
+        (directive_attribute
+          (directive_modifiers
+            (directive_modifier))
+          (quoted_attribute_value
+            (attribute_value)))))
+    (end_tag
+      (tag_name))))
+
+=================================
+Argument that starts with a colon
+=================================
+
+<template><Comp ::foo="val" ::="v" /></template>
+
+---
+
+(document
+  (template_element
+    (start_tag
+      (tag_name))
+    (element
+      (self_closing_tag
+        (tag_name)
+        (directive_attribute
+          (directive_value)
+          (quoted_attribute_value
+            (attribute_value)))
+        (directive_attribute
+          (directive_value)
+          (quoted_attribute_value
+            (attribute_value)))))
+    (end_tag
+      (tag_name))))
+
+===================
+Slot name with dots
+===================
+
+<template><VTable><template #item.name="{ item }">{{ item }}</template><template v-slot:header.name /></VTable></template>
+
+---
+
+(document
+  (template_element
+    (start_tag
+      (tag_name))
+    (element
+      (start_tag
+        (tag_name))
+      (template_element
+        (start_tag
+          (tag_name)
+          (directive_attribute
+            (directive_value)
+            (quoted_attribute_value
+              (attribute_value))))
+        (interpolation
+          (raw_text))
+        (end_tag
+          (tag_name)))
+      (element
+        (self_closing_tag
+          (tag_name)
+          (directive_attribute
+            (directive_name)
+            (directive_value))))
+      (end_tag
+        (tag_name)))
+    (end_tag
+      (tag_name))))
+
+================================
+Content of an element with v-pre
+================================
+
+<template><code v-pre>{{ raw }} <b>{{ x }}</b></code><p>{{ y }}</p></template>
+
+---
+
+(document
+  (template_element
+    (start_tag
+      (tag_name))
+    (element
+      (start_tag
+        (tag_name)
+        (directive_attribute
+          (directive_name)))
+      (text)
+      (element
+        (start_tag
+          (tag_name))
+        (text)
+        (end_tag
+          (tag_name)))
+      (end_tag
+        (tag_name)))
+    (element
+      (start_tag
+        (tag_name))
+      (interpolation
+        (raw_text))
+      (end_tag
+        (tag_name)))
+    (end_tag
+      (tag_name))))
+
+=============================================
+Comment-like text in a quoted attribute value
+=============================================
+
+<template><Comp label="<!--NAME-->" /></template>
+
+---
+
+(document
+  (template_element
+    (start_tag
+      (tag_name))
+    (element
+      (self_closing_tag
+        (tag_name)
+        (attribute
+          (attribute_name)
+          (quoted_attribute_value
+            (attribute_value)))))
+    (end_tag
+      (tag_name))))
+
+==================================================================
+Comments holding `<!--`, empty, and left open at the end of the file
+==================================================================
+
+<template><!-- a <!-- b --><p>x</p><!--><!---></template>
+<!-- c <script>x</script>
+
+---
+
+(document
+  (template_element
+    (start_tag
+      (tag_name))
+    (comment)
+    (element
+      (start_tag
+        (tag_name))
+      (text)
+      (end_tag
+        (tag_name)))
+    (comment)
+    (comment)
+    (end_tag
+      (tag_name)))
+  (comment))
+
+========================================
+Textarea content that starts with markup
+========================================
+
+<template><textarea><!-- t --><b>x</b></textarea></template>
+
+---
+
+(document
+  (template_element
+    (start_tag
+      (tag_name))
+    (element
+      (start_tag
+        (tag_name))
+      (text)
+      (end_tag
+        (tag_name)))
+    (end_tag
+      (tag_name))))

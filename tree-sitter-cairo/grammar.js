@@ -48,6 +48,7 @@ const TOKEN_TREE_NON_SPECIAL_PUNCTUATION = [
   '<=',
   '@',
   '..',
+  '..=',
   '_',
   '.',
   ',',
@@ -460,6 +461,7 @@ module.exports = grammar({
         $.generic_type_with_turbofish,
         $.scoped_type_identifier,
         $.snapshot_type,
+        $.reference_type,
         $.tuple_type,
         $.unit_type,
         $.array_type,
@@ -653,12 +655,14 @@ module.exports = grammar({
     slice_pattern: ($) => seq('[', sepBy(',', $._pattern), optional(','), ']'),
 
     // for example in let Foo {a, b} = c; it would be `Foo {a, b}`
+    // fork: `..` is an item of the comma-separated list, as in cairo-lang-parser: `Foo { .. }` and a
+    // trailing comma after it (`Foo { a, .., }`) parse.
     struct_pattern: ($) =>
       seq(
         field('type', choice($._type_identifier, $.scoped_type_identifier)),
         '{',
-        sepBy(',', $.field_pattern),
-        optional(choice(',', seq(',', '..'))),
+        sepBy(',', choice($.field_pattern, '..')),
+        optional(','),
         '}',
       ),
     // for example in let Foo { a: bar, b: baz } = c; it would be `a: bar` and `b: baz`
@@ -924,7 +928,10 @@ module.exports = grammar({
         seq(field('left', $.expression), '=', field('right', $.expression)),
       ),
     // break true
-    break_expression: ($) => prec.left(seq('break', optional($.expression))),
+    // fork: a bare `break` yields to a value that follows it, as a bare `return` does: `break (a, b)` breaks
+    // with a tuple (it was read as a call of `break`), `break -1` with a negation.
+    break_expression: ($) =>
+      choice(prec.left(seq('break', $.expression)), prec(-1, 'break')),
 
     // continue
     continue_expression: ($) => prec.left('continue'),
@@ -977,11 +984,13 @@ module.exports = grammar({
       ),
 
     // @1
+    // fork: `&x` (a reference, Cairo's experimental `repr_ptrs` feature) as in cairo-lang-parser
     unary_expression: ($) =>
-      prec(PREC.unary, seq(choice('-', '*', '!', '~', '@'), $.expression)),
+      prec(PREC.unary, seq(choice('-', '*', '!', '~', '@', '&'), $.expression)),
 
+    // fork: `a..=b` is an inclusive range (it was read as the assignment `(a..) = b`)
     range_expression: $ => prec.left(PREC.range, choice(
-      seq($.expression, '..', $.expression),
+      seq($.expression, choice('..', '..='), $.expression),
       seq($.expression, '..'),
       seq('..', $.expression),
       '..',
@@ -1179,6 +1188,8 @@ module.exports = grammar({
 
     // @Array<T>
     snapshot_type: ($) => seq('@', field('type', $._type)),
+    // fork: &Array<T> (a reference type, Cairo's experimental `repr_ptrs` feature), as `@` for snapshots
+    reference_type: ($) => seq('&', field('type', $._type)),
     // foo()
     call_expression: ($) =>
       prec(

@@ -1,7 +1,7 @@
 #include <tree_sitter/parser.h>
 #include <wctype.h>
 
-enum TokenType { CONVENTIONAL_PREFIX, TRAILER_VALUE };
+enum TokenType { CONVENTIONAL_PREFIX, TRAILER_VALUE, EOF_TOKEN, COMMENT_TAIL };
 
 void *tree_sitter_gitcommit_external_scanner_create() { return NULL; }
 
@@ -19,6 +19,29 @@ void tree_sitter_gitcommit_external_scanner_deserialize(void *p, const char *b,
 
 bool tree_sitter_gitcommit_external_scanner_scan(void *payload, TSLexer *lexer,
                                                  const bool *valid_symbols) {
+  // fork: zero-width end of input, so a subject needs no final newline
+  if (valid_symbols[EOF_TOKEN] && lexer->eof(lexer)) {
+    lexer->result_symbol = EOF_TOKEN;
+    return true;
+  }
+
+  // fork: the text of a comment line that ends the input without a newline;
+  // a line with a newline is left to the comment token of the grammar (not
+  // during error recovery, where every token is valid)
+  if (valid_symbols[COMMENT_TAIL] && !valid_symbols[CONVENTIONAL_PREFIX] &&
+      lexer->lookahead != '\n' && lexer->lookahead != '\r' &&
+      !lexer->eof(lexer)) {
+    while (lexer->lookahead != '\n' && lexer->lookahead != '\r' &&
+           !lexer->eof(lexer)) {
+      lexer->advance(lexer, false);
+    }
+    if (!lexer->eof(lexer)) {
+      return false;
+    }
+    lexer->result_symbol = COMMENT_TAIL;
+    return true;
+  }
+
   if (valid_symbols[CONVENTIONAL_PREFIX]) {
     lexer->result_symbol = CONVENTIONAL_PREFIX;
     if (iswcntrl(lexer->lookahead) || iswspace(lexer->lookahead) ||

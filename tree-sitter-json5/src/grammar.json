@@ -20,7 +20,7 @@
               },
               {
                 "type": "PATTERN",
-                "value": "[^\\n]*"
+                "value": "[^\\r\\n\\u2028\\u2029]*"
               }
             ]
           },
@@ -146,9 +146,18 @@
         "type": "SEQ",
         "members": [
           {
-            "type": "PATTERN",
-            "value": "[\\$_\\p{L}]",
-            "flags": "u"
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "PATTERN",
+                "value": "[\\$_\\p{L}\\p{Nl}]",
+                "flags": "u"
+              },
+              {
+                "type": "PATTERN",
+                "value": "\\\\u[0-9a-fA-F]{4}"
+              }
+            ]
           },
           {
             "type": "REPEAT",
@@ -156,13 +165,23 @@
               "type": "CHOICE",
               "members": [
                 {
-                  "type": "PATTERN",
-                  "value": "[\\$_\\p{L}]",
-                  "flags": "u"
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "PATTERN",
+                      "value": "[\\$_\\p{L}\\p{Nl}]",
+                      "flags": "u"
+                    },
+                    {
+                      "type": "PATTERN",
+                      "value": "\\\\u[0-9a-fA-F]{4}"
+                    }
+                  ]
                 },
                 {
                   "type": "PATTERN",
-                  "value": "[0-9]"
+                  "value": "[\\p{Mn}\\p{Mc}\\p{Nd}\\p{Pc}\\u200C\\u200D]",
+                  "flags": "u"
                 }
               ]
             }
@@ -257,7 +276,7 @@
                           "members": [
                             {
                               "type": "PATTERN",
-                              "value": "[\"'\\\\/bfnrtv]"
+                              "value": "[^1-9xu\\r\\n\\u2028\\u2029]"
                             },
                             {
                               "type": "PATTERN",
@@ -269,7 +288,7 @@
                             },
                             {
                               "type": "PATTERN",
-                              "value": "\\r?\\n"
+                              "value": "\\r\\n|[\\r\\n\\u2028\\u2029]"
                             }
                           ]
                         }
@@ -312,7 +331,7 @@
                           "members": [
                             {
                               "type": "PATTERN",
-                              "value": "[\"'\\\\/bfnrtv]"
+                              "value": "[^1-9xu\\r\\n\\u2028\\u2029]"
                             },
                             {
                               "type": "PATTERN",
@@ -324,7 +343,7 @@
                             },
                             {
                               "type": "PATTERN",
-                              "value": "\\r?\\n"
+                              "value": "\\r\\n|[\\r\\n\\u2028\\u2029]"
                             }
                           ]
                         }
@@ -641,7 +660,8 @@
     },
     {
       "type": "PATTERN",
-      "value": "\\s"
+      "value": "[\\s\\u00A0\\uFEFF\\u2028\\u2029\\p{Zs}]",
+      "flags": "u"
     }
   ],
   "conflicts": [],

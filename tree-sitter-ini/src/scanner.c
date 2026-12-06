@@ -6,10 +6,9 @@
 // - CONTINUATION / BLOCK_CONTINUATION is a newline followed by a line indented
 //   deeper than the setting it continues (Python configparser; blank lines and
 //   comment lines in between are skipped): that line is one more value of the
-//   setting. After `name =` with no value on its line,
-//   every deeper line continues it (BLOCK_CONTINUATION); after a value, only a
-//   deeper line without `=` does (CONTINUATION), so an indented `key = value`
-//   stays a setting of its own.
+//   setting, whatever it holds (fork.15: also a line with `=`, as configparser
+//   reads `--cov=x` under `addopts = -q`). BLOCK_CONTINUATION follows `name =`
+//   with no value on its line, CONTINUATION follows a value.
 // - SETTING_START is zero-width, at the first character of a setting name; it
 //   records the indentation the continuation lines are compared with.
 
@@ -43,7 +42,7 @@ static inline void skip_blanks(TSLexer *lexer) {
 // Blank lines and comment lines in between are skipped, as configparser does
 // (they stay blank lines and comments of their own). Reads ahead without
 // moving the end of the token.
-static bool next_line_continues(Scanner *scanner, TSLexer *lexer, bool block) {
+static bool next_line_continues(Scanner *scanner, TSLexer *lexer) {
   for (;;) {
     while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
       lexer->advance(lexer, false);
@@ -61,13 +60,7 @@ static bool next_line_continues(Scanner *scanner, TSLexer *lexer, bool block) {
     if (lexer->eof(lexer)) return false;
     break;
   }
-  if (lexer->get_column(lexer) <= scanner->indent) return false;
-  if (block) return true;
-  while (!lexer->eof(lexer) && !is_newline(lexer->lookahead)) {
-    if (lexer->lookahead == '=') return false;
-    lexer->advance(lexer, false);
-  }
-  return true;
+  return lexer->get_column(lexer) > scanner->indent;
 }
 
 static bool scan_line_end(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
@@ -98,7 +91,7 @@ static bool scan_line_end(Scanner *scanner, TSLexer *lexer, const bool *valid_sy
 
   if (valid_symbols[BLOCK_CONTINUATION] || valid_symbols[CONTINUATION]) {
     bool block = valid_symbols[BLOCK_CONTINUATION];
-    if (next_line_continues(scanner, lexer, block)) {
+    if (next_line_continues(scanner, lexer)) {
       lexer->result_symbol = block ? BLOCK_CONTINUATION : CONTINUATION;
       return true;
     }

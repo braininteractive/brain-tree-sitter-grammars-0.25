@@ -77,17 +77,21 @@ const PN_LOCAL_ESC = [
   '%'
 ].map(char => '\\' + char)
 
+const caseInsensitive = word => word
+  .split('')
+  .map(letter => `[${letter.toUpperCase()}${letter.toLowerCase()}]`)
+  .join('')
+
 String.prototype.toCaseInsensitiv = function () {
-  return alias(
-    token(new RegExp(
-      this
-        .split('')
-        .map(letter => `[${letter}${letter.toLowerCase()}]`)
-        .join('')
-    )),
-    this
-  )
+  return alias(token(new RegExp(caseInsensitive(this))), this)
 }
+
+// The tokens INSERT DATA, DELETE DATA and DELETE WHERE allow any amount of white space between the words (note 8 of
+// section 19.8), and comments are white space.
+const spacedKeyword = words => alias(
+  token(new RegExp(words.split(' ').map(caseInsensitive).join('(\\s|#[^\\r\\n]*[\\r\\n])+'))),
+  words
+)
 
 module.exports = grammar({
   name: 'sparql',
@@ -109,10 +113,14 @@ module.exports = grammar({
 
   rules: {
 
-    unit: $ => repeat(choice(
-      $._query,
-      $._update
-    )),
+    unit: $ => seq(
+      repeat(choice(
+        $._query,
+        $._update
+      )),
+      // an update request may be a prologue alone
+      optional($.prologue)
+    ),
 
     comment: $ => token(prec(-1, /#.*/)),
 
@@ -129,7 +137,8 @@ module.exports = grammar({
     ),
 
     // [3, 29-30]
-    _update: $ => seq(
+    // What follows a `;` belongs to the same request: an operation, a prologue or nothing.
+    _update: $ => prec.right(seq(
       optional($.prologue),
       seq(
         choice(
@@ -147,16 +156,20 @@ module.exports = grammar({
         ),
         optional(seq(
           ';',
-          $._update
+          optional(choice(
+            $._update,
+            $.prologue
+          ))
         ))
       )
-    ),
+    )),
 
     // [4]
-    prologue: $ => repeat1(choice(
+    // greedy: declarations after an update's `;` make one prologue, not one per declaration
+    prologue: $ => prec.right(repeat1(choice(
       $.base_declaration,
       $.prefix_declaration
-    )),
+    ))),
 
     // [5]
     base_declaration: $ => seq(
@@ -221,7 +234,7 @@ module.exports = grammar({
         ),
         seq(
           repeat($.dataset_clause),
-          'WHERE'.toCaseInsensitiv(), '{', $.triples_template, '}',
+          'WHERE'.toCaseInsensitiv(), '{', optional($.triples_template), '}',
           optional($.solution_modifier)
         )
       )
@@ -431,13 +444,13 @@ module.exports = grammar({
     ),
 
     // [38]
-    insert_data: $ => seq('INSERT DATA', $.quads),
+    insert_data: $ => seq(spacedKeyword('INSERT DATA'), $.quads),
 
     // [39]
-    delete_data: $ => seq('DELETE DATA', $.quads),
+    delete_data: $ => seq(spacedKeyword('DELETE DATA'), $.quads),
 
     // [40]
-    delete_where: $ => seq('DELETE WHERE', $.quads),
+    delete_where: $ => seq(spacedKeyword('DELETE WHERE'), $.quads),
 
     // [41]
     modify: $ => seq(
@@ -681,7 +694,7 @@ module.exports = grammar({
     // [73]
     construct_template: $ => seq(
       '{',
-      $.construct_triples,
+      optional($.construct_triples),
       '}'
     ),
 
@@ -726,7 +739,8 @@ module.exports = grammar({
     // [78]
     _predicate: $ => choice(
       $._var_or_iri,
-      'a'
+      'a',
+      alias($._prefixed_name_a, $.prefixed_name)
     ),
 
     // [79]
@@ -750,11 +764,13 @@ module.exports = grammar({
     ),
 
     // [83]
+    // The objects after a `;` may hold paths too (`?s :p ?o ; :q [ :r/:s ?t ]`): ObjectListPath there, as in rule [89]
+    // of SPARQL 1.2 and in the SPARQL 1.1 implementations (the 1.1 text has ObjectList).
     property_list_path: $ => seq(
       alias($.property_path, $.property),
       repeat(seq(
         ';',
-        optional(alias($.property_path_rest, $.property))
+        optional(alias($.property_path, $.property))
       ))
     ),
 
@@ -762,11 +778,6 @@ module.exports = grammar({
     property_path: $ => seq(
       $._predicate_path,
       alias($.object_list_path, $.object_list)
-    ),
-
-    property_path_rest: $ => seq(
-      $._predicate_path,
-      $.object_list,
     ),
 
     // [84]
@@ -814,6 +825,7 @@ module.exports = grammar({
     _primary_path: $ => choice(
       $._iri,
       'a',
+      alias($._prefixed_name_a, $.prefixed_name),
       seq('!', $.path_negated_property_set),
       seq('(', $._path, ')')
     ),
@@ -835,11 +847,13 @@ module.exports = grammar({
     path_one_in_property_set: $ => choice(
       $._iri,
       'a',
+      alias($._prefixed_name_a, $.prefixed_name),
       seq(
         '^',
         choice(
           $._iri,
-          'a'
+          'a',
+          alias($._prefixed_name_a, $.prefixed_name)
         )
       )
     ),
@@ -1166,7 +1180,7 @@ module.exports = grammar({
       seq('AVG'.toCaseInsensitiv(), '(', optional('DISTINCT'.toCaseInsensitiv()), $._expression, ')'),
       seq('SAMPLE'.toCaseInsensitiv(), '(', optional('DISTINCT'.toCaseInsensitiv()), $._expression, ')'),
       seq(
-        'GROUP_CONCAT', '(',
+        'GROUP_CONCAT'.toCaseInsensitiv(), '(',
         optional('DISTINCT'.toCaseInsensitiv()),
         $._expression,
         optional(seq(';', 'SEPARATOR'.toCaseInsensitiv(), '=', $.string)),
@@ -1197,8 +1211,8 @@ module.exports = grammar({
 
     // [134]
     boolean_literal: $ => choice(
-      'true',
-      'false'
+      'true'.toCaseInsensitiv(),
+      'false'.toCaseInsensitiv()
     ),
 
 
@@ -1233,7 +1247,7 @@ module.exports = grammar({
     // [139]
     iri_reference: $ => seq(
       '<',
-      token.immediate(/([^<>"{}|^`\\\x00-\x20])*/),
+      token.immediate(/([^<>"{}|^`\\\x00-\x20]|\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8})*/),
       token.immediate('>')
     ),
 
@@ -1241,6 +1255,19 @@ module.exports = grammar({
     namespace: $ => seq(
       optional($.pn_prefix),
       ':'
+    ),
+
+    // `a` is also the keyword for rdf:type, which the lexer returns for it wherever a predicate may follow, so there a
+    // prefixed name with the prefix `a` starts with that keyword; its colon follows at once (`a:b` is a prefixed
+    // name, `a :b` is rdf:type and an object)
+    _prefixed_name_a: $ => seq(
+      alias($._namespace_a, $.namespace),
+      optional($.pn_local)
+    ),
+
+    _namespace_a: $ => seq(
+      alias('a', $.pn_prefix),
+      token.immediate(':')
     ),
 
     // [142]
@@ -1336,8 +1363,8 @@ module.exports = grammar({
       '"""',
     ),
 
-    // [160]
-    echar: $ => /\\[tbnrf\\"']/,
+    // [160], and the codepoint escapes of section 19.2
+    echar: $ => /\\([tbnrf\\"']|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8})/,
 
 
     // [161]
@@ -1367,7 +1394,8 @@ module.exports = grammar({
     )),
 
     // [169]
-    pn_local: $ => token.immediate(seq(
+    // A local name may start with `:` (`::`, `z::`): right after a namespace it wins over the `:` of a next prefixed name.
+    pn_local: $ => token.immediate(prec(1, seq(
       choice(
         ...PN_CHARS_U,
         ':',
@@ -1390,6 +1418,6 @@ module.exports = grammar({
           ...PN_LOCAL_ESC
         )
       ))
-    )),
+    ))),
   }
 });

@@ -1,0 +1,102 @@
+================================================================================
+Types named like contextual keywords
+================================================================================
+
+struct Node {
+    pub union: union,
+    default: default,
+}
+impl union {}
+fn f(x: Vec<default>) -> raw {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (struct_item
+    name: (type_identifier)
+    body: (field_declaration_list
+      (field_declaration
+        (visibility_modifier)
+        name: (field_identifier)
+        type: (type_identifier))
+      (field_declaration
+        name: (field_identifier)
+        type: (type_identifier))))
+  (impl_item
+    type: (type_identifier)
+    body: (declaration_list))
+  (function_item
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        pattern: (identifier)
+        type: (generic_type
+          type: (type_identifier)
+          type_arguments: (type_arguments
+            (type_identifier)))))
+    return_type: (type_identifier)
+    body: (block)))
+
+================================================================================
+Trailing plus in bounds
+================================================================================
+
+fn f<T: Clone + Send +, U: 'static +>(a: Box<dyn Send +>) -> impl Copy + {}
+struct W<T: Clone + = ()>(T);
+fn g<T>()
+where
+    T: Ord +,
+{
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)
+        bounds: (trait_bounds
+          (type_identifier)
+          (type_identifier)))
+      (type_parameter
+        name: (type_identifier)
+        bounds: (trait_bounds
+          (lifetime
+            (identifier)))))
+    parameters: (parameters
+      (parameter
+        pattern: (identifier)
+        type: (generic_type
+          type: (type_identifier)
+          type_arguments: (type_arguments
+            (bounded_type
+              (dynamic_type
+                trait: (type_identifier)))))))
+    return_type: (bounded_type
+      (abstract_type
+        trait: (type_identifier)))
+    body: (block))
+  (struct_item
+    name: (type_identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)
+        bounds: (trait_bounds
+          (type_identifier))
+        default_type: (unit_type)))
+    body: (ordered_field_declaration_list
+      type: (type_identifier)))
+  (function_item
+    name: (identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        name: (type_identifier)))
+    parameters: (parameters)
+    (where_clause
+      (where_predicate
+        left: (type_identifier)
+        bounds: (trait_bounds
+          (type_identifier))))
+    body: (block)))

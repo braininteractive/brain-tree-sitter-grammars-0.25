@@ -14,7 +14,7 @@
 > replaced with a small valid Dhall expression; external C scanner
 > (`src/scanner.c`) kept and still compiled by `bindings/rust/build.rs`;
 > added a synthetic smoke-test corpus (`test/corpus_smoke/`) and
-> `tests/smoke.rs`. No grammar-rule changes.
+> `tests/smoke.rs`. No grammar-rule changes until fork.15 (see below).
 > **Depth note:** despite being described upstream as highlighting-oriented (see
 > "Scope" below), the tree is not shallow — it exposes fine-grained named kinds
 > (`let_expression`, `record_literal`, `union_type`, `lambda_expression`,
@@ -28,6 +28,16 @@
 > produced it (its token enum has `BLOCK_COMMENT_CONTENT` only; `-}` is `block_comment_close`) and no rule
 > used it, so it was a visible named symbol with no `node-types.json` entry. Same parse states (782);
 > node-types.json unchanged. Local corpus (5 files) against fork.13: 0 regressions, 0 changed trees. Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
+> **fork.15 (reference cross-check):** the dhall-lang test suite (`tests/parser`) is the reference:
+> success files 298 → 302 of 302 parse clean. Fixes: `#!` lines before the expression (Dhall 23
+> shebang, new `shebang` extra); an IPvFuture host takes hex digits and `V`; the scanner reads
+> nothing during error recovery (a never-produced `_error_sentinel`), so a broken file no longer has
+> block-comment content scanned to its end from every position: the bar check's hostile files, which
+> took 3 to 45 s with fork.14 (release build), parse in 0.1 to 1.7 s. Cases in
+> `test/corpus/comments.txt` and `test/corpus/import.txt`; the upstream tests with CR LF line ends
+> are kept byte for byte by `.gitattributes`. Parse states 782 → 782; node-types.json additive
+> (`shebang`). Known leniency: 68 of 94 failure files parse clean (spacing, keywords, bounds). Real
+> code: the 5 local files and 334 files of fresh projects parse clean; 0 changed trees.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 [Dhall](https://dhall-lang.org/) grammar for [tree-sitter](https://github.com/tree-sitter/tree-sitter)

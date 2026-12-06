@@ -11,15 +11,24 @@ const PREC = {
   and: 11,
   not: 12,
   compare: 13,
+  // Fork fix (fork.15): `^` binds between `|` and `&`, as in Python and in
+  // vyper's grammar.lark (`bitwise_xor: bitwise_xor "^" bitwise_and`);
+  // upstream swapped `&` and `^` (`a ^ b & c` read as `(a ^ b) & c`).
   bitwise_or: 14,
-  bitwise_and: 15,
-  xor: 16,
+  xor: 15,
+  bitwise_and: 16,
   shift: 17,
   plus: 18,
   times: 19,
   unary: 20,
   power: 21,
-  call: 22,
+  // Fork fix (fork.15): `extcall` / `staticcall` bind tighter than `**`
+  // (`?power: external_call | external_call "**" power`; the compiler reads
+  // them as Python's `await`): `staticcall p.f() ** 2` is
+  // `(staticcall p.f()) ** 2`. Calls, attributes and subscripts still bind
+  // tighter: `extcall a.b(c)`.
+  external_call: 22,
+  call: 23,
 }
 
 const SEMICOLON = ';'
@@ -68,6 +77,14 @@ module.exports = grammar({
     ']',
     ')',
     '}',
+
+    // Fork addition (fork.15): the external scanner returns the brackets so
+    // that it knows when it is between brackets (Python's tokenizer, which
+    // vyper parses with, keeps the nesting level), where a line break never
+    // closes a block.
+    '(',
+    '[',
+    '{',
   ],
 
   inline: $ => [
@@ -186,8 +203,11 @@ module.exports = grammar({
       optional(seq('from', field('cause', $.expression)))
     ),
 
+    // Fork addition (fork.15): Vyper 0.1 logged with `log.Transfer(a, b)`
+    // (`log` named the events of the contract); 0.2+ writes `log Transfer(a, b)`.
     log_statement: $ => seq(
       'log',
+      optional('.'),
       $._expressions,
     ),
 
@@ -309,9 +329,13 @@ module.exports = grammar({
       field('body', $._suite)
     ),
 
+    // Fork addition (fork.15): Vyper 0.1 declared external contracts with
+    // `contract`, renamed `interface` in 0.2 (`contract Token:`, also
+    // `contract Token():`); `contract` stays usable as a name.
     interface_definition: $ => seq(
-      'interface',
+      choice('interface', 'contract'),
       field('name', $.identifier),
+      optional(seq('(', ')')),
       ':',
       field('body', $.interface_sigs),
     ),
@@ -451,8 +475,19 @@ module.exports = grammar({
       $.attribute,
       $.list_splat_pattern,
       $.tuple_pattern,
-      $.list_pattern
+      $.list_pattern,
+      alias($._parenthesized_pattern, $.parenthesized_expression),
     ),
+
+    // Fork fix (fork.15): a parenthesized target is the target itself
+    // (`(a) = b`, as CPython reads it), the parenthesized expression it is on
+    // the right-hand side; upstream read it as a one-item `tuple_pattern`.
+    // A tuple needs a comma (`(a,) = b`).
+    _parenthesized_pattern: $ => prec(PREC.parenthesized_expression, seq(
+      '(',
+      $.pattern,
+      ')',
+    )),
 
     tuple_pattern: $ => seq(
       '(',
@@ -553,8 +588,8 @@ module.exports = grammar({
 
     // Vyper 0.4 marks calls to other contracts: `extcall token.transfer(to, n)`,
     // `staticcall oracle.price()`.
-    extcall: $ => prec(PREC.unary, seq('extcall', $.primary_expression)),
-    staticcall: $ => prec(PREC.unary, seq('staticcall', $.primary_expression)),
+    extcall: $ => prec(PREC.external_call, seq('extcall', $.primary_expression)),
+    staticcall: $ => prec(PREC.external_call, seq('staticcall', $.primary_expression)),
 
     not_operator: $ => prec(PREC.not, seq(
       'not',
@@ -940,6 +975,7 @@ module.exports = grammar({
         'error',
         'extcall',
         'staticcall',
+        'contract',
       ),
       $.identifier
     )),

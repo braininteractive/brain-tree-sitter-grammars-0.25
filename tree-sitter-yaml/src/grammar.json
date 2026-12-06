@@ -2912,6 +2912,38 @@
         }
       ]
     },
+    "_br_sgl_flw_njl_val_flw": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_br_als_val"
+          },
+          "named": true,
+          "value": "flow_node"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_br_sgl_prp_val"
+          },
+          "named": true,
+          "value": "flow_node"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_br_sgl_pln_flw_val"
+          },
+          "named": true,
+          "value": "flow_node"
+        }
+      ]
+    },
     "_r_flw_seq_val": {
       "type": "CHOICE",
       "members": [
@@ -3977,7 +4009,7 @@
           "type": "ALIAS",
           "content": {
             "type": "SYMBOL",
-            "name": "_r_flw_imp_r_par"
+            "name": "_r_flw_seq_imp_par"
           },
           "named": true,
           "value": "flow_pair"
@@ -4013,7 +4045,7 @@
           "type": "ALIAS",
           "content": {
             "type": "SYMBOL",
-            "name": "_br_flw_imp_r_par"
+            "name": "_br_flw_seq_imp_par"
           },
           "named": true,
           "value": "flow_pair"
@@ -4026,6 +4058,84 @@
           },
           "named": true,
           "value": "flow_pair"
+        }
+      ]
+    },
+    "_r_flw_seq_imp_par": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "key",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_r_sgl_flw_jsl_val"
+              }
+            },
+            {
+              "type": "SYMBOL",
+              "name": "_r_flw_jsl_ann_par"
+            }
+          ]
+        },
+        {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "key",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_r_sgl_flw_njl_val_flw"
+              }
+            },
+            {
+              "type": "SYMBOL",
+              "name": "_r_flw_njl_ann_par"
+            }
+          ]
+        }
+      ]
+    },
+    "_br_flw_seq_imp_par": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "key",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_br_sgl_flw_jsl_val"
+              }
+            },
+            {
+              "type": "SYMBOL",
+              "name": "_r_flw_jsl_ann_par"
+            }
+          ]
+        },
+        {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "key",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_br_sgl_flw_njl_val_flw"
+              }
+            },
+            {
+              "type": "SYMBOL",
+              "name": "_r_flw_njl_ann_par"
+            }
+          ]
         }
       ]
     },
@@ -4188,6 +4298,31 @@
                 {
                   "type": "SYMBOL",
                   "name": "_br_flw_imp_br_par"
+                },
+                {
+                  "type": "FIELD",
+                  "name": "key",
+                  "content": {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "SYMBOL",
+                        "name": "_r_flw_val_flw"
+                      },
+                      {
+                        "type": "SYMBOL",
+                        "name": "_br_flw_val_flw"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_r_flw_njl_ann_par"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_br_flw_njl_ann_par"
                 }
               ]
             },
@@ -4231,6 +4366,31 @@
                 {
                   "type": "SYMBOL",
                   "name": "_br_flw_imp_br_par"
+                },
+                {
+                  "type": "FIELD",
+                  "name": "key",
+                  "content": {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "SYMBOL",
+                        "name": "_r_flw_val_flw"
+                      },
+                      {
+                        "type": "SYMBOL",
+                        "name": "_br_flw_val_flw"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_r_flw_njl_ann_par"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_br_flw_njl_ann_par"
                 }
               ]
             },
@@ -4257,8 +4417,25 @@
           "type": "CHOICE",
           "members": [
             {
-              "type": "SYMBOL",
-              "name": "_r_sgl_flw_imp_par"
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "_r_sgl_flw_imp_par"
+                },
+                {
+                  "type": "FIELD",
+                  "name": "key",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_r_sgl_flw_val_flw"
+                  }
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_r_sgl_flw_njl_ann_par"
+                }
+              ]
             },
             {
               "type": "BLANK"
@@ -5962,6 +6139,38 @@
         }
       ]
     },
+    "_br_sgl_pln_flw_val": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_br_sgl_pln_flw"
+          },
+          "named": true,
+          "value": "plain_scalar"
+        },
+        {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "_br_sgl_prp"
+            },
+            {
+              "type": "ALIAS",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_r_sgl_pln_flw"
+              },
+              "named": true,
+              "value": "plain_scalar"
+            }
+          ]
+        }
+      ]
+    },
     "_r_pln_flw": {
       "type": "CHOICE",
       "members": [
@@ -6547,6 +6756,10 @@
     [
       "_r_flw_exp_par",
       "_r_sgl_flw_exp_par"
+    ],
+    [
+      "_r_flw_jsl_ann_par",
+      "_r_sgl_flw_jsl_ann_par"
     ],
     [
       "_r_dqt_str",

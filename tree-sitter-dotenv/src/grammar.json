@@ -43,6 +43,15 @@
                     },
                     "named": true,
                     "value": "identifier"
+                  },
+                  {
+                    "type": "ALIAS",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "_other_key"
+                    },
+                    "named": true,
+                    "value": "identifier"
                   }
                 ]
               }
@@ -101,6 +110,15 @@
                       },
                       "named": true,
                       "value": "identifier"
+                    },
+                    {
+                      "type": "ALIAS",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "_other_key"
+                      },
+                      "named": true,
+                      "value": "identifier"
                     }
                   ]
                 }
@@ -153,6 +171,15 @@
                     },
                     "named": true,
                     "value": "identifier"
+                  },
+                  {
+                    "type": "ALIAS",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "_other_key"
+                    },
+                    "named": true,
+                    "value": "identifier"
                   }
                 ]
               }
@@ -191,6 +218,15 @@
                       },
                       "named": true,
                       "value": "identifier"
+                    },
+                    {
+                      "type": "ALIAS",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "_other_key"
+                      },
+                      "named": true,
+                      "value": "identifier"
                     }
                   ]
                 }
@@ -211,6 +247,10 @@
     "identifier": {
       "type": "PATTERN",
       "value": "[A-Za-z_][A-Za-z0-9_]*"
+    },
+    "_other_key": {
+      "type": "PATTERN",
+      "value": "[A-Za-z0-9_]*[.\\-][A-Za-z0-9_.\\-]*|[0-9][A-Za-z0-9_.\\-]*"
     },
     "variable": {
       "type": "SEQ",
@@ -241,6 +281,23 @@
                   },
                   "named": true,
                   "value": "identifier"
+                },
+                {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "ALIAS",
+                      "content": {
+                        "type": "PATTERN",
+                        "value": ":[-=?+][^}\\r\\n]*"
+                      },
+                      "named": true,
+                      "value": "expansion"
+                    },
+                    {
+                      "type": "BLANK"
+                    }
+                  ]
                 },
                 {
                   "type": "STRING",
@@ -337,6 +394,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "_unquoted_string"
+        },
+        {
+          "type": "SYMBOL",
           "name": "variable"
         },
         {
@@ -354,7 +415,7 @@
       "type": "ALIAS",
       "content": {
         "type": "PATTERN",
-        "value": "[^\\#\\s\\\"\\'\\$]+(?:[ \\t]+[^\\#\\s\\\"\\'\\$]+)+"
+        "value": "[^#\\s\"'$][^\\s$]*(?:[ \\t]+[^#\\s$][^\\s$]*)+"
       },
       "named": true,
       "value": "string_content"
@@ -373,7 +434,7 @@
               "type": "ALIAS",
               "content": {
                 "type": "PATTERN",
-                "value": "[^']+"
+                "value": "([^'\\\\]|\\\\(.|\\r?\\n))+"
               },
               "named": true,
               "value": "string_content"
@@ -508,7 +569,7 @@
     },
     "value": {
       "type": "PATTERN",
-      "value": "([^#\\s\"'$\\\\]|\\\\[^\\r\\n]?)+"
+      "value": "([^#\\s\"'$\\\\]|\\\\[^\\r\\n]?)([^\\s$\\\\]|\\\\[^\\r\\n]?)*"
     }
   },
   "extras": [

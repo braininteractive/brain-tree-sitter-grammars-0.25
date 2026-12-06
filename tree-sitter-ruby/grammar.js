@@ -9,6 +9,8 @@ const PREC = {
   AND: -2,
   OR: -2,
   NOT: 5,
+  // `expr in pattern` sits at Ruby's `expr` level: below `defined?`, above `not`.
+  TEST_PATTERN: 7,
   DEFINED: 10,
   ALIAS: 11,
   ASSIGN: 15,
@@ -36,7 +38,7 @@ const ALPHA_CHAR = /[^\x00-\x1F\s0-9:;`"'@$#.,|^&<=>+\-*/\\%?!~()\[\]{}]/;
 
 module.exports = grammar({
   name: 'ruby',
-  inline: $ => [$._arg_rhs, $._call_operator],
+  inline: $ => [$._arg_rhs, $._call_operator, $._command_method],
 
   conflicts: $ => [
     // `return(...)` and friends: argument list or parenthesized statements.
@@ -78,6 +80,8 @@ module.exports = grammar({
     $._binary_star_star,
     $._element_reference_bracket,
     $._short_interpolation,
+    $._unary_plus,
+    $._unary_plus_num,
   ],
 
   extras: $ => [
@@ -216,6 +220,13 @@ module.exports = grammar({
       alias($.command_call, $.call),
       alias($.command_call_with_block, $.call),
       prec.left(alias($._chained_command_call, $.call)),
+      alias($._block_call, $.call),
+      // Ruby's `command` also covers `yield`, `return`, `break` and `next` with command arguments
+      // (`def each = yield :item`).
+      alias($.yield_command, $.yield),
+      alias($.return_command, $.return),
+      alias($.break_command, $.break),
+      alias($.next_command, $.next),
     ),
 
     _endless_command_rescue: $ => prec(PREC.RESCUE, seq(
@@ -230,6 +241,13 @@ module.exports = grammar({
       $._method_name,
       alias($.super, $.identifier),
       alias($.self, $.identifier),
+      alias($._keyword_setter, $.setter),
+    ),
+
+    // `def self=(value)`: as after any other name, an attached `=` makes a setter name.
+    _keyword_setter: $ => seq(
+      field('name', choice(alias($.super, $.identifier), alias($.self, $.identifier))),
+      token.immediate('='),
     ),
 
     rescue_modifier_arg: $ => prec(PREC.RESCUE,
@@ -262,6 +280,15 @@ module.exports = grammar({
     parameters: $ => seq(
       '(',
       commaSep($._formal_parameter),
+      ')',
+    ),
+
+    // `->(a, b = 1; c) { }`: as block parameters, parenthesized lambda parameters may end with
+    // block-local variables.
+    _lambda_parameters: $ => seq(
+      '(',
+      commaSep($._formal_parameter),
+      optional(seq(';', sep1(field('locals', $.identifier), ','))),
       ')',
     ),
 
@@ -423,7 +450,10 @@ module.exports = grammar({
       field('body', $.do),
     ),
 
-    in: $ => seq('in', $._arg),
+    // Ruby's `for x in expr_value do`: the value may be a command call (`for x in foo 1 do`).
+    // As for the `while` and `until` conditions, `_statement` is used (`_expression` costs
+    // about 400 more parse states).
+    in: $ => seq('in', $._statement),
     do: $ => seq(
       choice('do', $._terminator),
       optional($._statements),
@@ -617,7 +647,8 @@ module.exports = grammar({
 
     expression_reference_pattern: $ => seq('^', '(', field('value', $._expression), ')'),
 
-    _pattern_constant: $ => prec.right(-1, choice(
+    // -2: below Ruby's `operation` (`_operation`, -1), itself below `_variable` (0).
+    _pattern_constant: $ => prec.right(-2, choice(
       $.constant,
       alias($._pattern_constant_resolution, $.scope_resolution),
     )),
@@ -717,6 +748,7 @@ module.exports = grammar({
       alias($.command_call, $.call),
       alias($.command_call_with_block, $.call),
       prec.left(alias($._chained_command_call, $.call)),
+      alias($._block_call, $.call),
       alias($._endless_command_method, $.method),
       alias($._endless_command_singleton_method, $.singleton_method),
       alias($.return_command, $.return),
@@ -728,9 +760,9 @@ module.exports = grammar({
       $._arg,
     ),
 
-    match_pattern: $ => prec(100, seq(field('value', $._arg), '=>', field('pattern', $._pattern_top_expr_body))),
+    match_pattern: $ => seq(field('value', $._arg), '=>', field('pattern', $._pattern_top_expr_body)),
 
-    test_pattern: $ => prec(100, seq(field('value', $._arg), 'in', field('pattern', $._pattern_top_expr_body))),
+    test_pattern: $ => prec(PREC.TEST_PATTERN, seq(field('value', $._arg), 'in', field('pattern', $._pattern_top_expr_body))),
 
     _arg: $ => choice(
       alias($._unary_minus_pow, $.unary),
@@ -757,6 +789,12 @@ module.exports = grammar({
       $.hash,
       $.subshell,
       $._literal,
+      // `__FILE__`, `__LINE__` and `__ENCODING__` stay keywords where a pattern may
+      // follow too (`foo A => __FILE__` is a pair), and are `identifier` nodes in
+      // expressions, as before.
+      alias($.file, $.identifier),
+      alias($.line, $.identifier),
+      alias($.encoding, $.identifier),
       $.string,
       $.character,
       $.chained_string,
@@ -812,20 +850,27 @@ module.exports = grammar({
 
     command_call: $ => seq(
       choice(
-        $._call,
+        $._command_receiver_call,
         $._chained_command_call,
-        field('method', choice(
-          $._variable,
-          $._function_identifier,
-        )),
+        field('method', $._command_method),
       ),
       field('arguments', alias($.command_argument_list, $.argument_list)),
     ),
 
+    // The method of a call without parentheses, Ruby's `operation`: an identifier,
+    // a constant or `super`. Variables (`@a`, `@@a`, `$a`) and `self` are values,
+    // so in `@a -1`, `@a [1]`, `@a&b` or `$a ?1:2` the operator applies to them.
+    _command_method: $ => choice($._operation, $._function_identifier),
+
+    // `recv.meth` before command arguments. As in Ruby's lexer, a `{` right after the method
+    // name always opens a block (`x.each { a => b }`), never a hash argument.
+    _command_receiver_call: $ => prec(-1, $._call),
+
     command_call_with_block: $ => {
       const receiver = choice(
-        $._call,
-        field('method', choice($._variable, $._function_identifier)),
+        $._command_receiver_call,
+        $._chained_command_call,
+        field('method', $._command_method),
       );
       const args = field('arguments', alias($.command_argument_list, $.argument_list));
       const block = field('block', $.block);
@@ -836,11 +881,28 @@ module.exports = grammar({
       );
     },
 
+    // Ruby's `block_call`: method calls chained on a command call with a `do` block,
+    // `foo x do ... end.bar`, then optionally parenthesized arguments and a block
+    // (`_block_call`), or command arguments (`command_call`), possibly with a `do` block
+    // (`command_call_with_block`).
     _chained_command_call: $ => seq(
-      field('receiver', alias($.command_call_with_block, $.call)),
+      field('receiver', choice(
+        alias($.command_call_with_block, $.call),
+        alias($._chained_command_call, $.call),
+        alias($._block_call, $.call),
+      )),
       field('operator', $._call_operator),
       field('method', choice($.identifier, $._function_identifier, $.operator, $.constant)),
     ),
+
+    _block_call: $ => {
+      const args = field('arguments', $.argument_list);
+      return choice(
+        seq($._chained_command_call, args),
+        prec(PREC.CURLY_BLOCK, seq($._chained_command_call, optional(args), field('block', $.block))),
+        prec(PREC.DO_BLOCK, seq($._chained_command_call, optional(args), field('block', $.do_block))),
+      );
+    },
 
     call: $ => {
       const receiver = choice(
@@ -967,7 +1029,9 @@ module.exports = grammar({
       return prec.right(PREC.RANGE, choice(
         seq(begin, operator, end),
         seq(operator, end),
-        seq(begin, operator),
+        // As in Ruby, a line break after the operator does not end the range: `a..` at the end of a
+        // line takes its end from the next line. `_no_line_break` never matches; it tells the scanner.
+        seq(begin, operator, optional($._no_line_break)),
       ));
     },
 
@@ -1006,7 +1070,7 @@ module.exports = grammar({
       const operators = [
         [prec, PREC.DEFINED, 'defined?'],
         [prec.right, PREC.NOT, 'not'],
-        [prec.right, PREC.UNARY_MINUS, choice(alias($._unary_minus, '-'), alias($._binary_minus, '-'), '+')],
+        [prec.right, PREC.UNARY_MINUS, choice(alias($._unary_minus, '-'), alias($._binary_minus, '-'), alias($._unary_plus, '+'), '+')],
         [prec.right, PREC.COMPLEMENT, choice('!', '~')],
       ];
       // @ts-ignore
@@ -1021,7 +1085,7 @@ module.exports = grammar({
       const operators = [
         [prec, PREC.DEFINED, 'defined?'],
         [prec.right, PREC.NOT, 'not'],
-        [prec.right, PREC.UNARY_MINUS, choice(alias($._unary_minus, '-'), '+')],
+        [prec.right, PREC.UNARY_MINUS, choice(alias($._unary_minus, '-'), alias($._unary_plus, '+'), '+')],
         [prec.right, PREC.COMPLEMENT, choice('!', '~')],
       ];
       // @ts-ignore
@@ -1038,7 +1102,8 @@ module.exports = grammar({
     )),
 
     unary_literal: $ => prec.right(PREC.UNARY_MINUS, seq(
-      field('operator', choice(alias($._unary_minus_num, '-'), '+')),
+      // A sign directly before a digit belongs to the number (`-1`, `+1`); `+ 1` is a `unary`.
+      field('operator', choice(alias($._unary_minus_num, '-'), alias($._unary_plus_num, '+'))),
       field('operand', $._simple_numeric),
     )),
 
@@ -1092,9 +1157,16 @@ module.exports = grammar({
       $.constant,
     )),
 
+    // Ruby's `operation`. Where a token may continue an expression or start command arguments
+    // (`foo {`, `foo ..1`), the variable reading wins, so `_operation` sits below `_variable`
+    // (and `_pattern_constant` below both).
+    _operation: $ => prec.right(-1, choice($.super, $.identifier, $.constant)),
+
+    // As in Ruby, `!@` and `~@` also name the unary `!` and `~` (`def !@`, `:!@`, `x.!@`).
     operator: _ => choice(
       '..', '|', '^', '&', '<=>', '==', '===', '=~', '>', '>=', '<', '<=', '+', '!=',
-      '-', '*', '/', '%', '!', '!~', '**', '<<', '>>', '~', '+@', '-@', '~@', '[]', '[]=', '`',
+      '-', '*', '/', '%', '!', '!~', '**', '<<', '>>', '~', '+@', '-@', '~@', '!@',
+      '[]', '[]=', '`',
     ),
 
     _method_name: $ => choice(
@@ -1158,11 +1230,16 @@ module.exports = grammar({
     instance_variable: _ => token(seq('@', ALPHA_CHAR, IDENTIFIER_CHARS)),
     class_variable: _ => token(seq('@@', ALPHA_CHAR, IDENTIFIER_CHARS)),
 
-    global_variable: _ => /\$(-[a-zA-Z0-9_]|[!@&`'+~=/\\,;.<>*$?:"]|[0-9]+|[a-zA-Z_][a-zA-Z0-9_]*)/,
+    global_variable: _ => token(choice(
+      /\$(-[a-zA-Z0-9_]|[!@&`'+~=/\\,;.<>*$?:"]|[0-9]+)/,
+      seq('$', ALPHA_CHAR, IDENTIFIER_CHARS),
+    )),
 
     chained_string: $ => seq($.string, repeat1($.string)),
 
-    character: _ => /\?(\\\S(\{[0-9A-Fa-f]*\}|[0-9A-Fa-f]*|-\S([MC]-\S)?)?|\S)/,
+    // `?a`, `?\n`, `?\u{41}`, and control and meta characters as in `escape_sequence`
+    // (`?\C-a`, `?\M-\C-a`, `?\C-\]`).
+    character: _ => /\?(\\(c|C-|M-)(\\(c|C-|M-))?(\\(x[0-9a-fA-F]{1,2}|[0-7]{1,3}|[^ux0-7cCM\s])|[^\\\s])|\\\S(\{[0-9A-Fa-f]*\}|[0-9A-Fa-f]*)?|\S)/,
 
     interpolation: $ => choice(
       seq('#{', optional($._statements), '}'),
@@ -1234,6 +1311,9 @@ module.exports = grammar({
         /[0-7]{1,3}/, // octal
         /u[0-9a-fA-F]{4}/, // single unicode
         /u\{[0-9a-fA-F ]+\}/, // multiple unicode
+        // control and meta characters (`\cx`, `\C-x`, `\M-x`, `\M-\C-x`): the escaped
+        // character is part of the sequence, also `#` (`"\c#{x}"` has no interpolation)
+        /(c|C-|M-)(\\(c|C-|M-))?(\\(x[0-9a-fA-F]{1,2}|[0-7]{1,3}|[^ux0-7cCM])|[^\\])/,
       ),
     )),
 
@@ -1286,7 +1366,7 @@ module.exports = grammar({
     lambda: $ => seq(
       '->',
       field('parameters', optional(choice(
-        alias($.parameters, $.lambda_parameters),
+        alias($._lambda_parameters, $.lambda_parameters),
         alias($.bare_parameters, $.lambda_parameters),
       ))),
       field('body', choice($.block, $.do_block)),

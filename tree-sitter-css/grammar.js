@@ -18,6 +18,17 @@ const UTILITY_SPECIAL_GROUP = String.raw`\[${UTILITY_ELEMENT}*` +
 const UTILITY_PREFIX = String.raw`[^\s;{}()\[\]'",!]*`;
 const UTILITY_SUFFIX = String.raw`[^\s;{}\[\]'",!]`;
 
+const PREC = {
+  additive: 1,
+  multiplicative: 2,
+};
+
+// An at-rule name, in any letter case (`@MEDIA` is `@media`), as the anonymous `@name` node.
+function keyword(word) {
+  const pattern = word.replace(/[a-z]/g, (c) => `[${c}${c.toUpperCase()}]`);
+  return alias(token(new RegExp(pattern)), word);
+}
+
 export default grammar({
   name: 'css',
 
@@ -43,6 +54,17 @@ export default grammar({
     $._hash_hack_property_name,
     // `if` immediately followed by `(` (CSS Values 5 inline conditional).
     $._if_name,
+    // A name directly followed by `*` in an at-rule prelude: `@utility tab-* { … }`. Scanned only
+    // there, so that the lexer (also in error recovery) keeps no token overlapping `identifier`.
+    $._wildcard_identifier,
+    // Never produced: an alternative to a declaration's colon, so that it is valid exactly where a
+    // declaration may continue with `:`. The scanner looks ahead for `{` (pseudo-class) or `;`/`}`
+    // (declaration) only there; anywhere else a `:` can only start a pseudo-class.
+    $._ambiguous_colon,
+    // A unit directly after a number: `12px`, `50%`, `1\/2` (an escape). From the scanner, so
+    // that it wins over a longer `plain_value` (`12px/1.5` is `12px`, `/`, `1.5`; `120px\9` is
+    // `120px`, `\9`) and takes no part in error recovery, where a lone name is no unit.
+    $.unit,
   ],
 
   inline: $ => [
@@ -76,26 +98,27 @@ export default grammar({
     // Statements
 
     import_statement: $ => seq(
-      '@import',
+      keyword('@import'),
       $._value,
       sep(',', repeat1($._query)),
       ';',
     ),
 
     media_statement: $ => seq(
-      '@media',
+      keyword('@media'),
       sep1(',', $._query),
       $.block,
     ),
 
     charset_statement: $ => seq(
+      // Case-sensitive: only `@charset "` declares an encoding (CSS Syntax 3).
       '@charset',
       $._value,
       ';',
     ),
 
     namespace_statement: $ => seq(
-      '@namespace',
+      keyword('@namespace'),
       optional(alias($.identifier, $.namespace_name)),
       choice($.string_value, $.call_expression),
       ';',
@@ -103,7 +126,7 @@ export default grammar({
 
     keyframes_statement: $ => seq(
       choice(
-        '@keyframes',
+        keyword('@keyframes'),
         alias(/@[-a-z]+keyframes/, $.at_keyword),
       ),
       alias($.identifier, $.keyframes_name),
@@ -132,13 +155,13 @@ export default grammar({
     to: _ => 'to',
 
     supports_statement: $ => seq(
-      '@supports',
+      keyword('@supports'),
       $._query,
       $.block,
     ),
 
     container_statement: $ => seq(
-      '@container',
+      keyword('@container'),
       sep1(',', seq(
         optional(alias($.identifier, $.container_name)),
         $._query,
@@ -149,7 +172,7 @@ export default grammar({
     // CSS Functions and Mixins: `@function --name(--a <length>: 1px) returns <length> { ... }`.
     // A call site is an ordinary `call_expression`: `--name(1px)`.
     function_statement: $ => seq(
-      '@function',
+      keyword('@function'),
       field('name', alias($.identifier, $.function_name)),
       field('parameters', $.function_parameters),
       optional(seq('returns', field('return_type', $._css_type))),
@@ -184,26 +207,25 @@ export default grammar({
       ')',
     ),
 
+    // Both the root and the limit are optional (CSS Cascade 6): `@scope to (.content) { … }`.
     scope_statement: $ => seq(
-      '@scope',
-      optional(
-        seq(
-          '(', $._selector, ')',
-          optional(seq('to', '(', $._selector, ')')),
-        ),
-      ),
+      keyword('@scope'),
+      optional(seq('(', $._selector, ')')),
+      optional(seq('to', '(', $._selector, ')')),
       $.block,
     ),
 
+    // Any values, also separated by commas (CSS Syntax 3: an unknown at-rule's prelude is any
+    // component values): `@apply px-4 py-2;`, `@mixin focus-ring base, 0;` (postcss-mixins).
     postcss_statement: $ => prec(-1, seq(
       $.at_keyword,
-      repeat(choice($._value, $.important_value, alias($._utility_class, $.plain_value))),
+      repeat(choice($._value, $.important_value, alias($._utility_class, $.plain_value), ',')),
       ';',
     )),
 
     last_postcss_statement: $ => prec(-1, seq(
       $.at_keyword,
-      repeat(choice($._value, $.important_value, alias($._utility_class, $.plain_value))),
+      repeat(choice($._value, $.important_value, alias($._utility_class, $.plain_value), ',')),
     )),
 
     // Utility classes in `@apply` that no other value matches: arbitrary values and variants
@@ -218,6 +240,11 @@ export default grammar({
       // Tailwind 4's trailing important modifier: `rounded-full!` (not `hover:!x`, Tailwind 3's
       // leading one, which stays a `plain_value` and an `important_value`).
       /[a-zA-Z0-9_*-]([^\s;{}()\[\]'",!]*[^\s;{}()\[\]'",!:])?!/,
+      // Tailwind 3's leading important modifier before an opacity or fraction modifier, which an
+      // `important_value` cannot hold: `!bg-black/50`, `hover:!w-1/2`.
+      /![a-zA-Z0-9_-]+\/[^\s;{}()\[\]'",!]+/,
+      // Tailwind 4's container-query variants: `@md:flex`, `@xl/sidebar:hidden`.
+      /@[a-zA-Z0-9_-]*(\/[a-zA-Z0-9_-]+)?:[^\s;{}()\[\]'",]+/,
     )),
 
     at_rule: $ => seq(
@@ -243,7 +270,7 @@ export default grammar({
     _nested_selectors: $ => sep1(',', $._nesting_selector_compound),
 
     _nesting_selector_compound: $ => choice(
-      $.nesting_selector,
+      alias('&', $.nesting_selector),
       alias($._nested_pseudo_class_selector, $.pseudo_class_selector),
       alias($._nested_attribute_selector, $.attribute_selector),
     ),
@@ -328,6 +355,7 @@ export default grammar({
       // A type selector with escapes: `ng\:form`.
       alias($._escaped_name, $.tag_name),
       $.class_selector,
+      alias('&', $.nesting_selector),
       $.nesting_selector,
       $.pseudo_class_selector,
       $.pseudo_element_selector,
@@ -341,7 +369,9 @@ export default grammar({
       $.namespace_selector,
     ),
 
-    nesting_selector: _ => '&',
+    // `&` may also end a compound selector: `div&`, `.a&` (CSS Nesting; `&div` is invalid). Alone,
+    // it stays a leaf, as upstream.
+    nesting_selector: $ => prec(1, seq($._selector, '&')),
 
     universal_selector: _ => '*',
 
@@ -351,7 +381,8 @@ export default grammar({
       $.class_name,
     )),
 
-    pseudo_class_selector: $ => seq(
+    // A simple selector binds tighter than a combinator: `a b:hover` is `a` and `b:hover`.
+    pseudo_class_selector: $ => prec(1, seq(
       optional($._selector),
       alias($._pseudo_class_selector_colon, ':'),
       choice(
@@ -380,7 +411,7 @@ export default grammar({
         // CSS Modules' `:global` / `:local` before a selector (`:global .dark a`).
         alias(choice('host', $._css_modules_scope), $.class_name),
       ),
-    ),
+    )),
 
     // Kept as an `identifier` inside `class_name`, as any other named pseudo-class.
     _css_modules_scope: $ => alias(choice('global', 'local'), $.identifier),
@@ -395,20 +426,27 @@ export default grammar({
       alias($.pseudo_class_nth_child_arguments, $.arguments),
     ),
 
-    pseudo_element_selector: $ => seq(
+    pseudo_element_selector: $ => prec(1, seq(
       optional($._selector),
       '::',
-      alias($.identifier, $.tag_name),
-      optional(alias($.pseudo_element_arguments, $.arguments)),
-    ),
+      choice(
+        // `::slotted()` and `::cue()` take a selector, as `:not()` does: `::slotted(a:not(.b))`.
+        seq(alias('slotted', $.tag_name), alias($.pseudo_class_with_selector_arguments, $.arguments)),
+        seq(alias('cue', $.tag_name), optional(alias($.pseudo_class_with_selector_arguments, $.arguments))),
+        seq(
+          alias($.identifier, $.tag_name),
+          optional(alias($.pseudo_element_arguments, $.arguments)),
+        ),
+      ),
+    )),
 
-    id_selector: $ => seq(
+    id_selector: $ => prec(1, seq(
       optional($._selector),
       '#',
       alias(choice($.identifier, $._escaped_name), $.id_name),
-    ),
+    )),
 
-    attribute_selector: $ => seq(
+    attribute_selector: $ => prec(1, seq(
       optional($._selector),
       token(prec(1, '[')),
       alias(choice($.identifier, $.namespace_selector, $._escaped_name), $.attribute_name),
@@ -418,7 +456,7 @@ export default grammar({
         optional($.attribute_modifier),
       )),
       ']',
-    ),
+    )),
 
     // A name with escape sequences: `[ng\:cloak]`.
     _escaped_name: $ => seq(
@@ -441,7 +479,8 @@ export default grammar({
 
     adjacent_sibling_selector: $ => prec.left(seq(optional($._selector), '+', $._selector)),
 
-    namespace_selector: $ => prec.left(seq(optional($._selector), '|', $._selector)),
+    // Binds tighter than any combinator or simple selector: `a ns|b.c` is `a` and `(ns|b).c`.
+    namespace_selector: $ => prec.left(2, seq(optional($._selector), '|', $._selector)),
 
     pseudo_class_arguments: $ => seq(
       token.immediate('('),
@@ -485,7 +524,7 @@ export default grammar({
 
     declaration: $ => seq(
       $._property_name,
-      ':',
+      choice(':', alias($._ambiguous_colon, ':')),
       // The value may be empty, as custom properties allow: `--empty:;`, `--x: ;`.
       optional(seq(
         $._value,
@@ -500,7 +539,7 @@ export default grammar({
 
     last_declaration: $ => prec(1, seq(
       $._property_name,
-      ':',
+      choice(':', alias($._ambiguous_colon, ':')),
       optional(seq(
         $._value,
         repeat(seq(
@@ -615,7 +654,6 @@ export default grammar({
     ),
 
     // Dotted names such as cascade sub-layers: `@layer components.buttons`.
-    _wildcard_identifier: _ => /(--|-?[a-zA-Z_])[a-zA-Z0-9_-]*\*/,
 
     _dotted_identifier: _ => /(--|-?([a-zA-Z_]|[^\x00-\x7F]))([a-zA-Z0-9-_]|[^\x00-\x7F])*(\.(--|-?([a-zA-Z_]|[^\x00-\x7F]))([a-zA-Z0-9-_]|[^\x00-\x7F])*)+/,
 
@@ -631,7 +669,9 @@ export default grammar({
       $._query,
     )),
 
-    unary_query: $ => prec(1, seq(
+    // `not` and `only` cover the whole query: `not screen and (color)` is
+    // `not (screen and (color))` (Media Queries 4, `<media-query>`).
+    unary_query: $ => prec(-1, seq(
       choice('not', 'only'),
       $._query,
     )),
@@ -670,11 +710,12 @@ export default grammar({
 
     color_value: _ => seq('#', token.immediate(/[0-9a-fA-F]{3,8}/)),
 
+    // The content is above a comment, which may not start inside a string: `content: "/* "`.
     string_value: $ => choice(
       seq(
         '\'',
         repeat(choice(
-          alias(/[^\\'\n]+/, $.string_content),
+          alias(token.immediate(prec(1, /[^\\'\n]+/)), $.string_content),
           $.escape_sequence,
         )),
         '\'',
@@ -682,7 +723,7 @@ export default grammar({
       seq(
         '"',
         repeat(choice(
-          alias(/[^\\"\n]+/, $.string_content),
+          alias(token.immediate(prec(1, /[^\\"\n]+/)), $.string_content),
           $.escape_sequence,
         )),
         '"',
@@ -719,11 +760,10 @@ export default grammar({
       optional($.unit),
     ),
 
-    unit: _ => token.immediate(/[a-zA-Z%]+/),
-
+    // A line-name list may hold several names: `[main-end aside-start]`.
     grid_value: $ => seq(
       '[',
-      sep1(',', $._value),
+      sep1(',', repeat1($._value)),
       ']',
     ),
 
@@ -786,13 +826,17 @@ export default grammar({
       ')',
     ),
 
+    // Division. A line comment wins over it (`10px // note`); it shares the comment's precedence,
+    // which loses to a token that may contain `//` (`url("//cdn")`).
+    _slash: _ => alias(token(prec(-1, '/')), '/'),
+
     _progid_name: _ => token(prec(1, /[pP][rR][oO][gG][iI][dD]:\s*[a-zA-Z0-9_.]+/)),
 
-    binary_expression: $ => prec.left(seq(
-      $._value,
-      choice('+', '-', '*', '/', alias($._slash_before_call, '/')),
-      $._value,
-    )),
+    // `*` and `/` bind tighter than `+` and `-`: `1px + 2px * 3` is `1px + (2px * 3)`.
+    binary_expression: $ => choice(
+      prec.left(PREC.additive, seq($._value, choice('+', '-'), $._value)),
+      prec.left(PREC.multiplicative, seq($._value, choice('*', $._slash, alias($._slash_before_call, '/')), $._value)),
+    ),
 
     arguments: $ => seq(
       token.immediate('('),
@@ -803,7 +847,11 @@ export default grammar({
       ')',
     ),
 
-    _argument: $ => repeat1(choice($._value, '=')),
+    // A data type in `type()` and the `%` unit in `attr()`: `attr(data-size type(<length>), 0px)`,
+    // `type(<number>+)`, `attr(data-left %)`.
+    _argument: $ => repeat1(choice($._value, '=', alias($._syntax_component, $.plain_value))),
+
+    _syntax_component: _ => /<[a-zA-Z][a-zA-Z0-9-]*>[+#]?|%/,
 
     class_name: $ => seq(
       choice($.identifier, $.escape_sequence),
@@ -825,13 +873,11 @@ export default grammar({
       '/',
     )),
 
+    // A value never starts with a slash: `12px/normal` is `12px`, `/`, `normal`.
     plain_value: _ => token(seq(
       choice(
         seq(
-          repeat(choice(
-            /[-_]/,
-            /\/[^\*\s,;!{}()\[\]]/, // Slash not followed by a '*' (which would be a comment)
-          )),
+          repeat(/[-_]/),
           /[a-zA-Z]/,
         ),
         // An escape: `\.SFNSDisplay-Regular`, or the legacy IE hacks `1px \9`
@@ -842,6 +888,7 @@ export default grammar({
       repeat(choice(
         /[^/\s,;!{}()\[\]'"]/, // Not a slash, a quote or a delimiter character
         /\/[^\*\s,;!{}()\[\]'"]/, // Slash not followed by a '*' (which would be a comment)
+        /\\[^\r\n]/, // An escape, also of a space: `Font Awesome\ 5`
       )),
     )),
 

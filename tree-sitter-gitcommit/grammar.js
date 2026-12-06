@@ -21,14 +21,32 @@ module.exports = grammar({
   name: 'gitcommit',
   extras: () => [],
 
-  externals: ($) => [$._conventional_type, $._trailer_value],
+  // fork: `_eof` is a zero-width token at the end of the input;
+  // `_comment_tail` is the text of a last comment line without a newline
+  externals: ($) => [$._conventional_type, $._trailer_value, $._eof, $._comment_tail],
 
   rules: {
     source: ($) =>
       seq(
         repeat($.comment),
-        optional(seq(seq($.subject, NEWLINE), repeat($.comment))),
-        optional(seq(NEWLINE, alias(repeat($._body_line), $.message))),
+        optional(
+          choice(
+            seq(
+              // fork: the subject may end the input without a newline
+              seq($.subject, choice(NEWLINE, $._eof)),
+              repeat($.comment),
+              optional(
+                choice(
+                  seq(NEWLINE, alias(repeat($._body_line), $.message)),
+                  // fork: body lines right after the subject, without the
+                  // blank line (git takes them as more of the first paragraph)
+                  alias($._unseparated_body, $.message)
+                )
+              )
+            ),
+            seq(NEWLINE, alias(repeat($._body_line), $.message))
+          )
+        ),
         optional($._generated_comments),
         optional($._scissor)
       ),
@@ -47,6 +65,12 @@ module.exports = grammar({
         optional(seq('(', alias(SCOPE, $.scope), ')')),
         optional('!'),
         alias(/[:\uff1a]/, ':')
+      ),
+
+    _unseparated_body: ($) =>
+      seq(
+        choice($.message_line, $.trailer, $.breaking_change),
+        repeat($._body_line)
       ),
 
     _body_line: ($) =>
@@ -73,7 +97,13 @@ module.exports = grammar({
         '#',
         optional(WHITESPACE),
         optional(
-          choice(alias(COMMENT_TITLE, $.title), token(prec(-1, COMMENT)))
+          choice(
+            alias(COMMENT_TITLE, $.title),
+            token(prec(-1, COMMENT)),
+            // fork: a last comment line without a newline (external, so
+            // that the lexer does not grow)
+            $._comment_tail
+          )
         )
       ),
     _generated_comments: ($) =>

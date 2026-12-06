@@ -1,0 +1,251 @@
+==========================================
+Await with a parenthesized operand
+==========================================
+
+async function f() {
+  await (x).y();
+  await (await fetch(u)).json();
+  await [a];
+}
+
+---
+
+(program
+  (function_declaration
+    (identifier)
+    (formal_parameters)
+    (statement_block
+      (expression_statement
+        (await_expression
+          (call_expression
+            (member_expression
+              (parenthesized_expression
+                (identifier))
+              (property_identifier))
+            (arguments))))
+      (expression_statement
+        (await_expression
+          (call_expression
+            (member_expression
+              (parenthesized_expression
+                (await_expression
+                  (call_expression
+                    (identifier)
+                    (arguments
+                      (identifier)))))
+              (property_identifier))
+            (arguments))))
+      (expression_statement
+        (await_expression
+          (array
+            (identifier)))))))
+
+==========================================
+Return followed by a line break
+==========================================
+
+function f() {
+  return
+  (x)
+}
+function g() {
+  return
+  /re/.test(s)
+}
+function h() {
+  return
+  -1
+}
+
+---
+
+(program
+  (function_declaration
+    (identifier)
+    (formal_parameters)
+    (statement_block
+      (return_statement)
+      (expression_statement
+        (parenthesized_expression
+          (identifier)))))
+  (function_declaration
+    (identifier)
+    (formal_parameters)
+    (statement_block
+      (return_statement)
+      (expression_statement
+        (call_expression
+          (member_expression
+            (regex
+              (regex_pattern))
+            (property_identifier))
+          (arguments
+            (identifier))))))
+  (function_declaration
+    (identifier)
+    (formal_parameters)
+    (statement_block
+      (return_statement)
+      (expression_statement
+        (unary_expression
+          (number))))))
+
+==========================================
+Semicolon on the line after a trailing comment
+==========================================
+
+var a // note
+  ;
+var b
+
+---
+
+(program
+  (variable_declaration
+    (variable_declarator
+      (identifier))
+    (comment))
+  (variable_declaration
+    (variable_declarator
+      (identifier))))
+
+==================
+Dynamic deferred import
+==================
+
+import.defer("./m.js").then(ns => ns.f());
+
+---
+
+(program
+  (expression_statement
+    (call_expression
+      (member_expression
+        (call_expression
+          (meta_property)
+          (arguments
+            (string
+              (string_fragment))))
+        (property_identifier))
+      (arguments
+        (arrow_function
+          (identifier)
+          (call_expression
+            (member_expression
+              (identifier)
+              (property_identifier))
+            (arguments)))))))
+
+==================
+For-of takes an assignment expression
+==================
+
+for (x in a, b) {}
+for (x of a, b) {}
+
+---
+
+(program
+  (for_in_statement
+    left: (identifier)
+    right: (sequence_expression
+      (identifier)
+      (identifier))
+    body: (statement_block))
+  (for_in_statement
+    left: (identifier)
+    (ERROR
+      (identifier))
+    right: (identifier)
+    body: (statement_block)))
+
+==================
+Await with its operand on the next line
+==================
+
+async function f() {
+  await
+    g()
+}
+
+---
+
+(program
+  (function_declaration
+    (identifier)
+    (formal_parameters)
+    (statement_block
+      (expression_statement
+        (await_expression
+          (call_expression
+            (identifier)
+            (arguments)))))))
+
+==================
+Line after a declaration without initializer
+==================
+
+var count
+/^[0-9]+$/.test(text)
+let total
++value
+import a from "a"
+`ready`
+
+---
+
+(program
+  (variable_declaration
+    (variable_declarator
+      (identifier)))
+  (expression_statement
+    (call_expression
+      (member_expression
+        (regex
+          (regex_pattern))
+        (property_identifier))
+      (arguments
+        (identifier))))
+  (lexical_declaration
+    (variable_declarator
+      (identifier)))
+  (expression_statement
+    (unary_expression
+      (identifier)))
+  (import_statement
+    (import_clause
+      (identifier))
+    (string
+      (string_fragment)))
+  (expression_statement
+    (template_string
+      (string_fragment))))
+
+==========================================
+For-in head with a line break after the binding
+==========================================
+
+for (var a
+  of b);
+for (let [c, d]
+  in e) {}
+for (const f
+  of g);
+
+---
+
+(program
+  (for_in_statement
+    (identifier)
+    (identifier)
+    (empty_statement))
+  (for_in_statement
+    (array_pattern
+      (identifier)
+      (identifier))
+    (identifier)
+    (statement_block))
+  (for_in_statement
+    (identifier)
+    (identifier)
+    (empty_statement)))

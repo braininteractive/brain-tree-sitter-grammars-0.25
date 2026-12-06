@@ -30,6 +30,7 @@ export default grammar({
         prec(2, $.script_element),
         $.element_node,
         prec(-1, $.text_node),
+        alias($._escaped_mustache, $.text_node),
         prec(-2, alias($._loose_brace, $.text_node)),
         prec(-2, alias($._loose_lt, $.text_node)),
       ),
@@ -42,8 +43,12 @@ export default grammar({
     // - An HTML tag delimiter: `<` followed by a tag name, `/`, `!`, `@` or `:`
     // - An open/close Mustache delimiter ({, })
     // A `>` and a `<` that cannot start a tag (`a < b`, `a <= b`, `x => y`)
-    // are plain text, as in HTML.
-    text_node: () => token(/[^<{}]+/),
+    // are plain text, as in HTML. A `\` before `{` ends it: `\{{` escapes a
+    // mustache.
+    text_node: () => token(/([^<{}\\]|\\[^<{}])+/),
+
+    // `\{{name}}` is the text `{{name}}`, as Handlebars escapes it.
+    _escaped_mustache: () => token(seq("\\{{", /[^}]*/, "}}")),
 
     // A `<` that cannot start a tag (followed by a space, a digit, `=`...).
     // Kept apart from `text_node`'s regexp so that the whitespace before a
@@ -58,8 +63,8 @@ export default grammar({
     // by Glimmer as literal text (e.g. the trailing `}}` left over when a
     // single-line comment like `{{! ... {{#if}} ... }}` terminates early at the
     // inner `}}`). The low precedence ensures real `{{`/`}}` delimiters, which
-    // are longer matches, always win.
-    _loose_brace: () => token(prec(-1, /[{}]/)),
+    // are longer matches, always win. So is a `\` that escapes nothing.
+    _loose_brace: () => token(prec(-1, /[{}\\]/)),
 
     //
     // Primitives
@@ -74,7 +79,7 @@ export default grammar({
 
     // Matches the Handlebars NUMBER token: an integer with an optional
     // decimal part (e.g. `12`, `1.5`)
-    number_literal: () => /[0-9]+(\.[0-9]+)?/,
+    number_literal: () => /-?[0-9]+(\.[0-9]+)?/,
 
     boolean_literal: () => choice("true", "false"),
 
@@ -185,13 +190,17 @@ export default grammar({
         seq(
           optional($._style_element_whitespace),
           alias($.style_start_tag, $.start_tag),
-          optional($.raw_text),
+          repeat($._raw_text_content),
           alias($.style_end_tag, $.end_tag),
           optional($._style_element_whitespace),
         ),
       ),
 
     _style_element_whitespace: () => token(/\s+/),
+
+    // Mustaches are read before the HTML (`<style>{{#if x}}…{{/if}}</style>`).
+    _raw_text_content: ($) =>
+      choice($.raw_text, $.mustache_statement, $.block_statement),
 
 
     // These are only used as alias targets so the parse tree matches the
@@ -240,7 +249,7 @@ export default grammar({
         seq(
           optional($._style_element_whitespace),
           alias($.script_start_tag, $.start_tag),
-          optional($.raw_text),
+          repeat($._raw_text_content),
           alias($.script_end_tag, $.end_tag),
           optional($._style_element_whitespace),
         ),
@@ -382,12 +391,14 @@ export default grammar({
         $._mustache_safe_single_quote_string_literal,
         $._mustache_safe_double_quote_string_literal,
       ),
+    // The text of a quoted attribute value. It never starts with whitespace:
+    // whitespace before a mustache is skipped, not lexed into its `{{`.
     _mustache_safe_single_quote_string_literal_content: () =>
-      /([^'{]|\{[^'{])+/,
+      /([^'{\s]|\{[^'{])([^'{]|\{[^'{])*/,
     _mustache_safe_single_quote_string_literal: ($) =>
       seq("'", $._mustache_safe_single_quote_string_literal_content, "'"),
     _mustache_safe_double_quote_string_literal_content: () =>
-      /([^"{]|\{[^"{])+/,
+      /([^"{\s]|\{[^"{])([^"{]|\{[^"{])*/,
     _mustache_safe_double_quote_string_literal: ($) =>
       seq('"', $._mustache_safe_double_quote_string_literal_content, '"'),
 
@@ -400,7 +411,7 @@ export default grammar({
     identifier: () =>
       token(
         choice(
-          /(\.\.?\/)*[^<>"'/={}()\s\.,!|]+(\/[^<>"'/={}()\s\.,!|]+)*/,
+          /(\.\.?\/)*[^<>"'/={}()\s\.,!|~]+(\/[^<>"'/={}()\s\.,!|~]+)*/,
           /\.\.?/,
         ),
       ),

@@ -1,0 +1,670 @@
+================================================================================
+fork.15: conversion to a parenthesized pointer type, dereferenced
+================================================================================
+
+package p
+
+func f() {
+	a := *(*[]byte)(p)
+	*(*[2]uintptr)(q) = x
+	_ = *(*G[int, string])(p)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (short_var_declaration
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (unary_expression
+              operand: (type_conversion_expression
+                type: (parenthesized_type
+                  (pointer_type
+                    (slice_type
+                      element: (type_identifier))))
+                operand: (identifier)))))
+        (assignment_statement
+          left: (expression_list
+            (unary_expression
+              operand: (type_conversion_expression
+                type: (parenthesized_type
+                  (pointer_type
+                    (array_type
+                      length: (int_literal)
+                      element: (type_identifier))))
+                operand: (identifier))))
+          right: (expression_list
+            (identifier)))
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (unary_expression
+              operand: (type_conversion_expression
+                type: (parenthesized_type
+                  (pointer_type
+                    (generic_type
+                      type: (type_identifier)
+                      type_arguments: (type_arguments
+                        (type_elem
+                          (type_identifier))
+                        (type_elem
+                          (type_identifier))))))
+                operand: (identifier)))))))))
+
+================================================================================
+fork.15: pointer to an instantiated type in a method expression
+================================================================================
+
+package p
+
+func f() {
+	_ = (*S[K, V]).M
+	_ = *S[K, V](x)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (selector_expression
+              operand: (parenthesized_expression
+                (unary_expression
+                  operand: (type_instantiation_expression
+                    type: (type_identifier)
+                    (type_identifier)
+                    (type_identifier))))
+              field: (field_identifier))))
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (unary_expression
+              operand: (type_conversion_expression
+                type: (generic_type
+                  type: (type_identifier)
+                  type_arguments: (type_arguments
+                    (type_elem
+                      (type_identifier))
+                    (type_elem
+                      (type_identifier))))
+                operand: (identifier)))))))))
+
+================================================================================
+fork.15: channel direction binds to the leftmost chan
+================================================================================
+
+package p
+
+var (
+	a chan<- chan int
+	b chan<- <-chan int
+	c <-chan <-chan int
+	d chan (<-chan int)
+)
+
+func f() {
+	_ = <-chan int(c)
+	_ = (<-chan int)(c)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (var_declaration
+    (var_spec_list
+      (var_spec
+        name: (identifier)
+        type: (channel_type
+          value: (channel_type
+            value: (type_identifier))))
+      (var_spec
+        name: (identifier)
+        type: (channel_type
+          value: (channel_type
+            value: (type_identifier))))
+      (var_spec
+        name: (identifier)
+        type: (channel_type
+          value: (channel_type
+            value: (type_identifier))))
+      (var_spec
+        name: (identifier)
+        type: (channel_type
+          value: (parenthesized_type
+            (channel_type
+              value: (type_identifier)))))))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (unary_expression
+              operand: (type_conversion_expression
+                type: (channel_type
+                  value: (type_identifier))
+                operand: (identifier)))))
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (type_conversion_expression
+              type: (parenthesized_type
+                (channel_type
+                  value: (type_identifier)))
+              operand: (identifier))))))))
+
+================================================================================
+fork.15: parameter names all present or all absent
+================================================================================
+
+package p
+
+func f(a, b, c, d, e, f, g, h, i, j int) {}
+
+func g(a, b, c, d, e, f, g, h, i, j)
+
+func h(a, b, c, d, e, f, g, h, i, j int, rest ...string) {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        name: (identifier)
+        name: (identifier)
+        name: (identifier)
+        name: (identifier)
+        name: (identifier)
+        name: (identifier)
+        name: (identifier)
+        name: (identifier)
+        name: (identifier)
+        type: (type_identifier)))
+    body: (block))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        type: (type_identifier))
+      (parameter_declaration
+        type: (type_identifier))
+      (parameter_declaration
+        type: (type_identifier))
+      (parameter_declaration
+        type: (type_identifier))
+      (parameter_declaration
+        type: (type_identifier))
+      (parameter_declaration
+        type: (type_identifier))
+      (parameter_declaration
+        type: (type_identifier))
+      (parameter_declaration
+        type: (type_identifier))
+      (parameter_declaration
+        type: (type_identifier))
+      (parameter_declaration
+        type: (type_identifier))))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list
+      (parameter_declaration
+        name: (identifier)
+        name: (identifier)
+        name: (identifier)
+        name: (identifier)
+        name: (identifier)
+        name: (identifier)
+        name: (identifier)
+        name: (identifier)
+        name: (identifier)
+        name: (identifier)
+        type: (type_identifier))
+      (variadic_parameter_declaration
+        name: (identifier)
+        type: (type_identifier)))
+    body: (block)))
+
+================================================================================
+fork.15: type name before the block of a statement header
+================================================================================
+
+package p
+
+func f() {
+	for _, s := range t.xs {
+		f(s)
+	}
+	{
+		g()
+	}
+	if m[k] {
+		f()
+	}
+	{
+	}
+	switch x.y {
+	}
+	{
+	}
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (for_statement
+          (range_clause
+            left: (expression_list
+              (identifier)
+              (identifier))
+            right: (selector_expression
+              operand: (identifier)
+              field: (field_identifier)))
+          body: (block
+            (statement_list
+              (expression_statement
+                (call_expression
+                  function: (identifier)
+                  arguments: (argument_list
+                    (identifier)))))))
+        (block
+          (statement_list
+            (expression_statement
+              (call_expression
+                function: (identifier)
+                arguments: (argument_list)))))
+        (if_statement
+          condition: (index_expression
+            operand: (identifier)
+            index: (identifier))
+          consequence: (block
+            (statement_list
+              (expression_statement
+                (call_expression
+                  function: (identifier)
+                  arguments: (argument_list))))))
+        (block)
+        (expression_switch_statement
+          value: (selector_expression
+            operand: (identifier)
+            field: (field_identifier)))
+        (block)))))
+
+================================================================================
+fork.15: grouped declaration on one line
+================================================================================
+
+package p
+
+const ( A = 1 )
+
+var ( x = 1 )
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (const_declaration
+    (const_spec
+      name: (identifier)
+      value: (expression_list
+        (int_literal))))
+  (var_declaration
+    (var_spec_list
+      (var_spec
+        name: (identifier)
+        value: (expression_list
+          (int_literal))))))
+
+================================================================================
+fork.15: labels before a closing brace
+================================================================================
+
+package p
+
+func f() {
+L:
+M:
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (labeled_statement
+          label: (label_name)
+          (labeled_statement
+            label: (label_name)))))))
+
+================================================================================
+fork.15: method expression on a type literal
+================================================================================
+
+package p
+
+func f() {
+	_ = interface{ M() }.M
+	_ = struct{ T }.M
+	_ = (*struct{ T }).M
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (selector_expression
+              operand: (interface_type
+                (method_elem
+                  name: (field_identifier)
+                  parameters: (parameter_list)))
+              field: (field_identifier))))
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (selector_expression
+              operand: (struct_type
+                (field_declaration_list
+                  (field_declaration
+                    type: (type_identifier))))
+              field: (field_identifier))))
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (selector_expression
+              operand: (parenthesized_type
+                (pointer_type
+                  (struct_type
+                    (field_declaration_list
+                      (field_declaration
+                        type: (type_identifier))))))
+              field: (field_identifier))))))))
+
+================================================================================
+fork.15: generic method value with type arguments
+================================================================================
+
+package p
+
+func f() {
+	_ = v.M[int, string]
+	_ = s.f().M[A, B, C]
+	_ = pkg.F[A, B]
+	_ = a.b[i]
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (type_instantiation_expression
+              type: (qualified_type
+                package: (package_identifier)
+                name: (type_identifier))
+              (type_identifier)
+              (type_identifier))))
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (type_instantiation_expression
+              type: (selector_expression
+                operand: (call_expression
+                  function: (selector_expression
+                    operand: (identifier)
+                    field: (field_identifier))
+                  arguments: (argument_list))
+                field: (field_identifier))
+              (type_identifier)
+              (type_identifier)
+              (type_identifier))))
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (type_instantiation_expression
+              type: (qualified_type
+                package: (package_identifier)
+                name: (type_identifier))
+              (type_identifier)
+              (type_identifier))))
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (index_expression
+              operand: (selector_expression
+                operand: (identifier)
+                field: (field_identifier))
+              index: (identifier))))))))
+
+================================================================================
+fork.15: parenthesized new and make
+================================================================================
+
+package p
+
+func f() {
+	_ = (new)(int)
+	_ = (make)([]int, 0)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (call_expression
+              function: (parenthesized_expression
+                (identifier))
+              arguments: (argument_list
+                (identifier)))))
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (call_expression
+              function: (parenthesized_expression
+                (identifier))
+              arguments: (argument_list
+                (slice_type
+                  element: (type_identifier))
+                (int_literal)))))))))
+
+================================================================================
+fork.15: new with an operand that starts like a type
+================================================================================
+
+package p
+
+func f() {
+	_ = new(*n.Next())
+	_ = new(a[0])
+	_ = new((n + 1))
+	_ = new(*T)
+	_ = new(G[int])
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (call_expression
+              function: (identifier)
+              arguments: (argument_list
+                (unary_expression
+                  operand: (call_expression
+                    function: (selector_expression
+                      operand: (identifier)
+                      field: (field_identifier))
+                    arguments: (argument_list)))))))
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (call_expression
+              function: (identifier)
+              arguments: (argument_list
+                (index_expression
+                  operand: (identifier)
+                  index: (int_literal))))))
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (call_expression
+              function: (identifier)
+              arguments: (argument_list
+                (parenthesized_expression
+                  (binary_expression
+                    left: (identifier)
+                    right: (int_literal)))))))
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (call_expression
+              function: (identifier)
+              arguments: (argument_list
+                (pointer_type
+                  (type_identifier))))))
+        (assignment_statement
+          left: (expression_list
+            (identifier))
+          right: (expression_list
+            (call_expression
+              function: (identifier)
+              arguments: (argument_list
+                (generic_type
+                  type: (type_identifier)
+                  type_arguments: (type_arguments
+                    (type_elem
+                      (type_identifier))))))))))))
+
+================================================================================
+fork.15: composite literal type inferred in a send and an index
+================================================================================
+
+package p
+
+func f() {
+	ch <- {1, 2}
+	m[{1, 1}] = {2, 2}
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (package_clause
+    (package_identifier))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameter_list)
+    body: (block
+      (statement_list
+        (send_statement
+          channel: (identifier)
+          value: (literal_value
+            (literal_element
+              (int_literal))
+            (literal_element
+              (int_literal))))
+        (assignment_statement
+          left: (expression_list
+            (index_expression
+              operand: (identifier)
+              index: (literal_value
+                (literal_element
+                  (int_literal))
+                (literal_element
+                  (int_literal)))))
+          right: (expression_list
+            (literal_value
+              (literal_element
+                (int_literal))
+              (literal_element
+                (int_literal)))))))))
+

@@ -1,0 +1,252 @@
+========================================
+Declaration tags
+========================================
+
+{#each items as item (item.id)}
+  {const label = format(item)}
+  {let { a, b } = item}
+  <li>{label}</li>
+{/each}
+{constant}
+
+---
+
+(document
+  (each_statement
+    (each_start
+      (block_start_tag)
+      identifier: (svelte_raw_text)
+      parameter: (svelte_raw_text))
+    (declaration_tag
+      (svelte_raw_text))
+    (declaration_tag
+      (svelte_raw_text))
+    (element
+      (start_tag
+        (tag_name))
+      (expression
+        (svelte_raw_text))
+      (end_tag
+        (tag_name)))
+    (each_end
+      (block_end_tag)))
+  (expression
+    (svelte_raw_text)))
+
+========================================
+Snippet with type parameters
+========================================
+
+{#snippet row<T extends { id: string }>(item: T)}
+  {item.id}
+{/snippet}
+{#snippet run<T extends () => void>(f: T)}{/snippet}
+
+---
+
+(document
+  (snippet_statement
+    (snippet_start
+      (block_start_tag)
+      (snippet_name)
+      (snippet_type_parameters)
+      (svelte_raw_text))
+    (expression
+      (svelte_raw_text))
+    (snippet_end
+      (block_end_tag)))
+  (snippet_statement
+    (snippet_start
+      (block_start_tag)
+      (snippet_name)
+      (snippet_type_parameters)
+      (svelte_raw_text))
+    (snippet_end
+      (block_end_tag))))
+
+========================================
+JavaScript comments between attributes
+========================================
+
+<div
+  class="a"
+  // a line comment
+  /* a block comment */
+  id="b"
+></div>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value)))
+      (comment)
+      (comment)
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (end_tag
+      (tag_name))))
+
+========================================
+Unquoted attribute value before a self-closing delimiter
+========================================
+
+<svg>
+  <circle r=50/>
+  <circle r=60/>
+</svg>
+<a href=/docs/ class=x>d</a>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name))
+    (element
+      (self_closing_tag
+        (tag_name)
+        (attribute
+          (attribute_name)
+          (attribute_value))))
+    (element
+      (self_closing_tag
+        (tag_name)
+        (attribute
+          (attribute_name)
+          (attribute_value))))
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (attribute_name)
+        (attribute_value))
+      (attribute
+        (attribute_name)
+        (attribute_value)))
+    (text)
+    (end_tag
+      (tag_name))))
+
+========================================
+Implied end tags of option, thead and tbody
+========================================
+
+<select>
+  <option>a
+  <option>b
+  <optgroup label="g">
+    <option>c
+</select>
+<table>
+  <thead>
+  <tbody>
+  <tfoot>
+</table>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name))
+    (element
+      (start_tag
+        (tag_name))
+      (text))
+    (element
+      (start_tag
+        (tag_name))
+      (text))
+    (element
+      (start_tag
+        (tag_name)
+        (attribute
+          (attribute_name)
+          (quoted_attribute_value
+            (attribute_value))))
+      (element
+        (start_tag
+          (tag_name))
+        (text)))
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name))
+    (element
+      (start_tag
+        (tag_name)))
+    (element
+      (start_tag
+        (tag_name)))
+    (element
+      (start_tag
+        (tag_name)))
+    (end_tag
+      (tag_name))))
+
+========================================
+Component names with underscores and dollar signs
+========================================
+
+<ICONS.CHEVRON_LEFT />
+<Icons.$lock />
+<my-el_x></my-el_x>
+
+---
+
+(document
+  (element
+    (self_closing_tag
+      (tag_name)))
+  (element
+    (self_closing_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name))
+    (end_tag
+      (tag_name))))
+
+========================================
+Regular expressions with quotes in expressions
+========================================
+
+{#if text}
+  {@const m = text.match(/<a href="([^"]+)"/)}
+  <p title={s.replace(/'/g, '')}>{total / count}</p>
+{/if}
+
+---
+
+(document
+  (if_statement
+    (if_start
+      (block_start_tag)
+      condition: (svelte_raw_text))
+    (const_tag
+      (expression_tag)
+      (svelte_raw_text))
+    (element
+      (start_tag
+        (tag_name)
+        (attribute
+          (attribute_name)
+          (expression
+            (svelte_raw_text))))
+      (expression
+        (svelte_raw_text))
+      (end_tag
+        (tag_name)))
+    (if_end
+      (block_end_tag))))

@@ -12,6 +12,11 @@
 > attributes is valid (`/docs/`, `"* text=auto"` quoted as a whole); the last line may end
 > without a newline (it no longer leaves a zero-width `\0` token in the tree: 52 clean files
 > change by that). node-types.json byte-identical.
+> **fork.15 (reference cross-check):** compared with git's attr.c reading of each line (pattern,
+> attributes, set/unset/value states) on all local files: 1306 of 1306 files agree before and after.
+> Fix: an empty value (`text=`) sets the attribute to the empty string, as git reads it. 1 case in
+> `test/corpus/fork.txt`. Parse states 157 → 173; node-types.json unchanged. Real code (local
+> corpus, 1306 files): clean 100% of valid files before and after, 0 regressions, 0 changed trees.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-gitattributes

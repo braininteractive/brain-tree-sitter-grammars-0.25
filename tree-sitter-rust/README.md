@@ -39,6 +39,63 @@
 >   value (upstream made the bare `break` the callee / left operand: `call_expression(function:
 >   break_expression, ...)`). No node-types change. Corpus: `test/corpus/fork_flow_values.txt`
 >   (3 cases, also `continue`, `return (x)`, `yield (x)`).
+> - fork.15 cross-check against `syn` 2.0 (reference) and rustc's parser (arbiter of validity) on
+>   a local corpus of 12,418 `.rs` files and ~19k files of 51 public projects: trees identical to
+>   `syn` on 12,354 -> 12,407 of the 12,407 local files `syn` accepts; in 1,185 files of
+>   rust-lang/rust (`library/core`, `alloc`, `std`, `rustc_parse`, `rustc_ast`, `rustc_middle`'s
+>   MIR), files with errors 156 -> 0 (nightly syntax below). node-types.json: additive, except
+>   that `tuple_pattern` no longer lists `closure_expression` (see below).
+>   Against fork.14 on the same corpus: 0 regressions; the 53 changed trees are files that now
+>   match `syn` (30 prefix `..=b`, 15 `a..-b` / `a..*b`, 3 `a..(b)`, 5 brace-macro statements).
+>   - Ranges: prefix `..=b`; `a..-b`, `a..*p`, `a..&y`, `a..(b)` take the operand (the open `a..` is
+>     a GLR alternative with negative dynamic precedence, kept only where no operand can follow:
+>     `for i in 0.. {}`). Corpus `fork_ranges.txt` (5 cases).
+>   - A brace-delimited macro call that starts a statement ends it (`m! {} - 1`, `m! {} (a, b)`)
+>     unless `.` / `?` follow; assignments are right-associative; `|x| _ = f(x)`; `if break {}`
+>     (a `break` in a condition takes no block value, GLR like ranges); bindings named like
+>     contextual keywords (`raw @ (A | B)`). Corpus `fork_statements.txt` (7 cases).
+>   - node-types change: `tuple_pattern` no longer lists `closure_expression`. A closure is never a
+>     pattern; upstream added it so that `let (|x| x) = ..` (rustc's `weird-exprs.rs`, in
+>     `examples/`) parsed, but that is an or-pattern with a leading `|`, as upstream's match arms
+>     read it since `fix: allow or patterns to begin with a |`. `(| A | B, _)` is now an
+>     `or_pattern`, as in slices and tuple structs (case in `fork_statements.txt`).
+>   - Where predicates on any type (`dyn A: B`, `[(); N]: Sized`); attributes on closure parameters;
+>     `struct S where T: X;`; turbofish struct patterns (`S::<T> { .. }`); `extern r"C"`; an
+>     associated type default with bounds (`type Output: Clone = u8;`: `type_item` gains the field
+>     `bounds`). Corpus `fork_items.txt` (6 cases).
+>   - `1._m()` is an integer and a method (scanner: rustc's `is_id_start`); `f16` / `f128` suffixes;
+>     `gen::<T>()`. Corpus `fork_literals.txt` (3 cases). 2015 `try!(e)` / `try` as an identifier
+>     in expressions: `fork_edition2015.txt`.
+>   - Empty lists, additively: `struct S<>;`, `fn f<>()`, `impl<>`, `impl for<> Fn()`,
+>     `for<> fn()` keep plain `<` `>` tokens (field absent); `Vec<>`, `f::<>()`, `None::<>` hold the
+>     new kind `empty_type_arguments` in field `type_arguments`; `T: for<> Fn()` holds
+>     `empty_type_parameters` in `higher_ranked_trait_bound.type_parameters`; `T:`, `'a:`,
+>     `trait T: {}` keep a plain `:`; `where T:` holds `empty_trait_bounds` in field `bounds`.
+>     Corpus `fork_empty_lists.txt` (4 cases); the former `test/corpus_gaps/` files now parse.
+>   - Contextual keywords as type names (`u: union`, `impl default {}`); a trailing `+` in bounds
+>     (`T: Clone +`, `dyn Send +`, `-> impl Copy +`). Corpus `fork_types.txt` (2 cases).
+>   - Rust's whitespace beyond ASCII (U+0085, U+200E, U+200F, U+2028, U+2029) in `extras` and in
+>     the external scanner. Corpus `fork_whitespace.txt`.
+>   - Unstable syntax that rustc parses before gating it: `macro` items (`macro_definition`, which
+>     gains `visibility_modifier`; `macro m($e:expr) {}` is one `macro_rule`, rules are separated
+>     by `,` — `macro_rules!` now also accepts `,`); `const trait`, `impl const Tr for`,
+>     `[const]` / `~const` / `const` / `async` bounds (plain tokens); trait aliases (new kind
+>     `trait_alias_item`); attributes on a closure (`let g = #[coroutine] || {}`); `default impl`
+>     / `type` / `const`; `auto trait` (`auto` stays an identifier elsewhere); box patterns (new
+>     kind `box_pattern`); default field values (field `default_value`); generic const items;
+>     `become` (new kind `become_expression`); closure binders (`for<'a> |x| ..`) and `const`
+>     closures; `Tr<N = 3>`; `<S as Tr>::A { .. }`; `const impl` / `const unsafe impl`,
+>     `const unsafe trait`, impl restrictions (`pub impl(crate) trait`, new kind
+>     `impl_restriction`); `final fn`; bound modifiers after a `+` (`impl [const] Fn() + [const]
+>     Destruct`); `super let`; `do yeet` (new kind `yeet_expression`). Corpus `fork_unstable.txt`
+>     (19 cases). New tokens `auto`, `become`, `box`, `do`, `final`, `macro`, `yeet` and the
+>     keyword `super` of `super let` (`highlights.scm`: `@keyword`).
+>   - Parse table: the heads of impls, traits, closures and `type` items and the `const` / `let`
+>     keywords are hidden rules of their own (no tree change), so their optional parts no longer
+>     multiply the states: 4,060 -> 3,955 states with all of the above (`parser.c` 6.95 -> 7.19 MB:
+>     33 more symbols).
+>   - Not covered: `|| 1.. .m()`; a bare trait object starting with `for<'a>` followed by `+`
+>     bounds.
 > - Crate: version 0.25.0 (upstream 0.24.2), `links = "tree_sitter_rust"`, `cc = "1.2"`,
 >   licence/authors/repository per the fork. Rust binding keeps upstream's `LANGUAGE`,
 >   `NODE_TYPES`, `HIGHLIGHTS_QUERY`, `INJECTIONS_QUERY`, `TAGS_QUERY`; adds a doc example
@@ -50,15 +107,8 @@
 >   `let ... else`, inline `const {}`, const generics, GATs, macros, ...) and `tests/smoke.rs`
 >   (zero ERROR / zero MISSING per file, plus expected node kinds).
 >
-> **Upstream corpus:** 151/151 (167/167 with the 16 fork cases). **Smoke corpus:** 13 files,
+> **Upstream corpus:** 151/151 (218/218 with the 67 fork cases). **Smoke corpus:** 13 files,
 > 0 ERROR / 0 MISSING nodes.
-> **Known gaps** (parked in `test/corpus_gaps/`, not read by the smoke test):
-> - `where_predicate_empty_bounds.rs` — a where-predicate with an empty bound list
->   (`where T:,` / `[(); N]:,`): stable syntax but rare (mostly `generic_const_exprs`
->   well-formedness bounds). Fixing it would make `where_predicate.bounds` optional, which is
->   not a purely additive node-types change.
-> - `empty_generic_lists.rs` — `struct S<>;`, `fn f<>()`: stable but rare; fixing it would make
->   the children of `type_parameters` / `type_arguments` optional (not additive).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** conform/tests diff plus the grammar fixes above, rebased onto upstream
 > when it moves; each fix is dropped once upstream ships an equivalent.

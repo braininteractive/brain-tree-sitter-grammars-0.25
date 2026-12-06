@@ -108,8 +108,7 @@ FILE_TYPES = {
     "tree-sitter-gitignore": ["gitignore", ".dockerignore", ".npmignore", ".prettierignore", ".eslintignore"],
     "tree-sitter-gitattributes": ["gitattributes"],
     "tree-sitter-git-config": [".gitconfig", ".gitmodules"],
-    "tree-sitter-requirements": ["requirements.txt", "requirements-dev.txt", "requirements-test.txt",
-                                 "constraints.txt"],
+    "tree-sitter-requirements": ["requirements.txt", "requirements-dev.txt", "requirements-test.txt"],
     "tree-sitter-properties": ["properties"],
     "tree-sitter-go-mod": ["go.mod"],
     "tree-sitter-go-sum": ["go.sum"],
@@ -167,10 +166,13 @@ AMBIGUOUS = {"tree-sitter-objc": "m (MATLAB)", "tree-sitter-matlab": "m (Objecti
              "tree-sitter-cpp": "h (C headers)", "tree-sitter-ini": "cfg (other formats)"}
 
 
-# Some file kinds are recognised by their path: pip requirements under any name.
+# Some file kinds are recognised by their path: pip requirements and constraints files under any name.
+# A constraints file is `constraints.txt` or a `-`/`_` variant (`ci-constraints_py39.txt`); not a TypeScript
+# `constraintsX.errors.txt` baseline, and not a documentation page such as Django's docs/**/constraints.txt.
 PATH_RULES = {
     "tree-sitter-requirements": re.compile(
-        r"(^|/)(requirements/[^/]+\.(txt|in)|[^/]*requirements[^/]*\.(txt|in)|constraints[^/]*\.txt)$"),
+        r"(^|/)(requirements/[^/]+\.(txt|in)|[^/]*requirements[^/]*\.(txt|in))$"
+        r"|^(?!(.*/)?docs?/)(.*/)?([^/]*[-_])?constraints([-_][^/]*)?\.txt$"),
 }
 
 
@@ -301,13 +303,44 @@ FIXTURE_PATH = re.compile(
     r"(^|/)(fixtures?|testdata|invalids?|fail(ing|ures?)?|malformed|bad|negative|reject(ed)?|broken|"
     r"syntax[-_]?errors?|parse[-_]?errors?|error[-_]?recovery|expected[-_]?errors?)([/_.-]|$)", re.I)
 TEMPLATE_MARKERS = (b"{{", b"{%", b"<%", b"{#")
-# template sources named after their output (Quarkus `X.tpl.qute.kt`, Go text/template `templates/x.templ.go`)
-TEMPLATE_PATH = re.compile(r"\.(tpl|qute)\.[^/]*$|(^|/)templates?/(.*/)?[^/]*\.templ\.go$", re.I)
+# JSONTestSuite "must reject" files (n_*.json), also shipped as Erlang/OTP json_SUITE_data
+JSON_MUST_REJECT = re.compile(r"(^|/)(JSONTestSuite/test_parsing|json_SUITE_data)/n_[^/]*\.json$")
+# template sources named after their output (Quarkus `X.tpl.qute.kt`, Go text/template `templates/x.templ.go`),
+# and anything under a path with a `{{placeholder}}` (cookiecutter and copier project templates)
+TEMPLATE_PATH = re.compile(r"\{\{|\.(tpl|qute)\.[^/]*$|\.blade\.php$|(^|/)templates?/(.*/)?[^/]*\.templ\.go$", re.I)
+MERGE_CONFLICT = re.compile(rb"^<{7} \S", re.M)  # an unresolved git merge: not valid in any language
 C_TRACEPOINT = re.compile(rb"^\s*(TRACE_EVENT|DECLARE_EVENT_CLASS|DEFINE_EVENT|TRACE_EVENT_CONDITION|TRACE_EVENT_FN)\s*\(|"
                           rb"^#\s*define\s+TRACE_SYSTEM\b", re.M)
 C_ASM_HEADER = re.compile(rb"^\s*\.(macro|endm|globl|global|section|long|quad|align|type|size)\b(?!.*\\$)", re.M)
-C_OBJC = re.compile(rb"^\s*@(interface|implementation|protocol|end|property|class)\b|^\s*#import\b", re.M)
-C_FRAGMENT = re.compile(rb"\A(?:\s|//[^\n]*\n|/\*.*?\*/)*(?:[{},.\[]|\.\.\.)", re.S)
+C_OBJC = re.compile(rb"^\s*@(interface|implementation|protocol|end|property|class)\b|^\s*#import\b"
+                    rb"|\[\[NS[A-Z][A-Za-z]+\s+[a-z]\w*|@(available|selector)\s*\(|@autoreleasepool\b", re.M)  # ObjC(++) message sends too
+C_PLACEHOLDER_TEMPLATE = re.compile(rb"%%[A-Za-z_]\w*%%")  # project-template placeholders (e.g. JUCE Projucer)
+KOTLIN_FIXTURE_PATH = re.compile(r"/(commonTest/data|test/resources|compose-compiler-integration/testcases)/")
+KOTLIN_DIAGNOSTIC_MARKUP = re.compile(rb"<!([A-Z_]+(\([^)]*\))?(, *)?)+!>|^// FILE: ", re.M)
+KOTLIN_TEMPLATE_PATH = re.compile(r"/(templates|test-projects|testProject)/")
+# configs in brace blocks, not INI: BIRD `protocol bgp x {`, GRUB `menuentry '...' {`, JAAS `Name { ... };`
+INI_BRACE_OPEN = re.compile(rb"^[^\n=;#\[]*\{[ \t]*\r?$", re.M)
+INI_BRACE_CLOSE = re.compile(rb"^[ \t]*\};?[ \t]*\r?$", re.M)
+INI_OTHER_PATH = re.compile(r"(^|/)src/table/settings/[^/]*\.ini$")  # OpenTTD settings tables: C++ in [pre-amble]
+# not CSS in a .css file: `${x}` placeholders (Velocity, JS templates) or Jekyll front matter (also .scss)
+CSS_TEMPLATE = re.compile(rb"\$\{|\A---[ \t]*\r?\n")
+# Sass written in a .css file: a `$variable` as a value, or `&-suffix`/`&div` (CSS nesting takes `&` alone)
+CSS_SASS_ONLY = re.compile(rb":[ \t]*\$[\w-]|&[\w-]")
+SCSS_LESS_IMPORT = re.compile(rb"@import\s*\((less|css|reference|inline|once|multiple|optional)\b")  # Less only
+# not bash in a .sh file: other interpreters' shebangs or polyglot preambles, `#!upstart`, bats tests, zsh flags
+SH_OTHER = re.compile(rb"\A#![^\n]*\b(php|ruby|scala|tclsh|wish|python[0-9.]*|perl|node|upstart)\b|^\s*exec\s+(wish|tclsh|scala)\b|"
+                      rb"^<\?php|^@test\s|\$\{\(", re.M)
+# templates: ERB `<%`, Go/Helm/Twig `{{ x }}`, Maven filtering `${a.b}` (bash names have no dots), `<your_value>`
+SH_TEMPLATE = re.compile(rb"<%|\{\{[ .-]|\$\{[A-Za-z_][\w-]*\.[\w.-]+\}|<your[_-][\w-]+>")
+CAIRO0 = re.compile(rb"^%(lang|builtins)\b|^from starkware\.\S+ import\b", re.M)  # Cairo 0, not Cairo 1+
+PROTO_MAKEFILE = re.compile(r"(^|/)(Makefile|mkfile)\.proto$")  # make/mk files named after their protobuf target
+# a JavaScript module named .graphql (GraphQL has no `import ... from`, `export const`, `module.exports`)
+GRAPHQL_JS_MODULE = re.compile(rb"^\s*(import\s[^\n]*\sfrom\s|export\s+(default|const|let|var|function)\b)|"
+                               rb"\bmodule\.exports\s*=", re.M)
+# go-jsonnet test-suite programs that must fail to parse, also copied into sjsonnet's go_test_suite
+JSONNET_NEGATIVE = re.compile(r"(^|/)(error\.parse\.[^/]*|go_test_suite/.*)$")
+# Possessive `*+`: a skipped comment is never given back, so leading comments cannot backtrack exponentially.
+C_FRAGMENT = re.compile(rb"\A(?:\s|//[^\n]*\n|/\*.*?\*/)*+(?:[{},.\[]|\.\.\.)", re.S)
 CPP_MARKERS = re.compile(rb"^\s*(class|namespace|template\s*<|public:|private:|protected:|using\s+namespace)\b|::", re.M)
 TEMPLATE_LANGS = {"tree-sitter-html", "tree-sitter-css", "tree-sitter-scss", "tree-sitter-less", "tree-sitter-sass",
                   "tree-sitter-yaml", "tree-sitter-json", "tree-sitter-toml", "tree-sitter-dockerfile",
@@ -340,9 +373,9 @@ def categorize(label: str, path: str, data: bytes) -> str:
     used to hide a file from the regression comparison.
     """
     head = data[:4096]
-    if head.startswith((b"\xff\xfe", b"\xfe\xff")) or b"\0" in head:
+    if head.startswith((b"\xff\xfe", b"\xfe\xff")) or b"\0" in data:  # tree-sitter lexes NUL as end of input
         return "encoding"
-    if FIXTURE_PATH.search(path):
+    if FIXTURE_PATH.search(path) or JSON_MUST_REJECT.search(path):
         return "fixture"
     if listed_invalid(label, path) is not None:
         return "invalid"
@@ -350,6 +383,13 @@ def categorize(label: str, path: str, data: bytes) -> str:
         return "template"
     if TEMPLATE_PATH.search(path):
         return "template"
+    if MERGE_CONFLICT.search(data):
+        return "invalid"
+    if label.startswith("tree-sitter-php") and data.lstrip().startswith(b"<?hh"):
+        return "other-format"  # Hack
+    if label == "tree-sitter-ini" and (INI_OTHER_PATH.search(path) or
+                                       (INI_BRACE_OPEN.search(data) and INI_BRACE_CLOSE.search(data))):
+        return "other-format"
     if label == "tree-sitter-ini" and not re.search(rb"^\s*\[[^\]\n]+\]\s*$", data, re.M) and \
             not re.search(rb"^\s*[^#;\s\[][^=:\n]*[=:]", data, re.M):
         return "other-format"  # .cfg/.ini that is neither sections nor key = value (grub menus, device dumps)
@@ -367,10 +407,37 @@ def categorize(label: str, path: str, data: bytes) -> str:
             return "other-format"  # assembler included by .S files
         if label == "tree-sitter-cpp" and C_OBJC.search(data):
             return "other-format"  # Objective-C(++)
+        if "/Templates/" in path and C_PLACEHOLDER_TEMPLATE.search(data):
+            return "template"  # code generator templates with %%name%% placeholders
         if C_FRAGMENT.match(data):
             return "fragment"  # starts mid-construct: a snippet included or pasted into another file
+    if label == "tree-sitter-kotlin":
+        if KOTLIN_FIXTURE_PATH.search(path) or KOTLIN_DIAGNOSTIC_MARKUP.search(data):
+            return "fixture"  # compiler test data: `<!ERROR!>` diagnostics markup, `// FILE:` multi-file tests
+        if KOTLIN_TEMPLATE_PATH.search(path):
+            return "template"  # project generators with `<placeholder>` text
+    if label == "tree-sitter-bash" and SH_OTHER.search(data):
+        return "other-format"
+    if label == "tree-sitter-bash" and SH_TEMPLATE.search(data):
+        return "template"
+    if label == "tree-sitter-cairo" and CAIRO0.search(data):
+        return "other-format"
+    if label == "tree-sitter-proto" and PROTO_MAKEFILE.search(path):
+        return "other-format"
+    if label == "tree-sitter-graphql" and GRAPHQL_JS_MODULE.search(data):
+        return "other-format"
+    if label == "tree-sitter-jsonnet" and JSONNET_NEGATIVE.search(path):
+        return "fixture"
+    if label == "tree-sitter-cue" and re.search(r"(^|/)layouts/", path):
+        return "template"  # Hugo layouts that render CUE
     if label in ("tree-sitter-javascript",) and (b"@flow" in head or b"@noflow" in head):
         return "flow"
+    if label in ("tree-sitter-css", "tree-sitter-scss") and CSS_TEMPLATE.search(data):
+        return "template"
+    if label == "tree-sitter-css" and CSS_SASS_ONLY.search(data):
+        return "scss/less"
+    if label == "tree-sitter-scss" and SCSS_LESS_IMPORT.search(data):
+        return "other-format"
     if label == "tree-sitter-css" and re.search(rb"^\s*(@include|@mixin|@extend|\$[\w-]+\s*:|@[\w-]+\s*:)", data, re.M):
         return "scss/less"
     return "grammar?"

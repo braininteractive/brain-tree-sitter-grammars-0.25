@@ -1,0 +1,511 @@
+===
+Multiplier only directly after a number
+===
+
+size: 1Ki
+ratio: 2.5
+Pi: 3.1
+E: 25
+K: 1
+
+---
+
+(source_file
+  (field
+    (label
+      (identifier))
+    (value
+      (si_unit
+        (number)
+        unit: (multiplier))))
+  (field
+    (label
+      (identifier))
+    (value
+      (float)))
+  (field
+    (label
+      (identifier))
+    (value
+      (float)))
+  (field
+    (label
+      (identifier))
+    (value
+      (number)))
+  (field
+    (label
+      (identifier))
+    (value
+      (number))))
+
+===
+Quotes next to interpolations in a multiline string
+===
+
+a: 1
+b: 2
+x: """
+	\(a)'\(b) and '""'
+	"""
+
+---
+
+(source_file
+  (field
+    (label
+      (identifier))
+    (value
+      (number)))
+  (field
+    (label
+      (identifier))
+    (value
+      (number)))
+  (field
+    (label
+      (identifier))
+    (value
+      (string
+        (interpolation
+          (identifier))
+        (interpolation
+          (identifier))))))
+
+===
+Raw string as a label
+===
+
+#"a b"#: 1
+r: {#"x"#: 2}
+
+---
+
+(source_file
+  (field
+    (label
+      (string))
+    (value
+      (number)))
+  (field
+    (label
+      (identifier))
+    (value
+      (struct_lit
+        (field
+          (label
+            (string))
+          (value
+            (number)))))))
+
+===
+null, true, false and _ as labels
+===
+
+x: {null: 1, true: 2, false: 3, _: 4}
+y: x.null
+
+---
+
+(source_file
+  (field
+    (label
+      (identifier))
+    (value
+      (struct_lit
+        (field
+          (label
+            (identifier))
+          (value
+            (number)))
+        (field
+          (label
+            (identifier))
+          (value
+            (number)))
+        (field
+          (label
+            (identifier))
+          (value
+            (number)))
+        (field
+          (label
+            (identifier))
+          (value
+            (number))))))
+  (field
+    (label
+      (identifier))
+    (value
+      (selector_expression
+        (identifier)
+        (identifier)))))
+
+===
+Builtin names as references
+===
+
+len: 1
+x: len
+y: close + 1
+
+---
+
+(source_file
+  (field
+    (label
+      (identifier))
+    (value
+      (number)))
+  (field
+    (label
+      (identifier))
+    (value
+      (identifier)))
+  (field
+    (label
+      (identifier))
+    (value
+      (binary_expression
+        left: (identifier)
+        right: (number)))))
+
+===
+Nested brackets in attributes
+===
+
+a: 1 @foo((x), y=[1, 2], z={c})
+b: 2 @bar(x<1, *[1] | [2])
+
+---
+
+(source_file
+  (field
+    (label
+      (identifier))
+    (value
+      (number))
+    (attribute
+      name: (identifier)
+      (identifier)
+      (identifier)
+      (number)
+      (number)
+      (identifier)
+      (identifier)))
+  (field
+    (label
+      (identifier))
+    (value
+      (number))
+    (attribute
+      name: (identifier)
+      (identifier)
+      (number)
+      (number)
+      (number))))
+
+===
+Dynamic label after a reference
+===
+
+k: "x"
+a: k
+(k): 2
+
+---
+
+(source_file
+  (field
+    (label
+      (identifier))
+    (value
+      (string)))
+  (field
+    (label
+      (identifier))
+    (value
+      (identifier)))
+  (field
+    (label
+      (dynamic
+        (identifier)))
+    (value
+      (number))))
+
+===
+Index with a trailing comma
+===
+
+l: [1, 2]
+a: l[0,]
+b: l[1
+]
+
+---
+
+(source_file
+  (field
+    (label
+      (identifier))
+    (value
+      (list_lit
+        (number)
+        (number))))
+  (field
+    (label
+      (identifier))
+    (value
+      (index_expression
+        (identifier)
+        index: (number))))
+  (field
+    (label
+      (identifier))
+    (value
+      (index_expression
+        (identifier)
+        index: (number)))))
+
+===
+Underscore after a base prefix
+===
+
+a: 0x_ff
+b: 0b_1
+c: 0o_7
+
+---
+
+(source_file
+  (field
+    (label
+      (identifier))
+    (value
+      (number)))
+  (field
+    (label
+      (identifier))
+    (value
+      (number)))
+  (field
+    (label
+      (identifier))
+    (value
+      (number))))
+
+===
+Unary equality
+===
+
+a: ==5
+
+---
+
+(source_file
+  (field
+    (label
+      (identifier))
+    (value
+      (unary_expression
+        argument: (number)))))
+
+===
+Postfix alias naming the field only
+===
+
+a~(X): 1
+b: X
+
+---
+
+(source_file
+  (field
+    (label
+      (identifier))
+    (postfix_alias
+      field: (identifier))
+    (value
+      (number)))
+  (field
+    (label
+      (identifier))
+    (value
+      (identifier))))
+
+===
+Comprehensions with several guards in a list
+===
+
+m: [
+	if a != _|_ if b != _|_ for v in c {
+		{x: v}
+	},
+	if a != _|_ if d != _|_ for v in e {
+		{x: v}
+	},
+]
+
+---
+
+(source_file
+  (field
+    (label
+      (identifier))
+    (value
+      (list_lit
+        (comprehension
+          (guard_clause
+            condition: (binary_expression
+              left: (identifier)
+              right: (bottom)))
+          (guard_clause
+            condition: (binary_expression
+              left: (identifier)
+              right: (bottom)))
+          (for_clause
+            (identifier)
+            (identifier))
+          (struct_lit
+            (struct_lit
+              (field
+                (label
+                  (identifier))
+                (value
+                  (identifier))))))
+        (comprehension
+          (guard_clause
+            condition: (binary_expression
+              left: (identifier)
+              right: (bottom)))
+          (guard_clause
+            condition: (binary_expression
+              left: (identifier)
+              right: (bottom)))
+          (for_clause
+            (identifier)
+            (identifier))
+          (struct_lit
+            (struct_lit
+              (field
+                (label
+                  (identifier))
+                (value
+                  (identifier))))))))))
+
+===
+Raw strings with several #
+===
+
+a: ##"x "# y \#n \##n"##
+b: ##'z'##
+c: #"""#
+d: #"a \#(##"b"##) c"#
+e: ##"""
+	p "#""" q \##(a)
+	"""##
+f: """
+	g \
+	h
+	"""
+
+---
+
+(source_file
+  (field
+    (label
+      (identifier))
+    (value
+      (string
+        (escape_char))))
+  (field
+    (label
+      (identifier))
+    (value
+      (string)))
+  (field
+    (label
+      (identifier))
+    (value
+      (string)))
+  (field
+    (label
+      (identifier))
+    (value
+      (string
+        (raw_interpolation
+          (string)))))
+  (field
+    (label
+      (identifier))
+    (value
+      (string
+        (raw_interpolation
+          (identifier)))))
+  (field
+    (label
+      (identifier))
+    (value
+      (string
+        (escape_char)))))
+
+===
+Raw strings with one #: other quotes and backslashes
+===
+
+a: #"it'# x"#
+b: #"a\"#
+c: #'b"#'#
+d: #"""
+	x '""# y
+	"""#
+
+---
+
+(source_file
+  (field
+    (label
+      (identifier))
+    (value
+      (string)))
+  (field
+    (label
+      (identifier))
+    (value
+      (string)))
+  (field
+    (label
+      (identifier))
+    (value
+      (string)))
+  (field
+    (label
+      (identifier))
+    (value
+      (string))))
+
+===
+Raw strings with several # as labels and in attributes
+===
+
+@a(##)
+
+##"l"##: ###"m"##"### @b(##"x"##)
+
+---
+
+(source_file
+  (attribute
+    name: (identifier)
+    (identifier)
+    (identifier))
+  (field
+    (label
+      (string))
+    (value
+      (string))
+    (attribute
+      name: (identifier)
+      (identifier)
+      (string)
+      (identifier))))

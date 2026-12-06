@@ -556,7 +556,15 @@
       "required": true,
       "types": [
         {
+          "type": "block_statement",
+          "named": true
+        },
+        {
           "type": "end_tag",
+          "named": true
+        },
+        {
+          "type": "mustache_statement",
           "named": true
         },
         {
@@ -619,7 +627,15 @@
       "required": true,
       "types": [
         {
+          "type": "block_statement",
+          "named": true
+        },
+        {
           "type": "end_tag",
+          "named": true
+        },
+        {
+          "type": "mustache_statement",
           "named": true
         },
         {

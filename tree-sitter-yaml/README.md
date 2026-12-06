@@ -14,9 +14,9 @@
 > with CLI 0.25.10 reproduces all three `src/schema.*.c` byte-for-byte; the intermediate
 > `schema/*/src/parser.c` files are left as upstream committed them.
 > **Changes vs upstream:**
-> - No grammar change (`src/node-types.json` is byte-identical to upstream's). Scanner fixes in
->   `src/scanner.c` (fork.13), all found by hostile inputs or real files; crates.io 0.7.2 has
->   every one of these bugs:
+> - No grammar change before fork.15 (`src/node-types.json` stays byte-identical to upstream's,
+>   also after items 9-12). Scanner fixes in `src/scanner.c` (fork.13), all found by hostile
+>   inputs or real files; crates.io 0.7.2 has every one of these bugs:
 >   1. `serialize` checked its bound before writing a 4-byte indentation entry and could write
 >      2 bytes past the runtime's 1,024-byte buffer: about 250 nested block levels made the
 >      runtime abort on its length assertion (memory corruption without assertions). The stack
@@ -62,18 +62,41 @@
      the template/fixture/encoding causes that still fail, 236 are rejected by libyaml and 9 use
      YAML 1.1-only forms (`*alias: v` keys, a directive after an unterminated document, a lone
      `-` in a flow sequence).
-  New corpus cases: `test/corpus/fork_additions.txt` (4 cases). One upstream corpus expectation
->   changed: spec example "Invalid Tag Shorthands" (an invalid input, `06_structures.txt`) — the
->   upstream tree ended at the error and dropped the second item; it is now a local ERROR inside
->   the stream. Regression tests: `tests/hostile.rs` (2,000 nested mappings, the smoke corpus
->   concatenated, a stray directive, a NUL byte, 80,000 lines).
+>   9. (fork.15) A flow explicit entry with a key alone or an empty key (`[? a]`, `{? a, b}`,
+>      `{? : v}`) was an ERROR: upstream required both a key and `:` after `?`, while YAML 1.2
+>      `ns-flow-map-explicit-entry` lets either be empty (`grammar.js`).
+>  10. (fork.15) A block mapping key starting with `-` but no white space (`-b: c`, `--flag: x`)
+>      at the column of an indentless sequence (`k:` / `- a` / `-b: c`) was an ERROR: the scanner
+>      kept the sequence open because it only looked at the `-`; the sequence ends there now.
+>  11. (fork.15) The implicit key of a pair inside a flow sequence is a single line (YAML 1.2
+>      `ns-flow-pair-entry`: `ns-s-implicit-yaml-key(flow-key)`; libyaml and eemeli/yaml agree):
+>      `[ foo` + ` bar: x ]` is an ERROR now (it was a clean tree). Multi-line keys stay valid in
+>      flow mappings and after `?` (`grammar.js`).
+>  12. (fork.15) A comment on a block scalar's header row (`key: > # note`) ended the scalar when
+>      the content was indented deeper than the comment's column, and the content became an
+>      ERROR; only a comment on a later row, indented no more than the content, ends it now.
+>      Items 9-12 came from comparing the trees with libyaml's event stream (through PyYAML;
+>      eemeli/yaml and the yaml-test-suite settle YAML 1.2 questions) on synthetic files and
+>      fuzzed documents. Real code (fork.15): every corpus file that both libyaml and this grammar
+>      accept gives the same events (199,982 files: styles, anchors, tags, positions), and the
+>      308 valid yaml-test-suite tests give the suite's events. Against fork.14, the full local
+>      corpus (204,265 files): 200,023 → 200,023 clean, 0 regressions, 0 fixed, 0 clean trees
+>      changed. Parse table 1,579 → 1,558 states.
+>   New corpus cases: `test/corpus/fork_additions.txt` (10 cases, 5 of them fork.15). Two upstream
+>   corpus expectations changed: spec example "Invalid Tag Shorthands" (an invalid input,
+>   `06_structures.txt`) — the upstream tree ended at the error and dropped the second item; it is
+>   now a local ERROR inside the stream; and (fork.15) spec Example 7.22 "Invalid Implicit Keys"
+>   (`07_flows.txt`), an invalid input that upstream expected as a clean tree: the two-line key is
+>   now an ERROR and the second pair is kept (item 11). Regression tests: `tests/hostile.rs`
+>   (2,000 nested mappings, the smoke corpus concatenated, a stray directive, a NUL byte, 80,000
+>   lines).
 > - Rust crate: version 0.7.2 → 0.25.0, `links = "tree_sitter_yaml"`, dev-dependency `tree-sitter`
 >   0.25; `bindings/rust/lib.rs` keeps the upstream API (`LANGUAGE`, `NODE_TYPES`,
 >   `HIGHLIGHTS_QUERY`) — its doc example now parses a YAML 1.2 document with a directive, anchor,
 >   merge key and block scalar; `bindings/rust/build.rs` unchanged (C11, `parser.c` + `scanner.c`).
 >   Only `tree_sitter_yaml` and `tree_sitter_yaml_external_scanner_*` are exported.
 > - Added a synthetic smoke set (`test/corpus_smoke/`) and `tests/smoke.rs`.
-> **Upstream corpus:** 131/131 (1 expectation updated, see above; 134/134 with the fork cases);
+> **Upstream corpus:** 131/131 (2 expectations updated, see above; 142/142 with the fork cases);
 > highlight test 25/25 assertions.
 > **Real code (fork.13):** a local corpus of 50,000 `.yml`/`.yaml` files: 48,899 → 48,909 clean,
 > 0 regressions and 26 fixed against crates.io 0.7.2, no timeout (the deadline used to be hit by

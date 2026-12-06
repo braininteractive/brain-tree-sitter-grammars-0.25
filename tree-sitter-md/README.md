@@ -13,6 +13,45 @@
 > **Rebase policy:** conform/tests-only diff, rebased onto upstream when it moves; retired
 > if upstream ships an equivalent 0.25-line release.
 > **Upstream PR:** pending where noted; n/a for pure pins.
+>
+> **fork.15 — trees checked against CommonMark references.**
+>
+> - fork.15: rebased onto upstream v0.5.4 (`41ff24a`): scanner fixes for deep nesting, `<!-->`
+>   comments, `isdigit` on code points, delimiter runs, and closing fences at the end of the input
+>   and only at the start of a line. Not taken: the `info_string` field (`5325b38`), which takes
+>   `info_string` out of the unnamed children of `fenced_code_block` (a breaking node-types change).
+> - fork.15: block and inline trees of the local corpus (115,563 Markdown files) and of 35 public
+>   projects (11 rounds) were compared with micromark 4 (CommonMark 0.31.2 and GFM), with
+>   commonmark.js as tie-breaker. Fixes, each a case in `test/corpus/fork.txt` of the grammar:
+>   - fork.15 (block): HTML blocks 6 and 7 end before a blank line in list items and block quotes;
+>     indented block starts and setext underlines do not interrupt a paragraph; `<h1>`-`<h6>` start
+>     an HTML block; headings, breaks, list items, HTML blocks, fences and code blocks end at the end
+>     of the input without a line ending; paragraphs and link reference definitions with backslash
+>     escapes or character references in brackets; an info string may start with `,`; tables with
+>     empty cells, one column, a delimiter row without pipes, rows that are a single pipe, and a
+>     block quote or heading after them; whitespace between pipes is no delimiter row and every
+>     delimiter cell needs a hyphen; only an ordered list starting with 1 interrupts a paragraph.
+>   - fork.15 (inline): balanced brackets in link text, a link in link text makes the outer
+>     brackets text, an inline link wins over an overlapping reference link; an HTML attribute
+>     needs no value, and a word with an underscore is no tag name (`<HUB_URL>`); underscores
+>     inside words and numbers are part of the word (`snake_case_1`, `1_000`), and an underscore
+>     run followed by a letter does not close emphasis; emphasis around digits (`_2_`) and after
+>     HTML tags, code spans, autolinks, backslash escapes and character references; delimiter runs
+>     next to Unicode punctuation (categories P and S, all planes, Unicode 16.0) and whitespace (Zs):
+>     CJK punctuation, no-break space, emoji; an escaped `$` does not close a latex span, and a
+>     backtick run of another length does not close a code span; a tab is no hard line break.
+>   - fork.15: upstream expectations that contradict the spec and the references are corrected in
+>     place: inline `spec.txt` Examples 500, 520 and 536, block `issues.txt` #226 (an ordered list
+>     starting with 2 does not interrupt a paragraph). Inline Examples 363 and 407 pass and moved
+>     from `failing.txt` to `spec.txt`.
+>   - fork.15 cost: parse states block 925 → 990, inline 1,161 → 1,248; paired CPU time on 3,000
+>     corpus files: block +0.4%, inline +5.6%, total +2.8%. node-types unchanged.
+>   - fork.15 remaining, all also in fork.14: a delimiter run re-read after a GLR reduction loses
+>     the punctuation or whitespace marker before it, so `**a.**b` or `*a *` may still close;
+>     the multiple-of-3 rule and the nearest-opener order of the spec's delimiter algorithm are not
+>     modelled; a run that can neither open nor close is split (`a**.b c**`); non-ASCII tag names
+>     (`<名前>`); a table header that starts with a block marker (`` `a` | b ``); a link
+>     destination holding a link. GFM footnotes and autolink literals are not implemented.
 
 # tree-sitter-markdown
 

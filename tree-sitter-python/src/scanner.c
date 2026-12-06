@@ -15,14 +15,23 @@ enum TokenType {
     ESCAPE_INTERPOLATION,
     STRING_END,
     COMMENT,
-    CLOSE_PAREN,
+    // Fork fix (fork.15): named in the order of `externals` (`]`, `)`, `}`).
+    // Upstream called the first two CLOSE_PAREN and CLOSE_BRACKET, which did
+    // not matter while they were only tested together.
     CLOSE_BRACKET,
+    CLOSE_PAREN,
     CLOSE_BRACE,
     EXCEPT,
     // Fork addition: never valid in the grammar (see the dedent check below).
     DEDENT_MISMATCH,
     // Fork addition: never returned (a node-types.json compatibility shim).
     NODE_TYPES_COMPAT,
+    // Fork addition (fork.15): the `:` that starts a format specifier.
+    FORMAT_SPEC_COLON,
+    // Fork addition (fork.15): brackets, counted by the scanner.
+    OPEN_PAREN,
+    OPEN_BRACKET,
+    OPEN_BRACE,
 };
 
 typedef enum {
@@ -90,17 +99,93 @@ typedef struct {
     Array(uint16_t) indents;
     Array(Delimiter) delimiters;
     bool inside_interpolated_string;
+    // Fork addition (fork.15): open brackets in the current logical line.
+    uint16_t bracket_depth;
 } Scanner;
+
+// Fork fix (fork.15): true while any open string is an f-string or a
+// t-string, so a replacement field that spans lines never gets a DEDENT.
+// Upstream set the flag from the one string just opened or closed: a nested
+// string (`f"""{f"a" +` on one line, an under-indented line after it) cleared
+// it while the outer f-string was still open.
+static inline bool inside_format_string(Scanner *scanner) {
+    for (uint32_t i = 0; i < scanner->delimiters.size; i++) {
+        if (is_format(array_get(&scanner->delimiters, i))) {
+            return true;
+        }
+    }
+    return false;
+}
 
 static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
 
 static inline void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
+
+// Fork addition (fork.15): returns a bracket the parser expects and keeps
+// count of the open ones.
+static bool scan_bracket(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+    enum TokenType symbol;
+    switch (lexer->lookahead) {
+        case '(':
+            symbol = OPEN_PAREN;
+            break;
+        case '[':
+            symbol = OPEN_BRACKET;
+            break;
+        case '{':
+            symbol = OPEN_BRACE;
+            break;
+        case ')':
+            symbol = CLOSE_PAREN;
+            break;
+        case ']':
+            symbol = CLOSE_BRACKET;
+            break;
+        case '}':
+            symbol = CLOSE_BRACE;
+            break;
+        default:
+            return false;
+    }
+    if (!valid_symbols[symbol]) {
+        return false;
+    }
+    advance(lexer);
+    lexer->mark_end(lexer);
+    lexer->result_symbol = symbol;
+    if (symbol == OPEN_PAREN || symbol == OPEN_BRACKET || symbol == OPEN_BRACE) {
+        if (scanner->bracket_depth < UINT16_MAX) {
+            scanner->bracket_depth++;
+        }
+    } else if (scanner->bracket_depth > 0) {
+        scanner->bracket_depth--;
+    }
+    return true;
+}
 
 bool tree_sitter_python_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
     Scanner *scanner = (Scanner *)payload;
 
     bool error_recovery_mode = valid_symbols[STRING_CONTENT] && valid_symbols[INDENT];
     bool within_brackets = valid_symbols[CLOSE_BRACE] || valid_symbols[CLOSE_PAREN] || valid_symbols[CLOSE_BRACKET];
+
+    // Fork fix (fork.15): the parser expects this token only where the
+    // expression of a replacement field may end, so a `:` there starts the
+    // format specifier, as in CPython, even when `=` follows (`f"{x:=10}"`).
+    // A `:` inside brackets of the field (`{d[a:b]}`, `{(x:=1)}`) is left to
+    // the internal lexer.
+    if (valid_symbols[FORMAT_SPEC_COLON] && !error_recovery_mode) {
+        while (lexer->lookahead == ' ' || lexer->lookahead == '\t' || lexer->lookahead == '\f' ||
+               lexer->lookahead == '\r' || lexer->lookahead == '\n') {
+            skip(lexer);
+        }
+        if (lexer->lookahead == ':') {
+            advance(lexer);
+            lexer->mark_end(lexer);
+            lexer->result_symbol = FORMAT_SPEC_COLON;
+            return true;
+        }
+    }
 
     bool advanced_once = false;
     if (valid_symbols[ESCAPE_INTERPOLATION] && scanner->delimiters.size > 0 &&
@@ -115,6 +200,19 @@ bool tree_sitter_python_external_scanner_scan(void *payload, TSLexer *lexer, con
                 advance(lexer);
                 lexer->mark_end(lexer);
                 lexer->result_symbol = ESCAPE_INTERPOLATION;
+                return true;
+            }
+            // A single brace opens or closes a replacement field.
+            if (valid_symbols[is_left_brace ? OPEN_BRACE : CLOSE_BRACE]) {
+                lexer->mark_end(lexer);
+                lexer->result_symbol = is_left_brace ? OPEN_BRACE : CLOSE_BRACE;
+                if (is_left_brace) {
+                    if (scanner->bracket_depth < UINT16_MAX) {
+                        scanner->bracket_depth++;
+                    }
+                } else if (scanner->bracket_depth > 0) {
+                    scanner->bracket_depth--;
+                }
                 return true;
             }
             return false;
@@ -181,7 +279,7 @@ bool tree_sitter_python_external_scanner_scan(void *payload, TSLexer *lexer, con
                                 lexer->mark_end(lexer);
                                 array_pop(&scanner->delimiters);
                                 lexer->result_symbol = STRING_END;
-                                scanner->inside_interpolated_string = false;
+                                scanner->inside_interpolated_string = inside_format_string(scanner);
                             }
                             return true;
                         }
@@ -199,7 +297,7 @@ bool tree_sitter_python_external_scanner_scan(void *payload, TSLexer *lexer, con
                     advance(lexer);
                     array_pop(&scanner->delimiters);
                     lexer->result_symbol = STRING_END;
-                    scanner->inside_interpolated_string = false;
+                    scanner->inside_interpolated_string = inside_format_string(scanner);
                 }
                 lexer->mark_end(lexer);
                 return true;
@@ -217,10 +315,19 @@ bool tree_sitter_python_external_scanner_scan(void *payload, TSLexer *lexer, con
     bool found_end_of_line = false;
     uint16_t indent_length = 0;
     int32_t first_comment_indent_length = -1;
+    // Fork fix (fork.15): indentation split by backslash continuations is
+    // measured as CPython's tokenizer does it: the column of the first
+    // backslash that is not at column 0, else the column reached on the
+    // continuation lines. Upstream always took the latter, so a block
+    // `if x:` / `    \` / `        a` / `    \` / `b` had `a` and `b` at
+    // different levels.
+    uint16_t continuation_indent_length = 0;
+    bool skipped_continuation = false;
     for (;;) {
         if (lexer->lookahead == '\n') {
             found_end_of_line = true;
             indent_length = 0;
+            continuation_indent_length = 0;
             skip(lexer);
         } else if (lexer->lookahead == ' ') {
             indent_length++;
@@ -253,6 +360,7 @@ bool tree_sitter_python_external_scanner_scan(void *payload, TSLexer *lexer, con
             }
             skip(lexer);
             indent_length = 0;
+            continuation_indent_length = 0;
         } else if (lexer->lookahead == '\\') {
             skip(lexer);
             if (lexer->lookahead == '\r') {
@@ -260,6 +368,10 @@ bool tree_sitter_python_external_scanner_scan(void *payload, TSLexer *lexer, con
             }
             if (lexer->lookahead == '\n' || lexer->eof(lexer)) {
                 skip(lexer);
+                skipped_continuation = true;
+                if (continuation_indent_length == 0) {
+                    continuation_indent_length = indent_length;
+                }
             } else {
                 return false;
             }
@@ -268,6 +380,9 @@ bool tree_sitter_python_external_scanner_scan(void *payload, TSLexer *lexer, con
             found_end_of_line = true;
             break;
         } else {
+            if (continuation_indent_length > 0) {
+                indent_length = continuation_indent_length;
+            }
             break;
         }
     }
@@ -279,15 +394,23 @@ bool tree_sitter_python_external_scanner_scan(void *payload, TSLexer *lexer, con
             if (valid_symbols[INDENT] && indent_length > current_indent_length) {
                 array_push(&scanner->indents, indent_length);
                 lexer->result_symbol = INDENT;
+                if (!error_recovery_mode) {
+                    scanner->bracket_depth = 0;
+                }
                 return true;
             }
 
             bool next_tok_is_string_start =
                 lexer->lookahead == '\"' || lexer->lookahead == '\'' || lexer->lookahead == '`';
 
+            // Fork change (fork.15): no dedent is returned between brackets,
+            // where CPython joins lines (`(a +` / `b)` with `b` at a lower
+            // column), except at the end of the file, which closes every
+            // block (error recovery of an unclosed bracket).
+            bool between_brackets = (within_brackets || scanner->bracket_depth > 0) && !lexer->eof(lexer);
             if ((valid_symbols[DEDENT] ||
                  (!valid_symbols[NEWLINE] && !(valid_symbols[STRING_START] && next_tok_is_string_start) &&
-                  !within_brackets)) &&
+                  !between_brackets)) &&
                 indent_length < current_indent_length && !scanner->inside_interpolated_string &&
 
                 // Wait to create a dedent token until we've consumed any
@@ -313,20 +436,43 @@ bool tree_sitter_python_external_scanner_scan(void *payload, TSLexer *lexer, con
                 }
                 array_pop(&scanner->indents);
                 lexer->result_symbol = DEDENT;
+                if (valid_symbols[DEDENT] && !error_recovery_mode) {
+                    scanner->bracket_depth = 0;
+                }
                 return true;
             }
         }
 
         if (valid_symbols[NEWLINE] && !error_recovery_mode) {
             lexer->result_symbol = NEWLINE;
+            // A logical line ends only outside brackets.
+            scanner->bracket_depth = 0;
             return true;
         }
     }
 
-    if (first_comment_indent_length == -1 && valid_symbols[STRING_START]) {
+    // A token after a comment or a line continuation is left for the next
+    // call, so that those extras keep their own nodes. Fork fix (fork.15):
+    // upstream did so after a comment only, and a string after a line
+    // continuation took the continuation into its leading whitespace.
+    if (first_comment_indent_length != -1 || skipped_continuation) {
+        return false;
+    }
+
+    if (scan_bracket(scanner, lexer, valid_symbols)) {
+        return true;
+    }
+
+    if (valid_symbols[STRING_START]) {
         Delimiter delimiter = new_delimiter();
 
         bool has_flags = false;
+        // Fork fix (fork.15): only the prefixes of some Python version start a
+        // string: r, u, b, f, t, br, rb, fr, rf, tr, rt and Python 2's ur, in
+        // any case. Others (`fb"x"`, `ft"x"`, `rr"x"`) are a name followed by
+        // a string, a syntax error.
+        int32_t prefix[3] = {0, 0, 0};
+        uint8_t prefix_length = 0;
         while (lexer->lookahead) {
             if (lexer->lookahead == 'f' || lexer->lookahead == 'F' || lexer->lookahead == 't' ||
                 lexer->lookahead == 'T') {
@@ -338,8 +484,15 @@ bool tree_sitter_python_external_scanner_scan(void *payload, TSLexer *lexer, con
             } else if (lexer->lookahead != 'u' && lexer->lookahead != 'U') {
                 break;
             }
+            if (prefix_length < 3) {
+                prefix[prefix_length++] = lexer->lookahead | 0x20;
+            }
             has_flags = true;
             advance(lexer);
+        }
+        if (prefix_length == 3 ||
+            (prefix_length == 2 && !(prefix[1] == 'r' ? prefix[0] != 'r' : prefix[0] == 'r' && prefix[1] != 'u'))) {
+            return false;
         }
 
         if (lexer->lookahead == '`') {
@@ -375,7 +528,7 @@ bool tree_sitter_python_external_scanner_scan(void *payload, TSLexer *lexer, con
         if (end_character(&delimiter)) {
             array_push(&scanner->delimiters, delimiter);
             lexer->result_symbol = STRING_START;
-            scanner->inside_interpolated_string = is_format(&delimiter);
+            scanner->inside_interpolated_string = inside_format_string(scanner);
             return true;
         }
         if (has_flags) {
@@ -392,6 +545,8 @@ unsigned tree_sitter_python_external_scanner_serialize(void *payload, char *buff
     size_t size = 0;
 
     buffer[size++] = (char)scanner->inside_interpolated_string;
+    buffer[size++] = (char)(scanner->bracket_depth & 0xFF);
+    buffer[size++] = (char)((scanner->bracket_depth >> 8) & 0xFF);
 
     size_t delimiter_count = scanner->delimiters.size;
     if (delimiter_count > UINT8_MAX) {
@@ -424,11 +579,15 @@ void tree_sitter_python_external_scanner_deserialize(void *payload, const char *
     array_delete(&scanner->delimiters);
     array_delete(&scanner->indents);
     array_push(&scanner->indents, 0);
+    scanner->inside_interpolated_string = false;
+    scanner->bracket_depth = 0;
 
     if (length > 0) {
         size_t size = 0;
 
         scanner->inside_interpolated_string = (bool)buffer[size++];
+        scanner->bracket_depth = (uint16_t)((unsigned char)buffer[size] | ((unsigned char)buffer[size + 1] << 8));
+        size += 2;
 
         size_t delimiter_count = (uint8_t)buffer[size++];
         if (delimiter_count > 0) {

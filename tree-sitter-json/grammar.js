@@ -11,8 +11,12 @@
 module.exports = grammar({
   name: 'json',
 
+  // Fork change: JSON whitespace is space, tab, line feed and carriage return
+  // (RFC 8259 section 2); upstream's /\s/ also took form feed and vertical tab.
+  // A byte order mark at the start is skipped by the runtime (RFC 8259 section
+  // 8.1 lets a parser ignore it); anywhere else it is an error.
   extras: $ => [
-    /\s/,
+    /[ \t\n\r]/,
     $.comment,
   ],
 
@@ -62,8 +66,8 @@ module.exports = grammar({
     escape_sequence: _ => token.immediate(seq(
       '\\',
       // Fork change: `\uXXXX` is lexed as one escape (hex digits included);
-      // a bare `\u` is still accepted, as upstream does.
-      /(\"|\\|\/|b|f|n|r|t|u[0-9a-fA-F]{4}|u)/,
+      // `\u` without four hex digits is invalid (RFC 8259 section 7).
+      /(\"|\\|\/|b|f|n|r|t|u[0-9a-fA-F]{4})/,
     )),
 
     number: _ => {
@@ -80,7 +84,8 @@ module.exports = grammar({
       );
 
       const decimalLiteral = choice(
-        seq(decimalIntegerLiteral, '.', optional(decimalDigits), optional(exponentPart)),
+        // Fork change: a fraction needs at least one digit (RFC 8259 section 6).
+        seq(decimalIntegerLiteral, '.', decimalDigits, optional(exponentPart)),
         seq(decimalIntegerLiteral, optional(exponentPart)),
       );
 

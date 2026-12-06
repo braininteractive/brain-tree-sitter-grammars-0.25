@@ -20,6 +20,11 @@
 > **Upstream PR:** pending.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **fork.13 (real-world clean rate):** grammar fixes (node-types additive: `entity.name` takes `reference`, `flow_sequence`, `plain_scalar`; blocks may mix `- item` and `key: value` entries; pair keys take `reference`): `#` inside quoted strings; mixed blocks; newline-separated items in `[...]` / `{...}`; `@Class::method()` references and `[@self, m](1)` entities; `%dir%/path (?)`; literals as NEON lexes them (`that's`, `::time()`, `4xx`, `10.0.0.1`). Clean files: local corpus 13 → 20 of 20; phpstan-src 398 → 454 of 454; Nette framework packages + phpstan extensions + larastan + shopsys 118 → 157 of 157.
+> **fork.15 (reference cross-check):** compared with nette/neon's `Neon::decode` (valid or not) on
+> the local corpus: 20 of 20 files agree before and after. Fix: a file of comments only has no
+> content (`Neon::decode` gives null). 1 case in `test/corpus/realworld.txt`. Parse states 504 →
+> 504; node-types.json unchanged. Known: a compact nested sequence (`- - a`). Real code (local
+> corpus, 20 files): clean 100% of valid files before and after, 0 regressions, 0 changed trees.
 
 A [tree-sitter](https://tree-sitter.github.io/) grammar for
 [NEON](https://ne-on.org/) (Nette Object Notation), the indentation-based

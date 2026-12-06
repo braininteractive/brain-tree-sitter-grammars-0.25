@@ -17,6 +17,12 @@ const PRECEDENCE_LEVEL_HTML = 100;
 // https://github.github.com/gfm/#ascii-punctuation-character
 const PUNCTUATION_CHARACTERS_REGEX = '!-/:-@\\[-`\\{-~';
 
+// Characters that end a word: punctuation and whitespace (ASCII and Unicode), and digits for a
+// word without digits
+const WORD_SEPARATOR_CHARACTERS = PUNCTUATION_CHARACTERS_REGEX + common.UNICODE_PUNCTUATION_REGEX +
+    common.UNICODE_WHITESPACE_REGEX + ' \\t\\n\\r';
+const WORD_EXCLUDED_CHARACTERS = WORD_SEPARATOR_CHARACTERS + '0-9';
+
 
 // !!!
 // Notice the call to `add_inline_rules` which generates some additional rules related to parsing
@@ -57,7 +63,8 @@ module.exports = grammar(add_inline_rules({
         $._latex_span_close,
 
         // Token emmited when encountering opening delimiters for a leaf span
-        // e.g. a code span, that does not have a matching closing span
+        // e.g. a code span, that does not have a matching closing span, and for a run of
+        // delimiters of another length inside a leaf span
         $._unclosed_span
     ],
     precedences: $ => [
@@ -77,6 +84,8 @@ module.exports = grammar(add_inline_rules({
         [$._processing_instruction, $._text_base],
         [$._declaration, $._text_base],
         [$._cdata_section, $._text_base],
+        // whitespace after an attribute name may be followed by `=` or by the next attribute
+        [$._attribute],
 
         [$._link_text_non_empty, $._inline_element],
         [$._link_text_non_empty, $._inline_element_no_star],
@@ -119,15 +128,16 @@ module.exports = grammar(add_inline_rules({
         // This is done to reduce code duplication, as some inlines need to be parsed differently
         // depending on the context. For example inlines in ATX headings may not contain newlines.
 
+        // A delimiter run of another length inside the span is text (`$._unclosed_span`).
         code_span: $ => seq(
             alias($._code_span_start, $.code_span_delimiter),
-            repeat(choice($._text_base, '[', ']', $._soft_line_break, $._html_tag)),
+            repeat(choice($._text_base, '[', ']', $._soft_line_break, $._html_tag, $._unclosed_span)),
             alias($._code_span_close, $.code_span_delimiter)
         ),
 
         latex_block: $ => seq(
             alias($._latex_span_start, $.latex_span_delimiter),
-            repeat(choice($._text_base, '[', ']', $._soft_line_break, $._html_tag, $.backslash_escape)),
+            repeat(choice($._text_base, '[', ']', $._soft_line_break, $._html_tag, $.backslash_escape, $._unclosed_span)),
             alias($._latex_span_close, $.latex_span_delimiter),
         ),
 
@@ -156,7 +166,9 @@ module.exports = grammar(add_inline_rules({
             '[',
             ']'
         )),
-        inline_link: $ => prec.dynamic(PRECEDENCE_LEVEL_LINK, seq(
+        // An inline link does not depend on a link reference definition, so it wins over a
+        // reference link that overlaps it (`[][Type](#type)` is `[]` and a link).
+        inline_link: $ => prec.dynamic(2 * PRECEDENCE_LEVEL_LINK, seq(
             $._link_text,
             '(',
             repeat(choice($._whitespace, $._soft_line_break)),
@@ -253,7 +265,8 @@ module.exports = grammar(add_inline_rules({
         _open_tag: $ => prec.dynamic(PRECEDENCE_LEVEL_HTML, seq('<', $._tag_name, repeat($._attribute), repeat(choice($._whitespace, $._soft_line_break)), optional('/'), '>')),
         _closing_tag: $ => prec.dynamic(PRECEDENCE_LEVEL_HTML, seq('<', '/', $._tag_name, repeat(choice($._whitespace, $._soft_line_break)), '>')),
         _tag_name: $ => seq($._word_no_digit, repeat(choice($._word_no_digit, $._digits, '-'))),
-        _attribute: $ => seq(repeat1(choice($._whitespace, $._soft_line_break)), $._attribute_name, repeat(choice($._whitespace, $._soft_line_break)), '=', repeat(choice($._whitespace, $._soft_line_break)), $._attribute_value),
+        // The value of an attribute is optional (`<input hidden>`).
+        _attribute: $ => seq(repeat1(choice($._whitespace, $._soft_line_break)), $._attribute_name, optional(seq(repeat(choice($._whitespace, $._soft_line_break)), '=', repeat(choice($._whitespace, $._soft_line_break)), $._attribute_value))),
         _attribute_name: $ => /[a-zA-Z_:][a-zA-Z0-9_\.:\-]*/,
         _attribute_value: $ => choice(
             /[^ \t\r\n"'=<>`]+/,
@@ -334,30 +347,53 @@ module.exports = grammar(add_inline_rules({
 
         // Whitespace is divided into single whitespaces and multiple whitespaces as wee need this
         // information for hard line breaks.
-        _whitespace_ge_2: $ => /\t| [ \t]+/,
-        _whitespace: $ => seq(choice($._whitespace_ge_2, / /), optional($._last_token_whitespace)),
+        //
+        // A hard line break needs two spaces before the line ending; a tab does not count.
+        _whitespace_ge_2: $ => token(prec(1, /[ \t]*  /)),
+        _whitespace: $ => seq(choice($._whitespace_ge_2, /[ \t]+/), optional($._last_token_whitespace)),
 
         // Other than whitespace we tokenize into strings of digits, punctuation characters
         // (handled by `common.punctuation_without`) and strings of any other characters. This way the
         // lexer does not have to many different states, which makes it a lot easier to make
         // conflicts work.
-        _word: $ => choice($._word_no_digit, $._digits),
-        _word_no_digit: $ => new RegExp('[^' + PUNCTUATION_CHARACTERS_REGEX + ' \\t\\n\\r0-9]+(_+[^' + PUNCTUATION_CHARACTERS_REGEX + ' \\t\\n\\r0-9]+)*'),
-        _digits: $ => /[0-9][0-9_]*/,
+        //
+        // Unicode punctuation and whitespace characters are text like words, but they tell the
+        // external scanner what precedes a delimiter run, as ASCII punctuation and whitespace do.
+        // https://github.github.com/gfm/#left-flanking-delimiter-run
+        _word: $ => choice(
+            $._word_no_digit,
+            $._digits,
+            $._word_with_underscore,
+            seq($._unicode_punctuation, optional($._last_token_punctuation)),
+            seq($._unicode_whitespace, optional($._last_token_whitespace)),
+        ),
+        _word_no_digit: $ => new RegExp('[^' + WORD_EXCLUDED_CHARACTERS + ']+', 'u'),
+        // Underscores between word characters or digits (`snake_case_1`, `1_000`) are part of the
+        // word: an underscore run inside a word neither opens nor closes emphasis, and a trailing
+        // one may (`_2_`). Such a word is no tag name (`<HUB_URL>`).
+        // https://github.github.com/gfm/#can-open-emphasis
+        // https://github.github.com/gfm/#tag-name
+        _word_with_underscore: $ => new RegExp('([^' + WORD_EXCLUDED_CHARACTERS + ']+|[0-9]+)(_+[^' + WORD_SEPARATOR_CHARACTERS + ']+)+', 'u'),
+        _unicode_punctuation: $ => new RegExp('[' + common.UNICODE_PUNCTUATION_REGEX + ']', 'u'),
+        _unicode_whitespace: $ => new RegExp('[' + common.UNICODE_WHITESPACE_REGEX + ']', 'u'),
+        _digits: $ => /[0-9]+/,
         _soft_line_break: $ => seq($._newline_token, optional($._last_token_whitespace)),
 
+        // Backslash escapes, character references, code spans, autolinks and html tags end with a
+        // punctuation character, which decides whether a following delimiter run can open or close
+        // emphasis (`<br/>_note_`, `\*_/_`).
         _inline_base: $ => prec.right(repeat1(choice(
             $.image,
             $._soft_line_break,
-            $.backslash_escape,
+            seq($.backslash_escape, optional($._last_token_punctuation)),
             $.hard_line_break,
-            $.uri_autolink,
-            $.email_autolink,
-            $.entity_reference,
-            $.numeric_character_reference,
+            seq($.uri_autolink, optional($._last_token_punctuation)),
+            seq($.email_autolink, optional($._last_token_punctuation)),
+            seq($.entity_reference, optional($._last_token_punctuation)),
+            seq($.numeric_character_reference, optional($._last_token_punctuation)),
             (common.EXTENSION_LATEX ? $.latex_block : choice()),
-            $.code_span,
-            alias($._html_tag, $.html_tag),
+            seq($.code_span, optional($._last_token_punctuation)),
+            seq(alias($._html_tag, $.html_tag), optional($._last_token_punctuation)),
             $._text_base,
             common.EXTENSION_TAGS ? $.tag : choice(),
             $._unclosed_span,
@@ -428,6 +464,14 @@ function add_inline_rules(grammar) {
                     if (common.EXTENSION_WIKI_LINK) {
                         elements.push($.wiki_link);
                     }
+                } else {
+                    // Link text may contain brackets if they are balanced (`[a [b] c](url)`).
+                    // Links may not contain other links: the negative dynamic precedence makes
+                    // the inner link win over an outer link with the same number of links
+                    // (`[a [b](c)](d)`).
+                    //
+                    // https://github.github.com/gfm/#link-text
+                    elements.push(prec.dynamic(-1, seq('[', optional($['_inline' + suffix]), ']')));
                 }
                 return choice(...elements);
             };

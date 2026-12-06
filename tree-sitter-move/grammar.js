@@ -34,10 +34,37 @@ const PREC = {
     ADD: 11, // + -
     MUL: 12, // * / %
     UNARY: 13, // ! & &mut * move copy
-    AS: 14, // as (type cast)
+    // fork: `as` takes the whole expression before it, as in the Move parser (`(e as T)`):
+    // `(a + 1 as u8)` casts the sum (was 14, above every operator: `a + (1 as u8)`);
+    // at the level of assignment, so `x = y as T` assigns the cast.
+    AS: 1,
     FIELD: 15, // . (field access, method call)
     CALL: 16, // function calls
 };
+
+const BINARY_OPERATORS = [
+    [PREC.IMPLIES, '==>'],
+    [PREC.IFF, '<==>'],
+    [PREC.OR, '||'],
+    [PREC.AND, '&&'],
+    [PREC.EQ, '=='],
+    [PREC.EQ, '!='],
+    [PREC.EQ, '<'],
+    [PREC.EQ, '>'],
+    [PREC.EQ, '<='],
+    [PREC.EQ, '>='],
+    [PREC.RANGE, '..'],
+    [PREC.BITOR, '|'],
+    [PREC.XOR, '^'],
+    [PREC.BITAND, '&'],
+    [PREC.SHIFT, '<<'],
+    [PREC.SHIFT, '>>'],
+    [PREC.ADD, '+'],
+    [PREC.ADD, '-'],
+    [PREC.MUL, '*'],
+    [PREC.MUL, '/'],
+    [PREC.MUL, '%'],
+];
 
 // ─── Grammar ──────────────────────────────────────────────────────────────────
 
@@ -52,6 +79,9 @@ module.exports = grammar({
         $._block_doc_comment_marker,
         $._block_comment_content,
         $._doc_line_comment,
+        // fork: `&mut` is one token only when a space follows, as in the Move lexer, so
+        // `&mutator` is `&` and the name `mutator` (upstream: `&mut` and `ator`)
+        $._amp_mut,
         $._error_sentinel,
     ],
 
@@ -71,13 +101,8 @@ module.exports = grammar({
     supertypes: $ => [],
 
     conflicts: $ => [
-        // 'exists' and 'forall' are both spec quantifier keywords and valid identifiers
-        [$._leading_name_access, $.quantifier_expression],
-        // name_access_chain followed by < is ambiguous: comparison (binary_expression)
-        // vs start of type_arguments in call_expression / pack_expression.
-        // GLR forks here; prec.dynamic(2) on type_arguments paths makes them win
-        // when both parses succeed (e.g. exists<T>(addr)).
-        [$.name_expression, $.call_expression, $.pack_expression, $.generic_name_expression],
+        // fork: `<` right after a name opens type arguments and `<` after a space compares
+        // (`_immediate_type_arguments`), so `name <` no longer forks the parse.
         // In is_expression: name_access_chain < could be type_arguments or comparison
         [$._is_variant],
         // In is_expression: | could be variant separator or binary OR
@@ -86,15 +111,11 @@ module.exports = grammar({
         [$._spec_block_target, $._spec_function_signature],
         // spec name ( could be name_access_chain(identifier, ...) or spec_function_signature(identifier, params)
         [$._leading_name_access, $._spec_function_signature],
-        // After dot_expression, < is ambiguous: reduce dot_expression to _expression_term
-        // (then binary <) vs keep dot_expression for method_call_with_type_args (shift <).
-        [$._expression_term, $.method_call_with_type_args],
         // 'friend package' could be visibility modifier or friend declaration with 'package' as name
         [$.friend_declaration, $._visibility],
         // In quantifier trigger: name_access_chain { could be pack_expression or trigger start
         [$.name_expression, $.pack_expression],
         [$.generic_name_expression, $.pack_expression],
-        [$.generic_name_expression, $.call_expression],
         // Primitive type keywords (u8, address, bool, etc.) can also be module names
         // in access paths (e.g. i64::I64 in decompiled bytecode)
         [$.primitive_type, $._leading_name_access],
@@ -205,9 +226,12 @@ module.exports = grammar({
         // Constant declaration
         // ═══════════════════════════════════════════════════════════════════════════
 
+        // fork: constants take a visibility (Move 2.4: `public const`, `public(package) const`,
+        // `package const`, `friend const`), as in the Move parser (`parse_constant_decl`)
         constant_declaration: $ =>
             seq(
                 optional($.attributes),
+                optional($._visibility),
                 'const',
                 field('name', $.identifier),
                 ':',
@@ -411,7 +435,9 @@ module.exports = grammar({
         // Type parameters (generics)
         // ═══════════════════════════════════════════════════════════════════════════
 
-        type_parameters: $ => seq('<', commaSep1($.type_parameter), '>'),
+        // fork: `<>` is an empty list (`fun f<>()`, `struct S<> {}`, `f<>()`, `S<> { .. }`), as in the Move
+        // parser (`parse_optional_type_parameters`, `parse_optional_type_args`)
+        type_parameters: $ => seq('<', commaSep($.type_parameter), '>'),
 
         type_parameter: $ =>
             seq(
@@ -422,7 +448,20 @@ module.exports = grammar({
 
         ability_constraints: $ => prec.left(sepBy1('+', $.ability)),
 
-        type_arguments: $ => seq('<', commaSep1($._type), '>'),
+        type_arguments: $ => seq('<', commaSep($._type), '>'),
+
+        // fork: in an expression, `<` opens type arguments only right after the name, with no
+        // space (`f<T>()`, `S<T> { .. }`, `x.f<T>()`); after a space it is the comparison
+        // operator (`a < b`). This is how the Move parser tells them apart (`parse_name_exp`),
+        // and it keeps `f<A, B<C>>()` a call: as a comparison it read `f < A` and `B<C> > ()`.
+        // fork: the target of a Move 2.4 behavior predicate may be a field (`aborts_of<cb.settle>(a)`,
+        // `ensures_of<o.f>(x, r)`), as in the Move parser.
+        _immediate_type_arguments: $ =>
+            seq(
+                token.immediate('<'),
+                commaSep(choice($._type, alias($._field_path, $.dot_expression))),
+                '>'
+            ),
 
         // ═══════════════════════════════════════════════════════════════════════════
         // Types
@@ -458,7 +497,7 @@ module.exports = grammar({
                 'i256'
             ),
 
-        ref_type: $ => seq(choice('&', '&mut'), $._type),
+        ref_type: $ => seq(choice('&', alias($._amp_mut, '&mut')), $._type),
 
         tuple_type: $ => seq('(', commaSep1($._type), ')'),
 
@@ -587,6 +626,7 @@ module.exports = grammar({
                 $.assign_expression,
                 $._unary_expression,
                 $.binary_expression,
+                alias($._control_operator_chain, $.binary_expression),
                 $.quantifier_expression
             ),
 
@@ -610,6 +650,12 @@ module.exports = grammar({
 
         // ─── Control flow ─────────────────────────────────────────────────────────
 
+        // fork: a branch, loop body or match arm that starts with `{` is that block alone, as in
+        // the Move parser (`parse_exp_or_control_sequence`): `if (c) { a } else { b } + 1` adds 1 to
+        // the `if` and `(if (c) { a } else { b } as u64)` casts it (upstream: the `else` branch took
+        // the `+ 1` / `as u64`).
+        _branch: $ => choice(prec(1, $.block), $._expression),
+
         if_expression: $ =>
             prec.right(
                 seq(
@@ -617,8 +663,8 @@ module.exports = grammar({
                     '(',
                     field('condition', $._expression),
                     ')',
-                    field('consequence', $._expression),
-                    optional(seq('else', field('alternative', $._expression)))
+                    field('consequence', $._branch),
+                    optional(seq('else', field('alternative', $._branch)))
                 )
             ),
 
@@ -630,7 +676,7 @@ module.exports = grammar({
                     '(',
                     field('condition', $._expression),
                     ')',
-                    field('body', $._expression),
+                    field('body', $._branch),
                     // Optional inline spec block: while (cond) { body } spec { invariant ...; }
                     optional(field('spec', $.spec_block))
                 )
@@ -641,13 +687,16 @@ module.exports = grammar({
                 seq(
                     optional($.loop_label),
                     'loop',
-                    field('body', $._expression),
+                    field('body', $._branch),
                     optional(field('spec', $.spec_block))
                 )
             ),
 
+        // fork: the loop invariant goes in the header or after the body, as for `while`
+        // (`for (i in 0..n spec { invariant .. }) { .. }`, `for (..) { .. } spec { invariant .. }`);
+        // right-associative like `while`, so a trailing spec block or `as` stays in the loop.
         for_expression: $ =>
-            prec(
+            prec.right(
                 1,
                 seq(
                     'for',
@@ -655,8 +704,10 @@ module.exports = grammar({
                     field('iterator', $.identifier),
                     'in',
                     field('range', $.range_expression),
+                    optional(field('spec', $.spec_block)),
                     ')',
-                    field('body', $._expression)
+                    field('body', $._branch),
+                    optional(field('spec', $.spec_block))
                 )
             ),
 
@@ -668,18 +719,39 @@ module.exports = grammar({
 
         loop_label: _ => token(seq("'", /[a-zA-Z_][a-zA-Z0-9_]*/, ':')),
 
+        // fork: arms are separated by `,`, which is optional after a block and after the last arm,
+        // as in the Move parser (`parse_match_arms`). Upstream made it optional after every arm, so
+        // `A => x.f(), B => ..` ended the arm before `()`, read as the tuple pattern of a next arm.
         match_expression: $ =>
-            seq('match', '(', field('subject', $._expression), ')', '{', repeat($.match_arm), '}'),
+            seq(
+                'match',
+                '(',
+                field('subject', $._expression),
+                ')',
+                '{',
+                repeat($.match_arm),
+                optional(alias($._last_match_arm, $.match_arm)),
+                '}'
+            ),
 
         match_arm: $ =>
+            seq(
+                $._match_arm_head,
+                choice(
+                    prec(1, seq(field('body', $.block), optional(','))),
+                    seq(field('body', $._expression), ',')
+                )
+            ),
+
+        _last_match_arm: $ => seq($._match_arm_head, field('body', $._expression)),
+
+        _match_arm_head: $ =>
             seq(
                 field('pattern', $._match_pattern),
                 // Guard with or without parens: `if cond` or `if (cond)`
                 // Using _expression handles both: (cond) is a parenthesized_expression
                 optional(seq('if', field('guard', $._expression))),
-                '=>',
-                field('body', $._expression),
-                optional(',')
+                '=>'
             ),
 
         _match_pattern: $ =>
@@ -690,8 +762,25 @@ module.exports = grammar({
                 $.tuple_pattern,
                 $.or_pattern,
                 '_',
-                $._literal_value
+                $._literal_value,
+                $.negative_literal,
+                $.range_pattern
             ),
+
+        // fork: a literal pattern may be negative (`-1i8`), and a range of literals (`1..5`, `0..=9`,
+        // `10..`, `..=9`), as in the Move parser (`parse_bind`); `..` alone stays the rest pattern.
+        negative_literal: $ => seq('-', $.num_literal),
+
+        range_pattern: $ =>
+            choice(
+                seq(
+                    field('left', $._literal_pattern),
+                    choice(seq(choice('..', '..='), field('right', $._literal_pattern)), '..')
+                ),
+                seq(choice('..', '..='), field('right', $._literal_pattern))
+            ),
+
+        _literal_pattern: $ => choice($._literal_value, $.negative_literal),
 
         struct_pattern: $ =>
             seq(
@@ -753,32 +842,8 @@ module.exports = grammar({
         // ─── Binary expressions ───────────────────────────────────────────────────
 
         binary_expression: $ => {
-            const table = [
-                [PREC.IMPLIES, '==>'],
-                [PREC.IFF, '<==>'],
-                [PREC.OR, '||'],
-                [PREC.AND, '&&'],
-                [PREC.EQ, '=='],
-                [PREC.EQ, '!='],
-                [PREC.EQ, '<'],
-                [PREC.EQ, '>'],
-                [PREC.EQ, '<='],
-                [PREC.EQ, '>='],
-                [PREC.RANGE, '..'],
-                [PREC.BITOR, '|'],
-                [PREC.XOR, '^'],
-                [PREC.BITAND, '&'],
-                [PREC.SHIFT, '<<'],
-                [PREC.SHIFT, '>>'],
-                [PREC.ADD, '+'],
-                [PREC.ADD, '-'],
-                [PREC.MUL, '*'],
-                [PREC.MUL, '/'],
-                [PREC.MUL, '%'],
-            ];
-
             return choice(
-                ...table.map(([precedence, operator]) =>
+                ...BINARY_OPERATORS.map(([precedence, operator]) =>
                     prec.left(
                         precedence,
                         seq(
@@ -790,6 +855,41 @@ module.exports = grammar({
                 )
             );
         },
+
+        // fork: an `if` or `loop` that ends with a block, or a `match`, followed by a binary
+        // operator is the first operand of an operator chain that is one operand, as in the Move
+        // parser (`parse_term` calls `parse_binop_exp(control_exp, 1)`): `a + if (c) { x } else { y } + b`
+        // is `a + ((if ..) + b)`, `a * match (e) { .. } + b` is `a * ((match ..) + b)` (upstream: the
+        // usual precedence, `(a + if ..) + b`). Inside the chain the usual precedence applies.
+        _control_operator_chain: $ =>
+            choice(
+                ...BINARY_OPERATORS.map(([precedence, operator]) =>
+                    prec.left(
+                        precedence,
+                        seq(
+                            field('lhs', $._control_chain_lhs),
+                            field('operator', operator),
+                            field('rhs', $._expression)
+                        )
+                    )
+                )
+            ),
+
+        _control_chain_lhs: $ =>
+            choice(
+                $._control_chain_head,
+                prec(1, alias($._control_operator_chain, $.binary_expression))
+            ),
+
+        _control_chain_head: $ =>
+            prec(
+                1,
+                choice(
+                    $.match_expression,
+                    alias($._if_ending_with_brace, $.if_expression),
+                    alias($._loop_ending_with_brace, $.loop_expression)
+                )
+            ),
 
         // ─── Unary expressions ────────────────────────────────────────────────────
 
@@ -808,7 +908,7 @@ module.exports = grammar({
 
         negate_expression: $ => prec(PREC.UNARY, seq('-', $._unary_expression)),
 
-        borrow_expression: $ => prec(PREC.UNARY, seq(choice('&', '&mut'), $._unary_expression)),
+        borrow_expression: $ => prec(PREC.UNARY, seq(choice('&', alias($._amp_mut, '&mut')), $._unary_expression)),
 
         dereference_expression: $ => prec(PREC.UNARY, seq('*', $._unary_expression)),
 
@@ -852,7 +952,7 @@ module.exports = grammar({
         // Generic name expression for spec globals: supply<CoinType>
         // Uses prec.dynamic(2) to prefer over comparison interpretation.
         generic_name_expression: $ =>
-            prec.dynamic(2, seq($.name_access_chain, field('type_arguments', $.type_arguments))),
+            prec.dynamic(2, seq($.name_access_chain, field('type_arguments', alias($._immediate_type_arguments, $.type_arguments)))),
 
         // Function call: foo(), module::foo<T>()
         // The type_arguments variant uses prec.dynamic(2) to win over the comparison
@@ -864,7 +964,7 @@ module.exports = grammar({
                     2,
                     seq(
                         field('function', $.name_access_chain),
-                        field('type_arguments', $.type_arguments),
+                        field('type_arguments', alias($._immediate_type_arguments, $.type_arguments)),
                         field('arguments', $.arg_list)
                     )
                 ),
@@ -896,7 +996,7 @@ module.exports = grammar({
                     2,
                     seq(
                         field('type', $.name_access_chain),
-                        field('type_arguments', $.type_arguments),
+                        field('type_arguments', alias($._immediate_type_arguments, $.type_arguments)),
                         '{',
                         commaSep($.field_initializer),
                         '}'
@@ -927,12 +1027,17 @@ module.exports = grammar({
         // Receiver-style method call with type arguments: obj.method<T>(args)
         // Consumes a dot_expression as its object, then extends with type_arguments + arg_list.
         // prec.dynamic(2) makes this win over the binary `<` interpretation when both parses succeed.
+        // fork: also with the `::` qualifier before the type arguments, `x.f::<T>(..)` (obsolete since
+        // Move 2.2 but still accepted, as in the Move parser).
         method_call_with_type_args: $ =>
             prec.dynamic(
                 2,
                 seq(
                     $.dot_expression,
-                    field('type_arguments', $.type_arguments),
+                    choice(
+                        field('type_arguments', alias($._immediate_type_arguments, $.type_arguments)),
+                        seq('::', field('type_arguments', $.type_arguments))
+                    ),
                     field('arguments', $.arg_list)
                 )
             ),
@@ -993,7 +1098,10 @@ module.exports = grammar({
                 PREC.CALL + 1,
                 seq(
                     alias('vector', $.identifier),
-                    optional($.type_arguments),
+                    // fork: `vector<T>[..]` takes type arguments with or without a space before `<`
+                    optional(
+                        choice($.type_arguments, alias($._immediate_type_arguments, $.type_arguments))
+                    ),
                     '[',
                     commaSep($._expression),
                     ']'
@@ -1023,7 +1131,93 @@ module.exports = grammar({
                 '}'
             ),
 
-        _sequence_item: $ => seq(choice($._expression, $.let_expression), ';'),
+        // fork: the `;` after an expression that ends with `}` is optional (Move 2.4:
+        // `if (c) { .. }`, `while (c) { .. }`, `match (x) { .. }`, `{ .. }` then the next statement),
+        // as in the Move parser (`exp_ends_with_rbrace`). Below an operator, so `if (c) { a } else { b }`
+        // followed by `- x` or `* y` stays one expression, as in the Move parser.
+        _sequence_item: $ =>
+            choice(seq(choice($._expression, $.let_expression), ';'), $._expression_ending_with_brace),
+
+        // An expression that ends with `}`, in the forms of `exp_ends_with_rbrace`: a block, a
+        // `match`, or an `if` / loop whose last branch, body or spec block ends with `}`.
+        _expression_ending_with_brace: $ =>
+            prec(
+                -1,
+                choice(
+                    $.block,
+                    $.match_expression,
+                    alias($._if_ending_with_brace, $.if_expression),
+                    alias($._while_ending_with_brace, $.while_expression),
+                    alias($._loop_ending_with_brace, $.loop_expression),
+                    alias($._for_ending_with_brace, $.for_expression)
+                )
+            ),
+
+        _if_ending_with_brace: $ =>
+            prec.right(
+                2,
+                seq(
+                    'if',
+                    '(',
+                    field('condition', $._expression),
+                    ')',
+                    choice(
+                        field('consequence', $.block),
+                        seq(
+                            field('consequence', $._branch),
+                            'else',
+                            field('alternative', choice($.block, alias($._if_ending_with_brace, $.if_expression)))
+                        )
+                    )
+                )
+            ),
+
+        _while_ending_with_brace: $ =>
+            prec.right(
+                -1,
+                seq(
+                    optional($.loop_label),
+                    'while',
+                    '(',
+                    field('condition', $._expression),
+                    ')',
+                    choice(
+                        field('body', $.block),
+                        seq(field('body', $._branch), field('spec', $.spec_block))
+                    )
+                )
+            ),
+
+        _loop_ending_with_brace: $ =>
+            prec.right(
+                2,
+                seq(
+                    optional($.loop_label),
+                    'loop',
+                    choice(
+                        field('body', $.block),
+                        seq(field('body', $._branch), field('spec', $.spec_block))
+                    )
+                )
+            ),
+
+        _for_ending_with_brace: $ =>
+            prec.right(
+                0,
+                seq(
+                    'for',
+                    '(',
+                    field('iterator', $.identifier),
+                    'in',
+                    field('range', $.range_expression),
+                    optional(field('spec', $.spec_block)),
+                    ')',
+                    choice(
+                        field('body', $.block),
+                        seq(field('body', $._branch), field('spec', $.spec_block))
+                    )
+                )
+            ),
 
         // ─── Let expressions ──────────────────────────────────────────────────────
 
@@ -1070,13 +1264,21 @@ module.exports = grammar({
             ),
 
         bind_unpack: $ =>
-            seq(
-                $.name_access_chain,
-                optional($.type_arguments),
-                '{',
-                commaSep(choice($.bind_field, '..')),
-                '}'
+            choice(
+                seq(
+                    $.name_access_chain,
+                    optional($.type_arguments),
+                    '{',
+                    commaSep(choice($.bind_field, '..')),
+                    '}'
+                ),
+                // fork: a qualified name alone unpacks a variant without fields (`let E::V = e;`),
+                // as in the Move parser (`Bind_::Unpack` with no field list); a lone name is a variable.
+                alias($._qualified_name_access_chain, $.name_access_chain)
             ),
+
+        _qualified_name_access_chain: $ =>
+            seq($._leading_name_access, repeat1(seq('::', $.identifier))),
 
         bind_field: $ =>
             seq(field('field', $.identifier), optional(seq(':', field('bind', $._bind)))),
@@ -1097,8 +1299,7 @@ module.exports = grammar({
                 choice(
                     seq(
                         choice('forall', 'exists'),
-                        $.quantifier_bindings,
-                        optional(seq('{', commaSep1($._expression), '}')), // trigger/filter annotation
+                        $._quantifier_head,
                         optional(seq('where', $._expression)),
                         ':',
                         $._expression
@@ -1106,6 +1307,19 @@ module.exports = grammar({
                     seq('choose', optional('min'), $.quantifier_binding, 'where', $._expression)
                 )
             ),
+
+        // fork: the bindings and trigger groups of a quantifier, shared with `proof_forall_apply`;
+        // several trigger groups (`{a} {b}`), as in the Move parser (`parse_quant`)
+        _quantifier_head: $ =>
+            seq(
+                $.quantifier_bindings,
+                repeat(seq('{', commaSep1($._expression), '}')),
+                optional($.weight_annotation)
+            ),
+
+        // fork: `[weight = N]` (Move 2.4, for the prover) after the triggers of a quantifier or of
+        // `forall .. apply`, and after the result type of a spec function, as in the Move parser.
+        weight_annotation: $ => seq('[', 'weight', '=', field('value', $.num_literal), ']'),
 
         quantifier_bindings: $ => commaSep1($.quantifier_binding),
 
@@ -1122,7 +1336,18 @@ module.exports = grammar({
                 'spec',
                 choice(
                     $._spec_function,
-                    seq(optional(field('target', $._spec_block_target)), field('body', $.spec_body))
+                    // fork: `spec f(x: u64): u64 { .. }` is the spec block of function `f`, whose body
+                    // holds spec members, as in the Move parser (a target `<Name> <Signature>`); when the
+                    // body also reads as code (`{}`, only `use`), it is not a `spec_function_shorthand`.
+                    prec.dynamic(
+                        1,
+                        seq(
+                            optional(field('target', $._spec_block_target)),
+                            field('body', $.spec_body),
+                            optional(field('proof', $.proof_block))
+                        )
+                    ),
+                    $.spec_lemma
                 )
             ),
 
@@ -1154,8 +1379,84 @@ module.exports = grammar({
 
         spec_body: $ => seq('{', repeat(choice($.use_declaration, $._spec_block_member)), '}'),
 
+        // fork: Move 2.4 proofs and lemmas, as in the Move parser (`parse_proof_block`, `parse_lemma`):
+        // `spec f { .. } proof { .. }`, `spec lemma l(x: u64) { ensures ..; } proof { .. }`.
+        spec_lemma: $ =>
+            seq(
+                'lemma',
+                field('name', $.identifier),
+                optional(field('type_parameters', $.type_parameters)),
+                field('parameters', $.function_parameters),
+                field('body', $.spec_body),
+                optional(field('proof', $.proof_block))
+            ),
+
+        proof_block: $ => seq('proof', field('body', $.proof_body)),
+
+        proof_body: $ => seq('{', repeat($._proof_statement), '}'),
+
+        _proof_statement: $ =>
+            choice(
+                $.proof_body,
+                $.proof_let,
+                $.proof_if,
+                $.proof_assert,
+                $.proof_assume,
+                $.proof_apply,
+                $.proof_forall_apply,
+                $.proof_calc,
+                $.proof_post,
+                $.proof_split
+            ),
+
+        proof_let: $ =>
+            seq('let', field('name', $.identifier), '=', field('value', $._expression), ';'),
+
+        proof_if: $ =>
+            prec.right(
+                seq(
+                    'if',
+                    '(',
+                    field('condition', $._expression),
+                    ')',
+                    field('consequence', $._proof_statement),
+                    optional(seq('else', field('alternative', $._proof_statement)))
+                )
+            ),
+
+        proof_assert: $ => seq('assert', $._expression, ';'),
+
+        proof_assume: $ => seq('assume', optional($.condition_properties), $._expression, ';'),
+
+        proof_apply: $ =>
+            seq(
+                'apply',
+                field('lemma', $.name_access_chain),
+                field('arguments', $.arg_list),
+                ';'
+            ),
+
+        // `forall x: u64 {trigger} [weight = 3] apply l(x);`
+        proof_forall_apply: $ =>
+            seq(
+                'forall',
+                $._quantifier_head,
+                'apply',
+                field('lemma', $.name_access_chain),
+                field('arguments', $.arg_list),
+                ';'
+            ),
+
+        // `calc(a == b <= c);`: the steps joined by comparisons
+        proof_calc: $ => seq('calc', '(', $._expression, ')', ';'),
+
+        proof_post: $ => seq('post', $._proof_statement),
+
+        proof_split: $ => seq('split', $._expression, ';'),
+
         _spec_block_member: $ =>
             choice(
+                $.spec_lemma,
                 $.spec_invariant,
                 $.spec_condition,
                 $.spec_emits,
@@ -1165,20 +1466,72 @@ module.exports = grammar({
                 $.spec_variable,
                 $.spec_let,
                 $.spec_update,
+                $.spec_modifies_of,
+                $.spec_reads_of,
                 $.spec_axiom,
                 $._spec_function,
                 $.spec_block // nested spec blocks: spec fun_name(params) { ... }
             ),
 
         // Spec update: update supply<CoinType> = expr;
+        // fork: or a ghost field, `update s.g = expr;` (Move 2.4), as in the Move parser.
         spec_update: $ =>
+            prec(
+                1,
+                seq(
+                    'update',
+                    choice(
+                        seq(
+                            field('name', $.name_access_chain),
+                            optional(field('type_arguments', $.type_arguments))
+                        ),
+                        field('name', alias($._field_path, $.dot_expression))
+                    ),
+                    '=',
+                    field('value', $._expression),
+                    ';'
+                )
+            ),
+
+        _field_path: $ =>
+            prec.left(
+                seq(
+                    field('object', choice($.name_expression, alias($._field_path, $.dot_expression))),
+                    '.',
+                    field('field', $.identifier)
+                )
+            ),
+
+        // fork: the frame of a function parameter (Move 2.4): `modifies_of<f>(a: address) global<R>(a);`,
+        // `reads_of<f> R, S;`, `modifies_of<f> *;`, as in the Move parser.
+        spec_modifies_of: $ =>
             seq(
-                'update',
-                field('name', $.name_access_chain),
-                optional(field('type_arguments', $.type_arguments)),
-                '=',
-                field('value', $._expression),
+                'modifies_of',
+                '<',
+                $._frame_function,
+                '>',
+                choice(
+                    '*',
+                    seq(field('parameters', $.function_parameters), commaSep1($._expression))
+                ),
                 ';'
+            ),
+
+        spec_reads_of: $ =>
+            seq(
+                'reads_of',
+                '<',
+                $._frame_function,
+                '>',
+                choice('*', commaSep1($._type)),
+                ';'
+            ),
+
+        // a parameter of function type, or a field of `self` holding one (`self.f`, `self.0`)
+        _frame_function: $ =>
+            choice(
+                field('function', $.identifier),
+                seq('self', '.', field('function', choice($.identifier, $.num_literal)))
             ),
 
         // Spec axiom: axiom<T> forall ...: expr;
@@ -1234,9 +1587,23 @@ module.exports = grammar({
         condition_properties: $ => seq('[', commaSep($.spec_property), ']'),
 
         spec_property: $ =>
-            seq($.identifier, optional(seq('=', choice($._literal_value, $.identifier)))),
+            seq(
+                $.identifier,
+                optional(
+                    seq(
+                        '=',
+                        choice(
+                            $._literal_value,
+                            $.identifier,
+                            // fork: a qualified name (`pragma verify = 0x1::m::f;`), as in the Move parser
+                            alias($._qualified_name_access_chain, $.name_access_chain)
+                        )
+                    )
+                )
+            ),
 
-        spec_include: $ => seq('include', $._expression, ';'),
+        // fork: `include [abstract] S;` takes condition properties, as in the Move parser
+        spec_include: $ => seq('include', optional($.condition_properties), $._expression, ';'),
 
         spec_apply: $ =>
             seq(
@@ -1259,7 +1626,8 @@ module.exports = grammar({
 
         spec_variable: $ =>
             seq(
-                optional(choice('global', 'local')),
+                // fork: `ghost` declares a model-only field of the enclosing struct (Move 2.4)
+                optional(choice('global', 'local', 'ghost')),
                 field('name', $.identifier),
                 optional(field('type_parameters', $.type_parameters)),
                 ':',
@@ -1304,7 +1672,8 @@ module.exports = grammar({
                 optional(field('type_parameters', $.type_parameters)),
                 field('parameters', $.function_parameters),
                 ':',
-                field('return_type', $._type)
+                field('return_type', $._type),
+                optional($.weight_annotation)
             ),
 
         // ═══════════════════════════════════════════════════════════════════════════

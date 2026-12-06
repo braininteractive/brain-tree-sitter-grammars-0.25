@@ -201,15 +201,16 @@ module.exports = grammar({
       ))
     ),
 
+    // fork: the value may be empty (`text=` sets it to the empty string)
     _attr_value: $ => seq(
       alias('=', $.attr_set),
-      choice(
+      optional(choice(
         prec(2, alias(
           token(choice('true', 'false')),
           $.boolean_value
         )),
         prec(1, alias(/\S+/, $.string_value))
-      )
+      ))
     ),
 
     attr_name: _ => /[A-Za-z0-9_.][-A-Za-z0-9_.]*/,

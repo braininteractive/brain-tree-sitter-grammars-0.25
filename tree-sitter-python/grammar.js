@@ -16,6 +16,12 @@ const PREC = {
   lambda: -2,
   typed_parameter: -1,
   conditional: -1,
+  // Fork fix (fork.15): a walrus takes a whole expression, a conditional or a
+  // lambda included (`(x := a if b else c)`), and an `as` binds the whole
+  // expression before it (`with a if b else c as d`); upstream gave both the
+  // default level, above conditionals and lambdas.
+  named_expression: -3,
+  as_pattern: -4,
 
   parenthesized_expression: 1,
   parenthesized_list_splat: 1,
@@ -23,15 +29,23 @@ const PREC = {
   and: 11,
   not: 12,
   compare: 13,
+  // Fork fix (fork.15): `^` binds tighter than `|` and looser than `&`
+  // (https://docs.python.org/3/reference/expressions.html#operator-precedence);
+  // upstream had `&` and `^` the other way round, so `a ^ b & c` read as
+  // `(a ^ b) & c`.
   bitwise_or: 14,
-  bitwise_and: 15,
-  xor: 16,
+  xor: 15,
+  bitwise_and: 16,
   shift: 17,
   plus: 18,
   times: 19,
   unary: 20,
   power: 21,
-  call: 22,
+  // Fork fix (fork.15): `await` binds tighter than `**` (`await x ** 2` is
+  // `(await x) ** 2`: `power: await_primary '**' factor`); upstream gave it
+  // the unary level, below `**`.
+  await: 22,
+  call: 23,
 };
 
 const SEMICOLON = ';';
@@ -50,11 +64,9 @@ module.exports = grammar({
     [$.primary_expression, $.list_splat_pattern],
     [$.tuple, $.tuple_pattern],
     [$.list, $.list_pattern],
-    [$.with_item, $._collection_elements],
-    [$.named_expression, $.as_pattern],
+    [$._with_item_value, $.expression],
     [$.print_statement, $.primary_expression],
     [$.exec_statement, $.primary_expression],
-    [$.type_alias_statement, $.primary_expression],
     [$.match_statement, $.primary_expression],
     [$.primary_expression, $.generic_type],
   ],
@@ -98,6 +110,19 @@ module.exports = grammar({
 
     // Fork addition: never returned by the external scanner (see `slice`).
     $._node_types_compat,
+
+    // Fork addition (fork.15): the `:` that starts a format specifier. At the
+    // top level of a replacement field a `:` starts the specifier even before
+    // `=` (`f"{x:=10}"` is `x` formatted with `=10`), which the internal
+    // lexer would read as the longer token `:=`.
+    $._format_spec_colon,
+
+    // Fork addition (fork.15): the external scanner returns the brackets so
+    // that it knows when it is between brackets (CPython's tokenizer keeps the
+    // same nesting level), where a line break never closes a block.
+    '(',
+    '[',
+    '{',
   ],
 
   inline: $ => [
@@ -244,17 +269,17 @@ module.exports = grammar({
 
     expression_statement: $ => choice(
       $.expression,
-      seq(commaSep1($.expression), optional(',')),
+      seq(commaSep1(choice($.expression, $.list_splat)), optional(',')),
       $.assignment,
       $.augmented_assignment,
       $.yield,
     ),
 
-    named_expression: $ => seq(
+    named_expression: $ => prec.right(PREC.named_expression, seq(
       field('name', $._named_expression_lhs),
       ':=',
       field('value', $.expression),
-    ),
+    )),
 
     _named_expression_lhs: $ => choice(
       $.identifier,
@@ -273,6 +298,7 @@ module.exports = grammar({
 
     _expressions: $ => choice(
       $.expression,
+      $.list_splat,
       $.expression_list,
     ),
 
@@ -324,7 +350,7 @@ module.exports = grammar({
 
     match_statement: $ => seq(
       'match',
-      commaSep1(field('subject', $.expression)),
+      commaSep1(field('subject', choice($.expression, $.list_splat))),
       optional(','),
       ':',
       field('body', alias($._match_block, $.block)),
@@ -376,19 +402,23 @@ module.exports = grammar({
       optional($.finally_clause),
     ),
 
-    except_clause: $ => seq(
-      'except',
-      optional(token(prec(1, '*'))),
-      optional(choice(
+    // Fork fix (fork.15): `except*` needs an exception type (`except*:` is a
+    // syntax error in every Python version).
+    except_clause: $ => {
+      const value = choice(
         seq(
           field('value', $.expression),
           optional(seq('as', field('alias', $.expression))),
         ),
         commaSep1(field('value', $.expression)),
-      )),
-      ':',
-      $._suite,
-    ),
+      );
+      return seq(
+        'except',
+        choice(seq(token(prec(1, '*')), value), optional(value)),
+        ':',
+        $._suite,
+      );
+    },
 
     finally_clause: $ => seq(
       'finally',
@@ -406,12 +436,31 @@ module.exports = grammar({
 
     with_clause: $ => choice(
       seq(commaSep1($.with_item), optional(',')),
-      seq('(', commaSep1($.with_item), optional(','), ')'),
+      // Fork fix (fork.15): when both readings succeed, parentheses hold the
+      // items, as in CPython, which tries this form first: `with (a as b,):`
+      // has one item `a as b`, not a tuple item.
+      prec.dynamic(1, seq('(', commaSep1($.with_item), optional(','), ')')),
     ),
 
-    with_item: $ => prec.dynamic(1, seq(
-      field('value', $.expression),
+    with_item: $ => prec.dynamic(1, choice(
+      field('value', $._with_item_value),
+      // Compatibility shim, never produced (see `slice`): keeps `expression`
+      // among the types of `with_item.value` in node-types.json.
+      seq($._node_types_compat, field('value', $.expression)),
     )),
+
+    // Fork fix (fork.15): an item is an expression without an unparenthesized
+    // walrus (`with_item: expression ['as' star_target]`), so
+    // `with (a := 1, b):` has one item, a tuple, while `with (a, b):` has two.
+    _with_item_value: $ => choice(
+      $.comparison_operator,
+      $.not_operator,
+      $.boolean_operator,
+      $.lambda,
+      $.primary_expression,
+      $.conditional_expression,
+      $.as_pattern,
+    ),
 
     function_definition: $ => seq(
       optional('async'),
@@ -484,10 +533,19 @@ module.exports = grammar({
 
     type_alias_statement: $ => prec.dynamic(1, seq(
       'type',
-      field('left', $.type),
+      field('left', alias($._type_alias_name, $.type)),
       '=',
       field('right', $.type),
     )),
+
+    // Fork fix (fork.15): the alias name is a NAME with optional type
+    // parameters (`type_alias: "type" NAME [type_params] '=' expression`);
+    // upstream took any type, so `type(obj).attr = value` read as an alias.
+    _type_alias_name: $ => choice(
+      $.identifier,
+      $.keyword_identifier,
+      $.generic_type,
+    ),
 
     class_definition: $ => seq(
       'class',
@@ -586,6 +644,7 @@ module.exports = grammar({
       alias($._as_pattern, $.as_pattern),
       $.keyword_pattern,
       $._simple_pattern,
+      $._group_pattern,
     )),
 
     _simple_pattern: $ => prec(1, choice(
@@ -606,9 +665,18 @@ module.exports = grammar({
       '_',
     )),
 
+    // Fork fix (fork.15): a parenthesized pattern is a group, not a one-item
+    // sequence (`group_pattern: '(' pattern ')'`): `case (1 | 2):`,
+    // `case (x) as y:`. A sequence needs a comma (`case (x,):`); the
+    // precedence makes `(x)` a group rather than a tuple pattern.
+    _group_pattern: $ => prec(1, seq('(', $.case_pattern, ')')),
+
     _as_pattern: $ => seq($.case_pattern, 'as', $.identifier),
 
-    union_pattern: $ => prec.right(seq($._simple_pattern, repeat1(prec.left(seq('|', $._simple_pattern))))),
+    union_pattern: $ => prec.right(seq(
+      choice($._simple_pattern, $._group_pattern),
+      repeat1(prec.left(seq('|', choice($._simple_pattern, $._group_pattern)))),
+    )),
 
     _list_pattern: $ => seq(
       '[',
@@ -643,7 +711,14 @@ module.exports = grammar({
       field('value', $.case_pattern),
     ),
 
-    keyword_pattern: $ => seq($.identifier, '=', $._simple_pattern),
+    // Fork fix (fork.15): the value of a keyword pattern is any pattern,
+    // an `as` pattern included (`keyword_pattern: NAME '=' pattern`):
+    // `C(k=D() as d)` read as `(k=D()) as d`.
+    keyword_pattern: $ => seq(
+      $.identifier,
+      '=',
+      choice(alias($._as_pattern, $.as_pattern), $._simple_pattern, $._group_pattern),
+    ),
 
     splat_pattern: $ => prec(1, seq(choice('*', '**'), choice($.identifier, '_'))),
 
@@ -696,7 +771,18 @@ module.exports = grammar({
       $.list_splat_pattern,
       $.tuple_pattern,
       $.list_pattern,
+      alias($._parenthesized_pattern, $.parenthesized_expression),
     ),
+
+    // Fork fix (fork.15): a parenthesized target is the target itself
+    // (`(a) = b`, `for (k) in d`), as the parenthesized expression it is
+    // on the right-hand side; upstream read it as a one-item `tuple_pattern`.
+    // A tuple needs a comma (`(a,) = b`).
+    _parenthesized_pattern: $ => prec(PREC.parenthesized_expression, seq(
+      '(',
+      $.pattern,
+      ')',
+    )),
 
     tuple_pattern: $ => seq(
       '(',
@@ -736,7 +822,7 @@ module.exports = grammar({
 
     // Extended patterns (patterns allowed in match statement are far more flexible than simple patterns though still a subset of "expression")
 
-    as_pattern: $ => prec.left(seq(
+    as_pattern: $ => prec.left(PREC.as_pattern, seq(
       $.expression,
       'as',
       field('alias', $.as_pattern_target),
@@ -793,8 +879,17 @@ module.exports = grammar({
       $.parenthesized_expression,
       $.generator_expression,
       $.ellipsis,
-      alias($.list_splat_pattern, $.list_splat),
+      // Fork change (fork.15): compatibility shim, never produced (see
+      // `slice`); it keeps `list_splat` among the subtypes of
+      // `primary_expression` in node-types.json. A starred item is not a
+      // primary (upstream read `[*f()]` as a call of `*f`, `*a.b` as an
+      // attribute of `*a`): it is taken where Python takes one, as an item
+      // of an expression list, display, argument list or subscript, a match
+      // subject, a comprehension body (PEP 798) and a type.
+      alias($._list_splat_compat, $.list_splat),
     ),
+
+    _list_splat_compat: $ => seq($._node_types_compat, '*', $.identifier),
 
     not_operator: $ => prec(PREC.not, seq(
       'not',
@@ -923,6 +1018,7 @@ module.exports = grammar({
 
     _right_hand_side: $ => choice(
       $.expression,
+      $.list_splat,
       $.expression_list,
       $.assignment,
       $.augmented_assignment,
@@ -952,7 +1048,7 @@ module.exports = grammar({
     subscript: $ => prec(PREC.call, seq(
       field('value', $.primary_expression),
       '[',
-      commaSep1(field('subscript', choice($.expression, $.slice))),
+      commaSep1(field('subscript', choice($.expression, $.slice, $.list_splat))),
       optional(','),
       ']',
     )),
@@ -1002,6 +1098,10 @@ module.exports = grammar({
 
     type: $ => choice(
       prec(1, $.expression),
+      // Fork change (fork.15): a starred type (`*args: *tuple[int, ...]`,
+      // `tuple[*tuple[int, ...]]`, PEP 646); below the `list_splat` value of
+      // a `default_type`.
+      prec(-1, $.list_splat),
       $.splat_type,
       $.generic_type,
       $.union_type,
@@ -1016,9 +1116,30 @@ module.exports = grammar({
       prec.dynamic(1, seq($.identifier, $.type_parameter)),
       prec(1, seq(alias('type', $.identifier), $.type_parameter)),
     ),
-    union_type: $ => prec.left(seq($.type, '|', $.type)),
-    constrained_type: $ => prec.right(seq($.type, ':', $.type)),
-    member_type: $ => seq($.type, '.', $.identifier),
+    // Fork fix (fork.15): `|` is left-associative. The right operand of a
+    // union binds tighter than `|`; upstream let it take a whole expression,
+    // so `list[str] | str | None` read as `list[str] | (str | None)`.
+    union_type: $ => prec.left(seq(alias($._type_operand, $.type), '|', alias($._union_operand, $.type))),
+
+    _union_operand: $ => choice(
+      prec.left(PREC.bitwise_or, $.primary_expression),
+      $.generic_type,
+    ),
+    // Fork fix (fork.15): a bound (`T: int`) exists only in a type-parameter
+    // declaration; in an annotation `a[b:c]` is a subscript with a slice,
+    // which the dynamic precedence of `generic_type` used to override.
+    constrained_type: $ => prec.right(prec.dynamic(-2, seq($.type, ':', $.type))),
+    member_type: $ => seq(alias($._type_operand, $.type), '.', $.identifier),
+
+    // Fork fix (fork.15): a starred type is never the left operand of `|` or
+    // `.`; the star applies to the whole operand (`*a | b` is `*(a | b)`,
+    // `*a.b` is `*(a.b)`), as in CPython's `star_expression`.
+    _type_operand: $ => choice(
+      prec(1, $.expression),
+      $.generic_type,
+      $.union_type,
+      $.member_type,
+    ),
 
     keyword_argument: $ => seq(
       field('name', choice($.identifier, $.keyword_identifier)),
@@ -1061,7 +1182,7 @@ module.exports = grammar({
 
     list_comprehension: $ => seq(
       '[',
-      field('body', $.expression),
+      field('body', choice($.expression, $.list_splat)),
       $._comprehension_clauses,
       ']',
     ),
@@ -1076,14 +1197,14 @@ module.exports = grammar({
 
     set_comprehension: $ => seq(
       '{',
-      field('body', $.expression),
+      field('body', choice($.expression, $.list_splat)),
       $._comprehension_clauses,
       '}',
     ),
 
     generator_expression: $ => seq(
       '(',
-      field('body', $.expression),
+      field('body', choice($.expression, $.list_splat)),
       $._comprehension_clauses,
       ')',
     ),
@@ -1182,7 +1303,8 @@ module.exports = grammar({
     _not_escape_sequence: _ => token.immediate('\\'),
 
     format_specifier: $ => seq(
-      ':',
+      // Fork fix (fork.15): returned by the external scanner, see there.
+      alias($._format_spec_colon, ':'),
       repeat(choice(
         token(prec(1, /[^{}\n]+/)),
         alias($.interpolation, $.format_expression),
@@ -1253,7 +1375,7 @@ module.exports = grammar({
     false: _ => 'False',
     none: _ => 'None',
 
-    await: $ => prec(PREC.unary, seq(
+    await: $ => prec(PREC.await, seq(
       'await',
       $.primary_expression,
     )),

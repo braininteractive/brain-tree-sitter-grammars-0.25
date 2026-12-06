@@ -581,3 +581,189 @@ FOO: (String | Integer) & Float
             (class_type
               (class_name
                 (constant)))))))))
+
+================================================================================
+integer literal types with a sign
+================================================================================
+
+type sign = -1 | 0 | +1
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (type_alias_decl
+      (alias_name
+        (identifier))
+      (type
+        (union_type
+          (type
+            (union_type
+              (type
+                (integer_literal))
+              (type
+                (integer_literal))))
+          (type
+            (integer_literal)))))))
+
+================================================================================
+record type with literal keys
+================================================================================
+
+type entry = { 'name' => String, :id => Integer, ?"path" => String, Kind: Symbol }
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (type_alias_decl
+      (alias_name
+        (identifier))
+      (type
+        (record_type
+          (string_literal
+            (single_quote_string_body))
+          (type
+            (class_type
+              (class_name
+                (constant))))
+          (symbol_literal)
+          (type
+            (class_type
+              (class_name
+                (constant))))
+          (string_literal
+            (double_quote_string_body))
+          (type
+            (class_type
+              (class_name
+                (constant))))
+          (record_key)
+          (type
+            (class_type
+              (class_name
+                (constant)))))))))
+
+================================================================================
+optional type with a space before the question mark
+================================================================================
+
+type replace = :replace ?
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (type_alias_decl
+      (alias_name
+        (identifier))
+      (type
+        (optional_type
+          (type
+            (symbol_literal)))))))
+
+================================================================================
+singleton type with type arguments
+================================================================================
+
+type klass = singleton(Array)[Integer]
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (type_alias_decl
+      (alias_name
+        (identifier))
+      (type
+        (singleton_type
+          (class_name
+            (constant))
+          (type_arguments
+            (type
+              (class_type
+                (class_name
+                  (constant))))))))))
+
+================================================================================
+symbol literals with underscores, sigils, a bang and !=
+================================================================================
+
+type names = :_run_callbacks | :@name | :@@count | :$stdout | :find_by! | :!=
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (type_alias_decl
+      (alias_name
+        (identifier))
+      (type
+        (union_type
+          (type
+            (union_type
+              (type
+                (union_type
+                  (type
+                    (union_type
+                      (type
+                        (union_type
+                          (type
+                            (symbol_literal))
+                          (type
+                            (symbol_literal))))
+                      (type
+                        (symbol_literal))))
+                  (type
+                    (symbol_literal))))
+              (type
+                (symbol_literal))))
+          (type
+            (symbol_literal)))))))
+
+================================================================================
+parenthesised types in parentheses
+================================================================================
+
+type callback = ((^(String) -> bool) | Proc)
+type nested = ((Integer | String))
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (type_alias_decl
+      (alias_name
+        (identifier))
+      (type
+        (union_type
+          (type
+            (proc
+              (parameters
+                (required_positionals
+                  (parameter
+                    (type
+                      (class_type
+                        (class_name
+                          (constant)))))))
+              (type
+                (builtin_type))))
+          (type
+            (class_type
+              (class_name
+                (constant))))))))
+  (decl
+    (type_alias_decl
+      (alias_name
+        (identifier))
+      (type
+        (type
+          (union_type
+            (type
+              (class_type
+                (class_name
+                  (constant))))
+            (type
+              (class_type
+                (class_name
+                  (constant))))))))))

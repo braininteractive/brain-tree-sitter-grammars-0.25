@@ -16,31 +16,40 @@ const PREC = {
   LOGICAL_OR_2: 1,
   LOGICAL_XOR: 2,
   LOGICAL_AND_2: 3,
-  ASSIGNMENT: 4,
-  TERNARY: 5,
-  NULL_COALESCE: 6,
-  LOGICAL_OR_1: 7,
-  LOGICAL_AND_1: 8,
-  BITWISE_OR: 9,
-  BITWISE_XOR: 10,
-  BITWISE_AND: 11,
-  EQUALITY: 12,
-  INEQUALITY: 13,
-  PIPE: 14,
-  CONCAT: 15,
-  SHIFT: 16,
-  PLUS: 17,
-  TIMES: 18,
-  EXPONENTIAL: 19,
-  NEG: 20,
-  INSTANCEOF: 21,
-  INC: 22,
-  SCOPE: 23,
-  NEW: 24,
-  CALL: 25,
-  MEMBER: 26,
-  DEREF: 27,
+  PRINT: 4,
+  YIELD: 5,
+  ASSIGNMENT: 6,
+  TERNARY: 7,
+  NULL_COALESCE: 8,
+  LOGICAL_OR_1: 9,
+  LOGICAL_AND_1: 10,
+  BITWISE_OR: 11,
+  BITWISE_XOR: 12,
+  BITWISE_AND: 13,
+  EQUALITY: 14,
+  INEQUALITY: 15,
+  PIPE: 16,
+  CONCAT: 17,
+  SHIFT: 18,
+  PLUS: 19,
+  TIMES: 20,
+  NOT: 21,
+  INSTANCEOF: 22,
+  NEG: 23,
+  EXPONENTIAL: 24,
+  CLONE: 25,
+  REFERENCE: 26,
+  INC: 27,
+  SCOPE: 28,
+  NEW: 29,
+  CALL: 30,
+  MEMBER: 31,
+  DEREF: 32,
 };
+
+// `yield from` is one token; any whitespace may separate the two words. (PHP 8.3 also allows comments
+// there; matching them adds ~20 lexer states, enough to slow every parse, so they are left out.)
+const YIELD_FROM = /[yY][iI][eE][lL][dD]\s+[fF][rR][oO][mM]/;
 
 /**
  * The primary reserved keywords in PHP, but not in all contexts.
@@ -58,7 +67,7 @@ const BASE_RESERVED_KEYWORD_SET = [
   'or', 'print', 'private', 'protected', 'public', 'readonly',
   'require', 'require_once', 'return', 'static', 'switch', 'throw',
   'trait', 'try', 'use', 'var', 'while', 'xor', 'yield from', 'yield',
-].map(r => keyword(r, false));
+].map(r => r === 'yield from' ? YIELD_FROM : keyword(r, false));
 
 /**
  * Other keywords that are reserved in PHP, and cannot be used as class names.
@@ -77,7 +86,7 @@ const OTHER_RESERVED_KEYWORD_SET = [
  */
 const CAST_TYPES = [
   'array', 'binary', 'bool', 'boolean', 'double', 'float',
-  'int', 'integer', 'object', 'real', 'string', 'unset',
+  'int', 'integer', 'object', 'real', 'string', 'unset', 'void',
 ];
 
 module.exports = function defineGrammar(dialect) {
@@ -101,6 +110,8 @@ module.exports = function defineGrammar(dialect) {
       [$.namespace_name],
       [$.heredoc_body],
       [$.parenthesized_expression, $._clone_argument],
+      [$.exit_statement, $.arguments],
+      [$.exit_statement, $.argument],
     ],
 
     externals: $ => [
@@ -115,6 +126,9 @@ module.exports = function defineGrammar(dialect) {
       $.heredoc_start,
       $.heredoc_end,
       $.nowdoc_string,
+      $.uninterpreted,
+      $._short_echo_tag,
+      $._short_echo_start,
       // Unused token used to indicate error recovery mode. Fork change (fork.14):
       // hidden (`_sentinel_error`), as no rule uses it and node-types lists no
       // entry for it.
@@ -137,6 +151,7 @@ module.exports = function defineGrammar(dialect) {
     inline: $ => [
       $._variable,
       $._namespace_use_type,
+      $._php_tag,
     ],
 
     reserved: {
@@ -164,26 +179,29 @@ module.exports = function defineGrammar(dialect) {
           return seq(
             optional($.text),
             optional(seq(
-              $.php_tag,
+              $._php_tag,
               repeat($.statement),
             )),
           );
         }
 
         return seq(
-          optional($.php_tag),
+          optional($._php_tag),
           repeat($.statement),
           optional($.php_end_tag),
         );
       },
 
+
       php_tag: _ => /<\?([pP][hH][pP]|=)?/,
+      // `<?=` is lexed by the scanner, which then marks the statement after it (an echo).
+      _php_tag: $ => choice($.php_tag, alias($._short_echo_tag, $.php_tag)),
       php_end_tag: _ => '?>',
 
       text_interpolation: $ => seq(
         $.php_end_tag,
         optional($.text),
-        choice($.php_tag, $._eof),
+        choice($._php_tag, $._eof),
       ),
 
       text: _ => repeat1(choice(
@@ -210,6 +228,7 @@ module.exports = function defineGrammar(dialect) {
         $.declare_statement,
         $.echo_statement,
         $.exit_statement,
+        $.halt_compiler_statement,
         $.unset_statement,
         $.const_declaration,
         $.function_definition,
@@ -261,10 +280,19 @@ module.exports = function defineGrammar(dialect) {
       namespace_use_declaration: $ => seq(
         keyword('use'),
         choice(
-          commaSep1($.namespace_use_clause),
+          // `use function a, b;`: the type applies to every clause
+          seq(
+            field('type', optional($._namespace_use_type)),
+            commaSep1(alias($._namespace_use_clause_untyped, $.namespace_use_clause)),
+          ),
           $._namespace_use_group,
         ),
         $._semicolon,
+      ),
+
+      _namespace_use_clause_untyped: $ => seq(
+        choice($.name, $.qualified_name),
+        optional(seq(keyword('as'), field('alias', $.name))),
       ),
 
       namespace_use_clause: $ => seq(
@@ -309,7 +337,7 @@ module.exports = function defineGrammar(dialect) {
         field('body', $.namespace_use_group),
       ),
 
-      namespace_use_group: $ => seq('{', commaSep1($.namespace_use_clause), '}'),
+      namespace_use_group: $ => seq('{', commaSep1($.namespace_use_clause), optional(','), '}'),
 
       trait_declaration: $ => seq(
         optional(field('attributes', $.attribute_list)),
@@ -335,7 +363,8 @@ module.exports = function defineGrammar(dialect) {
         optional(field('attributes', $.attribute_list)),
         keyword('enum'),
         field('name', reserved('classes', $.name)),
-        optional(seq(':', alias(choice('string', 'int'), $.primitive_type))),
+        // The backing type is any type to PHP's grammar (only `int` and `string` compile): `enum E: String`.
+        optional(seq(':', $.type)),
         optional($.class_interface_clause),
         field('body', $.enum_declaration_list),
       )),
@@ -488,22 +517,31 @@ module.exports = function defineGrammar(dialect) {
       use_instead_of_clause: $ => prec.left(seq(
         $.class_constant_access_expression,
         keyword('insteadof'),
-        $.name,
+        commaSep1(choice($.name, $.qualified_name, $.relative_name)),
       )),
 
       use_as_clause: $ => seq(
-        choice($.class_constant_access_expression, $.name),
+        // Method names and aliases are identifiers: keywords are allowed (`list as print`).
+        choice($.class_constant_access_expression, reserved('nothing', $.name)),
         keyword('as'),
         choice(
           seq(
-            optional($.visibility_modifier),
-            $.name,
+            optional($._trait_alias_modifier),
+            reserved('nothing', $.name),
           ),
           seq(
-            $.visibility_modifier,
-            optional($.name),
+            $._trait_alias_modifier,
+            optional(reserved('nothing', $.name)),
           ),
         ),
+      ),
+
+      _trait_alias_modifier: $ => choice(
+        $.visibility_modifier,
+        $.static_modifier,
+        $.abstract_modifier,
+        $.final_modifier,
+        $.readonly_modifier,
       ),
 
       visibility_modifier: $ => seq(
@@ -582,10 +620,20 @@ module.exports = function defineGrammar(dialect) {
         ')',
       ),
 
+      _promotion_modifiers: $ => seq(
+        repeat($.final_modifier),
+        field('visibility', $.visibility_modifier),
+        repeat($._promotion_modifier),
+      ),
+
+      _promotion_modifier: $ => choice(field('visibility', $.visibility_modifier), $.final_modifier),
+
       property_promotion_parameter: $ => seq(
         optional(field('attributes', $.attribute_list)),
-        repeat1(field('visibility', $.visibility_modifier)),
-        optional(field('readonly', $.readonly_modifier)),
+        choice(
+          seq(field('readonly', $.readonly_modifier), $._promotion_modifiers),
+          seq($._promotion_modifiers, optional(seq(field('readonly', $.readonly_modifier), repeat($._promotion_modifier)))),
+        ),
         optional(field('type', $.type)), // Note: callable is not a valid type here, but instead of complicating the parser, we defer this checking to any intelligence using the parser
         field('name', choice($.by_ref, $.variable_name)),
         optional(seq('=', field('default_value', $.expression))),
@@ -668,7 +716,12 @@ module.exports = function defineGrammar(dialect) {
 
       _const_element: $ => seq(choice($.name, $._type_keyword_as_name), '=', $.expression),
       _class_const_element: $ => seq(
-        choice(reserved('nothing', $.name), $._type_keyword_as_name),
+        choice(
+          reserved('nothing', $.name),
+          $._type_keyword_as_name,
+          alias(keyword('namespace', false), $.name),
+          alias($.boolean, $.name),
+        ),
         '=',
         $.expression,
       ),
@@ -684,10 +737,25 @@ module.exports = function defineGrammar(dialect) {
 
       echo_statement: $ => seq(keyword('echo'), $._expressions, $._semicolon),
 
-      exit_statement: $ => seq(
-        keyword('exit'),
+      // `exit(1);` is also a call in an expression statement, and only the token after `)` tells
+      // `exit(1) . 'x';` apart: both are explored, and this kind wins when both parse.
+      exit_statement: $ => prec.dynamic(1, seq(
+        choice(keyword('exit'), keyword('die')),
         optional(seq('(', optional($.expression), ')')),
         $._semicolon,
+      )),
+
+      // `__halt_compiler();` ends the script: the rest of the file is data. PHP rejects it in a nested
+      // scope; here the data then holds the closing braces, which leaves the block unclosed.
+      halt_compiler_statement: $ => seq(
+        keyword('__halt_compiler'),
+        '(',
+        ')',
+        $._semicolon,
+        // The data (an external token: as a regex it multiplies with the extras into ~12 lexer
+        // states), or the end of the file. A required choice keeps the state after `;` the same
+        // in every statement context; an optional token there costs ~400 parse states.
+        choice($.uninterpreted, $._eof),
       ),
 
       unset_statement: $ => seq(
@@ -702,7 +770,7 @@ module.exports = function defineGrammar(dialect) {
       declare_statement: $ => seq(
         keyword('declare'),
         '(',
-        $.declare_directive,
+        commaSep1($.declare_directive),
         ')',
         choice(
           $.statement,
@@ -717,7 +785,7 @@ module.exports = function defineGrammar(dialect) {
       ),
 
       declare_directive: $ => seq(
-        choice('ticks', 'encoding', 'strict_types'),
+        choice(keyword('ticks'), keyword('encoding'), keyword('strict_types'), $.name),
         '=',
         $.literal,
       ),
@@ -792,7 +860,7 @@ module.exports = function defineGrammar(dialect) {
         keyword('while'),
         field('condition', $.parenthesized_expression),
         choice(
-          field('body', $.statement),
+          field('body', choice($.statement, $._close_tag_empty_statement)),
           seq(
             field('body', $.colon_block),
             keyword('endwhile'),
@@ -865,7 +933,7 @@ module.exports = function defineGrammar(dialect) {
       _foreach_value: $ => choice(
         $.by_ref,
         $.expression,
-        $.list_literal,
+        prec.dynamic(1, $.list_literal),
       ),
 
       if_statement: $ => seq(
@@ -873,7 +941,7 @@ module.exports = function defineGrammar(dialect) {
         field('condition', $.parenthesized_expression),
         choice(
           seq(
-            field('body', $.statement),
+            field('body', choice($.statement, $._close_tag_empty_statement)),
             repeat(field('alternative', $.else_if_clause)),
             optional(field('alternative', $.else_clause)),
           ),
@@ -895,13 +963,16 @@ module.exports = function defineGrammar(dialect) {
       else_if_clause: $ => seq(
         keyword('elseif'),
         field('condition', $.parenthesized_expression),
-        field('body', $.statement),
+        field('body', choice($.statement, $._close_tag_empty_statement)),
       ),
 
       else_clause: $ => seq(
         keyword('else'),
-        field('body', $.statement),
+        field('body', choice($.statement, $._close_tag_empty_statement)),
       ),
+
+      // `?>` right after a control-structure head is its (empty) body, as PHP reads the tag as `;`
+      _close_tag_empty_statement: $ => alias($._automatic_semicolon, $.empty_statement),
 
       else_if_clause_2: $ => seq(
         keyword('elseif'),
@@ -944,6 +1015,7 @@ module.exports = function defineGrammar(dialect) {
 
       match_default_expression: $ => seq(
         keyword('default'),
+        optional(','),
         '=>',
         field('return_expression', $.expression),
       ),
@@ -971,13 +1043,13 @@ module.exports = function defineGrammar(dialect) {
       case_statement: $ => seq(
         keyword('case'),
         field('value', $.expression),
-        choice(':', ';'),
+        choice(':', $._semicolon),
         repeat($.statement),
       ),
 
       default_statement: $ => seq(
         keyword('default'),
-        choice(':', ';'),
+        choice(':', $._semicolon),
         repeat($.statement),
       ),
 
@@ -986,13 +1058,21 @@ module.exports = function defineGrammar(dialect) {
       named_label_statement: $ => seq(
         choice(
           $.name,
-          // `self` and `parent` are plain identifiers to PHP's lexer: `self:` is a label.
+          // `self`, `parent`, `true`, `false` and `null` are plain identifiers to PHP's lexer:
+          // `self:` and `TRUE:` are labels.
           alias(choice(keyword('self', false), keyword('parent', false)), $.name),
+          alias($.boolean, $.name),
+          alias($.null, $.name),
         ),
         ':',
       ),
 
-      expression_statement: $ => seq($.expression, $._semicolon),
+      expression_statement: $ => choice(
+        seq($.expression, $._semicolon),
+        // After `<?=`, which is `<?php echo`: a list, `<?= $a, $b ?>`. The scanner starts the
+        // statement with an empty token.
+        seq($._short_echo_start, $._expressions, $._semicolon),
+      ),
 
       expression: $ => choice(
         $.conditional_expression,
@@ -1008,7 +1088,13 @@ module.exports = function defineGrammar(dialect) {
         $.include_once_expression,
         $.require_expression,
         $.require_once_expression,
+        $.exit_expression,
       ),
+
+      // `exit` / `die` without parentheses inside an expression: `$f or die;`. With parentheses it
+      // is a call, `die('x')` (PHP 8.4 made both functions); at the start of a statement it is an
+      // `exit_statement`, which the lower precedence keeps.
+      exit_expression: _ => prec(-1, choice(keyword('exit'), keyword('die'))),
 
       _unary_expression: $ => choice(
         $.clone_expression,
@@ -1017,20 +1103,27 @@ module.exports = function defineGrammar(dialect) {
         $.cast_expression,
       ),
 
-      unary_op_expression: $ => prec.left(PREC.NEG, seq(
-        field('operator', choice('+', '-', '~', '!')),
-        field('argument', $.expression),
-      )),
+      // `!` binds looser than `instanceof`; `+ - ~` (like casts and `@`) bind tighter, and `**` tighter still.
+      unary_op_expression: $ => choice(
+        prec.left(PREC.NOT, seq(
+          field('operator', '!'),
+          field('argument', $.expression),
+        )),
+        prec.left(PREC.NEG, seq(
+          field('operator', choice('+', '-', '~')),
+          field('argument', $.expression),
+        )),
+      ),
 
-      error_suppression_expression: $ => prec(PREC.INC, seq('@', $.expression)),
+      error_suppression_expression: $ => prec(PREC.NEG, seq('@', $.expression)),
 
-      clone_expression: $ => seq(
+      clone_expression: $ => prec(PREC.CLONE, seq(
         keyword('clone'),
         choice(
-          $.primary_expression,
+          $.expression,
           field('arguments', alias($._clone_arguments, $.arguments)),
         ),
-      ),
+      )),
 
       // `clone(...)` arguments (PHP 8.5): the same shape as `arguments`, but an argument
       // name may also be a cast-type word (`clone(object: $x)`). After `clone (` a cast
@@ -1096,9 +1189,9 @@ module.exports = function defineGrammar(dialect) {
         ),
       ),
 
-      print_intrinsic: $ => seq(
+      print_intrinsic: $ => prec.right(PREC.PRINT, seq(
         keyword('print'), $.expression,
-      ),
+      )),
 
       object_creation_expression: $ => choice(
         $._new_dereferencable_expression,
@@ -1152,9 +1245,23 @@ module.exports = function defineGrammar(dialect) {
           $.include_expression,
           $.include_once_expression,
           $.error_suppression_expression,
+          // `**` binds tighter than a cast: `(int) $a ** 2` is `(int) ($a ** 2)`
+          alias($._cast_exponent, $.binary_expression),
+          // A cast applies to a whole assignment: `(int) $a = $b` is `(int) ($a = $b)`.
+          $.assignment_expression,
+          $.augmented_assignment_expression,
+          $.reference_assignment_expression,
         )),
       )),
 
+      _cast_exponent: $ => prec.right(PREC.EXPONENTIAL, seq(
+        field('left', $._unary_expression),
+        field('operator', '**'),
+        field('right', $.expression),
+      )),
+
+      // A cast as an assignment target. PHP has none (the cast takes the whole assignment, above);
+      // kept so `left` keeps its node types.
       cast_variable: $ => prec(PREC.CAST, seq(
         '(', field('type', $.cast_type), ')',
         field('value', $._variable),
@@ -1169,7 +1276,8 @@ module.exports = function defineGrammar(dialect) {
         field('right', $.expression),
       )),
 
-      reference_assignment_expression: $ => prec.right(PREC.ASSIGNMENT, seq(
+      // the right side of `=&` is a variable: `$a = &$b + 1` is `($a = &$b) + 1`
+      reference_assignment_expression: $ => prec.right(PREC.REFERENCE, seq(
         field('left', choice(
           $._variable,
           $.list_literal,
@@ -1300,7 +1408,14 @@ module.exports = function defineGrammar(dialect) {
       ),
 
       function_call_expression: $ => prec(PREC.CALL, seq(
-        field('function', choice($._name, $._callable_expression)),
+        field('function', choice(
+          $._name,
+          // PHP lexes `readonly` followed by `(` as a plain identifier: `readonly($x)`.
+          alias(keyword('readonly', false), $.name),
+          // `exit(1)` and `die('x')` inside an expression are calls.
+          alias(choice(keyword('exit', false), keyword('die', false)), $.name),
+          $._callable_expression,
+        )),
         field('arguments', $.arguments),
       )),
 
@@ -1355,16 +1470,30 @@ module.exports = function defineGrammar(dialect) {
         field('name', alias(
           choice(
             reserved('nothing', $.name),
+            // Any keyword names an argument (`f(print: 1)`); the ones that can also start the
+            // argument's expression are lexed as keywords there, so each is listed.
             keyword('array', false),
+            keyword('clone', false),
+            keyword('die', false),
+            keyword('exit', false),
             keyword('fn', false),
             keyword('function', false),
+            keyword('include', false),
+            keyword('include_once', false),
+            keyword('list', false),
             keyword('match', false),
             keyword('namespace', false),
+            keyword('new', false),
             keyword('null', false),
+            keyword('print', false),
+            keyword('readonly', false),
+            keyword('require', false),
+            keyword('require_once', false),
             keyword('static', false),
             keyword('throw', false),
             keyword('parent', false),
             keyword('self', false),
+            keyword('yield', false),
             /true|false/i,
           ),
           $.name,
@@ -1452,12 +1581,19 @@ module.exports = function defineGrammar(dialect) {
         field('name', reserved('nothing', $.name)),
       )),
 
+      _simple_string_nullsafe_member_access_expression: $ => prec(PREC.MEMBER, seq(
+        field('object', $.variable_name),
+        '?->',
+        field('name', reserved('nothing', $.name)),
+      )),
+
       _simple_string_subscript_unary_expression: $ => prec.left(seq('-', $.integer)),
 
       _simple_string_array_access_argument: $ => choice(
         $.integer,
         alias($._simple_string_subscript_unary_expression, $.unary_op_expression),
-        $.name,
+        // Any word is a key here: `"$a[class]"`.
+        reserved('nothing', $.name),
         $.variable_name,
       ),
 
@@ -1468,6 +1604,7 @@ module.exports = function defineGrammar(dialect) {
 
       _simple_string_part: $ => choice(
         alias($._simple_string_member_access_expression, $.member_access_expression),
+        alias($._simple_string_nullsafe_member_access_expression, $.nullsafe_member_access_expression),
         $._simple_variable,
         alias($._simple_string_subscript_expression, $.subscript_expression),
       ),
@@ -1632,9 +1769,15 @@ module.exports = function defineGrammar(dialect) {
 
       by_ref: $ => seq('&', $._variable),
 
-      yield_expression: $ => prec.right(choice(
-        seq(keyword('yield'), optional($.array_element_initializer)),
-        seq(keyword('yield from'), $.expression),
+      // `yield` binds looser than assignment and tighter than `and`/`or`/`xor`: `yield $a or $b` is `(yield $a) or $b`
+      yield_expression: $ => prec.right(PREC.YIELD, choice(
+        seq(keyword('yield'), optional(alias($._yield_element, $.array_element_initializer))),
+        seq(alias(YIELD_FROM, 'yield from'), $.expression),
+      )),
+
+      _yield_element: $ => prec.right(PREC.YIELD, choice(
+        $.expression,
+        seq($.expression, '=>', $.expression),
       )),
 
       array_element_initializer: $ => prec.right(choice(
@@ -1644,8 +1787,8 @@ module.exports = function defineGrammar(dialect) {
       )),
 
       binary_expression: $ => choice(
-        prec(PREC.INSTANCEOF, seq(
-          field('left', $._unary_expression),
+        prec.left(PREC.INSTANCEOF, seq(
+          field('left', $.expression),
           field('operator', keyword('instanceof')),
           field('right', $._class_name_reference),
         )),
@@ -1709,9 +1852,14 @@ module.exports = function defineGrammar(dialect) {
       //
       // See: https://www.php.net/manual/en/language.variables.basics.php
       name: _ => {
-        // We need to side step around the whitespace characters in the extras array.
-        const range = String.raw`\u0080-\u009f\u00a1-\u200a\u200c-\u205f\u2061-\ufefe\uff00-\uffff`;
-        return new RegExp(`[_a-zA-Z${range}][_a-zA-Z${range}\\d]*`);
+        // PHP's lexer reads bytes, and every byte from 0x80 up is an identifier byte, so every
+        // character from U+0080 up belongs to a name (`$𝛼`). The ones that `extras` also keeps as
+        // whitespace (U+00A0, U+200B, U+2060, U+FEFF) join a name only between two other name
+        // characters (`$⟮1 − p⟯` written with U+00A0), so a stray one between tokens is still
+        // skipped.
+        const letter = String.raw`[^\x00-\x40\x5B-\x5E\x60\x7B-\x7F\u00A0\u200B\u2060\uFEFF]`;
+        const space = String.raw`[\u00A0\u200B\u2060\uFEFF]`;
+        return new RegExp(`${letter}(${letter}|\\d|${space}+(${letter}|\\d))*`);
       },
 
       comment: _ => token(choice(

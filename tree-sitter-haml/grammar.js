@@ -3,10 +3,20 @@
 
 const pipe_line = /[^\n]*[ \t]+\|[ \t]*\r?\n/;
 const pipe_line_no_newline = /[^\n]*[ \t]+\|[ \t]*/;
+// The content of a line: it does not end with the CR of a CRLF line break
+// (Haml reads `\r\n` as one line break).
+const line_content = /[^\n]*[^\r\n]/;
 
 module.exports = grammar({
   name: "haml",
-  externals: ($) => [$._newline, $._indent, $._dedent, $.ruby_attributes],
+  externals: ($) => [
+    $._newline,
+    $._indent,
+    $._dedent,
+    $.ruby_attributes,
+    // The zero-width code of a `-` alone on its line.
+    $._empty_ruby_code,
+  ],
   rules: {
     source_file: ($) =>
       repeat(
@@ -156,16 +166,16 @@ module.exports = grammar({
           '"',
         ),
       ),
-    _text: () => /[^\n]*/,
+    _text: () => /([^\n]*[^\r\n])?/,
     verbatim_string: ($) => token(
       prec(-1,
         choice(
           seq(pipe_line, repeat1(pipe_line)),
-          /[^\n]+/,
+          line_content,
         ),
       ),
     ),
-    _top_level_text: () => token(prec(-1, /[^ \t\r\n][^\n]*/)),
+    _top_level_text: () => token(prec(-1, /[^ \t\r\n]([^\n]*[^\r\n])?/)),
     escaped_text: ($) => seq("\\", $._text, $._newline),
     ruby_block_output: ($) =>
       seq(
@@ -191,10 +201,12 @@ module.exports = grammar({
         $.ruby_code,
         seq($._newline, optional($._children)),
       ),
+    // `-` alone is a silent script with empty code (Haml reads it so); the
+    // next line is not its code.
     ruby_block_run: ($) =>
       seq(
         "-",
-        $.ruby_code,
+        choice($.ruby_code, alias($._empty_ruby_code, $.ruby_code)),
         seq($._newline, optional($._children)),
       ),
     ruby_code: () =>
@@ -206,11 +218,11 @@ module.exports = grammar({
               repeat1(seq(/\r?\n[ \t]*/, pipe_line_no_newline)),
             ),
             seq(
-              /[^\n]+/,
+              line_content,
               repeat(
                 seq(
                   /,[ \t]*\r?\n[ \t]*/,
-                  /[^\n]+/,
+                  line_content,
                 ),
               ),
             ),
@@ -223,7 +235,7 @@ module.exports = grammar({
     _interpolated_text: ($) =>
       seq(
         $.ruby_interpolation,
-        optional(alias(token.immediate(prec(2, /[^\n]+/)), $.verbatim_string)),
+        optional(alias(token.immediate(prec(2, line_content)), $.verbatim_string)),
       ),
     ruby_expression: ($) =>
       seq(

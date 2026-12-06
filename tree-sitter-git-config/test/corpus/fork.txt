@@ -61,3 +61,28 @@ only a comment, without a newline
 
 (config
   (comment))
+
+================================================================================
+section name with a dash, empty subsection name
+================================================================================
+
+[foo-bar]
+	baz = 1
+[url ""]
+	x = 2
+
+--------------------------------------------------------------------------------
+
+(config
+  (section
+    (section_header
+      (section_name))
+    (variable
+      (name)
+      (integer)))
+  (section
+    (section_header
+      (section_name))
+    (variable
+      (name)
+      (integer))))

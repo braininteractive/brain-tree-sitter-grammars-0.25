@@ -146,6 +146,7 @@ Lazy imports (Python 3.15, fork)
 ================================================================================
 
 lazy import json
+lazy from os import path
 lazy from pkg.sub import (
     alpha,
     beta,
@@ -158,6 +159,11 @@ lazy.attr = lazy(1)
 
 (module
   (import_statement
+    (dotted_name
+      (identifier)))
+  (import_from_statement
+    (dotted_name
+      (identifier))
     (dotted_name
       (identifier)))
   (import_from_statement

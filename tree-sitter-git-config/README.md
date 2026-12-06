@@ -12,6 +12,11 @@
 > **98.81% → 100% clean** (0 regressions against the fork.12 grammar): `name =` with an empty
 > value; the last line may end without a newline (any section, variable or comment); a
 > variable on the section header line (`[core] bare = false`). node-types.json byte-identical.
+> **fork.15 (reference cross-check):** compared with `git config -z --file F --list` on all local
+> files: 168 of 168 files agree before and after. Fixes: `-` in section names (`[remote-x]`); an
+> empty subsection (`[a ""]`). 1 case in `test/corpus/fork.txt`. Parse states 58 → 60;
+> node-types.json unchanged. Real code (local corpus, 168 files): clean 100% of valid files before
+> and after, 0 regressions, 0 changed trees.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # `tree-sitter-git-config`

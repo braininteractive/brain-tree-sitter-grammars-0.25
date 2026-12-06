@@ -17,6 +17,9 @@ enum TokenType {
     HEREDOC_START,
     HEREDOC_END,
     NOWDOC_STRING,
+    UNINTERPRETED,
+    SHORT_ECHO_TAG,
+    SHORT_ECHO_START,
     SENTINEL_ERROR, // Unused token used to indicate error recovery mode
 };
 
@@ -45,6 +48,8 @@ typedef struct {
 
 typedef struct {
     bool has_leading_whitespace;
+    // Set by `<?=` until the statement after it starts.
+    bool short_echo;
     Array(Heredoc) heredocs;
 } Scanner;
 
@@ -62,6 +67,7 @@ static inline void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
 static unsigned serialize(Scanner *scanner, char *buffer) {
     unsigned size = 0;
 
+    buffer[size++] = (char)scanner->short_echo;
     buffer[size++] = (char)scanner->heredocs.size;
     for (unsigned j = 0; j < scanner->heredocs.size; j++) {
         Heredoc *heredoc = &scanner->heredocs.contents[j];
@@ -84,6 +90,7 @@ static unsigned serialize(Scanner *scanner, char *buffer) {
 static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
     unsigned size = 0;
     scanner->has_leading_whitespace = false;
+    scanner->short_echo = false;
 
     for (uint32_t i = 0; i < scanner->heredocs.size; i++) {
         reset_heredoc(array_get(&scanner->heredocs, i));
@@ -94,6 +101,7 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
         return;
     }
 
+    scanner->short_echo = buffer[size++];
     uint8_t open_heredoc_count = buffer[size++];
     for (unsigned i = 0; i < open_heredoc_count; i++) {
         Heredoc heredoc = heredoc_new();
@@ -133,6 +141,11 @@ static inline bool scan_whitespace(TSLexer *lexer) {
             return true;
         }
     }
+}
+
+// The whitespace of `extras`.
+static inline bool is_extra_space(int32_t c) {
+    return iswspace(c) || c == 0x00A0 || c == 0x200B || c == 0x2060 || c == 0xFEFF;
 }
 
 static inline bool is_valid_name_char(TSLexer *lexer) {
@@ -316,13 +329,33 @@ static bool scan_encapsed_part_string(Scanner *scanner, TSLexer *lexer, bool is_
                     advance(lexer);
                     if (lexer->lookahead == '>') {
                         advance(lexer);
-                        if (is_valid_name_char(lexer)) {
+                        // A property name must follow, else `->` is literal text: `"$a->1"`.
+                        if (is_valid_name_char(lexer) && !iswdigit(lexer->lookahead)) {
                             return has_content;
                         }
                         break;
                     }
                     break;
                 }
+                advance(lexer);
+                break;
+            case '?':
+                // `"$a?->b"` is a nullsafe property fetch, like `"$a->b"` above.
+                if (is_after_variable) {
+                    advance(lexer);
+                    if (lexer->lookahead == '-') {
+                        advance(lexer);
+                        if (lexer->lookahead == '>') {
+                            advance(lexer);
+                            if (is_valid_name_char(lexer) && !iswdigit(lexer->lookahead)) {
+                                return has_content;
+                            }
+                        }
+                    }
+                    break;
+                }
+                advance(lexer);
+                break;
             case '[':
                 if (is_after_variable) {
                     return has_content;
@@ -355,9 +388,71 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
         return false;
     }
 
+    // `<?=` is `<?php echo`, so the statement after it echoes a list (`<?= $a, $b ?>`). The tag
+    // sets `short_echo`, and this empty token starts that statement at its first token (a comment
+    // in between is an extra before the statement: it is lexed first, and the token comes next).
+    // Any other token of this scanner clears the flag.
+    if (scanner->short_echo) {
+        scanner->short_echo = false;
+        if (valid_symbols[SHORT_ECHO_START]) {
+            while (is_extra_space(lexer->lookahead)) {
+                skip(lexer);
+            }
+            lexer->mark_end(lexer);
+            if (lexer->lookahead == '#') {
+                advance(lexer);
+                if (lexer->lookahead != '[') {
+                    return false;
+                }
+            } else if (lexer->lookahead == '/') {
+                advance(lexer);
+                if (lexer->lookahead == '/' || lexer->lookahead == '*') {
+                    return false;
+                }
+            }
+            lexer->result_symbol = SHORT_ECHO_START;
+            return true;
+        }
+    }
+
+    // The data after `__halt_compiler();`: the rest of the file, as it is (at the end of the file,
+    // EOF_TOKEN below ends the statement instead).
+    if (valid_symbols[UNINTERPRETED] && !lexer->eof(lexer)) {
+        while (!lexer->eof(lexer)) {
+            advance(lexer);
+        }
+        lexer->mark_end(lexer);
+        lexer->result_symbol = UNINTERPRETED;
+        return true;
+    }
+
     scanner->has_leading_whitespace = false;
 
     lexer->mark_end(lexer);
+
+    // `<?=`, which the internal `php_tag` also matches (it lexes the tag in error recovery). The
+    // whitespace before it is skipped; a token below that ends where this call started (`_eof`) is
+    // still empty there, as the lexer moves the start back to the end marked above.
+    if (valid_symbols[SHORT_ECHO_TAG]) {
+        while (is_extra_space(lexer->lookahead)) {
+            skip(lexer);
+        }
+        if (lexer->lookahead == '<') {
+            advance(lexer);
+            if (lexer->lookahead != '?') {
+                return false;
+            }
+            advance(lexer);
+            if (lexer->lookahead != '=') {
+                return false;
+            }
+            advance(lexer);
+            lexer->mark_end(lexer);
+            scanner->short_echo = true;
+            lexer->result_symbol = SHORT_ECHO_TAG;
+            return true;
+        }
+    }
 
     if (valid_symbols[ENCAPSED_STRING_CHARS_AFTER_VARIABLE]) {
         lexer->result_symbol = ENCAPSED_STRING_CHARS_AFTER_VARIABLE;
@@ -449,6 +544,12 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
         Heredoc doc = array_pop(&scanner->heredocs);
         array_delete(&doc.word);
         return true;
+    }
+
+    // The tokens below come after whitespace and `//` comments; at the start of a statement
+    // (`_short_echo_start` alone) none is valid, so skip the scan.
+    if (!valid_symbols[EOF_TOKEN] && !valid_symbols[HEREDOC_START] && !valid_symbols[AUTOMATIC_SEMICOLON]) {
+        return false;
     }
 
     if (!scan_whitespace(lexer)) {

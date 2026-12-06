@@ -441,3 +441,179 @@ message Envelope {
                 (identifier)
                 (int_lit
                   (decimal_lit))))))))))
+
+================================================================================
+Empty file
+================================================================================
+
+--------------------------------------------------------------------------------
+
+(source_file)
+
+================================================================================
+Comment-only file
+================================================================================
+
+// Generated file: no definitions.
+/* nothing */
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (comment)
+  (comment))
+
+================================================================================
+Map as a type name when not followed by <
+================================================================================
+
+syntax = "proto3";
+
+message map {
+  string key = 1;
+}
+
+message Index {
+  map entry = 1;
+  repeated map entries = 2;
+  map<string, map> by_name = 3;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (syntax3)
+  (message
+    name: (message_name)
+    (message_body
+      (field
+        type: (type)
+        name: (identifier)
+        tag: (int_lit
+          (decimal_lit)))))
+  (message
+    name: (message_name)
+    (message_body
+      (field
+        type: (type
+          (message_or_enum_type
+            type: (identifier)))
+        name: (identifier)
+        tag: (int_lit
+          (decimal_lit)))
+      (field
+        label: (repeated)
+        type: (type
+          (message_or_enum_type
+            type: (identifier)))
+        name: (identifier)
+        tag: (int_lit
+          (decimal_lit)))
+      (map_field
+        key_type: (key_type)
+        val_type: (type
+          (message_or_enum_type
+            type: (identifier)))
+        name: (identifier)
+        tag: (int_lit
+          (decimal_lit))))))
+
+================================================================================
+Text format comments in an aggregate option value
+================================================================================
+
+syntax = "proto2";
+
+message Layout {
+  option (layout) = {
+    # text format comment
+    columns: 2  # trailing comment
+    cell { # nested
+      width: 10
+    }
+  };
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (syntax2)
+  (message
+    name: (message_name)
+    (message_body
+      (option
+        name: (option_name
+          part: (full_ident
+            part: (identifier)))
+        value: (constant
+          (message_value
+            (comment)
+            name: (identifier)
+            value: (constant
+              (int_lit
+                (decimal_lit)))
+            (comment)
+            name: (identifier)
+            value: (constant
+              (message_value
+                (comment)
+                name: (identifier)
+                value: (constant
+                  (int_lit
+                    (decimal_lit)))))))))))
+
+================================================================================
+Syntax version as a non-canonical string literal
+================================================================================
+
+syntax = "proto" // adjacent literals concatenate
+         "2";
+
+syntax = "proto\x33";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (syntax
+    version: (string
+      (comment)))
+  (syntax
+    version: (string
+      (escape_sequence))))
+
+================================================================================
+Any type URL with several path segments in an aggregate option value
+================================================================================
+
+option (rule) = {
+  payload { [registry.example.com/types/acme.v1.Rule] { id: 1 } }
+};
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (option
+    name: (option_name
+      part: (full_ident
+        part: (identifier)))
+    value: (constant
+      (message_value
+        name: (identifier)
+        value: (constant
+          (message_value
+            name: (full_ident
+              part: (identifier)
+              part: (identifier)
+              part: (identifier))
+            name: (full_ident
+              part: (identifier))
+            name: (full_ident
+              part: (identifier)
+              part: (identifier)
+              part: (identifier))
+            value: (constant
+              (message_value
+                name: (identifier)
+                value: (constant
+                  (int_lit
+                    (decimal_lit)))))))))))

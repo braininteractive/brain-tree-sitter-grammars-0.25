@@ -181,3 +181,28 @@ select DISTINCT * Where {
     (property_list (property
       (path_element (prefixed_name (namespace (pn_prefix) (MISSING ":"))))
       (object_list (var))))))))))
+
+================================
+Construct with an empty template
+================================
+
+CONSTRUCT {} WHERE {}
+
+---
+
+(unit
+  (construct_query
+    (construct_template)
+    (where_clause
+      (group_graph_pattern))))
+
+==========================================
+Construct short form with an empty pattern
+==========================================
+
+CONSTRUCT WHERE { }
+
+---
+
+(unit
+  (construct_query))

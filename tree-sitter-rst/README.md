@@ -21,6 +21,47 @@
 > line (followed by an indented definition); `::` inside a word, or not followed by a blank line and
 > an indented block, is text. node-types additive (`table`). Local corpus 18,149 → 19,030 of 19,196
 > clean (94.5% → 99.1%).
+>
+> **fork.15 — trees checked against docutils.**
+>
+> - fork.15: block and inline trees of the local corpus (19,196 reStructuredText files) and of 51
+>   public projects (10 rounds) were compared with docutils 0.23. Fixes, each a case in
+>   `test/corpus/fork15.txt`:
+>   - fork.15 (lists): blank lines between the items of a list do not end it, and another bullet,
+>     enumerator format or sequence starts a new list; an enumerator is an item only before a blank
+>     line, an indented line or the next enumerator; an enumerated list may start at 0; an item
+>     ends at a line indented less than its text; an item with no text after its marker takes the
+>     indentation of its first line; a tab goes to the next multiple of 8.
+>   - fork.15 (blocks): a line indented more than the paragraph line before it starts a block
+>     quote; attribution lines; a line block line and the options of a directive end at a blank
+>     line; the link of a hyperlink target goes on over the indented lines after it; a target name
+>     may hold colons and have a space before its colon, but not start with whitespace; a `..`
+>     alone on its line starts a comment; whitespace after a footnote label; a doctest prompt alone
+>     on its line; underlines and overlines shorter than 4 characters and than the title are text;
+>     a line of only `::` after a paragraph line, and a run of colons, before a literal block.
+>   - fork.15 (inline): a role needs interpreted text after it and whitespace or a delimiter
+>     before it (`word:ref:` and `x.:ref:` are text); backslash escapes; start-strings between
+>     matching quotes or brackets (`'*'`, `(*)`, `[*]`), `||`, `_word_` and a `[` after a word
+>     start no markup; a simple reference name is made of words and single `-._+:`; field names in
+>     other scripts or with interpreted text; standalone URIs of the schemes docutils knows, ending
+>     where docutils ends them (before `|v|`, after `?query` and `#fragment`); email addresses end
+>     before a character that cannot end inline markup; a URI of a scheme docutils does not know is
+>     text, and so are the URIs after it up to the next inline markup, as docutils reads them;
+>     words that start like enumerators (`a.b_`, `F**T`).
+>   - fork.15: `utils/gen_punctuation_chars.py` unescapes docutils' character classes (a
+>     backslash is no opener or delimiter) and generates the matching opener and closer pairs.
+> - fork.15: corpus expectations that contradict the specification and docutils are corrected in
+>   place: `body_elements.txt` "Bullet lists", "Enumerated lists" and "Quoted literal blocks",
+>   `lists.txt` "Combined lists", `sections.txt` "Underline sections" and "Sections with overline",
+>   and the fork's own `fork13.txt` "elements ending without a blank line".
+> - fork.15 cost: parse states 365 → 379; paired CPU time on 3,000 corpus files +3.5%. node-types
+>   unchanged.
+> - fork.15 remaining: option lists are not implemented (docutils `option_list`); docutils nests a
+>   block quote where a block is indented less than its first line (the smallest indentation of a
+>   block sets it); nested line blocks; section title levels and malformed tables (docutils errors)
+>   are not checked; the width of East Asian wide characters in titles shorter than 4; a Markdown
+>   code fence over a longer line; inline markup inside a URI (`/*x*/`); an email address inside a
+>   URI of a scheme with `+`, `-` or `.` (`git+ssh://user@host`).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 [![CI](https://github.com/stsewd/tree-sitter-rst/workflows/CI/badge.svg)](https://github.com/stsewd/tree-sitter-rst/actions?query=workflow%3ACI+branch%3Amaster)
@@ -37,7 +78,6 @@ Check the playground at <https://stsewd.dev/tree-sitter-rst/>.
 
 ## TODO
 
-- Allow lists with blank lines between items
 - Refactor parse citation and footer reference
 - Nested line blocks
 - Option lists

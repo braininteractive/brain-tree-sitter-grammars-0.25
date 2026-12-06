@@ -51,7 +51,8 @@ module.exports = grammar({
   extras: $ => [
     $.line_comment,
     $.block_comment,
-    /\s/,
+    // JLS 3.6: space, tab, form feed and line terminators (not a vertical tab)
+    /[ \t\f\r\n]/,
   ],
 
   supertypes: $ => [
@@ -90,12 +91,35 @@ module.exports = grammar({
     [$.yield_statement, $._reserved_identifier],
     // fork.14: trailing annotations of `dimensions` (before a varargs ellipsis) vs `@a.b.C`.
     [$.marker_annotation, $.scoped_identifier],
+    // `case null, default` vs `case null, x`: a second token of lookahead decides.
+    [$._literal, $.switch_label],
   ],
 
   word: $ => $.identifier,
 
+  // JLS 3.9: reserved keywords and the literals `true`, `false`, `null` (JLS 3.10.3, 3.10.8) are
+  // never identifiers. Without this set, the lexer reads a keyword as an identifier in every parse
+  // state where the keyword itself is not expected, so `@A package p;` + an import could become a
+  // local variable of type `package`, and a receiver parameter `@A T this` a parameter named `this`.
+  // Not reserved: contextual keywords (`var`, `yield`, `record`, `sealed`, `permits`, `when`,
+  // `module`, `open`, `requires`, `exports`, `opens`, `to`, `uses`, `provides`, `with`,
+  // `transitive`), and `_`, `assert`, `enum`, `strictfp`: identifiers in some Java versions
+  // (before 9, 1.4, 5 and 1.2). `const` and `goto` are reserved too, but a reserved word must be a
+  // token of the grammar and neither is used anywhere.
+  reserved: {
+    global: _ => [
+      'abstract', 'boolean', 'break', 'byte', 'case', 'catch', 'char', 'class',
+      'continue', 'default', 'do', 'double', 'else', 'extends', 'final', 'finally', 'float',
+      'for', 'if', 'implements', 'import', 'instanceof', 'int', 'interface', 'long',
+      'native', 'new', 'package', 'private', 'protected', 'public', 'return', 'short',
+      'static', 'super', 'switch', 'synchronized', 'this', 'throw', 'throws', 'transient',
+      'try', 'void', 'volatile', 'while', 'true', 'false', 'null',
+    ],
+  },
+
   rules: {
-    program: $ => repeat($._toplevel_statement),
+    // JLS 3.5: a final ASCII SUB (control-Z) is ignored
+    program: $ => seq(repeat($._toplevel_statement), optional('\x1a')),
 
     _toplevel_statement: $ => choice(
       $.statement,
@@ -208,9 +232,11 @@ module.exports = grammar({
     // so as to obtain a node in the CST.
 
     string_fragment: _ => token.immediate(prec(1, /[^"\\]+/)),
+    // fork.15: immediate and above comments, like `string_fragment`: the text of a text block is never a
+    // comment or skipped whitespace, so a first line `// x` or `/* x */` stays text (JLS 3.10.6).
     _multiline_string_fragment: _ => choice(
-      /[^"\\]+/,
-      /"([^"\\]|\\")*/,
+      token.immediate(prec(1, /[^"\\]+/)),
+      token.immediate(/"([^"\\]|\\")*/),
     ),
 
     string_interpolation: $ => seq(
@@ -255,10 +281,19 @@ module.exports = grammar({
       $.switch_expression,
     ),
 
+    // JLS 15.16: `(PrimitiveType) UnaryExpression`, and `(ReferenceType {& InterfaceType})` followed by
+    // a lambda or a UnaryExpressionNotPlusMinus: a reference-type cast never applies to a `+`/`-`
+    // or a prefix `++`/`--` operand, so `(a) - b` and `(x.length) + 1` are binary expressions.
     cast_expression: $ => prec(PREC.CAST, choice(
       seq(
         '(',
-        field('type', $._type),
+        field('type', choice(
+          $.integral_type,
+          $.floating_point_type,
+          $.boolean_type,
+          // an annotated type is never an expression: `(@A int) -x` is a cast
+          $.annotated_type,
+        )),
         ')',
         field('value', $.expression),
       ),
@@ -266,7 +301,14 @@ module.exports = grammar({
         '(',
         sep1(field('type', $._type), '&'),
         ')',
-        field('value', choice($.primary_expression, $.lambda_expression)),
+        field('value', choice(
+          $.primary_expression,
+          $.lambda_expression,
+          $.cast_expression,
+          $.switch_expression,
+          alias($._unary_not_plus_minus_expression, $.unary_expression),
+          alias($._postfix_update_expression, $.update_expression),
+        )),
       ),
     )),
 
@@ -350,9 +392,21 @@ module.exports = grammar({
       field('alternative', $.expression),
     )),
 
-    unary_expression: $ => choice(...[
-      ['+', PREC.UNARY],
-      ['-', PREC.UNARY],
+    unary_expression: $ => choice(
+      ...[
+        ['+', PREC.UNARY],
+        ['-', PREC.UNARY],
+      ].map(([operator, precedence]) =>
+        prec.left(precedence, seq(
+          // @ts-ignore
+          field('operator', operator),
+          field('operand', $.expression),
+        )),
+      ),
+      $._unary_not_plus_minus_expression,
+    ),
+
+    _unary_not_plus_minus_expression: $ => choice(...[
       ['!', PREC.UNARY],
       ['~', PREC.UNARY],
     ].map(([operator, precedence]) =>
@@ -369,6 +423,13 @@ module.exports = grammar({
       seq($.expression, '--'),
       seq('++', $.expression),
       seq('--', $.expression),
+    )),
+
+    // JLS 15.14: the operand of a postfix `++`/`--` is a postfix expression; used where an
+    // update_expression must not be a prefix one (the operand of a reference-type cast).
+    _postfix_update_expression: $ => prec.left(PREC.UNARY, seq(
+      $.primary_expression,
+      choice('++', '--'),
     )),
 
     primary_expression: $ => choice(
@@ -472,7 +533,13 @@ module.exports = grammar({
     argument_list: $ => seq('(', commaSep($.expression), ')'),
 
     method_reference: $ => seq(
-      choice($._type, $.primary_expression, $.super),
+      choice(
+        $._type,
+        $.primary_expression,
+        $.super,
+        // JLS 15.13: `TypeName.super::m`, the method of a direct superinterface
+        seq($.primary_expression, '.', $.super),
+      ),
       '::',
       optional($.type_arguments),
       choice('new', $.identifier),
@@ -529,14 +596,13 @@ module.exports = grammar({
     ),
 
     switch_label: $ => choice(
-      seq('case',
-        choice(
-          // Java 22 (JEP 456): several patterns in one label, `case A _, B _ ->`.
-          commaSep1($.pattern),
-          commaSep1($.expression),
-        ),
-        optional($.guard),
-      ),
+      // JLS 14.11.1: `case null, default` (Java 21)
+      seq('case', $.null_literal, ',', 'default'),
+      // Java 22 (JEP 456): several patterns in one label, `case A _, B _ ->`. A guard follows patterns
+      // only (JLS 14.11.1), `case R() when c:`. `case R()` reads both as a call and as a record
+      // pattern: a call is never a case constant (JLS 15.29), so the pattern wins.
+      prec.dynamic(1, seq('case', commaSep1($.pattern), optional($.guard))),
+      seq('case', commaSep1($.expression)),
       'default',
     ),
 
@@ -580,7 +646,10 @@ module.exports = grammar({
       $.continue_statement,
       $.return_statement,
       $.yield_statement,
-      $.switch_expression, // switch statements and expressions are identical
+      // switch statements and expressions are identical; a `switch` that starts a statement is a
+      // switch statement (JLS 14.8: an expression statement is never a switch expression), so
+      // `switch (x) { ... };` is a switch statement and an empty statement.
+      prec.dynamic(1, $.switch_expression),
       $.synchronized_statement,
       $.local_variable_declaration,
       $.throw_statement,
@@ -662,7 +731,9 @@ module.exports = grammar({
       $._variable_declarator_id,
     ),
 
-    catch_type: $ => sep1($._unannotated_type, '|'),
+    // JLS 14.20: `UnannClassType {| ClassType}`: the alternatives after the first may be annotated,
+    // `catch (@A IOException | @B RuntimeException e)` (the first one's annotations are modifiers).
+    catch_type: $ => seq($._unannotated_type, repeat(seq('|', $._type))),
 
     finally_clause: $ => seq('finally', $.block),
 
@@ -1097,7 +1168,7 @@ module.exports = grammar({
     annotation_type_element_declaration: $ => seq(
       optional($.modifiers),
       field('type', $._unannotated_type),
-      field('name', choice($.identifier, $._reserved_identifier)),
+      field('name', choice($.identifier, $._reserved_identifier, alias($.underscore_pattern, $.identifier))),
       '(', ')',
       field('dimensions', optional($.dimensions)),
       optional($._default_value),
@@ -1250,8 +1321,10 @@ module.exports = grammar({
       optional($.throws),
     ),
 
+    // JLS 3.9: `_` was an identifier up to Java 8, `void _() {}`. After a member's type it is
+    // lexed as an unnamed variable (a field may follow), so a method name takes it too.
     _method_declarator: $ => seq(
-      field('name', choice($.identifier, $._reserved_identifier)),
+      field('name', choice($.identifier, $._reserved_identifier, alias($.underscore_pattern, $.identifier))),
       field('parameters', $.formal_parameters),
       field('dimensions', optional($.dimensions)),
     ),
@@ -1325,6 +1398,9 @@ module.exports = grammar({
           // fork.14: `when` is a contextual keyword (pattern guards only):
           // `for (Clause when : clauses)`, `import static ...RestAssured.when;`.
           'when',
+          // JLS 3.9: a module may be named `transitive`, `requires transitive;`,
+          // `requires transitive transitive;`
+          'transitive',
         ),
         $.identifier,
       )),
@@ -1342,7 +1418,9 @@ module.exports = grammar({
     // (JLS 3.3) may stand for any of them (`_B\u8001$`).
     identifier: _ => /([\p{L}\p{Nl}\p{Sc}\p{Pc}]|\\u+[0-9a-fA-F]{4})([\p{L}\p{Nl}\p{Sc}\p{Pc}\p{Nd}\p{Mn}\p{Mc}\p{Cf}]|\\u+[0-9a-fA-F]{4})*/,
 
-    line_comment: _ => token(prec(PREC.COMMENT, seq('//', /[^\n]*/))),
+    // JLS 3.4, 3.7: a line comment ends at any line terminator: LF, CR or CR LF (CR alone ends
+    // lines in files from classic Mac OS).
+    line_comment: _ => token(prec(PREC.COMMENT, seq('//', /[^\r\n]*/))),
 
     // http://stackoverflow.com/questions/13014947/regex-to-match-a-c-style-multiline-comment/36328890#36328890
     block_comment: _ => token(prec(PREC.COMMENT,

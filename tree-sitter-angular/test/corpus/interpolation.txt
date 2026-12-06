@@ -214,17 +214,19 @@ String concat with pipes
 
 (document
   (interpolation
-    (concatenation_expression
-      (string)
-      (expression
-        (member_expression
-          (identifier)
-          (call_expression
-            (identifier)))
-        (pipe_sequence
-          (pipe_operator)
-          (pipe_call
-            (identifier)))))))
+    (expression
+      (binary_expression
+        (expression
+          (string))
+        (expression
+          (member_expression
+            (identifier)
+            (call_expression
+              (identifier)))))
+      (pipe_sequence
+        (pipe_operator)
+        (pipe_call
+          (identifier))))))
 
 ========================
 Exponentiation
@@ -269,10 +271,13 @@ String concat with ternary
               right: (expression
                 (number)))
             (ternary_operator)
-            consequence: (string)
-            consequence: (member_expression
-              object: (identifier)
-              property: (identifier))
+            consequence: (binary_expression
+              left: (expression
+                (string))
+              right: (expression
+                (member_expression
+                  object: (identifier)
+                  property: (identifier))))
             (ternary_operator)
             alternative: (expression
               (string))))))))

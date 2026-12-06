@@ -81,3 +81,115 @@ enum Role {
           (identifier)
           (arguments
             (string)))))))
+
+================================================================================
+An empty developer comment ends at the end of its line
+================================================================================
+
+model A {
+  //
+  id Int @id
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (model_declaration
+    (identifier)
+    (statement_block
+      (developer_comment)
+      (column_declaration
+        (identifier)
+        (column_type
+          (identifier))
+        (attribute
+          (identifier))))))
+
+================================================================================
+Block comments
+================================================================================
+
+/* a block
+   comment */
+model A {
+  id Int @id /* trailing */
+  /* inside */
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (developer_comment)
+  (model_declaration
+    (identifier)
+    (statement_block
+      (column_declaration
+        (identifier)
+        (column_type
+          (identifier))
+        (attribute
+          (identifier)))
+      (developer_comment)
+      (developer_comment))))
+
+================================================================================
+Object expressions in a partial index condition
+================================================================================
+
+model User {
+  id        Int       @id
+  email     String
+  deletedAt DateTime?
+
+  @@unique([email], where: { deletedAt: null })
+  @@index([email], where: { deletedAt: { not: null } })
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (model_declaration
+    (identifier)
+    (statement_block
+      (column_declaration
+        (identifier)
+        (column_type
+          (identifier))
+        (attribute
+          (identifier)))
+      (column_declaration
+        (identifier)
+        (column_type
+          (identifier)))
+      (column_declaration
+        (identifier)
+        (column_type
+          (identifier)
+          (maybe)))
+      (block_attribute_declaration
+        (call_expression
+          (identifier)
+          (arguments
+            (array
+              (identifier))
+            (type_expression
+              (identifier)
+              (object
+                (type_expression
+                  (identifier)
+                  (null)))))))
+      (block_attribute_declaration
+        (call_expression
+          (identifier)
+          (arguments
+            (array
+              (identifier))
+            (type_expression
+              (identifier)
+              (object
+                (type_expression
+                  (identifier)
+                  (object
+                    (type_expression
+                      (identifier)
+                      (null))))))))))))

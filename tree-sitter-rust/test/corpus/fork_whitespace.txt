@@ -1,0 +1,27 @@
+================================================================================
+Unicode whitespace
+================================================================================
+
+fn f() { let a = 1; let b = 2.5;let c = r"x";‎‏let d = 4;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (let_declaration
+        pattern: (identifier)
+        value: (integer_literal))
+      (let_declaration
+        pattern: (identifier)
+        value: (float_literal))
+      (let_declaration
+        pattern: (identifier)
+        value: (raw_string_literal
+          (string_content)))
+      (let_declaration
+        pattern: (identifier)
+        value: (integer_literal)))))

@@ -1,0 +1,352 @@
+========================================
+Parent selector after a compound selector
+========================================
+
+.btn {
+  a& {
+    x: y;
+  }
+  li&.open {
+    x: y;
+  }
+  .nav > a&-link {
+    x: y;
+  }
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (rule_set
+        (selectors
+          (nesting_selector
+            (tag_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (rule_set
+        (selectors
+          (class_selector
+            (nesting_selector
+              (tag_name))
+            (class_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (rule_set
+        (selectors
+          (child_selector
+            (class_selector
+              (class_name))
+            (class_selector
+              (nesting_selector
+                (tag_name))
+              (class_name))))
+        (block
+          (declaration
+            (property_name)
+            (plain_value)))))))
+
+========================================
+Pseudo-classes, pseudo-elements and attributes bind to their compound selector
+========================================
+
+.group > .btn:first-child,
+ul li::before,
+form > input[type="text"] {
+  x: y;
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (child_selector
+        (class_selector
+          (class_name))
+        (pseudo_class_selector
+          (class_selector
+            (class_name))
+          (class_name)))
+      (descendant_selector
+        (tag_name)
+        (pseudo_element_selector
+          (tag_name)
+          (tag_name)))
+      (child_selector
+        (tag_name)
+        (attribute_selector
+          (tag_name)
+          (attribute_name)
+          (string_value))))
+    (block
+      (declaration
+        (property_name)
+        (plain_value)))))
+
+========================================
+Operator precedence
+========================================
+
+.a {
+  width: @a + @b * 2;
+  height: @a - @b / 2 - 1;
+  top: -@x * 2;
+}
+.m(@a; @b) when (@a > @b + 1) {
+  x: y;
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (binary_expression
+          (variable)
+          (binary_expression
+            (variable)
+            (integer_value))))
+      (declaration
+        (property_name)
+        (binary_expression
+          (binary_expression
+            (variable)
+            (binary_expression
+              (variable)
+              (integer_value)))
+          (integer_value)))
+      (declaration
+        (property_name)
+        (binary_expression
+          (unary_expression
+            (variable))
+          (integer_value)))))
+  (mixin_definition
+    (class_name)
+    (parameters
+      (parameter
+        (variable))
+      (parameter
+        (variable)))
+    (when_condition
+      (binary_expression
+        (variable)
+        (binary_expression
+          (variable)
+          (integer_value))))
+    (block
+      (declaration
+        (property_name)
+        (plain_value)))))
+
+========================================
+Minus and plus: operators or signs, by spacing
+========================================
+
+.a {
+  margin: (@v / 2) -@h;
+  padding: (@a) -(@b);
+  top: @a - @b;
+  left: 10px-5px;
+  width: @w+15px;
+  height: @w +15px;
+  bottom: @w -1px;
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (parenthesized_value
+          (binary_expression
+            (variable)
+            (integer_value)))
+        (unary_expression
+          (variable)))
+      (declaration
+        (property_name)
+        (parenthesized_value
+          (variable))
+        (unary_expression
+          (parenthesized_value
+            (variable))))
+      (declaration
+        (property_name)
+        (binary_expression
+          (variable)
+          (variable)))
+      (declaration
+        (property_name)
+        (binary_expression
+          (integer_value
+            (unit))
+          (integer_value
+            (unit))))
+      (declaration
+        (property_name)
+        (binary_expression
+          (variable)
+          (integer_value
+            (unit))))
+      (declaration
+        (property_name)
+        (variable)
+        (integer_value
+          (unit)))
+      (declaration
+        (property_name)
+        (variable)
+        (integer_value
+          (unit))))))
+
+========================================
+Division by a variable
+========================================
+
+.a {
+  font: normal @font-size/@line-height sans-serif;
+  b: 12px/@lh;
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value)
+        (binary_expression
+          (variable)
+          (variable))
+        (plain_value))
+      (declaration
+        (property_name)
+        (binary_expression
+          (integer_value
+            (unit))
+          (variable))))))
+
+========================================
+Division of numbers with a leading slash
+========================================
+
+.a {
+  b: (2em/1em) + 20;
+  c: 2px ./ 2;
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (binary_expression
+          (parenthesized_value
+            (binary_expression
+              (integer_value
+                (unit))
+              (integer_value
+                (unit))))
+          (integer_value)))
+      (declaration
+        (property_name)
+        (binary_expression
+          (integer_value
+            (unit))
+          (integer_value))))))
+
+========================================
+each() with a list and an anonymous mixin
+========================================
+
+.a {
+  each(1px 2px, 3px 4px; .(@v, @k, @i) {
+    w: @v;
+  })
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (each_statement
+        (integer_value
+          (unit))
+        (integer_value
+          (unit))
+        (integer_value
+          (unit))
+        (integer_value
+          (unit))
+        (anonymous_mixin
+          (parameters
+            (parameter
+              (variable))
+            (parameter
+              (variable))
+            (parameter
+              (variable)))
+          (block
+            (declaration
+              (property_name)
+              (variable))))))))
+
+========================================
+Keyframes named by a string, at-rule with a string
+========================================
+
+@keyframes "spin" {
+  from {
+    a: b;
+  }
+}
+@custom "x.css";
+
+---
+
+(stylesheet
+  (keyframes_statement
+    (keyframes_name)
+    (keyframe_block_list
+      (keyframe_block
+        (from)
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))))
+  (at_rule
+    (at_keyword)
+    (string_value)))

@@ -76,6 +76,102 @@
 >    each only by the dropped anonymous child (28,032 identifiers and 643 implicit parameters had
 >    one; now none). Fresh repos Npgsql + StackExchange.Redis (1,333 files): 0 regressions,
 >    0 identifiers with a child (3,776 before). Parse table +8 states (12,825 → 12,833), same speed.
+> 7. **fork.15 — trees checked against the C# compiler.** Each file of the local corpus (22,500) and
+>    of 90 public projects (21 rounds, 107,709 files; rounds 10 to 21 on current main branches, C# 15
+>    code included) was parsed by Roslyn 5.12 and by this grammar, and the structures compared
+>    (operators, calls, casts, patterns, members, declarations). Fixes, each a case in
+>    `test/corpus/fork15-crosscheck.txt`:
+>    - fork.15: a constant pattern ends before a lower-precedence operator (`x is A.B.C ? 1 : 2`,
+>      `x is null || y`, `x is 1 << 2`); `not` binds tighter than `and` / `or`.
+>    - fork.15: `x is (1, 2)` and `case (1, 1):` are positional patterns, `p is var (u, v)` is a var
+>      pattern, `nameof(b.C)` is a constant in a switch arm.
+>    - fork.15: `x?[0]` binds like a member access (`-x?[0]`, `(T)x?[0]`, `y + x?[0].z`).
+>    - fork.15: casts follow the C# spec's cast rule (§12.9.7): `(x) - y`, `(x) & y` and `(x)[0]` are
+>      not casts, `(x)y`, `(x)(y)` and `(A.B)(c)` are; `(List<int>)[x]` casts a collection expression
+>      (the `)` of a possible cast is an external token that looks at the next token).
+>    - fork.15: `&` takes any unary operand (`&x[0]`, `&p->q`, `&d.e[0]`); `a.b->c(1)` is a pointer
+>      member access of `a.b`.
+>    - fork.15: `..` that opens a collection element spreads the whole expression (`[.. b ?? [], 1]`)
+>      or starts a range (`[i..j, (..k)]`); `(async, ct) => …` has a parameter named `async`.
+>    - fork.15: in a raw interpolated string the last N braces of a run of `{` open the hole and the
+>      others are text (`$$"""{{{x}}}"""`); a run of 2N `{`, or N `}` in the text, is an error, as for
+>      the compiler (CS9006, CS9007) (`src/scanner.c`).
+>    - fork.15: `default(E).F();` as a statement in a switch section; `new T[]?[n]` and
+>      `new object?[n + 1][]`; `new(a, async)` (an object creation needs arguments or an initializer,
+>      CS1526).
+>    - fork.15: an attribute target that is a name (`[set: A]`; C# spec §23.3: identifier or keyword).
+>    - fork.15: `extern unsafe` / `unsafe extern` before a method (fork.14's destructor modifiers made
+>      them an ERROR; they are now a hidden rule with a declared conflict).
+>    - fork.15: `#pragma` text the compiler does not know (`#pragma warning suppress 56503`, a
+>      warning for the compiler; the spec leaves pragma text to the implementation): new optional
+>      field `content`.
+>    - fork.15: `x ??= #if A a; #else b; #endif` (the `;` inside each branch), and several `#if`
+>      blocks that each continue one else-if chain.
+>    - fork.15: `*` takes a whole unary operand: `*p.q`, `*a[0]`, `*f()` and `*p++` dereference the
+>      member, element, call or increment, `*(float*)s.P` the cast (fork.14 read `(*p).q`, and
+>      `*&x`, `*samples[j]++ = v` were errors). The dereference of an assignment target is its own
+>      rule whose operand ends before `=` (`*s.q = v`, `*(int*)a[0] = v`, `*(T**)this = v`,
+>      `*--p = v`, `(*p) = v`), so neither needs a GLR conflict: parse table +247 states (+2.0%),
+>      against +39% for the C-style form (assignment below unary precedence). node-types: the
+>      fields `left` of `assignment_expression` and `value` of `cast_expression` list `this` itself
+>      (it came through a supertype before).
+>    - fork.15: `$""`, the empty interpolated string, was an ERROR: for two quotes the scanner did
+>      not open the string its quote tokens close (`src/scanner.c`).
+>    - fork.15: `scoped params ReadOnlySpan<T> x` (C# 13 params collections); node-types:
+>      `parameter_list` and `bracketed_parameter_list` + `modifier` (a `params` parameter is
+>      inlined in its list, as before).
+>    - fork.15: a conditional group without code (`#if A // a #else // b #endif`) is a
+>      `preproc_if` block only before `}`, `)`, `]` or the end of the file; elsewhere it is read
+>      with the directive fallback. As a block it was an element of the list it sat in, which then
+>      needed a comma (`enum E { #if A #else #endif X = 0 }`, `F(#if A #else #endif 1)`)
+>      (`src/scanner.c`).
+>    - fork.15: the text of `#region`, `#endregion`, `#error` and `#warning` runs to the end of the
+>      line (C# spec, pp_message): `#region image/* formats` was an ERROR (`/*` opened a comment).
+>    - fork.15: a deconstruction declaration has an initializer (`var (a, b) = t;`), so
+>      `F(x, async);` calls `F` (fork.14 declared `(x, async)` of type `F`; the compiler reads
+>      `T (a, b);` as a call).
+>    - fork.15: `record` is also a name where a record declaration can start, as in an `#if`
+>      group of a method body (`record.SetValue(0, v);` was an ERROR); where the declaration
+>      parses it wins (`record R;`).
+>    - fork.15: `nint` and `nuint` are also names (`if (nint < 0)`, `using nint = System.Int32;`):
+>      the compiler binds them to the native integer types only when nothing else of that name is
+>      in scope. Where both parse the type wins, as before (`nint.MaxValue`); `nameof(nint)` is no
+>      longer an ERROR. node-types: tokens `nint` and `nuint`.
+>    Upstream corpus expectations corrected because they contradict the spec and Roslyn:
+>    - fork.15: `is pattern`: a dotted name in a pattern (`1 is int.MaxValue`) is a
+>      `constant_pattern` of a `member_access_expression` (the syntax cannot tell a type from a
+>      constant; Roslyn parses a constant pattern and resolves it when binding).
+>    - fork.15: `Negated pattern`: the same (`C(S.E)`).
+>    - fork.15: `Recursive patterns with variable designation (issue #282)`: the same (`R(E.A)`,
+>      `(E.A or E.B)`).
+>    - fork.15: `Positional patterns`: `var (x, y)` is a `var_pattern` (spec `var_pattern`).
+>    - fork.15: `Switch statements`: `case (1, 1):` is a positional `recursive_pattern` (spec
+>      `positional_pattern`).
+>    - fork.15: `Logical AND vs cast disambiguation with parenthesized LHS (#413)`: `(l) & m` and
+>      `(IntPtr) &x` are binary: §12.9.7 starts a cast only before `~ ! (`, an identifier, a
+>      literal or a keyword.
+>    - fork.15: `Modifier-prefixed parens that are NOT lambda parameter lists (C# 14)`:
+>      `(ref x) + 1` adds to a parenthesized `ref` expression: `ref x` is not a type.
+>    node-types (additive): `preproc_pragma` field `content`; `attribute_target_specifier` +
+>    `identifier`; `constant_pattern` + every expression kind; token `nameof`. The fixes before the
+>    `*` operand: local corpus vs fork.14 0 regressions, 609 trees changed (patterns, casts); parse
+>    table 12,833 → 12,343 states.
+> 8. **fork.15 — C# 15**, the default language of Roslyn 5.12, each construct a case in
+>    `test/corpus/fork15-csharp15.txt`: `union` declarations (`union Pet(Cat, Dog);`, with type
+>    parameters, interfaces, constraints and a body: `union_declaration`, `union_case_list`); the
+>    `closed` and `safe` modifiers; collection arguments `[with(capacity: 10), 1, 2]`
+>    (`with_element`; read as a call of `with` before); `unsafe(e)` (`unsafe_expression`); `break
+>    outer;` and `continue outer;`; indexers in extension blocks. `union`, `closed` and `safe` stay
+>    names where a declaration or a modifier cannot start (`var union = a.Union(b);`, `bool
+>    closed;`). Roslyn 5.12 marks `safe` and `unsafe(e)` experimental (RSEXPERIMENTAL006).
+>    node-types (additive): kinds `union_declaration`, `union_case_list`, `unsafe_expression` and
+>    `with_element`; children `identifier` in `break_statement` and `continue_statement`,
+>    `with_element` in `collection_element`, `indexer_declaration` in `extension_body`; supertype
+>    members `union_declaration` in `declaration` and `type_declaration`, `unsafe_expression` in
+>    `non_lvalue_expression`. Parse table 12,537 → 12,888 states (+2.8%).
+>    fork.15 overall (7 and 8): parse table 12,833 → 12,993 states (+1.2%), `src/parser.c` 53.3 →
+>    55.8 MB; local corpus vs fork.14 0 regressions, 620 trees changed; parse-only CPU time over
+>    61 MB of C# 5.42 s → 5.39 s (no measurable cost); `tree-sitter fuzz` with 3 seeds clean.
 > - Rust crate: version 0.24.0 → 0.25.0, `links = "tree_sitter_c_sharp"`, `cc` 1.2, dev-dependency
 >   `tree-sitter` 0.27 → 0.25; `bindings/rust/lib.rs` keeps the upstream API (`LANGUAGE`,
 >   `NODE_TYPES`, `HIGHLIGHTS_QUERY`, `TAGS_QUERY`) — its doc example (an empty string upstream) now
@@ -83,7 +179,7 @@
 >   `scanner.c`). Exported symbols: `tree_sitter_c_sharp` and the five
 >   `tree_sitter_c_sharp_external_scanner_*` functions only.
 > - Added a synthetic smoke set (`test/corpus_smoke/`) and `tests/smoke.rs`.
-> **Upstream corpus:** 211/211 (244/244 with the 33 fork cases); highlight tests pass (6 files).
+> **Upstream corpus:** 211/211 (289/289 with the 78 fork cases); highlight tests pass (6 files).
 > **Smoke set:** C# 14, 13 synthetic files covering extension members, the `field` keyword,
 > null-conditional assignment, `nameof(List<>)`, lambda parameter modifiers without types, partial
 > constructors/events, user-defined compound assignment; C# 12/13 primary constructors, collection
@@ -98,7 +194,11 @@
 > (`lambda_scoped_simple_parameter.cs`); a first `#if` branch that is not valid C# (dead code under
 > `#if false`, a configuration nobody builds) is an error, since the first branch is the one read
 > (`preproc_first_branch_invalid.cs`); an attribute list right before a block of whole declarations
-> (`preproc_attribute_before_block.cs`);
+> (`preproc_attribute_before_block.cs`); an `#if` group whose branches split a construct (a
+> parameter list, a return expression continued after `#endif`, an `else` clause followed by
+> statements, attribute lists for the member after `#endif`: `preproc_split_construct.cs`);
+> `a < b >> c` read as the generic name `a<b>` followed by `> c` (`generic_shift_comparison.cs`, no
+> ERROR);
 > `await`/`and` naming a pattern variable (`contextual_await_and_as_names.cs`); a declaration pattern over
 > an array of tuples (`o is (string, int)[] a`: `(` starts a positional pattern); `#error` with no
 > message (its `preproc_arg` is required). Not parked: a block

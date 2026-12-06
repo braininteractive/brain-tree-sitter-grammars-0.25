@@ -2649,6 +2649,11 @@
     "named": true
   },
   {
+    "type": "shebang",
+    "named": true,
+    "extra": true
+  },
+  {
     "type": "showConstructor",
     "named": false
   },

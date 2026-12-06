@@ -39,6 +39,12 @@ module.exports = grammar(HTML, {
     ':',
     // A zero-width `svelte_raw_text`, for `{@debug}` without arguments.
     $._svelte_raw_text_empty,
+    // The text of a declaration tag (`{const x = …}`), told from an
+    // expression by its first word.
+    $._svelte_raw_text_declaration,
+    $._snippet_type_parameters,
+    // An unquoted value ends before `/>`, as the Svelte compiler reads it.
+    $.attribute_value,
   ],
 
   extras: $ => [
@@ -66,6 +72,7 @@ module.exports = grammar(HTML, {
 
       $.html_tag,
       $.const_tag,
+      $.declaration_tag,
       $.debug_tag,
       $.render_tag,
     ),
@@ -171,10 +178,11 @@ module.exports = grammar(HTML, {
     _if_end_tag: _ => tag('/', 'if'),
     if_end: $ => seq('{', alias($._if_end_tag, $.block_end_tag), '}'),
 
+    // What follows `{:else}` is the else branch, up to `{/each}`.
     each_statement: $ => seq(
       $.each_start,
       repeat($._node),
-      optional(seq($.else_block, repeat($._node))),
+      optional($.else_block),
       $.each_end,
     ),
 
@@ -256,6 +264,8 @@ module.exports = grammar(HTML, {
       '{',
       alias($._snippet_start_tag, $.block_start_tag),
       alias(/[a-zA-Z$_][a-zA-Z0-9_]*/, $.snippet_name),
+      // `{#snippet name<T extends string>(…)}` (TypeScript generics).
+      optional(alias($._snippet_type_parameters, $.snippet_type_parameters)),
       '(',
       optional(
         alias($.svelte_raw_text_snippet_arguments, $.svelte_raw_text),
@@ -284,6 +294,13 @@ module.exports = grammar(HTML, {
       '{',
       alias($._const_tag, $.expression_tag),
       $._tag_value,
+      '}',
+    ),
+
+    // `{const x = …}`, `{let x = …}`: a declaration in the markup (Svelte 5.56).
+    declaration_tag: $ => seq(
+      '{',
+      alias($._svelte_raw_text_declaration, $.svelte_raw_text),
       '}',
     ),
 

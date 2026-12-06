@@ -442,6 +442,10 @@
         "named": true
       },
       {
+        "type": "identifier",
+        "named": true
+      },
+      {
         "type": "if",
         "named": true
       },
@@ -2148,7 +2152,7 @@
       "required": true,
       "types": [
         {
-          "type": "_arg",
+          "type": "_statement",
           "named": true
         }
       ]
@@ -2306,7 +2310,18 @@
   {
     "type": "lambda_parameters",
     "named": true,
-    "fields": {},
+    "fields": {
+      "locals": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
       "required": false,
@@ -2416,11 +2431,27 @@
             "named": true
           },
           {
+            "type": "break",
+            "named": true
+          },
+          {
             "type": "call",
             "named": true
           },
           {
+            "type": "next",
+            "named": true
+          },
+          {
             "type": "rescue_modifier",
+            "named": true
+          },
+          {
+            "type": "return",
+            "named": true
+          },
+          {
+            "type": "yield",
             "named": true
           }
         ]
@@ -3102,11 +3133,27 @@
             "named": true
           },
           {
+            "type": "break",
+            "named": true
+          },
+          {
             "type": "call",
             "named": true
           },
           {
+            "type": "next",
+            "named": true
+          },
+          {
             "type": "rescue_modifier",
+            "named": true
+          },
+          {
+            "type": "return",
+            "named": true
+          },
+          {
+            "type": "yield",
             "named": true
           }
         ]
@@ -3636,6 +3683,10 @@
   },
   {
     "type": "!=",
+    "named": false
+  },
+  {
+    "type": "!@",
     "named": false
   },
   {

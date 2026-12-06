@@ -15,3 +15,51 @@ B=two
   (variable_assignment
     (variable_name)
     (word)))
+
+================================================================================
+Here-documents with empty lines and CRLF line endings (fork.15)
+================================================================================
+
+f() {
+  cat <<EOF
+Usage: $0 X
+$a x
+
+EOF
+}
+cat <<-EOF
+	$a
+
+	EOF
+
+--------------------------------------------------------------------------------
+
+(program
+  (function_definition
+    (word)
+    (compound_statement
+      (redirected_statement
+        (command
+          (command_name
+            (word)))
+        (heredoc_redirect
+          (heredoc_start)
+          (heredoc_body
+            (simple_expansion
+              (variable_name))
+            (heredoc_content)
+            (simple_expansion
+              (variable_name))
+            (heredoc_content))
+          (heredoc_end)))))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body
+        (simple_expansion
+          (variable_name))
+        (heredoc_content))
+      (heredoc_end))))

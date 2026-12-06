@@ -26,6 +26,8 @@ export default grammar({
     [$.marker_spec, $._marker_and, $._marker_or],
     // fork: likewise for spaces before the `,` of a version list
     [$._version_list],
+    // fork: and for spaces after a URL or path line (markers or end of line)
+    [$._statement],
   ],
 
   word: $ => $.package,
@@ -51,8 +53,10 @@ export default grammar({
 
     _statement: $ => choice(
       $.requirement,
-      $.url,
-      alias(/[./]\S*/, $.path),
+      // fork: a URL or path line may end with environment markers; pip splits
+      // them off at `; ` after a URL and at `;` after a path
+      seq($.url, optional($.marker_spec)),
+      seq(alias(/[./][^\s;]*/, $.path), optional($.marker_spec)),
       $.global_opt
     ),
 
@@ -112,7 +116,8 @@ export default grammar({
         /[a-zA-Z+]+:\/\//,
         /[bB][zZ][rR]\+[lL][pP]:/
       )),
-      repeat1(choice($.env_var, /\S/)),
+      // fork: a `;` followed by whitespace starts the markers
+      repeat1(choice($.env_var, /[^\s;]/, /;\S/)),
     ),
 
     version_spec: $ => choice(

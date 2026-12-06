@@ -36,8 +36,9 @@ module.exports = grammar({
 
   rules: {
     // Tolerate blank / comment-only lines before and after the content.
+    // fork: a file of comments only has no content (Neon::decode gives null)
     document: ($) =>
-      optional(seq(repeat($._newline), $._block_node, repeat($._newline))),
+      seq(repeat($._newline), optional(seq($._block_node, repeat($._newline)))),
 
     comment: ($) => token(seq("#", /[^\n]*/)),
 

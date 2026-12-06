@@ -9,6 +9,16 @@
 
 const CSS = require('tree-sitter-css/grammar');
 
+const PREC = {
+  or: 1,
+  and: 2,
+  equality: 3,
+  relational: 4,
+  additive: 5,
+  multiplicative: 6,
+  unary: 7,
+};
+
 module.exports = grammar(CSS, {
   name: 'scss',
 
@@ -25,6 +35,13 @@ module.exports = grammar(CSS, {
     // A map key directly followed by its colon (`(key:value)`), which a
     // `plain_value` would otherwise swallow with the value (`key:value`).
     $._map_key,
+    // A name directly followed by `*` in an at-rule prelude: `@utility tab-* { … }`. Scanned only
+    // there, so that the lexer (also in error recovery) keeps no token overlapping `identifier`.
+    $._wildcard_identifier,
+    // Never produced: an alternative to the colon of a declaration and of `@extend :focus`, so
+    // that it is valid exactly where such a colon may come next. The scanner looks ahead for `{`
+    // (pseudo-class) or `;`/`}` only there; anywhere else a `:` can only start a pseudo-class.
+    $._ambiguous_colon,
   ]),
 
   rules: {
@@ -127,7 +144,21 @@ module.exports = grammar(CSS, {
       choice(';', $.block),
     ),
 
-    _at_rule_prelude: $ => choice($._query, alias($._page_pseudo_class, $.pseudo_class_selector)),
+    _at_rule_prelude: $ => choice(
+      $._query,
+      // A name built with interpolation: `@layer theme-#{$name}`, `@layer #{$prefix}-base`.
+      alias($._interpolated_name, $.keyword_query),
+      // A name pattern: Tailwind 4's functional utilities (`@utility tab-* { … }`).
+      alias($._wildcard_identifier, $.keyword_query),
+      alias($._page_pseudo_class, $.pseudo_class_selector),
+    ),
+
+    // As `_concatenated_identifier`, without a lone interpolation, which stays an `interpolation`.
+    // Below it, so that a name alone before `;` stays a value: `@apply bg-#{$color};`.
+    _interpolated_name: $ => prec(-1, seq(
+      choice($.identifier, $.interpolation),
+      repeat1(seq($._concat, $._concat_part)),
+    )),
 
     _page_pseudo_class: $ => seq(
       alias($._pseudo_class_selector_colon, ':'),
@@ -182,7 +213,7 @@ module.exports = grammar(CSS, {
       prec(-2, alias($._concatenated_identifier, $.tag_name)),
       $.placeholder,
       // An interpolation right after a compound selector: `select[multiple]#{$x}`.
-      prec.left(seq($._selector, alias($._immediate_interpolation, $.interpolation))),
+      prec.left(1, seq($._selector, alias($._immediate_interpolation, $.interpolation))),
     ),
 
     class_selector: $ => prec(1, choice(
@@ -197,6 +228,12 @@ module.exports = grammar(CSS, {
         $.nesting_selector,
         alias(token.immediate(/[0-9][a-zA-Z0-9_-]*/), $.class_name),
       ),
+      // A lone dash suffix: `&-` (`.a-`).
+      seq(
+        optional($._selector),
+        $.nesting_selector,
+        alias(token.immediate('-'), $.class_name),
+      ),
     )),
 
     // `-#{$x}`, as in `&-#{$name}`.
@@ -205,27 +242,35 @@ module.exports = grammar(CSS, {
       repeat1(seq($._concat, $._concat_part)),
     ),
 
-    id_selector: $ => seq(
+    // A simple selector binds tighter than a combinator: `a b:hover` is `a` and `b:hover`.
+    id_selector: $ => prec(1, seq(
       optional($._selector),
       '#',
       alias(choice($.identifier, $._concatenated_identifier), $.id_name),
-    ),
+    )),
 
-    pseudo_class_selector: $ => seq(
+    pseudo_class_selector: $ => prec(1, seq(
       optional($._selector),
       alias($._pseudo_class_selector_colon, ':'),
       alias(choice($.identifier, $._concatenated_identifier), $.class_name),
       optional(alias($.pseudo_class_arguments, $.arguments)),
-    ),
+    )),
 
-    pseudo_element_selector: $ => seq(
+    pseudo_element_selector: $ => prec(1, seq(
       optional($._selector),
       '::',
       alias(choice($.identifier, $._concatenated_identifier), $.tag_name),
       optional(alias($.pseudo_element_arguments, $.arguments)),
+    )),
+
+    // As for a pseudo-class, no `plain_value` token: `::slotted(a:not(.b))` is a selector.
+    pseudo_element_arguments: $ => seq(
+      token.immediate('('),
+      sep(',', choice($._selector, repeat1($._pseudo_class_value))),
+      ')',
     ),
 
-    attribute_selector: $ => seq(
+    attribute_selector: $ => prec(1, seq(
       optional($._selector),
       // Wins over the `[` of a bracketed list where both are possible.
       token(prec(1, '[')),
@@ -236,7 +281,7 @@ module.exports = grammar(CSS, {
         optional(alias(/[iIsS]/, $.plain_value)),
       )),
       ']',
-    ),
+    )),
 
     // A rule set nested in a block, whose selectors may start with a combinator
     // (`> li`, `+ .item`). Only there: a leading combinator at the top level would
@@ -291,7 +336,25 @@ module.exports = grammar(CSS, {
 
     pseudo_class_arguments: $ => seq(
       token.immediate('('),
-      sep(',', choice($._selector, $._relative_selector, repeat1($._pseudo_class_value))),
+      sep(',', choice(
+        $._selector,
+        $._relative_selector,
+        seq(
+          repeat1(choice(
+            $._pseudo_class_value,
+            // Interpolated An+B: `:nth-child(#{$q}+1)`, `:nth-child(#{$i}n + 1)`. Below a
+            // selector, so that a lone interpolation stays one: `:not(#{$sel})`.
+            prec(-1, $.interpolation),
+            prec(-1, seq(
+              $.interpolation,
+              $._concat,
+              alias(token.immediate(prec(1, /n\s*[-+]\s*\d+/)), $.plain_value),
+            )),
+          )),
+          // `:nth-child(2n+1 of .item)`: the selectors the An+B counts among (Selectors 4).
+          optional(seq('of', $._selector)),
+        ),
+      )),
       ')',
     ),
 
@@ -311,7 +374,7 @@ module.exports = grammar(CSS, {
 
     declaration: $ => seq(
       $._property_name,
-      ':',
+      choice(':', alias($._ambiguous_colon, ':')),
       choice(
         seq(optional($._declaration_value), ';'),
         // Nested properties: `font: { family: x; }`, `margin: 0 { left: 1px; }`.
@@ -321,7 +384,7 @@ module.exports = grammar(CSS, {
 
     last_declaration: $ => prec(1, seq(
       $._property_name,
-      ':',
+      choice(':', alias($._ambiguous_colon, ':')),
       $._declaration_value,
     )),
 
@@ -349,13 +412,15 @@ module.exports = grammar(CSS, {
     _flag: $ => choice($.important, $.default, $.global),
 
     // A unit wins over the modulo operator: `5%`; it may contain digits: `9x16`.
-    unit: _ => token.immediate(prec(1, /[a-zA-Z%]+[a-zA-Z0-9_]*/)),
+    // Also a unit starting with an escape: `1\/2` (not an IE hack such as `120px\9`).
+    unit: _ => token.immediate(prec(1, /[a-zA-Z%]+[a-zA-Z0-9_]*|\\[^\r\n0-9a-fA-F][a-zA-Z0-9_]*/)),
 
     // `\\` ends inside a string: `"\\"`; an interpolation may span lines: `"a #{
     // $b} c"`.
+    // The content is above a comment, which may not start inside a string: `content: "/* "`.
     string_value: _ => choice(
-      seq('\'', /([^'\\\n#]|\\(.|\n)|#\{[^}]*\}|#)*/, '\''),
-      seq('"', /([^"\\\n#]|\\(.|\n)|#\{[^}]*\}|#)*/, '"'),
+      seq('\'', optional(token.immediate(prec(1, /([^'\\\n#]|\\(.|\n)|#\{[^}]*\}|#)+/))), '\''),
+      seq('"', optional(token.immediate(prec(1, /([^"\\\n#]|\\(.|\n)|#\{[^}]*\}|#)+/))), '"'),
     ),
 
     // `!important`, also with whitespace after the `!` and in any letter case.
@@ -376,6 +441,13 @@ module.exports = grammar(CSS, {
       alias($._query_call, $.call_expression),
     ),
 
+    // `not` and `only` cover the whole query: `not screen and (color)` is
+    // `not (screen and (color))` (Media Queries 4, `<media-query>`).
+    unary_query: $ => prec(-1, seq(
+      choice('not', 'only'),
+      $._query,
+    )),
+
     _query_call: $ => prec(-2, seq(alias($.identifier, $.function_name), $.arguments)),
 
     feature_query: $ => seq(
@@ -386,26 +458,32 @@ module.exports = grammar(CSS, {
           ':',
           repeat1($._value),
         ),
+        // A name held in a variable, above a map in an unknown at-rule's prelude:
+        // `@media ($feature: 30em)`.
+        prec(1, seq($.variable, ':', repeat1($._value))),
         // Range syntax: `(width >= 600px)`, `(400px <= width <= 700px)`.
         seq(
           alias($.identifier, $.feature_name),
           $._range_operator,
           $._value,
         ),
-        seq(
-          choice($.integer_value, $.float_value),
+        // Above a parenthesized value in an unknown at-rule's prelude: `(#{$min} <= width < #{$max})`,
+        // `($min <= width)`.
+        prec(1, seq(
+          choice($.integer_value, $.float_value, $.interpolation, $.variable),
           $._range_operator,
           alias($.identifier, $.feature_name),
           optional(seq($._range_operator, $._value)),
-        ),
+        )),
       ),
       ')',
     ),
 
     _range_operator: _ => choice('<', '>', '<=', '>=', '='),
 
-    // Dotted names such as cascade sub-layers: `@layer components.buttons`.
-    _dotted_identifier: _ => /-?[a-zA-Z_][a-zA-Z0-9-_]*(\.-?[a-zA-Z_][a-zA-Z0-9-_]*)+/,
+    // Dotted names such as cascade sub-layers: `@layer components.buttons`. Above `plain_value`,
+    // which also matches it, so that `@layer md.sys { … }` is an `at_rule`.
+    _dotted_identifier: _ => token(prec(1, /-?[a-zA-Z_][a-zA-Z0-9-_]*(\.-?[a-zA-Z_][a-zA-Z0-9-_]*)+/)),
 
     // Property Values
 
@@ -466,8 +544,11 @@ module.exports = grammar(CSS, {
       ']',
     ),
 
-    unary_expression: $ => prec(0, seq(
-      choice('-', '+', 'not'),
+    // A unary operator binds tighter than any binary one: `-$a + 1` is `(-$a) + 1`, `not $a and
+    // $b` is `(not $a) and $b`. After a value, `-` and `+` are binary operators, as in Sass
+    // (`1 -$a` is `1 - $a`): the unary ones lose to them wherever both are possible.
+    unary_expression: $ => prec(PREC.unary, seq(
+      choice(alias(token(prec(-1, '-')), '-'), alias(token(prec(-1, '+')), '+'), 'not'),
       $._value,
     )),
 
@@ -525,11 +606,18 @@ module.exports = grammar(CSS, {
       repeat($._value),
     ),
 
-    binary_expression: $ => prec.left(1, seq(
-      $._value,
-      choice('+', '-', '*', '/', '%', '==', '<', '>', '!=', '<=', '>=', 'and', 'or'),
-      $._value,
-    )),
+    // Sass operator precedence, loosest first: `or`, `and`, `==` `!=`, `<` `>` `<=` `>=`, `+` `-`,
+    // `*` `/` `%`; all left-associative.
+    binary_expression: $ => choice(...[
+      ['or', PREC.or],
+      ['and', PREC.and],
+      [choice('==', '!='), PREC.equality],
+      [choice('<', '>', '<=', '>='), PREC.relational],
+      // After a value, `+` is an operator even before a digit: `$a+1` and `1px +2px` are sums.
+      [choice(alias(token(prec(1, '+')), '+'), '-'), PREC.additive],
+      // A line comment wins over a division (`$a // note`): the `/` shares its precedence.
+      [choice('*', alias(token(prec(-1, '/')), '/'), '%'), PREC.multiplicative],
+    ].map(([op, p]) => prec.left(p, seq($._value, op, $._value)))),
 
     interpolation: $ => seq('#{', $._value, repeat(seq(optional(','), $._value)), '}'),
 
@@ -563,11 +651,9 @@ module.exports = grammar(CSS, {
     // Escapes: `\:`, `\/`, and hexadecimal ones with their optional trailing space (`\31 0`).
     identifier: _ => /(--|-?([a-zA-Z_]|[^\x00-\x7F]|\\[0-9a-fA-F]{1,6}[ \t]?|\\[^\r\n0-9a-fA-F]))([a-zA-Z0-9-_]|[^\x00-\x7F]|\\[0-9a-fA-F]{1,6}[ \t]?|\\[^\r\n0-9a-fA-F])*/,
 
+    // A value never starts with a slash: `$a/$b` and `10px/2px` are divisions.
     plain_value: _ => token(seq(
-      repeat(choice(
-        /[-_]/,
-        /\/[^\*\s,;!{}()\[\]]/, // Slash not followed by a '*' (which would be a comment)
-      )),
+      repeat(/[-_]/),
       /[a-zA-Z]/,
       repeat(choice(
         /[^/#:\s,;!{}()\[\]'"]/, // Not a slash, a hash, a colon, a quote or a delimiter character
@@ -576,6 +662,7 @@ module.exports = grammar(CSS, {
         // A colon only before a letter, `-` or `/` (`http://x`, `dark:bg-x`): a map
         // key such as `(a: 1)` or `(a:1)` ends before its colon.
         /:[a-zA-Z_\/-]/,
+        /\\[^\r\n]/, // An escape, also of a space: `Font Awesome\ 5`
       )),
     )),
 
@@ -698,10 +785,28 @@ module.exports = grammar(CSS, {
 
     _last_extend_statement: $ => $._extend,
 
+    _extend_pseudo_class: $ => seq(
+      choice(':', alias($._ambiguous_colon, ':')),
+      alias(choice($.identifier, $._concatenated_identifier), $.class_name),
+      optional(alias($.pseudo_class_arguments, $.arguments)),
+    ),
+
+    // Tailwind 4's container-query variants in `@apply`: `@md:flex`, `@xl/sidebar:hidden`.
+    postcss_statement: $ => prec(-1, seq(
+      $.at_keyword,
+      repeat(choice($._value, alias($._container_variant_utility, $.plain_value))),
+      ';',
+    )),
+
+    _container_variant_utility: _ => /@[a-zA-Z0-9_-]*(\/[a-zA-Z0-9_-]+)?:[^\s;{}()\[\]'",]+/,
+
     _extend: $ => seq(
       '@extend',
       sep1(',', choice(
         $._value,
+        // A lone pseudo-class, whose colon the scanner reads as a declaration's before `;`:
+        // `@extend :hover;`, `@extend .btn, :focus;`.
+        alias($._extend_pseudo_class, $.pseudo_class_selector),
         // Any selector but a bare name, which stays a `plain_value`.
         $.universal_selector,
         $.class_selector,

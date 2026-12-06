@@ -46,6 +46,39 @@
 > map key starts, so `dark:bg-x` elsewhere stays one `plain_value`). Corpus cases
 > `test/corpus/realworld.txt` (3). Fresh downloads, not in the corpus: angular/components 434/434
 > (fork.13: 431), carbon-design-system styles 297/297, element-plus 172/172.
+> **fork.15 (cross-check against a reference parser):** every local `.scss` file, and 8,398 `.scss`
+> files freshly cloned from 95 projects (17 rounds, deleted after), were also parsed with
+> postcss-scss and dart-sass's parser and the trees compared; each disagreement was fixed or
+> classified. Files that agree with the reference: 6,261 → 7,530 of the 7,530 compared. Full local
+> corpus against fork.14: 7,531 clean (unchanged), 0 regressions, 1,303 changed trees, all from the
+> fixes below (compound selectors 1,114, operator precedence 149, `only`/`not` media queries 40).
+> `grammar.js`, `src/scanner.c`; node-types additive only (`keyword_query` may hold `identifier` and
+> `interpolation`; token `of`); STATE_COUNT 1066 → 1175 (+10.2%, approved for the An+B fix).
+> Fixes: Sass operator precedence, loosest first `or`, `and`, `==` `!=`, `<` `>` `<=` `>=`, `+` `-`,
+> `*` `/` `%`, then unary operators (Sass "Operators"), all left-associative; after a value, `+` and
+> `-` are binary even before a digit or a variable (`$a+1`, `1 -$a`); a simple selector binds
+> tighter than a combinator (`a b:hover`; Selectors 4); `not` and `only` cover the whole media query
+> (Media Queries 4); `:nth-child(2n+1 of .item)` (Selectors 4); an interpolated An+B
+> (`:nth-child(#{$q}+1)`, `:nth-child(#{$i}n + 1)`; a lone interpolation stays a selector, as in
+> `:not(#{$sel})`); `::slotted()` and `::cue()` take selectors; `@extend :hover;`; `&-`;
+> `@layer md.sys { … }`; interpolated at-rule names (`@layer theme-#{$name}`); `@utility tab-*` (an
+> external token, so that no regex token overlaps `identifier` in error recovery); range media
+> features with an interpolated or variable bound (`(#{$min} <= width < #{$max})`) and a feature
+> name held in a variable (`($feature: 30em)`); an escaped space in a value; a unit starting with an
+> escape (`1\/2`); `/*` inside a string; Tailwind's `@md:flex` in `@apply`. The look-ahead that
+> tells a pseudo-class colon from a declaration colon scanned to the next `{`, `;` or `}` once per
+> colon; it now runs only where a declaration (or `@extend`'s pseudo-class) may continue (new
+> never-produced external `_ambiguous_colon`): 2,000 lines of `.a:b` with growing indentation
+> 16.7 s → 0.01 s CPU.
+> Corrected upstream tests (same names, trees fixed in place): `Binary arithmetic operators`
+> (declarations.txt; `*` binds tighter than `+`) and `Media statements` (statements.txt; Media
+> Queries 4). Corrected fork tests (realworld.txt): `Control flow` and `Values` (precedence, unary
+> minus), `Modern CSS` (compound grouping). New corpus cases `test/corpus/xcheck.txt` (20); corpus
+> 93/93 (upstream 56/56).
+> **Known limits:** `@at-root label.#{$x}, &` (the fix would take child types from
+> `at_root_statement`); `:nth-child(#{$n}n + #{$o})` reads as a sibling selector (all pseudo-classes
+> share one argument rule, so it is `:is(#{$a} + #{$b})` to the grammar); an interpolated functional
+> pseudo-class (`#{$sel}(…)`); a lone combinator before `{` (`> { … }`, deprecated by Sass).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-scss

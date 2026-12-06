@@ -625,6 +625,10 @@
       "required": true,
       "types": [
         {
+          "type": "annotation_definition",
+          "named": true
+        },
+        {
           "type": "namespace",
           "named": true
         },
@@ -1240,6 +1244,10 @@
     "named": false
   },
   {
+    "type": "cpp_type",
+    "named": false
+  },
+  {
     "type": "csharp",
     "named": false
   },
@@ -1625,6 +1633,10 @@
   },
   {
     "type": "uri",
+    "named": false
+  },
+  {
+    "type": "uuid",
     "named": false
   },
   {

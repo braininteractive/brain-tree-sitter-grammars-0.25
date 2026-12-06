@@ -148,11 +148,11 @@ x = -.x
     (directly_assignable_expression
       (simple_identifier))
     (call_expression
-      (prefix_expression
-        (navigation_expression
-          (simple_identifier)
-          (navigation_suffix
-            (simple_identifier))))
+      (navigation_expression
+        (prefix_expression
+          (simple_identifier))
+        (navigation_suffix
+          (simple_identifier)))
       (call_suffix
         (value_arguments))))
   (assignment

@@ -120,3 +120,43 @@ fn expected_node_kinds_are_present() {
         assert!(seen[i], "no `{kind}` node found anywhere in the corpus");
     }
 }
+
+/// The end word of a heredoc on the last line of the file, without a line break, is the
+/// `heredoc_end` (the corpus format does not show node ranges).
+#[test]
+fn heredoc_end_word_on_the_last_line() {
+    let source = "text = <<~EOS\n  body\nEOS";
+    let tree = parser().parse(source, None).unwrap();
+    let body = tree.root_node().child(1).expect("no heredoc body");
+    assert_eq!(body.kind(), "heredoc_body");
+    let end = body.child(body.child_count() - 1).unwrap();
+    assert_eq!(end.kind(), "heredoc_end");
+    assert_eq!(end.utf8_text(source.as_bytes()).unwrap(), "EOS");
+}
+
+/// Heredocs with an empty end word (`<<""`): a line that starts with an interpolation, and an
+/// indented end line (`<<~""`). The parse finishes (an empty `heredoc_content` used to be taken
+/// again and again), no `heredoc_content` is empty, and the last statement follows the body.
+#[test]
+fn heredoc_empty_end_word() {
+    let source = "a = <<\"\"\n#{x}\nb\n\nc = <<~\"\"\n  #{y}\n  \nputs c\n";
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        sender.send(parser().parse(source, None).unwrap()).unwrap();
+    });
+    let tree = receiver
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("the parse did not finish");
+    let root = tree.root_node();
+    assert!(!root.has_error(), "{}", root.to_sexp());
+    let mut stack = vec![root];
+    while let Some(node) = stack.pop() {
+        if node.kind() == "heredoc_content" {
+            assert!(node.end_byte() > node.start_byte(), "empty content at {node:?}");
+        }
+        let mut cursor = node.walk();
+        stack.extend(node.children(&mut cursor));
+    }
+    let last = root.child(root.child_count() - 1).unwrap();
+    assert_eq!(last.utf8_text(source.as_bytes()).unwrap(), "puts c");
+}

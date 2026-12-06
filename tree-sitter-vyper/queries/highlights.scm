@@ -213,6 +213,7 @@
   "event"
   "struct"
   "interface"
+  "contract"
 ] @keyword
 
 [

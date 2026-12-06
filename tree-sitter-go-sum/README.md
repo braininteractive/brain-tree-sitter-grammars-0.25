@@ -18,6 +18,14 @@
 > empty go.sum (161 files). Versions that parsed before keep their trees. node-types.json: new
 > kind `pre_release_tag` (in the `pre_release` field); the root's children are no longer
 > required (empty file).
+> **fork.15 (reference cross-check):** compared with cmd/go's `readGoSum` (three fields per line) on
+> all local files: 3556 of 3556 valid files agree before and after (6 fixtures with two fields per
+> line are rejected by both). Fixes: a pre-release made of numeric identifiers then one with a
+> letter (`-0alpha`, and the pseudo-version of a `-0.dev` pre-release,
+> `v0.19.0-0.dev.0.<time>-<hash>`); the hash algorithm is `h` and digits (go.dev/ref/mod names the
+> successors of `h1` `h2` and so on). Cases in `test/corpus/versions.txt`. Parse states 68 → 68;
+> node-types.json unchanged. Real code (local corpus, 3562 files): clean 100% of valid files before
+> and after, 0 regressions, 0 changed trees.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 [![CI][ci]](https://github.com/tree-sitter-grammars/tree-sitter-go-sum/actions)

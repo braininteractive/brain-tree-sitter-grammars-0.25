@@ -49,8 +49,10 @@
     [
      (identifier)
      (identifier_suffix)
+     (identifier_bang)
      (constant)
      (constant_suffix)
+     (constant_bang)
      (operator)
      (setter)
      (constant_setter)
@@ -61,8 +63,10 @@
     [
      (identifier)
      (identifier_suffix)
+     (identifier_bang)
      (constant)
      (constant_suffix)
+     (constant_bang)
      (operator)
      (setter)
      (constant_setter)
@@ -92,6 +96,8 @@
 
 ; Standard Arguments
 (parameter (var_name) @parameter)
+(required_keywords (var_name) @parameter)
+(optional_keywords (var_name) @parameter)
 (unnamed_parameter) @parameter
 
 ; Keyword Arguments
@@ -109,6 +115,9 @@
 (type (integer_literal) @number)
 
 (type (record_type key: (record_key) @symbol))
+(record_type key: (symbol_literal) @symbol)
+(record_type key: (string_literal) @string)
+(record_type key: (integer_literal) @number)
 
 ; Annotation
 (annotation_text) @attribute
@@ -118,7 +127,9 @@
 [
  "="
  "->"
+ "=>"
  "<"
+ ">"
  "**"
  "*"
  "&"

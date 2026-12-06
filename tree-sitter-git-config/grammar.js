@@ -30,11 +30,13 @@ module.exports = grammar({
         )
       ),
 
+    // fork: the subsection name may be empty (`[a ""]`)
     section_header: ($) =>
-      seq("[", $.section_name, optional(seq('"', $.subsection_name, '"')), "]"),
+      seq("[", $.section_name, optional(seq('"', optional($.subsection_name), '"')), "]"),
 
     // "Only alphanumeric characters, - and . are allowed in section names"
-    section_name: ($) => /[\w\.]+/,
+    // fork: `-` included (`[foo-bar]`)
+    section_name: ($) => /[\w\.\-]+/,
 
     _section_line: ($) =>
       choice(seq($.variable, optional($.comment)), $.comment),

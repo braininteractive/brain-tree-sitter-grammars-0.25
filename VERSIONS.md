@@ -1,6 +1,101 @@
 # VERSIONS.md — Grammar Manifest
 
-**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.14`**, which the moving tag `latest` follows (fork.13 and fork.14: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.15`**, which the moving tag `latest` follows (fork.13 to fork.15: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+
+## fork.15 — trees checked against each language's own parser (2026-12-06, tag `v0.25.0-fork.15`)
+
+**Follow the newest release:** the tag `latest` always points at the newest fork tag; pin the fork tag for a fixed version.
+
+**Method.** For each grammar of this release, the trees of real code were compared with what the language's own parser
+reads (its syntax tree reduced to the same facts, or its accept/reject verdict where it gives no tree), in rounds of
+fresh public projects of different kinds, until two rounds in a row brought no new kind of failure. Each failure was
+traced to its root cause and fixed in the grammar or its scanner, with a corpus case. Upstream test expectations that
+contradict the language were corrected in place; each grammar's README names them in its fork.15 block, with the rule
+they follow, the reference used, the figures and what is still known not to parse. Against fork.14, on every matching
+file of the local corpus, no valid file that parsed clean now has an ERROR or MISSING node; the only files that went
+from clean to an error are invalid input: five copies of one Bash script that bash itself fails on (an unquoted heredoc
+whose backticks hold invalid code) and two JavaScript files that Babel's test suite expects to throw. Syntax of the current language
+versions is in: Ruby 4.0, C# 15, Go 1.26 to 1.28, Swift 6.3 (module selectors), fish 4.1. Every grammar whose scanner
+changed passes `tree-sitter fuzz` (incremental reparse against a fresh parse) on three seeds; Markdown's inline parser
+fails it on the same ten CommonMark examples as in fork.14, plus two new fork cases of the same kind (emphasis
+delimiter runs after an edit).
+
+| grammar | compared with |
+|---|---|
+| bash | shfmt, `bash -n` |
+| c-sharp | Roslyn (C# 15) |
+| css, scss | a reference CSS and Sass parser |
+| go | `go/parser` (Go 1.27) |
+| html, vue | parse5; `@vue/compiler-sfc` / `@vue/compiler-dom` 3.5 |
+| java | JavaParser, javac |
+| javascript, typescript (+tsx) | the TypeScript compiler |
+| json, yaml, toml | the languages' reference readers |
+| kotlin | the Kotlin compiler's PSI |
+| php | PHP-Parser, `php -l` (PHP 8.5) |
+| python | CPython 3.14 `ast` |
+| ruby | Prism (Ruby 3.3 to 4.0) |
+| rust | `syn` 2.0, rustc |
+| swift | SwiftSyntax (Swift 6.3) |
+| ini, properties, git-config, gitattributes, gitignore, gitcommit | `configparser`, `java.util.Properties`, git itself |
+| requirements, go-mod, go-sum, dotenv | pip's requirements parser, `x/mod/modfile`, cmd/go's go.sum reader, python-dotenv |
+| json5, jsonc, jsonnet, cue, dhall, neon | `json5`, VS Code's `jsonc-parser`, go-jsonnet, the CUE parser, the dhall-lang test suite, nette/neon |
+| graphql, proto, thrift, prisma, sparql, rbs | graphql-js 16, protoc 36, Thrift 0.25, the Prisma schema engine, rdflib 7.6, the `rbs` gem |
+| cairo, move, vyper | cairo-lang-parser 2.22, the Aptos Move parser, vyper 0.4 |
+| angular, svelte, less, glimmer | `@angular/compiler` parseTemplate, `svelte/compiler`, `less.parse`, `@glimmer/syntax` |
+| md, rst | micromark / CommonMark, docutils |
+| fish, haml | `fish --no-execute` (fish 4.9); the CRLF fix below |
+
+What this release brings:
+- **Rust: struct patterns whose path carries type arguments** (`P::<u8> { c }`) are struct patterns in a parameter, a
+  `let` and a `match` arm, with the type arguments on the path (`generic_type`, as in tuple-struct patterns). fork.14
+  read the `let` form with no ERROR but a wrong tree. Agreement with `syn`: 12,354 → 12,407 of 12,407 files.
+- **Bash:** agreement with shfmt 74.7% → 99.85% of 28,850 valid scripts; redirections bind to the last simple command;
+  a heredoc can be followed by a pipeline (`cat <<EOF | kubectl apply -f -`); a CRLF empty line no longer hides a
+  heredoc delimiter. A 1 MB file of NUL bytes and 50,000-deep nesting take 0.1 s and 1.6 s (more than 60 s before).
+- **Kotlin:** identical to the compiler's PSI on 9,957 of 10,224 local files (6,219 before); a lambda on the next line
+  is a trailing lambda only after `)`, as in the compiler; parse table 12,186 → 11,126 states, 15% faster.
+- **Swift:** agreement with SwiftSyntax on 2,449 of 2,452 local files (1,747 before): `try`/`await` scope, `defer`,
+  trailing closures, operators without spaces, contextual keywords as names, module selectors (`Swift::Int`).
+- **C#:** Roslyn agreement 21,969 → 22,494 of 22,494 local files; C# 15 (unions, `closed`, `safe`, `with(...)`
+  collection arguments, `unsafe(e)`, labeled `break`/`continue`, extension indexers); `*p.q`, `*a[0]`, `*p++` targets.
+- **Go:** agreement with `go/parser` on a 30,000-file sample 29,913 → 30,000; `*` binds after a conversion or an
+  instantiation; Go 1.26 `new(expr)`, Go 1.27 generic method values, Go 1.28 inferred composite literals.
+- **JavaScript / TypeScript / TSX:** agreement with tsc up (TypeScript 29,200 → 29,774 of 29,782, TSX 29,463 → 29,979 of
+  29,979 sampled files); a for-header declaration ends at `;` only (an incremental-reparse bug found by fuzzing).
+- **Java, Python, PHP, Ruby:** JavaParser 29,982 of 29,982; CPython `ast` facts on real code; PHP-Parser on the whole
+  corpus; Prism 8,358 of 8,359 (Ruby 4.0 leading `&&`/`||` continuation lines).
+- **HTML / Vue:** void elements end at their start tag, as parse5 reads them; unclosed comments and raw-text elements run
+  to the end of the input; 50,000 nested tags 13.3 s → 0.7 s.
+- **CSS / SCSS:** a quadratic scanner look-ahead made deep indentation slow (16 s → 0.04 s); compound selectors,
+  `not`/`only` media queries and `calc` precedence as the specs read them.
+- **Config, schema, web, docs and blockchain grammars** listed above: each now agrees with its reference on nearly all
+  valid files of the corpus and the rounds (the figures and the cases left are in each README's fork.15 block); CUE raw
+  strings with any number of `#`; SPARQL empty `CONSTRUCT` templates; Angular's one expression hierarchy (pipes lowest,
+  `**` right-associative); 50,000 nested tags in under a second in Svelte (152 s before) and Angular (34 s before); Haml text no longer keeps the CR of
+  CRLF lines; Markdown agreement with micromark 93.3% → 99.5%, reStructuredText with docutils 67.5% → 99.0%.
+- **CRLF test inputs are stored as CRLF.** Each grammar's `.gitattributes` (`* text=auto eol=lf`) had stored the CRLF
+  test inputs of awk, batch, c, cpp, dockerfile, hcl, jsdoc, objc, python and ruby with LF since fork.13, so they
+  tested LF only; they now keep their bytes (`-text`). The Bash and Haml CRLF tests now hold real CRs and found the two
+  bugs above.
+- **Trees that change on purpose:** each README's fork.15 block lists them, with counts on real code. Node-types changes
+  that are not purely additions are listed with their reason in `tools/release-accepted-changes.txt`: TypeScript
+  `instantiation_expression`; Proto (an empty file is valid); Rust `tuple_pattern`; Angular expression nodes; Kotlin
+  `callable_reference`; SPARQL empty `CONSTRUCT` templates; Move empty type lists (`fun f<>()`); Bash (a comment is
+  never an argument, redirect binding, several redirects on a function, `[[ ]]` holds no arithmetic-only forms); Swift
+  (`await`/`unsafe` operand in field `expr` only, block comments as extras in class bodies).
+- **Runtime advice.** On untrusted input, skip binary files (NUL bytes) and give every parse a time budget through the
+  progress callback (`ts_parser_parse_with_options`). tree-sitter 0.27 parses deep nesting and error storms much
+  faster than 0.25 and 0.26, but is slower on random binary input for some grammars (TypeScript, TSX, JavaScript).
+- **Tools:** `tools/release.py` gates on GitHub's 100 MiB file limit and lists files over 50 MiB; `tools/bar/bar_check.py`
+  keeps one build per runtime (`--runtime`) and takes `--build`; `tools/bar/realworld.py` classifies more invalid
+  inputs (templates, other formats, test fixtures).
+
+**Not in this release** (unchanged since fork.14; work in progress): C, C++, Objective-C, D, Zig, Nim, Crystal; SQL,
+T-SQL, PL/SQL; PowerShell (its fork.15 changes failed the incremental-reparse gate on typographic quotes), Elvish, Nu,
+Awk, Vim script, Batch; Perl, Lua, R, Julia, Dart, Groovy; Jinja, Twig, Liquid, Blade, Razor, ERB/EJS, Mustache, Go
+templates, FreeMarker, JSP; Make, CMake, Dockerfile, Nix, HCL, Starlark, nginx, ssh-config, just, Ninja; AsciiDoc,
+LaTeX, Typst, BibTeX, Doxygen, JSDoc; Clojure, Common Lisp, Elm, F#, Prolog; COBOL, Fortran, Ada, ABAP, RPG, HLASM,
+MATLAB, Ragel; Sass, Pug, Astro.
 
 ## fork.14 — complete node-types, requested fixes, real-code round 2 (2026-12-05, tag `v0.25.0-fork.14`)
 

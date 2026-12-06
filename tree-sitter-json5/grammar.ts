@@ -3,7 +3,8 @@ import { commaSep, repChoice } from "./utils";
 export = grammar({
   name: "json5",
 
-  extras: ($) => [$.comment, /\s/],
+  // fork: JSON5 white space also counts NBSP, BOM, LS, PS and Zs
+  extras: ($) => [$.comment, /[\s\u00A0\uFEFF\u2028\u2029\p{Zs}]/u],
   inline: ($) => [$.name],
 
   rules: {
@@ -11,7 +12,8 @@ export = grammar({
 
     comment: (_) =>
       token(choice(
-        seq("//", /[^\n]*/),
+        // fork: a line comment ends at any LineTerminator (LF, CR, LS, PS)
+        seq("//", /[^\r\n\u2028\u2029]*/),
         seq("/*", /([^*]|\*+[^/*])*\*+/, "/")
       )),
 
@@ -19,8 +21,11 @@ export = grammar({
     member: ($) => seq(field("name", $.name), ":", field("value", $._value)),
     name: ($) => choice($.string, $.identifier),
     identifier: (_) => {
-      const identifier_start = /[\$_\p{L}]/u;
-      const identifier_part = choice(identifier_start, /[0-9]/);
+      // fork: ECMAScript IdentifierName as the json5 package reads it:
+      // letters, letter numbers, `$`, `_` and `\uXXXX` escapes to start;
+      // then also combining marks, digits, connectors, ZWNJ and ZWJ
+      const identifier_start = choice(/[\$_\p{L}\p{Nl}]/u, /\\u[0-9a-fA-F]{4}/);
+      const identifier_part = choice(identifier_start, /[\p{Mn}\p{Mc}\p{Nd}\p{Pc}\u200C\u200D]/u);
       return token(seq(identifier_start, repeat(identifier_part)));
     },
 
@@ -30,10 +35,12 @@ export = grammar({
       const escape_sequence = seq(
         "\\",
         choice(
-          /["'\\/bfnrtv]/,
+          // fork: any other character but a digit 1-9 or a line terminator
+          // stands for itself (`\a` is `a`), and `\0` is NUL
+          /[^1-9xu\r\n\u2028\u2029]/,
           /u[0-9a-fA-F]{4}/,
           /x[0-9a-fA-F]{2}/,
-          /\r?\n/  // Line continuation
+          /\r\n|[\r\n\u2028\u2029]/  // Line continuation
         )
       );
       const double_quote = seq(

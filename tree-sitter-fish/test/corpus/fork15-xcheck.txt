@@ -1,0 +1,472 @@
+================================================================================
+Variable assignments before a statement
+================================================================================
+
+PATH= command ls
+LC_ALL=C sort $file | uniq
+x=1 y=(pwd) for i in $x
+    echo $i
+end
+
+--------------------------------------------------------------------------------
+
+(program
+  (prefixed_statement
+    (variable_assignment
+      (variable_name))
+    (command
+      (word)
+      (word)))
+  (pipe
+    (prefixed_statement
+      (variable_assignment
+        (variable_name)
+        (word))
+      (command
+        (word)
+        (variable_expansion
+          (variable_name))))
+    (command
+      (word)))
+  (prefixed_statement
+    (variable_assignment
+      (variable_name)
+      (integer))
+    (variable_assignment
+      (variable_name)
+      (command_substitution
+        (command
+          (word))))
+    (for_statement
+      (variable_name)
+      (variable_expansion
+        (variable_name))
+      (command
+        (word)
+        (variable_expansion
+          (variable_name))))))
+
+================================================================================
+Line continuation after a pipe and past comment lines
+================================================================================
+
+curl -s $url | \
+    sed -e s/a/b/
+mogrify \
+    # crop the top
+    -chop 0x43 x.png
+
+--------------------------------------------------------------------------------
+
+(program
+  (pipe
+    (command
+      (word)
+      (word)
+      (variable_expansion
+        (variable_name)))
+    (command
+      (word)
+      (word)
+      (word)))
+  (command
+    (word)
+    (word)
+    (word)
+    (word)))
+
+================================================================================
+Backslash and line break in quotes
+================================================================================
+
+echo "a\
+b" 'c\
+d'
+
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    (word)
+    (double_quote_string
+      (escape_sequence))
+    (single_quote_string
+      (escape_sequence))))
+
+================================================================================
+Line continuation right after a quoted word
+================================================================================
+
+echo 'a'\
+b
+echo 'a'\
+    | cat
+
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    name: (word)
+    argument: (concatenation
+      (single_quote_string)
+      (word)))
+  (pipe
+    (command
+      name: (word)
+      argument: (single_quote_string))
+    (command
+      name: (word))))
+
+================================================================================
+Brace block glued to its first command
+================================================================================
+
+{echo a}
+{{echo b}
+    echo c}
+{echo,echo}
+
+--------------------------------------------------------------------------------
+
+(program
+  (begin_statement
+    (command
+      name: (word)
+      argument: (word)))
+  (begin_statement
+    (begin_statement
+      (command
+        name: (word)
+        argument: (word)))
+    (command
+      name: (word)
+      argument: (word)))
+  (begin_statement
+    (command
+      name: (word))))
+
+================================================================================
+Brace expansions in argument position
+================================================================================
+
+echo {,} {a} {} {,name,} {t\ est,}
+echo {,$PATH[1]} {,*} {$a,b}c
+
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    name: (word)
+    argument: (brace_expansion)
+    argument: (brace_expansion
+      (word))
+    argument: (brace_expansion)
+    argument: (brace_expansion
+      (word))
+    argument: (brace_expansion
+      (concatenation
+        (word)
+        (escape_sequence)
+        (word))))
+  (command
+    name: (word)
+    argument: (brace_expansion
+      (variable_expansion
+        (variable_name)
+        (list_element_access
+          (index
+            (integer)))))
+    argument: (brace_expansion
+      (glob))
+    argument: (concatenation
+      (brace_expansion
+        (variable_expansion
+          (variable_name))
+        (word))
+      (word))))
+
+================================================================================
+Command substitution glued inside a brace expansion
+================================================================================
+
+echo {a(echo ,)b}
+for name in { (echo Meg), (echo Jo) }
+end
+
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    name: (word)
+    argument: (brace_expansion
+      (concatenation
+        (word)
+        (command_substitution
+          (command
+            name: (word)
+            argument: (word)))
+        (word))))
+  (for_statement
+    variable: (variable_name)
+    value: (brace_expansion
+      (concatenation
+        (word)
+        (command_substitution
+          (command
+            name: (word)
+            argument: (word))))
+      (concatenation
+        (word)
+        (command_substitution
+          (command
+            name: (word)
+            argument: (word)))))))
+
+================================================================================
+Help option of break and continue
+================================================================================
+
+break -h
+continue --help
+
+--------------------------------------------------------------------------------
+
+(program
+  (break
+    (word))
+  (continue
+    (word)))
+
+================================================================================
+Pipe of standard output and error spelled |&
+================================================================================
+
+cmd |& cat
+
+--------------------------------------------------------------------------------
+
+(program
+  (pipe
+    (command
+      name: (word))
+    (command
+      name: (word))))
+
+================================================================================
+For loop over an empty list
+================================================================================
+
+for x in
+end
+for x in; echo $x; end
+for x in a; end
+
+--------------------------------------------------------------------------------
+
+(program
+  (empty_for_statement
+    variable: (variable_name))
+  (empty_for_statement
+    variable: (variable_name)
+    (command
+      name: (word)
+      argument: (variable_expansion
+        (variable_name))))
+  (for_statement
+    variable: (variable_name)
+    value: (word)))
+
+================================================================================
+Ampersand inside a word
+================================================================================
+
+curl https://host/?a=1&b=2
+echo $a&b "x"&"y" a&$b
+echo a&
+echo a &b
+
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    name: (word)
+    argument: (word))
+  (command
+    name: (word)
+    argument: (concatenation
+      (variable_expansion
+        (variable_name))
+      (word))
+    argument: (concatenation
+      (double_quote_string)
+      (word)
+      (double_quote_string))
+    argument: (concatenation
+      (word)
+      (word)
+      (variable_expansion
+        (variable_name))))
+  (command
+    name: (word)
+    argument: (word))
+  (command
+    name: (word)
+    argument: (word))
+  (command
+    name: (word)))
+
+================================================================================
+For loop variable named by a variable
+================================================================================
+
+for $name in 1 2
+    echo $name
+end
+
+--------------------------------------------------------------------------------
+
+(program
+  (for_statement
+    variable: (variable_expansion
+      (variable_name))
+    value: (integer)
+    value: (integer)
+    (command
+      name: (word)
+      argument: (variable_expansion
+        (variable_name)))))
+
+================================================================================
+Line continuation after a blank before an unindented line
+================================================================================
+
+sleep \
+100
+ech\
+o hi
+
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    name: (word)
+    argument: (integer))
+  (command
+    name: (concatenation
+      (word)
+      (word))
+    argument: (word)))
+
+================================================================================
+Redirection to any file descriptor
+================================================================================
+
+echo a >&3
+echo b 2>&10
+echo c >& 3
+echo d >&$fd
+begin; echo e; end >&3
+
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    name: (word)
+    argument: (word)
+    redirect: (stream_redirect))
+  (command
+    name: (word)
+    argument: (word)
+    redirect: (stream_redirect))
+  (command
+    name: (word)
+    argument: (word)
+    redirect: (file_redirect
+      operator: (direction)
+      destination: (integer)))
+  (command
+    name: (word)
+    argument: (word)
+    redirect: (file_redirect
+      operator: (direction)
+      destination: (variable_expansion
+        (variable_name))))
+  (redirect_statement
+    (begin_statement
+      (command
+        name: (word)
+        argument: (word)))
+    (stream_redirect)))
+
+================================================================================
+Pipe of any file descriptor
+================================================================================
+
+cmd 3>| cat
+cmd 2>| cat
+
+--------------------------------------------------------------------------------
+
+(program
+  (pipe
+    (command
+      name: (word))
+    (command
+      name: (word)))
+  (pipe
+    (command
+      name: (word))
+    (command
+      name: (word))))
+
+================================================================================
+Line continuation after a blank: comment lines, a job end
+================================================================================
+
+echo a \
+# note
+b
+echo a	\
+  # note
+  b c
+echo a \
+&x
+
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    name: (word)
+    argument: (word)
+    argument: (word))
+  (command
+    name: (word)
+    argument: (word)
+    argument: (word)
+    argument: (word))
+  (command
+    name: (word)
+    argument: (word))
+  (command
+    name: (word)))
+
+================================================================================
+Blank, backslash and line break in quotes
+================================================================================
+
+echo "a \
+b" 'c \
+d' " \
+e"
+
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    name: (word)
+    argument: (double_quote_string
+      (escape_sequence))
+    argument: (single_quote_string
+      (escape_sequence))
+    argument: (double_quote_string
+      (escape_sequence))))

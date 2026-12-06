@@ -861,7 +861,7 @@
     },
     "_text": {
       "type": "PATTERN",
-      "value": "[^\\n]*"
+      "value": "([^\\n]*[^\\r\\n])?"
     },
     "verbatim_string": {
       "type": "TOKEN",
@@ -889,7 +889,7 @@
             },
             {
               "type": "PATTERN",
-              "value": "[^\\n]+"
+              "value": "[^\\n]*[^\\r\\n]"
             }
           ]
         }
@@ -902,7 +902,7 @@
         "value": -1,
         "content": {
           "type": "PATTERN",
-          "value": "[^ \\t\\r\\n][^\\n]*"
+          "value": "[^ \\t\\r\\n]([^\\n]*[^\\r\\n])?"
         }
       }
     },
@@ -1067,8 +1067,22 @@
           "value": "-"
         },
         {
-          "type": "SYMBOL",
-          "name": "ruby_code"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "ruby_code"
+            },
+            {
+              "type": "ALIAS",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_empty_ruby_code"
+              },
+              "named": true,
+              "value": "ruby_code"
+            }
+          ]
         },
         {
           "type": "SEQ",
@@ -1131,7 +1145,7 @@
               "members": [
                 {
                   "type": "PATTERN",
-                  "value": "[^\\n]+"
+                  "value": "[^\\n]*[^\\r\\n]"
                 },
                 {
                   "type": "REPEAT",
@@ -1144,7 +1158,7 @@
                       },
                       {
                         "type": "PATTERN",
-                        "value": "[^\\n]+"
+                        "value": "[^\\n]*[^\\r\\n]"
                       }
                     ]
                   }
@@ -1187,7 +1201,7 @@
                   "value": 2,
                   "content": {
                     "type": "PATTERN",
-                    "value": "[^\\n]+"
+                    "value": "[^\\n]*[^\\r\\n]"
                   }
                 }
               },
@@ -1415,6 +1429,10 @@
     {
       "type": "SYMBOL",
       "name": "ruby_attributes"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_empty_ruby_code"
     }
   ],
   "inline": [],

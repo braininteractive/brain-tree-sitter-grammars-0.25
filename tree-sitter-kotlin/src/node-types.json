@@ -16,6 +16,10 @@
         "named": true
       },
       {
+        "type": "property_declaration",
+        "named": true
+      },
+      {
         "type": "secondary_constructor",
         "named": true
       }
@@ -51,6 +55,14 @@
     "type": "expression",
     "named": true,
     "subtypes": [
+      {
+        "type": "break_expression",
+        "named": true
+      },
+      {
+        "type": "continue_expression",
+        "named": true
+      },
       {
         "type": "index_expression",
         "named": true
@@ -200,6 +212,10 @@
     "named": true,
     "subtypes": [
       {
+        "type": "annotated_expression",
+        "named": true
+      },
+      {
         "type": "assignment",
         "named": true
       },
@@ -217,6 +233,10 @@
       },
       {
         "type": "for_statement",
+        "named": true
+      },
+      {
+        "type": "if_expression",
         "named": true
       },
       {
@@ -264,11 +284,39 @@
       "required": true,
       "types": [
         {
+          "type": "annotated_expression",
+          "named": true
+        },
+        {
           "type": "annotation",
           "named": true
         },
         {
+          "type": "assignment",
+          "named": true
+        },
+        {
+          "type": "block",
+          "named": true
+        },
+        {
+          "type": "do_while_statement",
+          "named": true
+        },
+        {
           "type": "expression",
+          "named": true
+        },
+        {
+          "type": "for_statement",
+          "named": true
+        },
+        {
+          "type": "if_expression",
+          "named": true
+        },
+        {
+          "type": "while_statement",
           "named": true
         }
       ]
@@ -457,6 +505,10 @@
           "named": true
         },
         {
+          "type": "modifiers",
+          "named": true
+        },
+        {
           "type": "type",
           "named": true
         }
@@ -575,6 +627,22 @@
     }
   },
   {
+    "type": "break_expression",
+    "named": true,
+    "fields": {
+      "label": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "call_expression",
     "named": true,
     "fields": {},
@@ -587,7 +655,35 @@
           "named": true
         },
         {
+          "type": "call_expression",
+          "named": true
+        },
+        {
           "type": "expression",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "multiline_string_literal",
+          "named": true
+        },
+        {
+          "type": "navigation_expression",
+          "named": true
+        },
+        {
+          "type": "parenthesized_expression",
+          "named": true
+        },
+        {
+          "type": "string_literal",
+          "named": true
+        },
+        {
+          "type": "this_expression",
           "named": true
         },
         {
@@ -619,10 +715,6 @@
         },
         {
           "type": "parenthesized_type",
-          "named": true
-        },
-        {
-          "type": "type_modifiers",
           "named": true
         },
         {
@@ -882,10 +974,30 @@
           "named": true
         },
         {
+          "type": "parameter_modifiers",
+          "named": true
+        },
+        {
           "type": "type",
           "named": true
         }
       ]
+    }
+  },
+  {
+    "type": "continue_expression",
+    "named": true,
+    "fields": {
+      "label": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -1289,6 +1401,10 @@
       "required": false,
       "types": [
         {
+          "type": "annotated_expression",
+          "named": true
+        },
+        {
           "type": "assignment",
           "named": true
         },
@@ -1297,7 +1413,23 @@
           "named": true
         },
         {
+          "type": "do_while_statement",
+          "named": true
+        },
+        {
           "type": "expression",
+          "named": true
+        },
+        {
+          "type": "for_statement",
+          "named": true
+        },
+        {
+          "type": "if_expression",
+          "named": true
+        },
+        {
+          "type": "while_statement",
           "named": true
         }
       ]
@@ -1401,6 +1533,10 @@
         },
         {
           "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "this_expression",
           "named": true
         }
       ]
@@ -1554,6 +1690,10 @@
       "required": false,
       "types": [
         {
+          "type": "type",
+          "named": true
+        },
+        {
           "type": "variable_declaration",
           "named": true
         }
@@ -1593,6 +1733,10 @@
         },
         {
           "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "parenthesized_expression",
           "named": true
         }
       ]
@@ -2044,6 +2188,10 @@
         },
         {
           "type": "package_header",
+          "named": true
+        },
+        {
+          "type": "property_declaration",
           "named": true
         },
         {
@@ -2675,6 +2823,14 @@
     "named": false
   },
   {
+    "type": "$\"",
+    "named": false
+  },
+  {
+    "type": "$\"\"\"",
+    "named": false
+  },
+  {
     "type": "$$",
     "named": false
   },
@@ -2887,6 +3043,10 @@
     "named": false
   },
   {
+    "type": "all",
+    "named": false
+  },
+  {
     "type": "annotation",
     "named": false
   },
@@ -2902,6 +3062,14 @@
     "type": "block_comment",
     "named": true,
     "extra": true
+  },
+  {
+    "type": "break",
+    "named": false
+  },
+  {
+    "type": "break@",
+    "named": false
   },
   {
     "type": "by",
@@ -2929,6 +3097,14 @@
   },
   {
     "type": "context",
+    "named": false
+  },
+  {
+    "type": "continue",
+    "named": false
+  },
+  {
+    "type": "continue@",
     "named": false
   },
   {

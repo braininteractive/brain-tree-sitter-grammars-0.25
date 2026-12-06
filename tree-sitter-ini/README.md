@@ -27,6 +27,19 @@
 > continuations, zero-width setting start). A value made only of blanks (`key = ` + space) is
 > no longer a `setting_value` (23 clean files change by that). node-types.json: one new token
 > (`:`). Licence: upstream is Apache-2.0, kept unchanged (not relicensed).
+> **fork.15 (reference cross-check):** compared with Python `configparser` (`RawConfigParser`, the
+> reader of `setup.cfg` and `tox.ini`: sections, keys and values) on the local corpus: 4012 → 4049
+> of the 4147 files it reads agree; most of the 80 others are names that keep a `:` followed by a
+> non-blank (URL keys, a design choice of this grammar), the rest are not INI. Fixes: an indented
+> line after a setting continues its value even when it holds `=` or `:`; `;` and `#` inside a name
+> word belong to the name (`C# = csharp`, `test;3 = 345`), after a blank they start a comment; a
+> line ends at LF, CR LF or a lone CR, and a value never takes the CR. The upstream test `weird key
+> names` is corrected in place: its indented ` x = v` line continues the value above (configparser),
+> it is not a new setting; the fork test `multi-line values` follows the same rule. Cases in
+> `test/corpus/fork.txt`, the CR one in `test/corpus/fork_crlf.txt` (kept byte for byte by
+> `.gitattributes`). Parse states 43 → 43; node-types.json unchanged. Real code (local corpus, 6107
+> files): clean 100% of valid files before and after, 0 regressions, 1 file fixed; 1345 trees change
+> (continued values, `;` inside names; most are BIRD `.cfg` files, not INI).
 
 tree-sitter-ini
 ==================

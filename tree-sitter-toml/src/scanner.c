@@ -47,8 +47,16 @@ bool tree_sitter_toml_external_scanner_scan_multiline_string_end(TSLexer *lexer,
         return true;
     }
 
-    lexer->result_symbol = content_symbol;
-    return true;
+    // Fork change: at most two quotes may precede the closing delimiter, so a run
+    // of six or more is not valid TOML (upstream accepted a run of any length).
+    for (int run = 4; run <= 5; run++) {
+        lexer->advance(lexer, false);
+        if (lexer->lookahead != delimiter) {
+            lexer->result_symbol = content_symbol;
+            return true;
+        }
+    }
+    return false;
 }
 
 bool tree_sitter_toml_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {

@@ -40,6 +40,8 @@ typedef enum {
     BINARY_STAR_STAR,
     ELEMENT_REFERENCE_BRACKET,
     SHORT_INTERPOLATION,
+    UNARY_PLUS,
+    UNARY_PLUS_NUM,
 
     NONE
 } TokenType;
@@ -216,6 +218,73 @@ static inline void end_heredoc(Scanner *scanner, uint32_t index) {
     }
 }
 
+static inline bool is_iden_char(int32_t c) {
+    if (c >= 0x80) {
+        return true;
+    }
+    return c >= 0 && memchr(&NON_IDENTIFIER_CHARS, (char)c, sizeof(NON_IDENTIFIER_CHARS)) == NULL;
+}
+
+// Called at the start of the line after a line break that may end the statement. As in Ruby's
+// lexer, the next line continues the statement when it starts with a call operator (`.`, not the
+// range operators `..` and `...`; `&.`) or, since Ruby 4.0, with a logical operator: `&&` or `||`
+// after an operand (not `&&=`, `||=`, nor the empty block parameters `||` after `do`), `and` or
+// `or` (not `andy`, `and?`, `or!`). Returns false for a continuation (the operator is lexed as
+// usual), true otherwise, with LINE_BREAK unless a comment line comes first (the line after it
+// decides).
+static inline bool scan_line_start(TSLexer *lexer, const bool *valid_symbols) {
+    switch (lexer->lookahead) {
+        case '#':
+            return true;
+        case '.':
+            advance(lexer);
+            if (!lexer->eof(lexer) && lexer->lookahead == '.') {
+                break;
+            }
+            return false;
+        case '&':
+        case '|': {
+            int32_t first = lexer->lookahead;
+            advance(lexer);
+            if (first == '&' && lexer->lookahead == '.') {
+                return false;
+            }
+            if (valid_symbols[BINARY_STAR] && lexer->lookahead == first) {
+                advance(lexer);
+                if (lexer->lookahead != '=') {
+                    return false;
+                }
+            }
+            break;
+        }
+        case 'a':
+        case 'o': {
+            const char *word = lexer->lookahead == 'a' ? "and" : "or";
+            while (*word != '\0' && lexer->lookahead == *word) {
+                advance(lexer);
+                word++;
+            }
+            if (*word != '\0' || lexer->lookahead == '!' || lexer->lookahead == '?' || is_iden_char(lexer->lookahead)) {
+                break;
+            }
+            // A label (`and:`) is a keyword argument of the command call on the previous line.
+            if (valid_symbols[HASH_KEY_SYMBOL] && lexer->lookahead == ':') {
+                lexer->mark_end(lexer);
+                advance(lexer);
+                if (lexer->lookahead != ':') {
+                    lexer->result_symbol = HASH_KEY_SYMBOL;
+                    return true;
+                }
+            }
+            return false;
+        }
+        default:
+            break;
+    }
+    lexer->result_symbol = LINE_BREAK;
+    return true;
+}
+
 static inline bool scan_whitespace(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
     int32_t next_heredoc = valid_symbols[HEREDOC_BODY_START] ? next_heredoc_index(scanner) : -1;
     bool heredoc_body_start_is_valid = next_heredoc >= 0;
@@ -248,8 +317,10 @@ static inline bool scan_whitespace(Scanner *scanner, TSLexer *lexer, const bool 
                     array_get(&scanner->open_heredocs, next_heredoc)->started = true;
                     return true;
                 } else if (!valid_symbols[NO_LINE_BREAK] && valid_symbols[LINE_BREAK] && !crossed_newline) {
+                    // A line break is a zero-width token marked here. The newline itself is skipped, so a
+                    // token that continues the statement on the next line starts there (`and:` below).
                     lexer->mark_end(lexer);
-                    advance(lexer);
+                    lexer->advance(lexer, true);
                     crossed_newline = true;
                 } else {
                     skip(scanner, lexer);
@@ -268,19 +339,7 @@ static inline bool scan_whitespace(Scanner *scanner, TSLexer *lexer, const bool 
                 break;
             default:
                 if (crossed_newline) {
-                    if (lexer->lookahead != '.' && lexer->lookahead != '&' && lexer->lookahead != '#') {
-                        lexer->result_symbol = LINE_BREAK;
-                    } else if (lexer->lookahead == '.') {
-                        // Don't return LINE_BREAK for the call operator (`.`) but do return one for range
-                        // operators
-                        // (`..` and `...`)
-                        advance(lexer);
-                        if (!lexer->eof(lexer) && lexer->lookahead == '.') {
-                            lexer->result_symbol = LINE_BREAK;
-                        } else {
-                            return false;
-                        }
-                    }
+                    return scan_line_start(lexer, valid_symbols);
                 }
                 return true;
         }
@@ -355,10 +414,10 @@ static inline bool scan_operator(TSLexer *lexer) {
             advance(lexer);
             return true;
 
-        // !, !=, !~
+        // !, !=, !~, !@
         case '!':
             advance(lexer);
-            if (lexer->lookahead == '=' || lexer->lookahead == '~') {
+            if (lexer->lookahead == '=' || lexer->lookahead == '~' || lexer->lookahead == '@') {
                 advance(lexer);
             }
             return true;
@@ -387,10 +446,6 @@ static inline bool scan_operator(TSLexer *lexer) {
         default:
             return false;
     }
-}
-
-static inline bool is_iden_char(char c) {
-    return memchr(&NON_IDENTIFIER_CHARS, c, sizeof(NON_IDENTIFIER_CHARS)) == NULL;
 }
 
 static inline bool scan_symbol_identifier(TSLexer *lexer) {
@@ -422,13 +477,13 @@ static inline bool scan_symbol_identifier(TSLexer *lexer) {
         }
     }
 
-    if (is_iden_char((char)lexer->lookahead)) {
+    if (is_iden_char(lexer->lookahead)) {
         advance(lexer);
     } else if (!scan_operator(lexer)) {
         return false;
     }
 
-    while (is_iden_char((char)lexer->lookahead)) {
+    while (is_iden_char(lexer->lookahead)) {
         advance(lexer);
     }
 
@@ -496,6 +551,11 @@ static inline bool scan_open_delimiter(Scanner *scanner, TSLexer *lexer, Literal
             return true;
 
         case '%':
+            // After an operand, `%` with no space before it is the modulo operator
+            // (`a%b`, `a%(b)`, `a%'s'`), as for `/` above.
+            if (valid_symbols[FORWARD_SLASH] && !scanner->has_leading_whitespace) {
+                return false;
+            }
             advance(lexer);
 
             switch (lexer->lookahead) {
@@ -620,6 +680,9 @@ static inline bool scan_open_delimiter(Scanner *scanner, TSLexer *lexer, Literal
                     if (valid_symbols[FORWARD_SLASH]) {
                         return false;
                     }
+                    // `% abc ` and `%\nabc\n`: the whitespace character delimits the string.
+                    literal->open_delimiter = lexer->lookahead;
+                    literal->close_delimiter = lexer->lookahead;
                     break;
 
                 case '|':
@@ -637,11 +700,6 @@ static inline bool scan_open_delimiter(Scanner *scanner, TSLexer *lexer, Literal
                 case ']':
                 case '}':
                 case '>':
-                // TODO: Implement %= as external rule and re-enable = as a valid
-                // unbalanced delimiter. That will be necessary due to ambiguity
-                // between &= assignment operator and %=...= as string
-                // content delimiter.
-                // case '=':
                 case '+':
                 case '-':
                 case '~':
@@ -654,6 +712,15 @@ static inline bool scan_open_delimiter(Scanner *scanner, TSLexer *lexer, Literal
                 case '_':
                 case '"':
                 case '\'':
+                    literal->open_delimiter = lexer->lookahead;
+                    literal->close_delimiter = lexer->lookahead;
+                    break;
+                // `%=` is the `%=` operator wherever an operator is valid; elsewhere
+                // `=` delimits a string (`%=a b=`).
+                case '=':
+                    if (valid_symbols[FORWARD_SLASH]) {
+                        return false;
+                    }
                     literal->open_delimiter = lexer->lookahead;
                     literal->close_delimiter = lexer->lookahead;
                     break;
@@ -720,7 +787,7 @@ static inline bool scan_short_interpolation(TSLexer *lexer, const bool has_conte
                     advance(lexer);
                     is_short_interpolation = iswalpha(lexer->lookahead) || lexer->lookahead == '_';
                 } else {
-                    is_short_interpolation = iswalnum(lexer->lookahead) || lexer->lookahead == '_';
+                    is_short_interpolation = is_iden_char(lexer->lookahead);
                 }
             }
         }
@@ -728,7 +795,7 @@ static inline bool scan_short_interpolation(TSLexer *lexer, const bool has_conte
             if (lexer->lookahead == '@') {
                 advance(lexer);
             }
-            is_short_interpolation = is_iden_char((char)lexer->lookahead) && !iswdigit(lexer->lookahead);
+            is_short_interpolation = is_iden_char(lexer->lookahead) && !iswdigit(lexer->lookahead);
         }
 
         if (is_short_interpolation) {
@@ -745,16 +812,24 @@ static inline bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer) {
     size_t position_in_word = 0;
     bool look_for_heredoc_end = true;
     bool has_content = false;
+    // An empty end word (`<<""`) matches only a whole empty line, not the end of a started line.
+    bool at_line_start = heredoc->word.size > 0 || lexer->get_column(lexer) == 0;
 
     for (;;) {
-        if (position_in_word == heredoc->word.size) {
+        // The whole line, up to optional trailing blanks, is the end word: the body ends here, also
+        // on the last line of the file without a line break.
+        if (look_for_heredoc_end && at_line_start && position_in_word == heredoc->word.size) {
             if (!has_content) {
                 lexer->mark_end(lexer);
             }
-            while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
-                advance(lexer);
+            bool has_blanks = false;
+            if (heredoc->word.size > 0 || heredoc->end_word_indentation_allowed) {
+                while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+                    advance(lexer);
+                    has_blanks = true;
+                }
             }
-            if (lexer->lookahead == '\n' || lexer->lookahead == '\r') {
+            if (lexer->lookahead == '\n' || lexer->lookahead == '\r' || lexer->eof(lexer)) {
                 if (has_content) {
                     lexer->result_symbol = HEREDOC_CONTENT;
                 } else {
@@ -763,8 +838,17 @@ static inline bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer) {
                 }
                 return true;
             }
-            has_content = true;
+            // Not the end: what was read is content. An empty end word reads nothing, so only its
+            // blanks can be content; they are marked here, as an escape below returns at the last
+            // mark. Content must not be empty: the parser would take it again and again.
+            if (position_in_word > 0) {
+                has_content = true;
+            } else if (has_blanks) {
+                lexer->mark_end(lexer);
+                has_content = true;
+            }
             position_in_word = 0;
+            look_for_heredoc_end = false;
         }
 
         if (lexer->eof(lexer)) {
@@ -778,7 +862,8 @@ static inline bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer) {
             return true;
         }
 
-        if (lexer->lookahead == *array_get(&heredoc->word, position_in_word) && look_for_heredoc_end) {
+        if (look_for_heredoc_end && position_in_word < heredoc->word.size &&
+            lexer->lookahead == *array_get(&heredoc->word, position_in_word)) {
             advance(lexer);
             position_in_word++;
         } else {
@@ -806,6 +891,8 @@ static inline bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer) {
                 if (scan_short_interpolation(lexer, has_content, HEREDOC_CONTENT)) {
                     return true;
                 }
+                has_content = true;
+                lexer->mark_end(lexer);
             } else if (lexer->lookahead == '\r' || lexer->lookahead == '\n') {
                 if (lexer->lookahead == '\r') {
                     advance(lexer);
@@ -817,6 +904,19 @@ static inline bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer) {
                 }
                 has_content = true;
                 look_for_heredoc_end = true;
+                at_line_start = true;
+                // An empty end word that may be indented (`<<~""`) matches a line of blanks. The
+                // content ends before that line, so that the end is scanned from its start.
+                if (heredoc->word.size == 0 && heredoc->end_word_indentation_allowed) {
+                    lexer->mark_end(lexer);
+                    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+                        advance(lexer);
+                    }
+                    if (lexer->lookahead == '\n' || lexer->lookahead == '\r' || lexer->eof(lexer)) {
+                        lexer->result_symbol = HEREDOC_CONTENT;
+                        return true;
+                    }
+                }
                 while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
                     advance(lexer);
                     if (!heredoc->end_word_indentation_allowed) {
@@ -884,6 +984,7 @@ static inline bool scan_literal_content(Scanner *scanner, TSLexer *lexer) {
             if (scan_short_interpolation(lexer, has_content, STRING_CONTENT)) {
                 return true;
             }
+            has_content = true;
         } else if (lexer->lookahead == '\\') {
             if (literal->allows_interpolation) {
                 if (has_content) {
@@ -934,12 +1035,18 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
         case '&':
             if (valid_symbols[BLOCK_AMPERSAND]) {
                 advance(lexer);
-                if (lexer->lookahead != '&' && lexer->lookahead != '.' && lexer->lookahead != '=' &&
-                    !iswspace(lexer->lookahead)) {
-                    lexer->result_symbol = BLOCK_AMPERSAND;
-                    return true;
+                if (lexer->lookahead == '&' || lexer->lookahead == '.' || lexer->lookahead == '=') {
+                    return false;
                 }
-                return false;
+                // Where a binary operator is valid (`_binary_star` stands for all of them), `&` is
+                // the binary operator unless it has a space before it and none after (`foo &blk`),
+                // as in Ruby's lexer: `a&b`, `a & b` and `a.b&c` are operators. Elsewhere it is
+                // always a block argument, also with a space after it (`foo(& blk)`).
+                if (valid_symbols[BINARY_STAR] && (!scanner->has_leading_whitespace || iswspace(lexer->lookahead))) {
+                    return false;
+                }
+                lexer->result_symbol = BLOCK_AMPERSAND;
+                return true;
             }
             break;
 
@@ -1031,6 +1138,26 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
             }
             break;
 
+        case '+':
+            // As for `-`: a sign directly before a digit belongs to the number (`+1`); where a binary
+            // operator is valid too (`foo +1`, `return +x`), `+` with a space before it and none after
+            // is unary, as in Ruby's lexer. Otherwise the lexer reads `+`, `+=` or `+@`.
+            if (valid_symbols[UNARY_PLUS] || valid_symbols[UNARY_PLUS_NUM]) {
+                advance(lexer);
+                if (valid_symbols[UNARY_PLUS_NUM] && iswdigit(lexer->lookahead) &&
+                    (!valid_symbols[BINARY_STAR] || scanner->has_leading_whitespace)) {
+                    lexer->result_symbol = UNARY_PLUS_NUM;
+                    return true;
+                }
+                if (valid_symbols[UNARY_PLUS] && valid_symbols[BINARY_STAR] && scanner->has_leading_whitespace &&
+                    !iswspace(lexer->lookahead) && lexer->lookahead != '=') {
+                    lexer->result_symbol = UNARY_PLUS;
+                    return true;
+                }
+                return false;
+            }
+            break;
+
         case ':':
             if (valid_symbols[SYMBOL_START]) {
                 Literal literal = {0};
@@ -1085,12 +1212,27 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
     }
 
     // Open delimiters for literals
-    if (((valid_symbols[HASH_KEY_SYMBOL] || valid_symbols[IDENTIFIER_SUFFIX]) &&
+    // After a hash key without a value (`foo key:`), Ruby reads `rescue`, also on a later line, as the
+    // start of a `rescue` clause, never as the modifier: the statement ends before it.
+    bool after_bare_key = valid_symbols[NO_LINE_BREAK] && valid_symbols[LINE_BREAK];
+    if (((valid_symbols[HASH_KEY_SYMBOL] || valid_symbols[IDENTIFIER_SUFFIX] || after_bare_key) &&
          (iswalpha(lexer->lookahead) || lexer->lookahead == '_')) ||
         (valid_symbols[CONSTANT_SUFFIX] && iswupper(lexer->lookahead))) {
         TokenType validIdentifierSymbol = iswupper(lexer->lookahead) ? CONSTANT_SUFFIX : IDENTIFIER_SUFFIX;
+        static const char RESCUE[] = "rescue";
+        unsigned length = 0;
+        bool is_rescue = after_bare_key;
+        lexer->mark_end(lexer);
         while (iswalnum(lexer->lookahead) || lexer->lookahead == '_') {
+            is_rescue = is_rescue && length < sizeof(RESCUE) - 1 && lexer->lookahead == RESCUE[length];
+            length++;
             advance(lexer);
+        }
+
+        if (is_rescue && length == sizeof(RESCUE) - 1 && lexer->lookahead != ':' && lexer->lookahead != '?' &&
+            lexer->lookahead != '!') {
+            lexer->result_symbol = LINE_BREAK;
+            return true;
         }
 
         if (valid_symbols[HASH_KEY_SYMBOL] && lexer->lookahead == ':') {
@@ -1103,6 +1245,7 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
         } else if (valid_symbols[validIdentifierSymbol] && lexer->lookahead == '!') {
             advance(lexer);
             if (lexer->lookahead != '=') {
+                lexer->mark_end(lexer);
                 lexer->result_symbol = validIdentifierSymbol;
                 return true;
             }
@@ -1117,6 +1260,11 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
         literal.nesting_depth = 1;
 
         if (lexer->lookahead == '<') {
+            // After an operand, `<<` with no space before it is the shift operator
+            // (`a<<b`, `a<<"s"`), as in Ruby's lexer.
+            if (valid_symbols[FORWARD_SLASH] && !scanner->has_leading_whitespace) {
+                return false;
+            }
             advance(lexer);
             if (lexer->lookahead != '<') {
                 return false;
@@ -1130,8 +1278,10 @@ static inline bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symb
                 heredoc.end_word_indentation_allowed = true;
             }
 
+            bool quoted = lexer->lookahead == '\'' || lexer->lookahead == '"' || lexer->lookahead == '`';
             scan_heredoc_word(lexer, &heredoc);
-            if (heredoc.word.size == 0) {
+            // A quoted identifier may be empty (`<<""`): the body ends at the first empty line.
+            if (heredoc.word.size == 0 && !quoted) {
                 array_delete(&heredoc.word);
                 return false;
             }

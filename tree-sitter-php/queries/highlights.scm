@@ -17,6 +17,7 @@
   "continue"
   "declare"
   "default"
+  "die"
   "do"
   "echo"
   "else"
@@ -105,6 +106,46 @@
     alias: (name) @constant
   ])
 
+(namespace_use_declaration
+  type: "function"
+  [
+    (namespace_use_clause
+      [
+        (name) @function
+        (qualified_name
+          (name) @function)
+        alias: (name) @function
+      ])
+    body: (namespace_use_group
+      (namespace_use_clause
+        [
+          (name) @function
+          (qualified_name
+            (name) @function)
+          alias: (name) @function
+        ]))
+  ])
+
+(namespace_use_declaration
+  type: "const"
+  [
+    (namespace_use_clause
+      [
+        (name) @constant
+        (qualified_name
+          (name) @constant)
+        alias: (name) @constant
+      ])
+    body: (namespace_use_group
+      (namespace_use_clause
+        [
+          (name) @constant
+          (qualified_name
+            (name) @constant)
+          alias: (name) @constant
+        ]))
+  ])
+
 (relative_name "namespace" @module.builtin)
 
 ; Variables
@@ -152,6 +193,8 @@
 (array_creation_expression "array" @function.builtin)
 (list_literal "list" @function.builtin)
 (exit_statement "exit" @function.builtin "(")
+(exit_statement "die" @function.builtin "(")
+(halt_compiler_statement "__halt_compiler" @function.builtin)
 
 (method_declaration
   name: (name) @function.method)

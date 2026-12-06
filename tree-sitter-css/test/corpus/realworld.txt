@@ -667,20 +667,20 @@ CSS Modules :global and :local
         (plain_value))))
   (rule_set
     (selectors
-      (pseudo_class_selector
-        (descendant_selector
-          (class_selector
-            (class_name
-              (identifier)))
+      (descendant_selector
+        (class_selector
+          (class_name
+            (identifier)))
+        (pseudo_class_selector
           (pseudo_class_selector
             (class_name
               (identifier))
             (arguments
               (class_selector
                 (class_name
-                  (identifier))))))
-        (class_name
-          (identifier))))
+                  (identifier)))))
+          (class_name
+            (identifier)))))
     (block
       (declaration
         (property_name)

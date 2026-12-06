@@ -448,6 +448,10 @@
       "required": true,
       "types": [
         {
+          "type": "description",
+          "named": true
+        },
+        {
           "type": "directives",
           "named": true
         },
@@ -864,6 +868,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "description",
+          "named": true
+        },
         {
           "type": "directives",
           "named": true
@@ -1357,6 +1365,10 @@
           "named": true
         },
         {
+          "type": "description",
+          "named": true
+        },
+        {
           "type": "directives",
           "named": true
         },
@@ -1432,6 +1444,10 @@
   },
   {
     "type": "ARGUMENT_DEFINITION",
+    "named": false
+  },
+  {
+    "type": "DIRECTIVE_DEFINITION",
     "named": false
   },
   {

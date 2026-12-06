@@ -1,0 +1,179 @@
+================================================================================
+Prefix inclusive range
+================================================================================
+
+fn f(s: &[u8]) {
+    let a = ..=b;
+    let c = &s[..=2];
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        pattern: (identifier)
+        type: (reference_type
+          type: (array_type
+            element: (primitive_type)))))
+    body: (block
+      (let_declaration
+        pattern: (identifier)
+        value: (range_expression
+          (identifier)))
+      (let_declaration
+        pattern: (identifier)
+        value: (reference_expression
+          value: (index_expression
+            (identifier)
+            (range_expression
+              (integer_literal))))))))
+
+================================================================================
+Half-open range followed by a unary operand
+================================================================================
+
+fn f() {
+    let a = x..-1;
+    let b = x..*p;
+    let c = x..&y;
+    let d = 0..*k - 1;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (let_declaration
+        pattern: (identifier)
+        value: (range_expression
+          (identifier)
+          (unary_expression
+            (integer_literal))))
+      (let_declaration
+        pattern: (identifier)
+        value: (range_expression
+          (identifier)
+          (unary_expression
+            (identifier))))
+      (let_declaration
+        pattern: (identifier)
+        value: (range_expression
+          (identifier)
+          (reference_expression
+            value: (identifier))))
+      (let_declaration
+        pattern: (identifier)
+        value: (range_expression
+          (integer_literal)
+          (binary_expression
+            left: (unary_expression
+              (identifier))
+            right: (integer_literal)))))))
+
+================================================================================
+Bare range followed by a dereferenced bound
+================================================================================
+
+fn f(v: &mut Vec<u8>, n: &usize) {
+    v.drain(..*n);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters
+      (parameter
+        pattern: (identifier)
+        type: (reference_type
+          (mutable_specifier)
+          type: (generic_type
+            type: (type_identifier)
+            type_arguments: (type_arguments
+              (primitive_type)))))
+      (parameter
+        pattern: (identifier)
+        type: (reference_type
+          type: (primitive_type))))
+    body: (block
+      (expression_statement
+        (call_expression
+          function: (field_expression
+            value: (identifier)
+            field: (field_identifier))
+          arguments: (arguments
+            (range_expression
+              (unary_expression
+                (identifier)))))))))
+
+================================================================================
+Half-open range followed by a parenthesized or array bound
+================================================================================
+
+fn f() {
+    s = (a)..(b);
+    let r = [1]..[2];
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (expression_statement
+        (assignment_expression
+          left: (identifier)
+          right: (range_expression
+            (parenthesized_expression
+              (identifier))
+            (parenthesized_expression
+              (identifier)))))
+      (let_declaration
+        pattern: (identifier)
+        value: (range_expression
+          (array_expression
+            (integer_literal))
+          (array_expression
+            (integer_literal)))))))
+
+================================================================================
+Open range before a loop or match body
+================================================================================
+
+fn f() {
+    for i in 0.. {}
+    match 1.. {
+        _ => {}
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (expression_statement
+        (for_expression
+          pattern: (identifier)
+          value: (range_expression
+            (integer_literal))
+          body: (block)))
+      (expression_statement
+        (match_expression
+          value: (range_expression
+            (integer_literal))
+          body: (match_block
+            (match_arm
+              pattern: (match_pattern)
+              value: (block))))))))

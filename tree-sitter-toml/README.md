@@ -7,11 +7,28 @@
 > is `0.7.0` — deliberate: consumed only as a git-tag dependency; never publish to a registry
 > under the upstream name); `tree-sitter` dev-dependency bumped 0.24 -> 0.25; added a
 > synthetic smoke-test corpus (`test/corpus_smoke/`, 12 files) and `tests/smoke.rs`.
-> External C scanner kept verbatim. No grammar-rule changes. Package name
-> `tree-sitter-toml-ng` kept verbatim — drop-in replacement for the crates.io release.
-> Upstream corpus: 18/18; smoke corpus: 0.00% error nodes.
-> **Rebase policy:** regen/tests-only diff, rebased onto upstream when it moves; retired if
-> upstream ships an equivalent 0.25-line release.
+> Package name `tree-sitter-toml-ng` kept verbatim — drop-in replacement for the crates.io
+> release. Grammar and scanner fixes (`src/node-types.json` unchanged by them), found by
+> comparing the trees with Python's `tomllib` and the toml-test suite:
+> 1. (fork.15) A line-ending backslash may be followed by spaces or tabs before the newline
+>    (TOML 1.0); upstream required the newline right after `\`.
+> 2. (fork.15) A multi-line string closed by six or more quotes (`"""a""""""`) was accepted; at
+>    most two quotes may precede the closing delimiter (`src/scanner.c`).
+> 3. (fork.15) The year of a date is exactly four digits (RFC 3339 `date-fullyear`); upstream
+>    took any count.
+> 4. (fork.15) `\uXXXX` and `\UXXXXXXXX` must be Unicode scalar values (no surrogates, nothing
+>    past 10FFFF).
+> 5. (fork.15) TOML 1.1.0 syntax is accepted besides TOML 1.0.0: the `\e` and `\xHH` escapes,
+>    times without seconds (`07:32`, `1979-05-27 07:32`), and newlines, comments and a trailing
+>    comma inside inline tables. The inline table's contents are a hidden rule: the parse table
+>    grows by 9 states (152 -> 161), where a copy of `array`'s layout cost 61.
+> Corpus cases: `test/corpus/fork_additions.txt` (7 cases). Upstream corpus: 18/18 (25/25 with the
+> fork cases); smoke corpus: 0.00% error nodes.
+> Real code (fork.15): every file of the full local corpus (3,787 TOML files) that `tomllib` and
+> this grammar both accept gives the same typed values; toml-test valid files 252/266 → 266/266.
+> Against fork.14: 3,717 → 3,717 clean, 0 regressions, 0 clean trees changed.
+> **Rebase policy:** grammar and scanner fixes + regen/tests diff, rebased onto upstream when it
+> moves; each fix is dropped once upstream ships an equivalent.
 > **Upstream PR:** pending (link will be added here once opened).
 
 # tree-sitter-toml

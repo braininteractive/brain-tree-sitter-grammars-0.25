@@ -18,6 +18,14 @@ enum TokenType {
 
 typedef struct {
     Array(Tag) tags;
+    // The open elements that did not fit in the serialization buffer: how many
+    // there are and where they sit in the stack (just above the serialized
+    // ones). Each behaves as `placeholder` (`tag_new()`), exactly as when every
+    // one of them was a stack entry, but deserializing no longer takes time
+    // proportional to the nesting depth.
+    unsigned unknown_index;
+    unsigned unknown_count;
+    Tag placeholder;
 } Scanner;
 
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
@@ -26,8 +34,39 @@ static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
 
 static inline void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
 
+// The number of open elements.
+static inline unsigned stack_size(const Scanner *scanner) { return scanner->tags.size + scanner->unknown_count; }
+
+// The open element at `index`, 0 being the outermost.
+static inline Tag *stack_at(Scanner *scanner, unsigned index) {
+    if (index < scanner->unknown_index) {
+        return &scanner->tags.contents[index];
+    }
+    if (index < scanner->unknown_index + scanner->unknown_count) {
+        return &scanner->placeholder;
+    }
+    return &scanner->tags.contents[index - scanner->unknown_count];
+}
+
+// The innermost open element; the stack must not be empty.
+static inline Tag *stack_back(Scanner *scanner) { return stack_at(scanner, stack_size(scanner) - 1); }
+
+static inline void push_tag(Scanner *scanner, Tag tag) { array_push(&scanner->tags, tag); }
+
+static void pop_tag(Scanner *scanner) {
+    if (scanner->unknown_count > 0 && scanner->tags.size == scanner->unknown_index) {
+        scanner->unknown_count--;
+        return;
+    }
+    Tag popped_tag = array_pop(&scanner->tags);
+    tag_free(&popped_tag);
+    if (scanner->unknown_index > scanner->tags.size) {
+        scanner->unknown_index = scanner->tags.size;
+    }
+}
+
 static unsigned serialize(Scanner *scanner, char *buffer) {
-    uint16_t tag_count = scanner->tags.size > UINT16_MAX ? UINT16_MAX : scanner->tags.size;
+    uint16_t tag_count = stack_size(scanner) > UINT16_MAX ? UINT16_MAX : stack_size(scanner);
     uint16_t serialized_tag_count = 0;
 
     unsigned size = sizeof(tag_count);
@@ -35,24 +74,24 @@ static unsigned serialize(Scanner *scanner, char *buffer) {
     size += sizeof(tag_count);
 
     for (; serialized_tag_count < tag_count; serialized_tag_count++) {
-        Tag tag = scanner->tags.contents[serialized_tag_count];
-        if (tag.type == CUSTOM) {
-            unsigned name_length = tag.custom_tag_name.size;
+        const Tag *tag = stack_at(scanner, serialized_tag_count);
+        if (tag->type == CUSTOM) {
+            unsigned name_length = tag->custom_tag_name.size;
             if (name_length > UINT8_MAX) {
                 name_length = UINT8_MAX;
             }
             if (size + 2 + name_length >= TREE_SITTER_SERIALIZATION_BUFFER_SIZE) {
                 break;
             }
-            buffer[size++] = (char)tag.type;
+            buffer[size++] = (char)tag->type;
             buffer[size++] = (char)name_length;
-            strncpy(&buffer[size], tag.custom_tag_name.contents, name_length);
+            strncpy(&buffer[size], tag->custom_tag_name.contents, name_length);
             size += name_length;
         } else {
             if (size + 1 >= TREE_SITTER_SERIALIZATION_BUFFER_SIZE) {
                 break;
             }
-            buffer[size++] = (char)tag.type;
+            buffer[size++] = (char)tag->type;
         }
     }
 
@@ -65,6 +104,8 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
         tag_free(&scanner->tags.contents[i]);
     }
     array_clear(&scanner->tags);
+    scanner->unknown_index = 0;
+    scanner->unknown_count = 0;
 
     if (length > 0) {
         unsigned size = 0;
@@ -77,7 +118,7 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
         memcpy(&tag_count, &buffer[size], sizeof(tag_count));
         size += sizeof(tag_count);
 
-        array_reserve(&scanner->tags, tag_count);
+        array_reserve(&scanner->tags, serialized_tag_count);
         if (tag_count > 0) {
             unsigned iter = 0;
             for (iter = 0; iter < serialized_tag_count; iter++) {
@@ -90,13 +131,12 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
                     memcpy(tag.custom_tag_name.contents, &buffer[size], name_length);
                     size += name_length;
                 }
-                array_push(&scanner->tags, tag);
+                push_tag(scanner, tag);
             }
-            // add zero tags if we didn't read enough, this is because the
-            // buffer had no more room but we held more tags.
-            for (; iter < tag_count; iter++) {
-                array_push(&scanner->tags, tag_new());
-            }
+            // The buffer had no more room for the other tags: they are
+            // unknown, kept as a count above the ones read.
+            scanner->unknown_index = scanner->tags.size;
+            scanner->unknown_count = tag_count - iter;
         }
     }
 }
@@ -188,11 +228,21 @@ static bool scan_markup_declaration(Scanner *scanner, TSLexer *lexer) {
     return scan_bogus_comment(lexer);
 }
 
-// After `<!--`.
+// After `<!--`. `<!-->` and `<!--->` are complete (empty) comments. A comment
+// that is not closed runs to the end of the file (eof-in-comment).
 static bool scan_comment(TSLexer *lexer) {
-
     unsigned dashes = 0;
-    while (lexer->lookahead) {
+    if (lexer->lookahead == '-') {
+        advance(lexer);
+        dashes = 1;
+    }
+    if (lexer->lookahead == '>') {
+        advance(lexer);
+        lexer->mark_end(lexer);
+        lexer->result_symbol = COMMENT;
+        return true;
+    }
+    while (!lexer->eof(lexer)) {
         switch (lexer->lookahead) {
             case '-':
                 ++dashes;
@@ -226,93 +276,204 @@ static bool scan_comment(TSLexer *lexer) {
         }
         advance(lexer);
     }
-    return false;
+    lexer->mark_end(lexer);
+    lexer->result_symbol = COMMENT;
+    return true;
 }
 
+// Whether an end tag name stops here (whitespace, `/` or `>`).
+static inline bool is_tag_name_end(int32_t c) { return iswspace(c) || c == '/' || c == '>'; }
+
+// Consumes `name` (upper case) matched without case; true if all of it matched.
+static bool scan_name(TSLexer *lexer, const char *name) {
+    for (; *name; name++) {
+        if ((unsigned)towupper(lexer->lookahead) != (unsigned char)*name) {
+            return false;
+        }
+        advance(lexer);
+    }
+    return true;
+}
+
+// The content of `<script>` (script data) or `<style>` (raw text), up to the
+// element's end tag: `</script` or `</style` followed by whitespace, `/` or `>`.
+// In a script, `<!--` starts an escaped section, within which `<script` starts
+// a double-escaped one where `</script>` does not end the element
+// (`<!-- document.write("<script></script>") -->`); `-->` ends both.
 static bool scan_raw_text(Scanner *scanner, TSLexer *lexer) {
-    if (scanner->tags.size == 0) {
+    if (stack_size(scanner) == 0) {
         return false;
     }
 
+    const bool is_script = stack_back(scanner)->type == SCRIPT;
+    const char *name = is_script ? "SCRIPT" : "STYLE";
+    enum { DATA, ESCAPED, DOUBLE_ESCAPED } state = DATA;
+    unsigned dashes = 0;
+
     lexer->mark_end(lexer);
-
-    const char *end_delimiter = array_back(&scanner->tags)->type == SCRIPT ? "</SCRIPT" : "</STYLE";
-
-    unsigned delimiter_index = 0;
-    while (lexer->lookahead) {
-        if (towupper(lexer->lookahead) == end_delimiter[delimiter_index]) {
-            delimiter_index++;
-            if (delimiter_index == strlen(end_delimiter)) {
-                break;
+    while (!lexer->eof(lexer)) {
+        if (lexer->lookahead == '<') {
+            advance(lexer);
+            dashes = 0;
+            if (lexer->lookahead == '/') {
+                advance(lexer);
+                if (scan_name(lexer, name) && is_tag_name_end(lexer->lookahead)) {
+                    if (state != DOUBLE_ESCAPED) {
+                        break;
+                    }
+                    state = ESCAPED;
+                }
+            } else if (is_script && state == DATA && lexer->lookahead == '!') {
+                advance(lexer);
+                if (lexer->lookahead == '-') {
+                    advance(lexer);
+                    if (lexer->lookahead == '-') {
+                        advance(lexer);
+                        state = ESCAPED;
+                        dashes = 2;
+                    }
+                }
+            } else if (is_script && state == ESCAPED) {
+                if (scan_name(lexer, "SCRIPT") && is_tag_name_end(lexer->lookahead)) {
+                    state = DOUBLE_ESCAPED;
+                }
             }
-            advance(lexer);
-        } else {
-            delimiter_index = 0;
-            advance(lexer);
+            // Not the end tag: what was consumed is content. Re-examine the
+            // current character, which may start another `<`.
             lexer->mark_end(lexer);
+            continue;
         }
+        if (state != DATA) {
+            if (lexer->lookahead == '-') {
+                dashes++;
+            } else if (lexer->lookahead == '>' && dashes >= 2) {
+                state = DATA;
+                dashes = 0;
+            } else {
+                dashes = 0;
+            }
+        }
+        advance(lexer);
+        lexer->mark_end(lexer);
     }
 
     lexer->result_symbol = RAW_TEXT;
     return true;
 }
 
-static bool in_foreign_content(Scanner *scanner) {
-    for (unsigned i = 0; i < scanner->tags.size; i++) {
-        TagType ancestor = scanner->tags.contents[i].type;
-        if (ancestor == SVG || ancestor == MATH) {
-            return true;
-        }
+enum { NAMESPACE_HTML, NAMESPACE_SVG, NAMESPACE_MATHML };
+
+static bool custom_tag_is(const Tag *tag, const char *name) {
+    return tag->type == CUSTOM && tag->custom_tag_name.size == strlen(name) &&
+           memcmp(tag->custom_tag_name.contents, name, tag->custom_tag_name.size) == 0;
+}
+
+// HTML integration points: the children of these SVG / MathML elements are
+// HTML again (`<svg><foreignObject><textarea>`).
+static bool is_html_integration_point(const Tag *tag, int namespace) {
+    if (namespace == NAMESPACE_SVG) {
+        return tag->type == TITLE || custom_tag_is(tag, "FOREIGNOBJECT") || custom_tag_is(tag, "DESC");
+    }
+    if (namespace == NAMESPACE_MATHML) {
+        return custom_tag_is(tag, "MI") || custom_tag_is(tag, "MO") || custom_tag_is(tag, "MN") ||
+               custom_tag_is(tag, "MS") || custom_tag_is(tag, "MTEXT") || custom_tag_is(tag, "ANNOTATION-XML");
     }
     return false;
 }
 
-// `<title>` and `<textarea>` hold RCDATA (escapable raw text), except inside
-// foreign content, where e.g. SVG's `<title>` is an ordinary element.
+// The namespace of a new element whose parent is `parent` (of `parent_namespace`).
+static int child_namespace(const Tag *parent, int parent_namespace, const Tag *child) {
+    if (child->type == SVG) {
+        return NAMESPACE_SVG;
+    }
+    if (child->type == MATH) {
+        return NAMESPACE_MATHML;
+    }
+    if (parent_namespace == NAMESPACE_HTML || is_html_integration_point(parent, parent_namespace)) {
+        return NAMESPACE_HTML;
+    }
+    return parent_namespace;
+}
+
+// The namespace of the element on top of the stack.
+static int current_namespace(Scanner *scanner) {
+    int namespace = NAMESPACE_HTML;
+    const Tag *parent = NULL;
+    for (unsigned i = 0; i < stack_size(scanner); i++) {
+        const Tag *tag = stack_at(scanner, i);
+        namespace = child_namespace(parent, namespace, tag);
+        parent = tag;
+        if (i == scanner->unknown_index && scanner->unknown_count > 0) {
+            // The other unknown tags, all alike, keep that namespace.
+            i += scanner->unknown_count - 1;
+        }
+    }
+    return namespace;
+}
+
+// Whether the current node is an SVG or MathML element (CDATA sections are
+// recognised there; `<title>` is an ordinary element there).
+static bool in_foreign_content(Scanner *scanner) { return current_namespace(scanner) != NAMESPACE_HTML; }
+
+// Elements whose content is text only (HTML living standard): `<title>` and
+// `<textarea>` hold RCDATA (character references are recognised), `<xmp>`,
+// `<iframe>`, `<noembed>` and `<noframes>` raw text, and `<plaintext>` runs to
+// the end of the document. Not inside foreign content (SVG, MathML), where e.g.
+// SVG's `<title>` is an ordinary element.
+static bool tag_type_is_text_only(TagType type) {
+    switch (type) {
+        case TITLE:
+        case TEXTAREA:
+        case XMP:
+        case IFRAME:
+        case NOEMBED:
+        case NOFRAMES:
+        case PLAINTEXT:
+            return true;
+        default:
+            return false;
+    }
+}
+
 static bool in_rcdata_element(Scanner *scanner) {
-    if (scanner->tags.size == 0) {
+    if (stack_size(scanner) == 0) {
         return false;
     }
-    TagType type = array_back(&scanner->tags)->type;
-    if (type != TITLE && type != TEXTAREA) {
+    TagType type = stack_back(scanner)->type;
+    if (!tag_type_is_text_only(type)) {
         return false;
     }
     return !in_foreign_content(scanner);
 }
 
-static const char *rcdata_end_delimiter(TagType type) { return type == TITLE ? "</TITLE" : "</TEXTAREA"; }
-
-// Looks ahead (past the current token end) for `end_delimiter`, matched without
-// case and followed by whitespace, `/` or `>`.
-static bool has_end_tag_ahead(TSLexer *lexer, const char *end_delimiter) {
-    const unsigned delimiter_length = (unsigned)strlen(end_delimiter);
-    unsigned delimiter_index = 0;
-    while (!lexer->eof(lexer)) {
-        if (delimiter_index == delimiter_length) {
-            if (iswspace(lexer->lookahead) || lexer->lookahead == '/' || lexer->lookahead == '>') {
-                return true;
-            }
-            delimiter_index = 0;
-            continue;
-        }
-        if ((unsigned)towupper(lexer->lookahead) == (unsigned char)end_delimiter[delimiter_index]) {
-            delimiter_index++;
-            advance(lexer);
-        } else if (delimiter_index > 0) {
-            // Re-examine the current character: it may start the delimiter.
-            delimiter_index = 0;
-        } else {
-            advance(lexer);
-        }
+static const char *rcdata_end_delimiter(TagType type) {
+    switch (type) {
+        case TITLE:
+            return "</TITLE";
+        case TEXTAREA:
+            return "</TEXTAREA";
+        case XMP:
+            return "</XMP";
+        case IFRAME:
+            return "</IFRAME";
+        case NOEMBED:
+            return "</NOEMBED";
+        case NOFRAMES:
+            return "</NOFRAMES";
+        default:
+            return NULL;
     }
-    return false;
 }
 
-// Scans RCDATA text up to (not including) the element's end tag or a character
-// reference, leaving out leading and trailing whitespace like `text` does.
-static bool scan_rcdata_text(Scanner *scanner, TSLexer *lexer) {
-    const char *end_delimiter = rcdata_end_delimiter(array_back(&scanner->tags)->type);
-    const unsigned delimiter_length = (unsigned)strlen(end_delimiter);
+// Scans the text of a text-only element up to (not including) its end tag or,
+// in RCDATA, a character reference, leaving out leading and trailing whitespace
+// like `text` does. Without an end tag (always for `<plaintext>`), the text runs
+// to the end of the document, where the element ends.
+static bool scan_rcdata_text(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+    const TagType type = stack_back(scanner)->type;
+    const char *end_delimiter = rcdata_end_delimiter(type);
+    const unsigned delimiter_length = end_delimiter ? (unsigned)strlen(end_delimiter) : 0;
+    const bool has_references = type == TITLE || type == TEXTAREA;
 
     while (iswspace(lexer->lookahead)) {
         skip(lexer);
@@ -320,7 +481,7 @@ static bool scan_rcdata_text(Scanner *scanner, TSLexer *lexer) {
 
     bool has_content = false;
     while (!lexer->eof(lexer)) {
-        if (lexer->lookahead == '<') {
+        if (lexer->lookahead == '<' && end_delimiter) {
             unsigned delimiter_index = 0;
             while (delimiter_index < delimiter_length &&
                    (unsigned)towupper(lexer->lookahead) == (unsigned char)end_delimiter[delimiter_index]) {
@@ -339,7 +500,7 @@ static bool scan_rcdata_text(Scanner *scanner, TSLexer *lexer) {
             continue;
         }
 
-        if (lexer->lookahead == '&') {
+        if (lexer->lookahead == '&' && has_references) {
             advance(lexer);
             if (lexer->lookahead == '#' || (lexer->lookahead < 128 && iswalpha(lexer->lookahead))) {
                 // A character reference: leave it to the `entity` token.
@@ -362,16 +523,32 @@ static bool scan_rcdata_text(Scanner *scanner, TSLexer *lexer) {
         lexer->result_symbol = RCDATA_TEXT;
         return true;
     }
+    if (lexer->eof(lexer) && valid_symbols[IMPLICIT_END_TAG]) {
+        pop_tag(scanner);
+        lexer->result_symbol = IMPLICIT_END_TAG;
+        return true;
+    }
     return false;
 }
 
-static void pop_tag(Scanner *scanner) {
-    Tag popped_tag = array_pop(&scanner->tags);
-    tag_free(&popped_tag);
+
+// A start tag that an ancestor cannot contain also ends the elements in
+// between when their end tags are implied (`<li><p>a<li>`, `<td><p>a<td>`,
+// `<dt><p>a<dd>`): the element on top of the stack is closed first.
+static bool start_tag_closes_ancestor(Scanner *scanner, const Tag *next_tag) {
+    for (unsigned i = stack_size(scanner); i > 1; i--) {
+        if (!tag_end_is_implied(stack_at(scanner, i - 1))) {
+            return false;
+        }
+        if (!tag_can_contain(stack_at(scanner, i - 2), next_tag)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 static bool scan_implicit_end_tag(Scanner *scanner, TSLexer *lexer, bool slash_consumed) {
-    Tag *parent = scanner->tags.size == 0 ? NULL : array_back(&scanner->tags);
+    Tag *parent = stack_size(scanner) == 0 ? NULL : stack_back(scanner);
 
     bool is_closing_tag = slash_consumed;
     if (!slash_consumed && lexer->lookahead == '/') {
@@ -395,26 +572,30 @@ static bool scan_implicit_end_tag(Scanner *scanner, TSLexer *lexer, bool slash_c
 
     if (is_closing_tag) {
         // The tag correctly closes the topmost element on the stack
-        if (scanner->tags.size > 0 && tag_eq(array_back(&scanner->tags), &next_tag)) {
+        if (stack_size(scanner) > 0 && tag_eq(stack_back(scanner), &next_tag)) {
             tag_free(&next_tag);
             return false;
         }
 
         // Otherwise, dig deeper and queue implicit end tags (to be nice in
-        // the case of malformed HTML)
-        for (unsigned i = scanner->tags.size; i > 0; i--) {
-            if (scanner->tags.contents[i - 1].type == next_tag.type) {
-                pop_tag(scanner);
-                lexer->result_symbol = IMPLICIT_END_TAG;
-                tag_free(&next_tag);
-                return true;
-            }
+        // the case of malformed HTML). The unknown tags all have the type of
+        // `placeholder`.
+        bool is_open = scanner->unknown_count > 0 && scanner->placeholder.type == next_tag.type;
+        for (unsigned i = scanner->tags.size; i > 0 && !is_open; i--) {
+            is_open = scanner->tags.contents[i - 1].type == next_tag.type;
+        }
+        if (is_open) {
+            pop_tag(scanner);
+            lexer->result_symbol = IMPLICIT_END_TAG;
+            tag_free(&next_tag);
+            return true;
         }
     } else if (
         parent &&
         (
             !tag_can_contain(parent, &next_tag) ||
-            (tag_end_is_optional_at_eof(parent) && lexer->eof(lexer))
+            (tag_end_is_optional_at_eof(parent) && lexer->eof(lexer)) ||
+            (!lexer->eof(lexer) && start_tag_closes_ancestor(scanner, &next_tag))
         )
     ) {
         pop_tag(scanner);
@@ -434,25 +615,8 @@ static bool scan_start_tag_name(Scanner *scanner, TSLexer *lexer) {
         return false;
     }
 
-    Tag tag;
-    TagType type = tag_type_for_name(&tag_name);
-    if ((type == TITLE || type == TEXTAREA) && !in_foreign_content(scanner)) {
-        // RCDATA runs to the matching end tag, so an unclosed `<title>` would
-        // swallow the rest of the document. Only treat the content as RCDATA if
-        // that end tag exists; otherwise keep the element as an ordinary one
-        // (a custom-typed tag with the same name, so no RCDATA is scanned).
-        lexer->mark_end(lexer);
-        if (has_end_tag_ahead(lexer, rcdata_end_delimiter(type))) {
-            tag = tag_for_name(tag_name);
-        } else {
-            tag = tag_new();
-            tag.type = CUSTOM;
-            tag.custom_tag_name = tag_name;
-        }
-    } else {
-        tag = tag_for_name(tag_name);
-    }
-    array_push(&scanner->tags, tag);
+    Tag tag = tag_for_name(tag_name);
+    push_tag(scanner, tag);
     switch (tag.type) {
         case SCRIPT:
             lexer->result_symbol = SCRIPT_START_TAG_NAME;
@@ -477,7 +641,7 @@ static bool scan_end_tag_name(Scanner *scanner, TSLexer *lexer, const bool *vali
 
     Tag tag = tag_for_name(tag_name);
     bool result = true;
-    if (valid_symbols[END_TAG_NAME] && scanner->tags.size > 0 && tag_eq(array_back(&scanner->tags), &tag)) {
+    if (valid_symbols[END_TAG_NAME] && stack_size(scanner) > 0 && tag_eq(stack_back(scanner), &tag)) {
         pop_tag(scanner);
         lexer->result_symbol = END_TAG_NAME;
     } else if (valid_symbols[ERRONEOUS_END_TAG_NAME]) {
@@ -494,13 +658,19 @@ static bool scan_self_closing_tag_delimiter(Scanner *scanner, TSLexer *lexer) {
     advance(lexer);
     if (lexer->lookahead == '>') {
         advance(lexer);
-        if (scanner->tags.size > 0) {
+        if (stack_size(scanner) > 0) {
             pop_tag(scanner);
             lexer->result_symbol = SELF_CLOSING_TAG_DELIMITER;
         }
         return true;
     }
     return false;
+}
+
+// Between nodes of an element's content (not inside a tag, not in error recovery).
+static inline bool in_element_content(const bool *valid_symbols) {
+    return valid_symbols[IMPLICIT_END_TAG] && !valid_symbols[RAW_TEXT] && !valid_symbols[START_TAG_NAME] &&
+           !valid_symbols[END_TAG_NAME] && !valid_symbols[ERRONEOUS_END_TAG_NAME];
 }
 
 static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
@@ -510,7 +680,17 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
 
     if (valid_symbols[RCDATA_TEXT] && !valid_symbols[START_TAG_NAME] && !valid_symbols[END_TAG_NAME] &&
         in_rcdata_element(scanner)) {
-        return scan_rcdata_text(scanner, lexer);
+        return scan_rcdata_text(scanner, lexer, valid_symbols);
+    }
+
+    // A void element ends right after its start tag: what follows (text,
+    // whitespace) is its parent's content. A following `<` is handled below
+    // (a comment also ends it), so `<br></br>` keeps its end tag.
+    if (in_element_content(valid_symbols) && stack_size(scanner) > 0 &&
+        tag_is_void(stack_back(scanner)) && lexer->lookahead != '<') {
+        pop_tag(scanner);
+        lexer->result_symbol = IMPLICIT_END_TAG;
+        return true;
     }
 
     bool skipped_whitespace = false;
@@ -519,10 +699,35 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
         skipped_whitespace = true;
     }
 
+    // Text after `<head>`'s content belongs to the body ("in head": anything
+    // else ends the head element).
+    if (in_element_content(valid_symbols) && stack_size(scanner) > 0 &&
+        stack_back(scanner)->type == HEAD && lexer->lookahead != '<' && !lexer->eof(lexer)) {
+        pop_tag(scanner);
+        lexer->result_symbol = IMPLICIT_END_TAG;
+        return true;
+    }
+
     switch (lexer->lookahead) {
         case '<':
             lexer->mark_end(lexer);
             advance(lexer);
+
+            if ((lexer->lookahead == '!' || lexer->lookahead == '?') && in_element_content(valid_symbols) && stack_size(scanner) > 0 &&
+                tag_is_void(stack_back(scanner))) {
+                // A void element ends at its start tag: a comment that
+                // follows belongs to its parent.
+                pop_tag(scanner);
+                lexer->result_symbol = IMPLICIT_END_TAG;
+                return true;
+            }
+
+            // A comment starts only where a node may (the base grammar's text
+            // token is valid there), not inside a quoted attribute value
+            // (`title="<!-- x -->"`).
+            if ((lexer->lookahead == '!' || lexer->lookahead == '?') && !valid_symbols[RCDATA_TEXT]) {
+                return false;
+            }
 
             if (lexer->lookahead == '!') {
                 advance(lexer);
@@ -579,6 +784,7 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
 
 void *tree_sitter_html_external_scanner_create() {
     Scanner *scanner = (Scanner *)ts_calloc(1, sizeof(Scanner));
+    scanner->placeholder = tag_new();
     return scanner;
 }
 

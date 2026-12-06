@@ -294,39 +294,41 @@ int Sample9(int a) {
 (compilation_unit
   (global_statement
     (local_function_statement
-      (predefined_type)
-      (identifier)
-      (parameter_list
+      type: (predefined_type)
+      name: (identifier)
+      parameters: (parameter_list
         (parameter
-          (predefined_type)
-          (identifier)))
-      (block
+          type: (predefined_type)
+          name: (identifier)))
+      body: (block
         (switch_statement
-          (tuple_expression
+          value: (tuple_expression
             (argument
               (identifier))
             (argument
               (identifier)))
-          (switch_body
+          body: (switch_body
             (switch_section
-              (constant_pattern
-                (tuple_expression
-                  (argument
-                    (integer_literal))
-                  (argument
-                    (integer_literal))))
+              (recursive_pattern
+                (positional_pattern_clause
+                  (subpattern
+                    (constant_pattern
+                      (integer_literal)))
+                  (subpattern
+                    (constant_pattern
+                      (integer_literal)))))
               (return_statement
                 (integer_literal)))
             (switch_section
               (return_statement
                 (integer_literal)))))
         (switch_statement
-          (tuple_expression
+          value: (tuple_expression
             (argument
               (identifier))
             (argument
               (identifier)))
-          (switch_body
+          body: (switch_body
             (switch_section
               (recursive_pattern
                 (positional_pattern_clause
@@ -339,8 +341,8 @@ int Sample9(int a) {
                   (identifier)))
               (break_statement))))
         (switch_statement
-          (identifier)
-          (switch_body
+          value: (identifier)
+          body: (switch_body
             (switch_section
               (recursive_pattern
                 (property_pattern_clause
@@ -354,20 +356,20 @@ int Sample9(int a) {
               (break_statement))))
         (local_declaration_statement
           (variable_declaration
-            (predefined_type)
+            type: (predefined_type)
             (variable_declarator
-              (identifier)
+              name: (identifier)
               (integer_literal))))
         (switch_statement
-          (identifier)
-          (switch_body
+          value: (identifier)
+          body: (switch_body
             (switch_section
               (type_pattern
-                (predefined_type))
+                type: (predefined_type))
               (when_clause
                 (binary_expression
-                  (identifier)
-                  (integer_literal)))
+                  left: (identifier)
+                  right: (integer_literal)))
               (break_statement))))))))
 
 ================================================================================

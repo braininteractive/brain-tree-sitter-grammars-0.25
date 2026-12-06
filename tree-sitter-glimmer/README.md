@@ -60,7 +60,23 @@ This is a fork of [`ember-tooling/tree-sitter-glimmer`](https://github.com/ember
    inline decorators `{{#*inline}}`, inverse blocks `{{^x}}`; blocks without arguments and with path names;
    `/`, `../`, `.` in paths; blocks inside attribute values and start tags; unquoted attribute values;
    escapes in strings. `node-types.json` additive only.
-4. **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE (LICENSE.md is upstream's).
+4. **fork.15 (cross-check against `@glimmer/syntax` `preprocess`)** — trees made right, `node-types.json`
+   additive only (`style_element` and `script_element` gain `mustache_statement` and `block_statement`).
+   Glimmer reads mustaches before the HTML, so a mustache or block inside `<style>` or `<script>` is one
+   (`<style>.a { width: {{this.w}}px }</style>`; was raw text; the CSS/JS injections are now combined);
+   negative numbers are `number_literal` (`{{format-number -8}}`, `top=-1`; were identifiers); `~` is not
+   part of a name (`{{else~}}` was a mustache named `else~`); `\{{name}}` is text, as Handlebars escapes
+   it; `{{!- note -}}` and `{{!}}` are comments (were errors); a mustache on a new line of a quoted
+   attribute value no longer takes the whitespace before it into its `{{`. Corrected in place: the
+   upstream test "Style Element" (its `{{ }}` is a syntax error to Glimmer; now `{{ this.color }}`, a
+   mustache). Cost: 659 → 608 parse states, +0.4% CPU time on the local corpus (paired runs, noise).
+   Agreement with Glimmer (elements, attributes and their values, modifiers, mustaches, blocks and their
+   `else` branches, arguments, hash pairs, block params) on the 1,835 corpus files it accepts: 96.5% →
+   100%; 17 fresh Ember apps and addons (2,751 files): 100% but a tag name glued to an argument
+   (`<Hds::Button@icon='x'`, a typo Glimmer takes as one name). Accepted although Glimmer rejects them, as
+   before: Handlebars-only syntax (partials, `../`, inverse sections, blocks in attribute values) and HTML
+   Glimmer will not repair (implied end tags, unclosed elements).
+5. **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE (LICENSE.md is upstream's).
 
 ### Rebase policy
 

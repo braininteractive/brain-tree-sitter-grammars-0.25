@@ -1,0 +1,775 @@
+===================================
+Simple selectors after a combinator
+===================================
+
+a b:hover {}
+a > b#main {}
+a + b[type="text" i] {}
+a b::after {}
+a ~ b:not(.c)::before {}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (descendant_selector
+        (tag_name)
+        (pseudo_class_selector
+          (tag_name)
+          (class_name
+            (identifier)))))
+    (block))
+  (rule_set
+    (selectors
+      (child_selector
+        (tag_name)
+        (id_selector
+          (tag_name)
+          (id_name))))
+    (block))
+  (rule_set
+    (selectors
+      (adjacent_sibling_selector
+        (tag_name)
+        (attribute_selector
+          (tag_name)
+          (attribute_name)
+          (string_value
+            (string_content))
+          (attribute_modifier))))
+    (block))
+  (rule_set
+    (selectors
+      (descendant_selector
+        (tag_name)
+        (pseudo_element_selector
+          (tag_name)
+          (tag_name))))
+    (block))
+  (rule_set
+    (selectors
+      (sibling_selector
+        (tag_name)
+        (pseudo_element_selector
+          (pseudo_class_selector
+            (tag_name)
+            (class_name)
+            (arguments
+              (class_selector
+                (class_name
+                  (identifier)))))
+          (tag_name))))
+    (block)))
+
+======================================
+Namespace selectors after a combinator
+======================================
+
+a svg|rect.shape {}
+a > *|b {}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (descendant_selector
+        (tag_name)
+        (class_selector
+          (namespace_selector
+            (tag_name)
+            (tag_name))
+          (class_name
+            (identifier)))))
+    (block))
+  (rule_set
+    (selectors
+      (child_selector
+        (tag_name)
+        (namespace_selector
+          (universal_selector)
+          (tag_name))))
+    (block)))
+
+====================
+Units before a slash
+====================
+
+a {
+  font: bold 12px/1.5 Arial;
+  font: 1em/normal serif;
+  grid-row: 1/span 2;
+  border-radius: 50%/10%;
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (plain_value)
+        (binary_expression
+          (integer_value
+            (unit))
+          (float_value))
+        (plain_value))
+      (declaration
+        (property_name)
+        (binary_expression
+          (integer_value
+            (unit))
+          (plain_value))
+        (plain_value))
+      (declaration
+        (property_name)
+        (binary_expression
+          (integer_value)
+          (plain_value))
+        (integer_value))
+      (declaration
+        (property_name)
+        (binary_expression
+          (integer_value
+            (unit))
+          (integer_value
+            (unit)))))))
+
+========================
+Calc operator precedence
+========================
+
+a {
+  width: calc(1px + 2px * 3);
+  width: calc(100% - 2 * var(--gap));
+  width: calc(10px - 2px - 1px);
+  width: calc(1px * 2 / 3 + 4px);
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (binary_expression
+              (integer_value
+                (unit))
+              (binary_expression
+                (integer_value
+                  (unit))
+                (integer_value))))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (binary_expression
+              (integer_value
+                (unit))
+              (binary_expression
+                (integer_value)
+                (call_expression
+                  (function_name)
+                  (arguments
+                    (plain_value))))))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (binary_expression
+              (binary_expression
+                (integer_value
+                  (unit))
+                (integer_value
+                  (unit)))
+              (integer_value
+                (unit))))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (binary_expression
+              (binary_expression
+                (binary_expression
+                  (integer_value
+                    (unit))
+                  (integer_value))
+                (integer_value))
+              (integer_value
+                (unit)))))))))
+
+=====================
+Media query modifiers
+=====================
+
+@media only screen and (min-width: 30em) {}
+@media not all and (monochrome) {}
+
+---
+
+(stylesheet
+  (media_statement
+    (unary_query
+      (binary_query
+        (keyword_query)
+        (feature_query
+          (feature_name)
+          (integer_value
+            (unit)))))
+    (block))
+  (media_statement
+    (unary_query
+      (binary_query
+        (keyword_query)
+        (parenthesized_query
+          (keyword_query))))
+    (block)))
+
+================================
+At-rule names in any letter case
+================================
+
+@IMPORT url(a.css);
+@Media print {}
+@KEYFRAMES fade { from { opacity: 0; } }
+@importx foo;
+
+---
+
+(stylesheet
+  (import_statement
+    (call_expression
+      (function_name)
+      (arguments
+        (plain_value))))
+  (media_statement
+    (keyword_query)
+    (block))
+  (keyframes_statement
+    (keyframes_name)
+    (keyframe_block_list
+      (keyframe_block
+        (from)
+        (block
+          (declaration
+            (property_name)
+            (integer_value))))))
+  (at_rule
+    (at_keyword)
+    (keyword_query)))
+
+==================================
+Nesting selector ending a compound
+==================================
+
+.card {
+  div& { color: red; }
+  .dark& > p { color: blue; }
+  [open]& { color: green; }
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier))))
+    (block
+      (rule_set
+        (selectors
+          (nesting_selector
+            (tag_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (rule_set
+        (selectors
+          (child_selector
+            (nesting_selector
+              (class_selector
+                (class_name
+                  (identifier))))
+            (tag_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (rule_set
+        (selectors
+          (nesting_selector
+            (attribute_selector
+              (attribute_name))))
+        (block
+          (declaration
+            (property_name)
+            (plain_value)))))))
+
+==============================
+Data type in a type() argument
+==============================
+
+a {
+  width: attr(data-size type(<length>), 0px);
+  view-transition-name: attr(id type(<custom-ident>), none);
+  order: attr(data-order type(<number>+));
+  inset: 0 attr(data-right %) 0 attr(data-left %);
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)
+            (call_expression
+              (function_name)
+              (arguments
+                (plain_value)))
+            (integer_value
+              (unit)))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)
+            (call_expression
+              (function_name)
+              (arguments
+                (plain_value)))
+            (plain_value))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)
+            (call_expression
+              (function_name)
+              (arguments
+                (plain_value))))))
+      (declaration
+        (property_name)
+        (integer_value)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)
+            (plain_value)))
+        (integer_value)
+        (call_expression
+          (function_name)
+          (arguments
+            (plain_value)
+            (plain_value)))))))
+
+========================
+Escaped space in a value
+========================
+
+a { font-family: Font Awesome\ 5 Free, sans-serif; }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (plain_value)
+        (plain_value)
+        (plain_value)
+        (plain_value)))))
+
+==============================
+Comment openers inside strings
+==============================
+
+a::before { content: "/* "; }
+a::after { content: " */"; }
+b::before { content: '/*'; }
+b::after { content: '*/'; }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (pseudo_element_selector
+        (tag_name)
+        (tag_name)))
+    (block
+      (declaration
+        (property_name)
+        (string_value
+          (string_content)))))
+  (rule_set
+    (selectors
+      (pseudo_element_selector
+        (tag_name)
+        (tag_name)))
+    (block
+      (declaration
+        (property_name)
+        (string_value
+          (string_content)))))
+  (rule_set
+    (selectors
+      (pseudo_element_selector
+        (tag_name)
+        (tag_name)))
+    (block
+      (declaration
+        (property_name)
+        (string_value
+          (string_content)))))
+  (rule_set
+    (selectors
+      (pseudo_element_selector
+        (tag_name)
+        (tag_name)))
+    (block
+      (declaration
+        (property_name)
+        (string_value
+          (string_content))))))
+
+=====================================
+Selector arguments of pseudo-elements
+=====================================
+
+::slotted(ion-title:not(:first-child)) { margin: 0; }
+:host ::slotted(a:hover) { color: red; }
+::cue(v[voice="narrator"]) { color: gray; }
+::cue { color: white; }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (pseudo_element_selector
+        (tag_name)
+        (arguments
+          (pseudo_class_selector
+            (tag_name)
+            (class_name)
+            (arguments
+              (pseudo_class_selector
+                (class_name
+                  (identifier))))))))
+    (block
+      (declaration
+        (property_name)
+        (integer_value))))
+  (rule_set
+    (selectors
+      (descendant_selector
+        (pseudo_class_selector
+          (class_name))
+        (pseudo_element_selector
+          (tag_name)
+          (arguments
+            (pseudo_class_selector
+              (tag_name)
+              (class_name
+                (identifier)))))))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (pseudo_element_selector
+        (tag_name)
+        (arguments
+          (attribute_selector
+            (tag_name)
+            (attribute_name)
+            (string_value
+              (string_content))))))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (pseudo_element_selector
+        (tag_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value)))))
+
+===================================================
+Leading important modifier with an opacity modifier
+===================================================
+
+.badge {
+  @apply !rounded-full !bg-gray-3/40 hover:!bg-gray-3/50;
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier))))
+    (block
+      (postcss_statement
+        (at_keyword)
+        (important_value)
+        (plain_value)
+        (plain_value)
+        (plain_value)))))
+
+====================
+Grid line names
+====================
+
+.layout {
+  grid-template-columns: [full-start] minmax(1em, 1fr) [main-start content-start] 40em [content-end main-end] 1fr [full-end];
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier))))
+    (block
+      (declaration
+        (property_name)
+        (grid_value
+          (plain_value))
+        (call_expression
+          (function_name)
+          (arguments
+            (integer_value
+              (unit))
+            (integer_value
+              (unit))))
+        (grid_value
+          (plain_value)
+          (plain_value))
+        (integer_value
+          (unit))
+        (grid_value
+          (plain_value)
+          (plain_value))
+        (integer_value
+          (unit))
+        (grid_value
+          (plain_value))))))
+
+==================================
+Container-query variants in @apply
+==================================
+
+.panel {
+  @apply @md:flex @xl/sidebar:hidden;
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier))))
+    (block
+      (postcss_statement
+        (at_keyword)
+        (plain_value)
+        (plain_value)))))
+
+=======================
+Scope with only a limit
+=======================
+
+@scope to (.content > *) {
+  img { border: 1px solid; }
+}
+
+---
+
+(stylesheet
+  (scope_statement
+    (child_selector
+      (class_selector
+        (class_name
+          (identifier)))
+      (universal_selector))
+    (block
+      (rule_set
+        (selectors
+          (tag_name))
+        (block
+          (declaration
+            (property_name)
+            (integer_value
+              (unit))
+            (plain_value)))))))
+
+============================
+Unit starting with an escape
+============================
+
+.w { flex-basis: 1\/2; width: 120px\9; }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name
+          (identifier))))
+    (block
+      (declaration
+        (property_name)
+        (integer_value
+          (unit)))
+      (declaration
+        (property_name)
+        (integer_value
+          (unit))
+        (plain_value)))))
+
+====================================
+Colons in selectors and declarations
+====================================
+
+a:hover:focus-visible:not(.b):first-child {}
+a :hover {}
+a {
+  color:red;
+  b:hover { color: blue; }
+  &:focus { color: green; }
+  margin: 0
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (pseudo_class_selector
+        (pseudo_class_selector
+          (pseudo_class_selector
+            (pseudo_class_selector
+              (tag_name)
+              (class_name
+                (identifier)))
+            (class_name
+              (identifier)))
+          (class_name)
+          (arguments
+            (class_selector
+              (class_name
+                (identifier)))))
+        (class_name
+          (identifier))))
+    (block))
+  (rule_set
+    (selectors
+      (descendant_selector
+        (tag_name)
+        (pseudo_class_selector
+          (class_name
+            (identifier)))))
+    (block))
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))
+      (rule_set
+        (selectors
+          (pseudo_class_selector
+            (tag_name)
+            (class_name
+              (identifier))))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (rule_set
+        (selectors
+          (pseudo_class_selector
+            (nesting_selector)
+            (class_name
+              (identifier))))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (declaration
+        (property_name)
+        (integer_value)))))
+
+============================================
+Comma-separated values in an unknown at-rule
+============================================
+
+a {
+  @mixin icon twitter, blue;
+}
+b {
+  @mixin focus-ring base, 0, base
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (postcss_statement
+        (at_keyword)
+        (plain_value)
+        (plain_value)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (postcss_statement
+        (at_keyword)
+        (plain_value)
+        (plain_value)
+        (integer_value)
+        (plain_value)))))

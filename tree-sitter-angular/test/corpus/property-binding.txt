@@ -693,16 +693,16 @@ NgStyle with complex calculation
               (pair
                 key: (identifier)
                 value: (binary_expression
-                  left: (expression
-                    (identifier))
-                  right: (binary_expression
-                    left: (expression
-                      (identifier))
-                    right: (binary_expression
+                  left: (binary_expression
+                    left: (binary_expression
                       left: (expression
                         (identifier))
                       right: (expression
-                        (string)))))))))))
+                        (identifier)))
+                    right: (expression
+                      (identifier)))
+                  right: (expression
+                    (string)))))))))
     (end_tag
       (tag_name))))
 

@@ -17,16 +17,6 @@
   (stream_redirect)
 ] @operator
 
-; match operators of test command
-(command
-  name: (word) @function (#match? @function "^test$")
-  argument: (word) @operator (#match? @operator "^(!?=|-[a-zA-Z]+)$"))
-
-; match operators of [ command
-(command
-  name: (word) @punctuation.bracket (#match? @punctuation.bracket "^\\[$")
-  argument: (word) @operator (#match? @operator "^(!?=|-[a-zA-Z]+)$"))
-
 (variable_expansion) @constant
 
 (command_substitution "$" @punctuation.special)
@@ -39,6 +29,20 @@
 
 (function_definition name: [(word) (concatenation)] @function)
 (command name: (word) @function)
+
+; match operators of test and [ commands, after the pattern above: the highlighter
+; (tree-sitter-highlight >= 0.23) keeps the last pattern that captures a node and drops
+; the earlier matches with all their captures. Every match below captures the command
+; name, so one operator per command is highlighted (the last one)
+; match operators of test command
+(command
+  name: (word) @function (#match? @function "^test$")
+  argument: (word) @operator (#match? @operator "^(!?=|-[a-zA-Z]+)$"))
+
+; match operators of [ command
+(command
+  name: (word) @punctuation.bracket (#match? @punctuation.bracket "^\\[$")
+  argument: (word) @operator (#match? @operator "^(!?=|-[a-zA-Z]+)$"))
 
 [
  "switch"

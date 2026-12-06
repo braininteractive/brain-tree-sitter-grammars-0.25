@@ -43,3 +43,23 @@ Last line without a newline
     (builtin_attr)
     (attr_set)
     (string_value)))
+
+================================================================================
+empty attribute value
+================================================================================
+
+*.c text= -diff=
+
+--------------------------------------------------------------------------------
+
+(file
+  (pattern
+    (wildcard))
+  (attribute
+    (builtin_attr)
+    (attr_set))
+  (attribute
+    (attr_unset)
+    (builtin_attr)
+    (ignored_value
+      (attr_set))))

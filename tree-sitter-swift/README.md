@@ -64,6 +64,75 @@
 > Local corpus (2,453 files): 2 → 1 files with errors (Swift 2 code); swift-nio + Alamofire +
 > swift-composable-architecture (1,458): 1 fixed, 12 left (11 DocC tutorial snippets, `\.!`);
 > 0 regressions and 0 trees changed on both.
+> **fork.15 (checked against Swift's own parser):** each tree was compared with the one of
+> swift-syntax 6.3.3 (SwiftParser, the parser of the Swift 6.3 compiler) through what both say of the
+> code: each operator with its operands, each call with its callee, member accesses, bindings,
+> statements, and the scope of `try`, `await` and closures. 23 rounds of real projects (28,343 files:
+> apps, servers, libraries, tests, generated and Swift 2-era code) and synthetic sweeps (123 keywords
+> in 34 positions); each new failure class was fixed at its root and its round rerun, until two rounds
+> in a row brought none. Files on which both parsers agree: local corpus (2,452 valid files) 71.2% →
+> 99.9% (the 3 left are D6 below); the 75 cases of `test/corpus/fork15-crosscheck.txt` 5 → 75 (48 had
+> an ERROR). Fixes, each by Swift's rule: **operators** — whitespace decides prefix, postfix or binary
+> (`a*b` is binary, `fa^` and `x^.y` postfix, `^t`, `*p` and `==w` a user's prefix operator), a
+> comment counts as whitespace (`x^/* c */`), a binary operator at the start of a line continues the
+> line before, `&+ &- &* &<< &>>` and `&+= &-= &*= &<<= &>>= <<= >>= &= |= ^=` are Swift's own
+> operators with their precedence (they were custom ones), `..` and `~` users' operators, a nested
+> ternary is right-associative, `a == b...c` compares to a range; **scope** — `try`, `await` and
+> `unsafe` cover the whole expression to their right (`try a == b && c`), `copy`, `consume` and `each`
+> one operand, a prefix operator its operand and is not called (`!(a && b)`, `!.x`), an implicit member
+> starts its postfix chain (`.a.b()` is `(.a).b()`), `x as T.Type` casts to the metatype;
+> **closures** — a trailing closure belongs to the call right before it (`a + b.map { }`,
+> `#expect(throws: E.self) { }`), and is never the block of `if`/`for`/`while`/`switch`/`catch` nor a
+> property's observers (`var x = 4 * 1024 { didSet { } }`); **statements** — `defer { }` (new kind
+> `defer_statement`), `fallthrough` (a `control_transfer_statement`), `yield x` (`yield(x)` stays a
+> call), `let () = x`, `for case (let x, let y) in`, `if case 200..<300 = code`, a case by its name
+> alone (`case close(let p):`); **names** — contextual keywords are names where Swift reads names
+> (`copy.x`, `each + x`, `any._storage`, `if unsafe {`, `.repeat(p)`, `.nil`, `case .self(let s)`),
+> keywords as argument labels (`f(self: x)`, `case .e(true: let a)`), Swift's identifier characters
+> (`y²`, `x₁`), module selectors (SE-0491: `Swift::Int`, `Swift::print(x)`, `x.Swift::max`; new kind
+> `module_selector`); **types and declarations** — attributes on types and parameters, of which one
+> without arguments never takes the `(` after it (`@Sendable (any P) -> T`), `nonisolated(nonsending)`
+> (SE-0461), `(Int...) -> ()`, placeholders (`(_?, Int)`), `(each T).Element`, `T?.Wrapped`,
+> `Int??.some`, `UnsafeMutablePointer<Int8>?.self`, operator functions (`func ...`, `func ==<T>`,
+> `func <<T>`, `infix operator <<<: P`), `consuming set`, `_read`/`_modify`, bodiless functions whose
+> body a macro provides (SE-0415), `@abi(func f())` (SE-0476), `@differentiable(reverse where T: P)`,
+> `@_implements(P, ==(_:_:))`; **literals and trivia** — regex literals with `\/` or several `#`
+> (`##/a/#b/##`), a raw string that ends at its first `"#`, `/*` inside a string, a block comment
+> after a line break, `\.!` and `\.?.count`. Upstream tests corrected in place, each to Swift's
+> grammar: `Three dot operator after newline` (a `...` that starts a line continues `foo()`, as
+> `foo()...`), `Try with prefix operation after it` (`!` applies to `(…)`; it is not a called
+> function), `Unsafe expression in a defer body` (a `defer` statement), `Weird switch statements` and
+> `Fallthrough inside a directive` (Swift's fallthrough statement), `Prefix operators apply to the
+> whole postfix chain, implicit members are called` (`.a.b()` is `(.a).b()`), `If try` (`try` covers
+> the whole binary expression to its right), `Metatypes` (`as` takes the whole type `[String].Type`),
+> `Parameter pack in type constraints` (`repeat (each S).Element` repeats the member type). Queries:
+> highlights capture `fallthrough`, and `repeat`, `some`, `any` and `nonisolated` as keywords only where
+> they act as such, so that a name keeps its highlight (not `async`: restricting it would double the
+> query's compile time); `module_selector` is `@module`; the operators above are `@operator`. The
+> indents' else-if pattern compiles ten times faster, with the same captures. Local corpus (2,453
+> files): 1 → 0 files with errors (Swift 2 code), 0 regressions, ASan clean; 751 trees changed, each by
+> a fix above (files: `try`/`await` scope 482, `defer` 146, trailing closures 65, operators without
+> spaces 51, contextual names 38, prefix operators before `(` 28, keyword members 25, implicit member
+> chains 14, overflow operators 14, nested ternaries 10, attributes 5, metatype casts 2).
+> `node-types.json`: new kinds `defer_statement` and `module_selector`, new child types and tokens;
+> `await_expression` and `unsafe_expression` hold their operand in `expr` only (it was an unnamed child
+> in `for x in await s`), and `class_body` no longer lists `multiline_comment` (a block comment is
+> trivia there as anywhere, and still appears in the tree). Cost vs fork.14: parse states 13,968 →
+> 15,131 (+8.3%), large states 3,580 → 6,326, `parser.c` 30.2 → 39.8 MB, -O2 library 6.1 → 10.1 MB,
+> parse speed 13.9 → 14.4 MB/s (2,453 files, best of 21 interleaved rounds); query compile time in ms
+> (best of 9) highlights 105 → 106, indents 81 → 65, locals 44 → 36, outline 59 → 57, tags 97 → 81,
+> textobjects 81 → 64, folds 9 → 12, injections 6 → 8. Design differences (swift-syntax reads these
+> otherwise): D1 a `#if` inside a modifier chain (SE-0367) ends the chain, and the members after it
+> hang off the directive; D2 an operator of a precedence group declared in another file gets the
+> default precedence (one file is parsed at a time); D6 `x as T!` (Swift 2-4) is `(x as T)!`; D7 the
+> S4TF dialect's `@differentiable` without arguments stays accepted (D3-D5 were fixed above). Gaps
+> (valid Swift, only in synthetic cases; none in ~30k real files): the 15 declaration-modifier words
+> as names where a statement starts (`weak = nil`, `override = true`; `test/corpus_gaps/`), whose fix
+> costs 1,125 large states (+18%), 1.3 MB and twice the compile time of four queries; `any P.self`
+> without parentheses (`(any P).self` parses); a macro's generic arguments that end in `>>`
+> (`#Predicate<Array<Int>>`: +271 states, +11% indents compile time); `@abi` with modifiers;
+> `@objc(add::)`; `nil` as an argument label (`f(nil: x)`: a label too, `nil` would be a token apart
+> from the literal, and each `nil_literal` a node with a child).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 ![Parse rate badge](https://byob.yarr.is/alex-pinkus/tree-sitter-swift/parse_rate)

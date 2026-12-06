@@ -1,0 +1,859 @@
+========================================================================
+Exponent binds tighter than unary operators, casts and error suppression
+========================================================================
+
+<?php
+-$a ** 2;
+(int) $a ** 2;
+@$a ** 2;
+~$a ** $b;
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (unary_op_expression
+      argument: (binary_expression
+        left: (variable_name
+          (name))
+        right: (integer))))
+  (expression_statement
+    (cast_expression
+      type: (cast_type)
+      value: (binary_expression
+        left: (variable_name
+          (name))
+        right: (integer))))
+  (expression_statement
+    (error_suppression_expression
+      (binary_expression
+        left: (variable_name
+          (name))
+        right: (integer))))
+  (expression_statement
+    (unary_op_expression
+      argument: (binary_expression
+        left: (variable_name
+          (name))
+        right: (variable_name
+          (name))))))
+
+=========================================
+Instanceof binds tighter than logical not
+=========================================
+
+<?php
+!$a instanceof B;
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (unary_op_expression
+      argument: (binary_expression
+        left: (variable_name
+          (name))
+        right: (name)))))
+
+========================================
+Print binds tighter than and
+========================================
+
+<?php
+print $a and $b;
+print $a || $b;
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (binary_expression
+      left: (print_intrinsic
+        (variable_name
+          (name)))
+      right: (variable_name
+        (name))))
+  (expression_statement
+    (print_intrinsic
+      (binary_expression
+        left: (variable_name
+          (name))
+        right: (variable_name
+          (name))))))
+
+======================================================
+Yield binds looser than assignment and tighter than or
+======================================================
+
+<?php
+function g() {
+  yield $a or $b;
+  $x = yield $k => $v;
+}
+---
+
+(program
+  (php_tag)
+  (function_definition
+    name: (name)
+    parameters: (formal_parameters)
+    body: (compound_statement
+      (expression_statement
+        (binary_expression
+          left: (yield_expression
+            (array_element_initializer
+              (variable_name
+                (name))))
+          right: (variable_name
+            (name))))
+      (expression_statement
+        (assignment_expression
+          left: (variable_name
+            (name))
+          right: (yield_expression
+            (array_element_initializer
+              (variable_name
+                (name))
+              (variable_name
+                (name)))))))))
+
+============================================
+Reference assignment in a chained assignment
+============================================
+
+<?php
+$a = $b = &$c;
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (assignment_expression
+      left: (variable_name
+        (name))
+      right: (reference_assignment_expression
+        left: (variable_name
+          (name))
+        right: (variable_name
+          (name))))))
+
+========================================
+Die statement
+========================================
+
+<?php
+die;
+DIE(1);
+---
+
+(program
+  (php_tag)
+  (exit_statement)
+  (exit_statement
+    (integer)))
+
+=============================
+Exit and die in an expression
+=============================
+
+<?php
+$f or die;
+$a ?: EXIT;
+$f or die('x');
+exit(1) . 'x';
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (binary_expression
+      left: (variable_name
+        (name))
+      right: (exit_expression)))
+  (expression_statement
+    (conditional_expression
+      condition: (variable_name
+        (name))
+      alternative: (exit_expression)))
+  (expression_statement
+    (binary_expression
+      left: (variable_name
+        (name))
+      right: (function_call_expression
+        function: (name)
+        arguments: (arguments
+          (argument
+            (string
+              (string_content)))))))
+  (expression_statement
+    (binary_expression
+      left: (function_call_expression
+        function: (name)
+        arguments: (arguments
+          (argument
+            (integer))))
+      right: (string
+        (string_content)))))
+
+============================================
+Use declaration type applies to every clause
+============================================
+
+<?php
+use function A\b, C\d as e;
+use const A\B;
+---
+
+(program
+  (php_tag)
+  (namespace_use_declaration
+    (namespace_use_clause
+      (qualified_name
+        prefix: (namespace_name
+          (name))
+        (name)))
+    (namespace_use_clause
+      (qualified_name
+        prefix: (namespace_name
+          (name))
+        (name))
+      alias: (name)))
+  (namespace_use_declaration
+    (namespace_use_clause
+      (qualified_name
+        prefix: (namespace_name
+          (name))
+        (name)))))
+
+=========================================
+Promoted parameter modifiers in any order
+=========================================
+
+<?php
+class C {
+  public function __construct(readonly public int $a, final protected $b, public readonly final int $c) {}
+}
+---
+
+(program
+  (php_tag)
+  (class_declaration
+    name: (name)
+    body: (declaration_list
+      (method_declaration
+        (visibility_modifier)
+        name: (name)
+        parameters: (formal_parameters
+          (property_promotion_parameter
+            readonly: (readonly_modifier)
+            visibility: (visibility_modifier)
+            type: (primitive_type)
+            name: (variable_name
+              (name)))
+          (property_promotion_parameter
+            (final_modifier)
+            visibility: (visibility_modifier)
+            name: (variable_name
+              (name)))
+          (property_promotion_parameter
+            visibility: (visibility_modifier)
+            readonly: (readonly_modifier)
+            (final_modifier)
+            type: (primitive_type)
+            name: (variable_name
+              (name))))
+        body: (compound_statement)))))
+
+========================================
+Void cast
+========================================
+
+<?php
+(void) f();
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (cast_expression
+      type: (cast_type)
+      value: (function_call_expression
+        function: (name)
+        arguments: (arguments)))))
+
+========================================
+Match default arm with trailing comma
+========================================
+
+<?php
+match ($x) { default, => 1 };
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (match_expression
+      condition: (parenthesized_expression
+        (variable_name
+          (name)))
+      body: (match_block
+        (match_default_expression
+          return_expression: (integer))))))
+
+========================================
+Case label ended by a semicolon
+========================================
+
+<?php
+switch ($a) {
+  case 1; f(); break;
+  default; g();
+}
+---
+
+(program
+  (php_tag)
+  (switch_statement
+    condition: (parenthesized_expression
+      (variable_name
+        (name)))
+    body: (switch_block
+      (case_statement
+        value: (integer)
+        (expression_statement
+          (function_call_expression
+            function: (name)
+            arguments: (arguments)))
+        (break_statement))
+      (default_statement
+        (expression_statement
+          (function_call_expression
+            function: (name)
+            arguments: (arguments)))))))
+
+===============================
+Case label ended by a close tag
+===============================
+
+<?php
+switch ($a) {
+  case 1 ?>one<?php break;
+  default ?>other<?php
+}
+---
+
+(program
+  (php_tag)
+  (switch_statement
+    condition: (parenthesized_expression
+      (variable_name
+        (name)))
+    body: (switch_block
+      (case_statement
+        value: (integer)
+        (text_interpolation
+          (php_end_tag)
+          (text)
+          (php_tag))
+        (break_statement))
+      (default_statement)
+      (text_interpolation
+        (php_end_tag)
+        (text)
+        (php_tag)))))
+
+==================================================
+Close tag as the empty body of a control structure
+==================================================
+
+<?php while ($a) ?>
+<?php f();
+---
+
+(program
+  (php_tag)
+  (while_statement
+    condition: (parenthesized_expression
+      (variable_name
+        (name)))
+    body: (empty_statement))
+  (text_interpolation
+    (php_end_tag)
+    (php_tag))
+  (expression_statement
+    (function_call_expression
+      function: (name)
+      arguments: (arguments))))
+
+===========================================
+Declare with several directives in any case
+===========================================
+
+<?php
+DECLARE(Ticks=1, ENCODING='UTF-8');
+---
+
+(program
+  (php_tag)
+  (declare_statement
+    (declare_directive
+      (integer))
+    (declare_directive
+      (string
+        (string_content)))))
+
+========================================
+Nullsafe property fetch in interpolation
+========================================
+
+<?php
+"$o?->p, $o->1, $o?->2";
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (encapsed_string
+      (nullsafe_member_access_expression
+        object: (variable_name
+          (name))
+        name: (name))
+      (string_content)
+      (variable_name
+        (name))
+      (string_content)
+      (variable_name
+        (name))
+      (string_content))))
+
+=====================================================
+Identifiers with non-ASCII spaces and astral letters
+=====================================================
+
+<?php
+$x = $⟮a b⟯ + $𝛼;
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (assignment_expression
+      left: (variable_name
+        (name))
+      right: (binary_expression
+        left: (variable_name
+          (name))
+        right: (variable_name
+          (name))))))
+
+=========================================
+Keywords as keys in simple interpolation
+=========================================
+
+<?php
+"$a[class] $b[list]";
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (encapsed_string
+      (subscript_expression
+        (variable_name
+          (name))
+        (name))
+      (string_content)
+      (subscript_expression
+        (variable_name
+          (name))
+        (name)))))
+
+========================================
+Yield from across a line break
+========================================
+
+<?php
+function g() {
+  yield
+  from h();
+  yield   from h();
+}
+---
+
+(program
+  (php_tag)
+  (function_definition
+    name: (name)
+    parameters: (formal_parameters)
+    body: (compound_statement
+      (expression_statement
+        (yield_expression
+          (function_call_expression
+            function: (name)
+            arguments: (arguments))))
+      (expression_statement
+        (yield_expression
+          (function_call_expression
+            function: (name)
+            arguments: (arguments)))))))
+
+========================================
+Group use with trailing comma
+========================================
+
+<?php
+use A\{B, C,};
+---
+
+(program
+  (php_tag)
+  (namespace_use_declaration
+    (namespace_name
+      (name))
+    body: (namespace_use_group
+      (namespace_use_clause
+        (name))
+      (namespace_use_clause
+        (name)))))
+
+==========================================
+Trait adaptations with lists and modifiers
+==========================================
+
+<?php
+class C {
+  use A, B { A::f insteadof B, C; g as final h; i as protected; }
+}
+---
+
+(program
+  (php_tag)
+  (class_declaration
+    name: (name)
+    body: (declaration_list
+      (use_declaration
+        (name)
+        (name)
+        (use_list
+          (use_instead_of_clause
+            (class_constant_access_expression
+              (name)
+              (name))
+            (name)
+            (name))
+          (use_as_clause
+            (name)
+            (final_modifier)
+            (name))
+          (use_as_clause
+            (name)
+            (visibility_modifier)))))))
+
+========================================
+Trait alias with keyword names
+========================================
+
+<?php
+class C {
+  use T { list as print; f as array; }
+}
+---
+
+(program
+  (php_tag)
+  (class_declaration
+    name: (name)
+    body: (declaration_list
+      (use_declaration
+        (name)
+        (use_list
+          (use_as_clause
+            (name)
+            (name))
+          (use_as_clause
+            (name)
+            (name)))))))
+
+========================================
+Enum backing type in any case
+========================================
+
+<?php
+enum E: String {}
+---
+
+(program
+  (php_tag)
+  (enum_declaration
+    name: (name)
+    (named_type
+      (name))
+    body: (enum_declaration_list)))
+
+=================================================
+Class constants named after keywords and literals
+=================================================
+
+<?php
+class C {
+  const NAMESPACE = 1, TRUE = 2, false = 3;
+}
+---
+
+(program
+  (php_tag)
+  (class_declaration
+    name: (name)
+    body: (declaration_list
+      (const_declaration
+        (const_element
+          (name)
+          (integer))
+        (const_element
+          (name)
+          (integer))
+        (const_element
+          (name)
+          (integer))))))
+
+========================================
+Foreach destructuring by reference
+========================================
+
+<?php
+foreach ($a as [&$x, $y]) {}
+---
+
+(program
+  (php_tag)
+  (foreach_statement
+    (variable_name
+      (name))
+    (list_literal
+      (by_ref
+        (variable_name
+          (name)))
+      (variable_name
+        (name)))
+    body: (compound_statement)))
+
+========================================
+Clone with properties
+========================================
+
+<?php
+$b = clone($a, ['x' => 1]);
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (assignment_expression
+      left: (variable_name
+        (name))
+      right: (clone_expression
+        arguments: (arguments
+          (argument
+            (variable_name
+              (name)))
+          (argument
+            (array_creation_expression
+              (array_element_initializer
+                (string
+                  (string_content))
+                (integer)))))))))
+
+========================================
+Halt compiler with trailing data
+========================================
+
+<?php
+f();
+__halt_compiler();
+<?php } binary ?> data
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (function_call_expression
+      function: (name)
+      arguments: (arguments)))
+  (halt_compiler_statement
+    (uninterpreted)))
+
+========================================
+Halt compiler ended by a close tag
+========================================
+
+<?php
+__HALT_COMPILER() ?>
+---
+
+(program
+  (php_tag)
+  (halt_compiler_statement
+    (uninterpreted)))
+
+========================================
+Halt compiler at the end of the file
+========================================
+
+<?php
+__halt_compiler();
+---
+
+(program
+  (php_tag)
+  (halt_compiler_statement))
+
+================================
+Keywords as named argument names
+================================
+
+<?php
+f(print: 1, exit: 2, die: 3, readonly: 4, new: 5, yield: 6);
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (function_call_expression
+      function: (name)
+      arguments: (arguments
+        (argument
+          name: (name)
+          (integer))
+        (argument
+          name: (name)
+          (integer))
+        (argument
+          name: (name)
+          (integer))
+        (argument
+          name: (name)
+          (integer))
+        (argument
+          name: (name)
+          (integer))
+        (argument
+          name: (name)
+          (integer))))))
+
+========================================
+Readonly as a function name
+========================================
+
+<?php
+readonly($x);
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (function_call_expression
+      function: (name)
+      arguments: (arguments
+        (argument
+          (variable_name
+            (name)))))))
+
+========================================
+Labels named true, false and null
+========================================
+
+<?php
+goto TRUE;
+TRUE:
+null:
+---
+
+(program
+  (php_tag)
+  (goto_statement
+    (name))
+  (named_label_statement
+    (name))
+  (named_label_statement
+    (name)))
+
+========================================
+Cast of a reference assignment
+========================================
+
+<?php
+(array) $a =& $b;
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (cast_expression
+      type: (cast_type)
+      value: (reference_assignment_expression
+        left: (variable_name
+          (name))
+        right: (variable_name
+          (name))))))
+
+========================================
+Short echo tag with a list
+========================================
+
+<p><?= $a, $b ?></p>
+---
+
+(program
+  (text)
+  (php_tag)
+  (expression_statement
+    (sequence_expression
+      (variable_name
+        (name))
+      (variable_name
+        (name))))
+  (text_interpolation
+    (php_end_tag)
+    (text)))
+
+========================================
+Short echo tag closed after its first expression
+========================================
+
+<p><?= $a ?>, <?= $b ?></p>
+---
+
+(program
+  (text)
+  (php_tag)
+  (expression_statement
+    (variable_name
+      (name)))
+  (text_interpolation
+    (php_end_tag)
+    (text)
+    (php_tag))
+  (expression_statement
+    (variable_name
+      (name)))
+  (text_interpolation
+    (php_end_tag)
+    (text)))
+
+========================================
+Short echo tag with a list (PHP only)
+:language(php_only)
+========================================
+
+<?= $a, $b ?>
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (sequence_expression
+      (variable_name
+        (name))
+      (variable_name
+        (name))))
+  (php_end_tag))

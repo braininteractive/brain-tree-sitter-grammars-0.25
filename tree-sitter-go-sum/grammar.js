@@ -50,6 +50,9 @@ module.exports = grammar({
               $.pre_release_tag,
             ),
             choice('alpha', 'beta', 'dev', 'pre', 'rc'),
+            // fork: a pre-release whose first identifier starts with digits and
+            // goes on with letters (`-0alpha`, `-1rc.2`), valid SemVer
+            alias($._digit_led_tag, $.pre_release_tag),
           ),
         ),
         optional(seq(
@@ -68,8 +71,9 @@ module.exports = grammar({
       $.hash,
     ),
 
-    // currently only h1 is supported
-    hash_version: _ => 'h1',
+    // fork: the hash column is an algorithm name and a base64 hash; only h1
+    // exists today, and go.dev/ref/mod names its successors h2 and so on
+    hash_version: _ => /h[0-9]+/,
 
     hash: _ => /[a-zA-Z0-9+/]+={0,2}/,
 
@@ -81,5 +85,11 @@ module.exports = grammar({
     // `[0-9A-Za-z-]`. Lower lexical precedence than the specific tokens above,
     // so versions that parsed before keep their trees.
     pre_release_tag: _ => token(prec(-1, /[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*/)),
+    // fork: numeric identifiers, then one that holds a letter (`0alpha`,
+    // `0.dev.0.<timestamp>-<hash>`, the pseudo-version of a `-0.dev`
+    // pre-release). The letter must come before any `-`, so a pseudo-version
+    // timestamp (`0.20200101000000-abcdef`) still lexes as a
+    // number_with_decimal and keeps its build field.
+    _digit_led_tag: _ => token(prec(1, /[0-9]+(\.[0-9]+)*(\.[0-9]*[A-Za-z]|[A-Za-z])[0-9A-Za-z-]*(\.[0-9A-Za-z-]+)*/)),
   },
 });

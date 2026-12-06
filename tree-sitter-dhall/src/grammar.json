@@ -3079,14 +3079,23 @@
                             "type": "SEQ",
                             "members": [
                               {
-                                "type": "STRING",
-                                "value": "v"
+                                "type": "CHOICE",
+                                "members": [
+                                  {
+                                    "type": "STRING",
+                                    "value": "v"
+                                  },
+                                  {
+                                    "type": "STRING",
+                                    "value": "V"
+                                  }
+                                ]
                               },
                               {
                                 "type": "REPEAT1",
                                 "content": {
                                   "type": "PATTERN",
-                                  "value": "[0-9]"
+                                  "value": "[0-9A-Fa-f]"
                                 }
                               },
                               {
@@ -3504,6 +3513,22 @@
     "_env_posix": {
       "type": "PATTERN",
       "value": "\"(:?\\\\[\\\"\\\\abfnrtv]|[ \\!\\#-<>-\\[\\]-~])+\""
+    },
+    "shebang": {
+      "type": "TOKEN",
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "STRING",
+            "value": "#!"
+          },
+          {
+            "type": "PATTERN",
+            "value": "[^\\n]*"
+          }
+        ]
+      }
     },
     "line_comment": {
       "type": "SEQ",
@@ -4623,6 +4648,10 @@
       "name": "block_comment"
     },
     {
+      "type": "SYMBOL",
+      "name": "shebang"
+    },
+    {
       "type": "PATTERN",
       "value": "\\s"
     }
@@ -4633,6 +4662,10 @@
     {
       "type": "SYMBOL",
       "name": "block_comment_content"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_error_sentinel"
     }
   ],
   "inline": [

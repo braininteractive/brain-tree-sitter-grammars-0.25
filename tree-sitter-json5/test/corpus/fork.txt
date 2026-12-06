@@ -1,0 +1,34 @@
+==================
+Escapes that stand for the character itself
+==================
+
+['\a', "\.", '\0', 'a\ b']
+
+---
+
+(file
+  (array
+    (string)
+    (string)
+    (string)
+    (string)))
+
+==================
+JSON5 white space and identifier characters
+==================
+
+{ café́: 1,　a‌b: 2, \u0061bc: 3}
+
+---
+
+(file
+  (object
+    (member
+      name: (identifier)
+      value: (number))
+    (member
+      name: (identifier)
+      value: (number))
+    (member
+      name: (identifier)
+      value: (number))))

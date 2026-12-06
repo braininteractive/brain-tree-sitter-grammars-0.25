@@ -1,0 +1,834 @@
+===================================
+Simple selectors after a combinator
+===================================
+
+.a b:hover {}
+.a > b#main {}
+.a + b[type="text"] {}
+.a b::after {}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (descendant_selector
+        (class_selector
+          (class_name))
+        (pseudo_class_selector
+          (tag_name)
+          (class_name))))
+    (block))
+  (rule_set
+    (selectors
+      (child_selector
+        (class_selector
+          (class_name))
+        (id_selector
+          (tag_name)
+          (id_name))))
+    (block))
+  (rule_set
+    (selectors
+      (adjacent_sibling_selector
+        (class_selector
+          (class_name))
+        (attribute_selector
+          (tag_name)
+          (attribute_name)
+          (string_value))))
+    (block))
+  (rule_set
+    (selectors
+      (descendant_selector
+        (class_selector
+          (class_name))
+        (pseudo_element_selector
+          (tag_name)
+          (tag_name))))
+    (block)))
+
+====================
+Operator precedence
+====================
+
+a {
+  w: 1 + 2 * 3;
+  x: $a - $b - $c;
+  y: $a + $b / 2;
+}
+@if $a == 1 and $b != 2 or $c < 3 {}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (binary_expression
+          (integer_value)
+          (binary_expression
+            (integer_value)
+            (integer_value))))
+      (declaration
+        (property_name)
+        (binary_expression
+          (binary_expression
+            (variable)
+            (variable))
+          (variable)))
+      (declaration
+        (property_name)
+        (binary_expression
+          (variable)
+          (binary_expression
+            (variable)
+            (integer_value))))))
+  (if_statement
+    condition: (binary_expression
+      (binary_expression
+        (binary_expression
+          (variable)
+          (integer_value))
+        (binary_expression
+          (variable)
+          (integer_value)))
+      (binary_expression
+        (variable)
+        (integer_value)))
+    (block)))
+
+====================
+Unary operators
+====================
+
+a {
+  w: -$x + 1;
+  x: - $gutter / 2;
+  y: 1 -$x;
+  z: -($a + $b);
+}
+@if not $a and $b {}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (binary_expression
+          (unary_expression
+            (variable))
+          (integer_value)))
+      (declaration
+        (property_name)
+        (binary_expression
+          (unary_expression
+            (variable))
+          (integer_value)))
+      (declaration
+        (property_name)
+        (binary_expression
+          (integer_value)
+          (variable)))
+      (declaration
+        (property_name)
+        (unary_expression
+          (parenthesized_value
+            (binary_expression
+              (variable)
+              (variable)))))))
+  (if_statement
+    condition: (binary_expression
+      (unary_expression
+        (variable))
+      (variable))
+    (block)))
+
+======================
+Division after a value
+======================
+
+a {
+  w: 10px/2px;
+  x: $a/$b;
+  y: (10px/2px);
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (binary_expression
+          (integer_value
+            (unit))
+          (integer_value
+            (unit))))
+      (declaration
+        (property_name)
+        (binary_expression
+          (variable)
+          (variable)))
+      (declaration
+        (property_name)
+        (parenthesized_value
+          (binary_expression
+            (integer_value
+              (unit))
+            (integer_value
+              (unit))))))))
+
+==========================
+Dotted cascade layer names
+==========================
+
+@layer md.sys, md.comp.ripple;
+@layer md.sys.color {
+  :root { --md-primary: #6750a4; }
+}
+
+---
+
+(stylesheet
+  (at_rule
+    (at_keyword)
+    (keyword_query)
+    (keyword_query))
+  (at_rule
+    (at_keyword)
+    (keyword_query)
+    (block
+      (rule_set
+        (selectors
+          (pseudo_class_selector
+            (class_name)))
+        (block
+          (declaration
+            (property_name)
+            (color_value)))))))
+
+======================
+Wildcard utility names
+======================
+
+@utility tab-* {
+  tab-size: 4;
+}
+
+---
+
+(stylesheet
+  (at_rule
+    (at_keyword)
+    (keyword_query)
+    (block
+      (declaration
+        (property_name)
+        (integer_value)))))
+
+===========================================================
+Range media features with an interpolated or variable bound
+===========================================================
+
+$min: 30em;
+$max: 60em;
+@media (#{$min} <= width < #{$max}) {
+  a { color: red; }
+}
+@media ($min <= width) {
+  a { color: blue; }
+}
+
+---
+
+(stylesheet
+  (declaration
+    (property_name)
+    (integer_value
+      (unit)))
+  (declaration
+    (property_name)
+    (integer_value
+      (unit)))
+  (media_statement
+    (feature_query
+      (interpolation
+        (variable))
+      (feature_name)
+      (interpolation
+        (variable)))
+    (block
+      (rule_set
+        (selectors
+          (tag_name))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))))
+  (media_statement
+    (feature_query
+      (variable)
+      (feature_name))
+    (block
+      (rule_set
+        (selectors
+          (tag_name))
+        (block
+          (declaration
+            (property_name)
+            (plain_value)))))))
+
+========================
+Escaped space in a value
+========================
+
+a { font-family: Font Awesome\ 5 Free, sans-serif; }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (plain_value)
+        (plain_value)
+        (plain_value)
+        (plain_value)))))
+
+=====================
+Media query modifiers
+=====================
+
+@media only screen and (min-width: 30em) {}
+@media not all and (monochrome) {}
+
+---
+
+(stylesheet
+  (media_statement
+    (unary_query
+      (binary_query
+        (keyword_query)
+        (feature_query
+          (feature_name)
+          (integer_value
+            (unit)))))
+    (block))
+  (media_statement
+    (unary_query
+      (binary_query
+        (keyword_query)
+        (parenthesized_query
+          (keyword_query))))
+    (block)))
+
+==============================
+Comment openers inside strings
+==============================
+
+a::before { content: "/* "; }
+a::after { content: " */"; }
+b::before { content: '/*'; }
+b::after { content: '*/'; }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (pseudo_element_selector
+        (tag_name)
+        (tag_name)))
+    (block
+      (declaration
+        (property_name)
+        (string_value))))
+  (rule_set
+    (selectors
+      (pseudo_element_selector
+        (tag_name)
+        (tag_name)))
+    (block
+      (declaration
+        (property_name)
+        (string_value))))
+  (rule_set
+    (selectors
+      (pseudo_element_selector
+        (tag_name)
+        (tag_name)))
+    (block
+      (declaration
+        (property_name)
+        (string_value))))
+  (rule_set
+    (selectors
+      (pseudo_element_selector
+        (tag_name)
+        (tag_name)))
+    (block
+      (declaration
+        (property_name)
+        (string_value)))))
+
+=====================================
+Selector arguments of pseudo-elements
+=====================================
+
+::slotted(ion-title:not(:first-child)) { margin: 0; }
+:host ::slotted(a:hover) { color: red; }
+::cue(v[voice="narrator"]) { color: gray; }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (pseudo_element_selector
+        (tag_name)
+        (arguments
+          (pseudo_class_selector
+            (tag_name)
+            (class_name)
+            (arguments
+              (pseudo_class_selector
+                (class_name)))))))
+    (block
+      (declaration
+        (property_name)
+        (integer_value))))
+  (rule_set
+    (selectors
+      (descendant_selector
+        (pseudo_class_selector
+          (class_name))
+        (pseudo_element_selector
+          (tag_name)
+          (arguments
+            (pseudo_class_selector
+              (tag_name)
+              (class_name))))))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (pseudo_element_selector
+        (tag_name)
+        (arguments
+          (attribute_selector
+            (tag_name)
+            (attribute_name)
+            (string_value)))))
+    (block
+      (declaration
+        (property_name)
+        (plain_value)))))
+
+=============================
+Extending a lone pseudo-class
+=============================
+
+.btn { color: red; }
+a:focus { color: blue; }
+.a { @extend :focus; }
+.b { @extend .btn, :focus; }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (pseudo_class_selector
+        (tag_name)
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (extend_statement
+        (pseudo_class_selector
+          (class_name)))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (extend_statement
+        (class_selector
+          (class_name))
+        (pseudo_class_selector
+          (class_name))))))
+
+==================================
+Container-query variants in @apply
+==================================
+
+.panel {
+  @apply @md:flex @xl/sidebar:hidden;
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (postcss_statement
+        (at_keyword)
+        (plain_value)
+        (plain_value)))))
+
+=======================================
+Parent selector with a lone dash suffix
+=======================================
+
+.item {
+  &- { margin: 0; }
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (rule_set
+        (selectors
+          (class_selector
+            (nesting_selector)
+            (class_name)))
+        (block
+          (declaration
+            (property_name)
+            (integer_value)))))))
+
+============================
+Unit starting with an escape
+============================
+
+$fractions: (1\/2: 50%, 1\/3: 33.333%);
+a { width: 120px\9; }
+
+---
+
+(stylesheet
+  (declaration
+    (property_name)
+    (map_value
+      (map_pair
+        key: (integer_value
+          (unit))
+        value: (integer_value
+          (unit)))
+      (map_pair
+        key: (integer_value
+          (unit))
+        value: (float_value
+          (unit)))))
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (integer_value
+          (unit))
+        (plain_value)))))
+
+=========================
+Nth-child selector filter
+=========================
+
+li:nth-child(2n + 1 of .item) { color: red; }
+.col:nth-child(-n + 3 of .col) .header { margin: 0; }
+tr:nth-last-child(1 of .visible, .pinned) { border: 0; }
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (pseudo_class_selector
+        (tag_name)
+        (class_name)
+        (arguments
+          (plain_value)
+          (class_selector
+            (class_name)))))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (rule_set
+    (selectors
+      (descendant_selector
+        (pseudo_class_selector
+          (class_selector
+            (class_name))
+          (class_name)
+          (arguments
+            (plain_value)
+            (class_selector
+              (class_name))))
+        (class_selector
+          (class_name))))
+    (block
+      (declaration
+        (property_name)
+        (integer_value))))
+  (rule_set
+    (selectors
+      (pseudo_class_selector
+        (tag_name)
+        (class_name)
+        (arguments
+          (integer_value)
+          (class_selector
+            (class_name))
+          (class_selector
+            (class_name)))))
+    (block
+      (declaration
+        (property_name)
+        (integer_value)))))
+
+==========================
+Interpolated at-rule names
+==========================
+
+@mixin layer($name) {
+  @layer theme-#{$name} {
+    @content;
+  }
+}
+@layer #{$prefix}-base, utilities;
+.btn { @apply text-#{$size}; }
+
+---
+
+(stylesheet
+  (mixin_statement
+    name: (identifier)
+    (parameters
+      (parameter
+        (variable)))
+    (block
+      (at_rule
+        (at_keyword)
+        (keyword_query
+          (identifier)
+          (interpolation
+            (variable)))
+        (block
+          (at_rule
+            (at_keyword))))))
+  (at_rule
+    (at_keyword)
+    (keyword_query
+      (interpolation
+        (variable))
+      (identifier))
+    (keyword_query))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (postcss_statement
+        (at_keyword)
+        (identifier)
+        (interpolation
+          (variable))))))
+
+====================================
+Colons in selectors and declarations
+====================================
+
+a:hover:focus-visible:not(.b):first-child {}
+a :hover {}
+a {
+  color:red;
+  b:hover { color: blue; }
+  &:focus { color: green; }
+  #{$sel}:hover { color: red; }
+  margin: 0
+}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (pseudo_class_selector
+        (pseudo_class_selector
+          (pseudo_class_selector
+            (pseudo_class_selector
+              (tag_name)
+              (class_name))
+            (class_name))
+          (class_name)
+          (arguments
+            (class_selector
+              (class_name))))
+        (class_name)))
+    (block))
+  (rule_set
+    (selectors
+      (descendant_selector
+        (tag_name)
+        (pseudo_class_selector
+          (class_name))))
+    (block))
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))
+      (rule_set
+        (selectors
+          (pseudo_class_selector
+            (tag_name)
+            (class_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (rule_set
+        (selectors
+          (pseudo_class_selector
+            (nesting_selector)
+            (class_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (rule_set
+        (selectors
+          (pseudo_class_selector
+            (tag_name
+              (interpolation
+                (variable)))
+            (class_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (declaration
+        (property_name)
+        (integer_value)))))
+
+============================
+Variable media feature names
+============================
+
+@media screen and ($feature: nth($query, 1)) {}
+@media ($feature: 30em) {}
+
+---
+
+(stylesheet
+  (media_statement
+    (binary_query
+      (keyword_query)
+      (feature_query
+        (variable)
+        (call_expression
+          (function_name)
+          (arguments
+            (variable)
+            (integer_value)))))
+    (block))
+  (media_statement
+    (feature_query
+      (variable)
+      (integer_value
+        (unit)))
+    (block)))
+
+===========================
+Interpolated An+B arguments
+===========================
+
+li:nth-child(#{$columns}+1) {}
+li:nth-child(#{$columns}n+1) {}
+li:nth-of-type(#{$step}n - 2) {}
+li:not(#{$selector}) {}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (pseudo_class_selector
+        (tag_name)
+        (class_name)
+        (arguments
+          (interpolation
+            (variable))
+          (integer_value))))
+    (block))
+  (rule_set
+    (selectors
+      (pseudo_class_selector
+        (tag_name)
+        (class_name)
+        (arguments
+          (interpolation
+            (variable))
+          (plain_value))))
+    (block))
+  (rule_set
+    (selectors
+      (pseudo_class_selector
+        (tag_name)
+        (class_name)
+        (arguments
+          (interpolation
+            (variable))
+          (plain_value))))
+    (block))
+  (rule_set
+    (selectors
+      (pseudo_class_selector
+        (tag_name)
+        (class_name)
+        (arguments
+          (tag_name
+            (interpolation
+              (variable))))))
+    (block)))

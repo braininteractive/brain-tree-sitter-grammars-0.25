@@ -192,6 +192,10 @@
         "named": true
       },
       {
+        "type": "parenthesized_expression",
+        "named": true
+      },
+      {
         "type": "subscript",
         "named": true
       },
@@ -2004,7 +2008,7 @@
           "named": true
         },
         {
-          "type": "parenthesized_expression",
+          "type": "pattern",
           "named": true
         }
       ]
@@ -2685,6 +2689,10 @@
   },
   {
     "type": "continue",
+    "named": false
+  },
+  {
+    "type": "contract",
     "named": false
   },
   {

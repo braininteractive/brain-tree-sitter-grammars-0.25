@@ -780,6 +780,16 @@
           }
         ]
       }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "comment",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -1235,7 +1245,7 @@
     "fields": {},
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "edition",
@@ -1274,6 +1284,10 @@
           "named": true
         },
         {
+          "type": "syntax",
+          "named": true
+        },
+        {
           "type": "syntax2",
           "named": true
         },
@@ -1301,6 +1315,32 @@
           "named": true
         }
       ]
+    }
+  },
+  {
+    "type": "syntax",
+    "named": true,
+    "fields": {
+      "keyword": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "syntax",
+            "named": false
+          }
+        ]
+      },
+      "version": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "string",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {

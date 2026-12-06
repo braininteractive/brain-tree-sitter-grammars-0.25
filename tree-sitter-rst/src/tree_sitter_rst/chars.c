@@ -142,6 +142,19 @@ static bool is_end_char(int32_t c)
   return is_delim_char(c);
 }
 
+/// Check if an opening and a closing character match (`(` and `)`, or
+/// quotes of one of the typographic conventions).
+static bool is_matching_pair(int32_t opener, int32_t closer)
+{
+  int length = sizeof(matching_pairs) / sizeof(matching_pairs[0]);
+  for (int i = 0; i < length; i++) {
+    if (opener == matching_pairs[i][0] && closer == matching_pairs[i][1]) {
+      return true;
+    }
+  }
+  return false;
+}
+
 static bool is_inline_markup_start_char(int32_t c)
 {
   switch (c) {
@@ -168,6 +181,13 @@ static bool is_inline_markup_end_char(int32_t c)
     default:
       return false;
   }
+}
+
+/// Check if it's a character of a word in a reference name: a letter or a
+/// digit (docutils `\w`; other ASCII characters are punctuation).
+static bool is_name_char(int32_t c)
+{
+  return c > 127 || is_alphanumeric(c);
 }
 
 /// Check if it's an internal reference char.
@@ -273,58 +293,117 @@ static bool is_attribution_mark(int32_t c)
   return c == '-' || c == CHAR_EMDASH;
 }
 
+/// The column a tab at `column` advances to: docutils expands tabs to the
+/// next multiple of TAB_STOP.
+static int next_tab_stop(int column)
+{
+  return (column / TAB_STOP + 1) * TAB_STOP;
+}
+
 /// Get the current indentation level.
 ///
 /// The scanner should be set to a char after a newline.
 static int get_indent_level(RSTScanner* scanner)
 {
-  int32_t current = scanner->lookahead;
-  int indent = 0;
+  return get_indent_level_from(scanner, 0);
+}
 
+/// The column of the first character that is not whitespace, the scanner
+/// being at `column` of its line.
+static int get_indent_level_from(RSTScanner* scanner, int column)
+{
   while (true) {
-    current = scanner->lookahead;
+    int32_t current = scanner->lookahead;
     if (current == CHAR_SPACE || current == CHAR_VERTICAL_TAB || current == CHAR_FORM_FEED) {
-      indent += 1;
+      column += 1;
     } else if (current == CHAR_TAB) {
-      indent += TAB_STOP;
+      column = next_tab_stop(column);
     } else {
       break;
     }
     scanner->advance(scanner);
   }
 
-  return indent;
+  return column;
 }
 
+/// A URI scheme docutils knows (`docutils.utils.urischemes`, the ones made of
+/// letters and digits), in any case.  A standalone URI with another scheme is
+/// text.
 static bool is_known_schema(const char* string, unsigned string_len)
 {
   static const char* const valid_schemas[] = {
-    "http",
-    "https",
-    "ftp",
-    "mailto",
-    "telnet",
-    "ssh",
+    "about", "acap", "addbook", "afp", "afs", "aim", "callto", "castanet", "chttp", "cid", "crid",
+    "data", "dav", "dict", "dns", "eid", "fax", "feed", "file", "finger", "freenet", "ftp", "go",
+    "gopher", "h323", "h324", "hdl", "hnews", "http", "https", "hydra", "iioploc", "ilu", "im",
+    "imap", "info", "ior", "ipp", "irc", "iseek", "jar", "javascript", "jdbc", "ldap", "lifn",
+    "livescript", "lrq", "mailbox", "mailserver", "mailto", "md5", "mid", "mocha", "modem",
+    "mtqp", "mupdate", "news", "nfs", "nntp", "opaquelocktoken", "phone", "pop", "pop3", "pres",
+    "printer", "prospero", "rdar", "res", "rtsp", "rvp", "rwhois", "rx", "sdp", "service",
+    "shttp", "sip", "sips", "smb", "snews", "snmp", "ssh", "t120", "tag", "tcp", "tel",
+    "telephone", "telnet", "tftp", "tip", "tn3270", "tv", "urn", "uuid", "vemmi", "videotex",
+    "wais", "whodp",
   };
+  char lower[16];
+  if (string_len == 0 || string_len > sizeof(lower)) {
+    return false;
+  }
+  for (unsigned i = 0; i < string_len; i++) {
+    lower[i] = (char)(is_abc_upper(string[i]) ? string[i] - 'A' + 'a' : string[i]);
+  }
   const int length = sizeof(valid_schemas) / sizeof(valid_schemas[0]);
   for (int i = 0; i < length; i++) {
     if (string_len == strlen(valid_schemas[i])
-        && memcmp(string, valid_schemas[i], string_len) == 0) {
+        && memcmp(lower, valid_schemas[i], string_len) == 0) {
       return true;
     }
   }
   return false;
 }
 
-static bool is_invalid_uri_char(int32_t c)
+/// Check if it's a character of a URI (docutils `uric`).
+static bool is_uri_char(int32_t c)
 {
   switch (c) {
-    case '^':
-    case '}':
-    case '{':
-    case '\\':
+    case '-':
+    case '_':
+    case '.':
+    case '!':
+    case '~':
+    case '*':
+    case '\'':
+    case '(':
+    case ')':
+    case '[':
+    case ']':
+    case ';':
+    case '/':
+    case ':':
+    case '@':
+    case '&':
+    case '=':
+    case '+':
+    case '$':
+    case ',':
+    case '%':
       return true;
     default:
-      return false;
+      return is_alphanumeric(c);
+  }
+}
+
+/// Check if it's a character that may end a URI (docutils `urilast`).
+static bool is_uri_last_char(int32_t c)
+{
+  switch (c) {
+    case '_':
+    case '~':
+    case '*':
+    case '/':
+    case '=':
+    case '+':
+      return true;
+    default:
+      return is_alphanumeric(c);
   }
 }

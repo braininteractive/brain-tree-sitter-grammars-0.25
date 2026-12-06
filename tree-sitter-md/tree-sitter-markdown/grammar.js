@@ -26,6 +26,14 @@ module.exports = grammar({
         ...common.rules,
         _last_token_punctuation: $ => choice(), // needed for compatability with common rules
 
+        // Character references are tokens of link labels and link destinations, which are lexed
+        // together with the text of a paragraph (see `paragraph`). As with backslash escapes, the
+        // token is hidden so that the paragraph text can accept it.
+        entity_reference: $ => $._entity_reference,
+        _entity_reference: $ => common.html_entity_regex(),
+        numeric_character_reference: $ => $._numeric_character_reference,
+        _numeric_character_reference: $ => /&#([0-9]{1,7}|[xX][0-9a-fA-F]{1,6});/,
+
         // BLOCK STRUCTURE
 
         // All blocks. Every block contains a trailing newline.
@@ -103,32 +111,32 @@ module.exports = grammar({
         _atx_heading1: $ => prec(1, seq(
             $.atx_h1_marker,
             optional($._atx_heading_content),
-            $._newline
+            choice($._newline, $._eof)
         )),
         _atx_heading2: $ => prec(1, seq(
             $.atx_h2_marker,
             optional($._atx_heading_content),
-            $._newline
+            choice($._newline, $._eof)
         )),
         _atx_heading3: $ => prec(1, seq(
             $.atx_h3_marker,
             optional($._atx_heading_content),
-            $._newline
+            choice($._newline, $._eof)
         )),
         _atx_heading4: $ => prec(1, seq(
             $.atx_h4_marker,
             optional($._atx_heading_content),
-            $._newline
+            choice($._newline, $._eof)
         )),
         _atx_heading5: $ => prec(1, seq(
             $.atx_h5_marker,
             optional($._atx_heading_content),
-            $._newline
+            choice($._newline, $._eof)
         )),
         _atx_heading6: $ => prec(1, seq(
             $.atx_h6_marker,
             optional($._atx_heading_content),
-            $._newline
+            choice($._newline, $._eof)
         )),
         _atx_heading_content: $ => prec(1, seq(
             optional($._whitespace),
@@ -169,7 +177,7 @@ module.exports = grammar({
                 optional($.info_string),
                 $._newline,
                 optional($.code_fence_content),
-                optional(seq(alias($._fenced_code_block_end_backtick, $.fenced_code_block_delimiter), $._close_block, $._newline)),
+                optional(seq(alias($._fenced_code_block_end_backtick, $.fenced_code_block_delimiter), $._close_block, choice($._newline, $._eof))),
                 $._block_close,
             ),
             seq(
@@ -178,15 +186,16 @@ module.exports = grammar({
                 optional($.info_string),
                 $._newline,
                 optional($.code_fence_content),
-                optional(seq(alias($._fenced_code_block_end_tilde, $.fenced_code_block_delimiter), $._close_block, $._newline)),
+                optional(seq(alias($._fenced_code_block_end_tilde, $.fenced_code_block_delimiter), $._close_block, choice($._newline, $._eof))),
                 $._block_close,
             ),
         )),
-        code_fence_content: $ => repeat1(choice($._newline, $._line)),
+        code_fence_content: $ => repeat1(choice($._newline, seq($._line, choice($._newline, $._eof)))),
         info_string: $ => choice(
             seq($.language, repeat(choice($._line, $.backslash_escape, $.entity_reference, $.numeric_character_reference))),
+            // Leading braces and commas (`{.python}`, `,ignore`) are not part of the language.
             seq(
-                repeat1(choice('{', '}')),
+                repeat1(choice('{', '}', ',')),
                 optional(choice(
                     seq($.language, repeat(choice($._line, $.backslash_escape, $.entity_reference, $.numeric_character_reference))),
                     seq($._whitespace, repeat(choice($._line, $.backslash_escape, $.entity_reference, $.numeric_character_reference))),
@@ -223,16 +232,20 @@ module.exports = grammar({
         _html_block_3: $ => build_html_block($, $._html_block_3_start, '?>', true),
         _html_block_4: $ => build_html_block($, $._html_block_4_start, '>', true),
         _html_block_5: $ => build_html_block($, $._html_block_5_start, ']]>', true),
+        // Blocks 6 and 7 end before a blank line. The block is closed at the start of the blank line
+        // (`$._close_block` before its line ending, as after a closing code fence), so that the
+        // continuation of an enclosing list item or block quote on the next line comes before the
+        // `$._block_close`. The blank line itself stays in the block.
         _html_block_6: $ => build_html_block(
             $,
             $._html_block_6_start,
-            seq($._newline, $._blank_line),
+            seq($._newline, $._blank_line_start),
             true
         ),
         _html_block_7: $ => build_html_block(
             $,
             $._html_block_7_start,
-            seq($._newline, $._blank_line),
+            seq($._newline, $._blank_line_start),
             false
         ),
 
@@ -278,7 +291,18 @@ module.exports = grammar({
         // related to paragraphs ending does not grow.
         //
         // https://github.github.com/gfm/#paragraphs
-        paragraph: $ => seq(alias(repeat1(choice($._line, $._soft_line_break)), $.inline), choice($._newline, $._eof)),
+        //
+        // A paragraph that starts with `[` may also be a link reference definition, and the first
+        // token after the `[` is lexed for both. Backslash escapes and character references are
+        // tokens of the link label, so the paragraph text accepts them too (`[\#1](url)` and
+        // `[&lt;b&gt;](url)` are paragraphs).
+        paragraph: $ => seq(alias(repeat1(choice(
+            $._line,
+            $._soft_line_break,
+            $._backslash_escape,
+            $._entity_reference,
+            $._numeric_character_reference,
+        )), $.inline), choice($._newline, $._eof)),
 
         // A blank line including the following newline.
         //
@@ -329,35 +353,35 @@ module.exports = grammar({
         _list_item_plus: $ => seq(
             $.list_marker_plus,
             optional($.block_continuation),
-            $._list_item_content,
+            optional($._list_item_content), // empty at the end of the input
             $._block_close,
             optional($.block_continuation)
         ),
         _list_item_minus: $ => seq(
             $.list_marker_minus,
             optional($.block_continuation),
-            $._list_item_content,
+            optional($._list_item_content), // empty at the end of the input
             $._block_close,
             optional($.block_continuation)
         ),
         _list_item_star: $ => seq(
             $.list_marker_star,
             optional($.block_continuation),
-            $._list_item_content,
+            optional($._list_item_content), // empty at the end of the input
             $._block_close,
             optional($.block_continuation)
         ),
         _list_item_dot: $ => seq(
             $.list_marker_dot,
             optional($.block_continuation),
-            $._list_item_content,
+            optional($._list_item_content), // empty at the end of the input
             $._block_close,
             optional($.block_continuation)
         ),
         _list_item_parenthesis: $ => seq(
             $.list_marker_parenthesis,
             optional($.block_continuation),
-            $._list_item_content,
+            optional($._list_item_content), // empty at the end of the input
             $._block_close,
             optional($.block_continuation)
         ),
@@ -420,22 +444,33 @@ module.exports = grammar({
                 optional($.block_continuation)
             ),
 
+            // The external scanner only starts a table if the delimiter row is valid. A delimiter row
+            // without any pipe holds a single cell (with a colon, otherwise it is a setext underline).
             pipe_table_delimiter_row: $ => seq(
                 optional(seq(
                     optional($._whitespace),
                     '|',
                 )),
-                repeat1(prec.right(seq(
-                    optional($._whitespace),
-                    $.pipe_table_delimiter_cell,
-                    optional($._whitespace),
-                    '|',
-                ))),
-                optional($._whitespace),
-                optional(seq(
-                    $.pipe_table_delimiter_cell,
-                    optional($._whitespace)
-                )),
+                choice(
+                    seq(
+                        repeat1(prec.right(seq(
+                            optional($._whitespace),
+                            $.pipe_table_delimiter_cell,
+                            optional($._whitespace),
+                            '|',
+                        ))),
+                        optional($._whitespace),
+                        optional(seq(
+                            $.pipe_table_delimiter_cell,
+                            optional($._whitespace)
+                        )),
+                    ),
+                    seq(
+                        optional($._whitespace),
+                        $.pipe_table_delimiter_cell,
+                        optional($._whitespace)
+                    ),
+                ),
             ),
 
             pipe_table_delimiter_cell: $ => seq(
@@ -444,36 +479,73 @@ module.exports = grammar({
                 optional(alias(':', $.pipe_table_align_right)),
             ),
 
-            pipe_table_row: $ => seq(
-                optional(seq(
+            // A row is a list of cells separated by pipes, with an optional leading and trailing
+            // pipe. Every cell between two pipes is a `pipe_table_cell`: one holding only whitespace
+            // spans it, and an empty one (`||`) is zero-width (`$._pipe_table_empty_cell`), so that
+            // the cells of a row line up with the columns. A leading pipe never ends an empty cell.
+            pipe_table_row: $ => choice(
+                seq(
                     optional($._whitespace),
                     '|',
-                )),
-                choice(
-                    seq(
-                        repeat1(prec.right(seq(
-                            choice(
-                                seq(
-                                    optional($._whitespace),
-                                    $.pipe_table_cell,
-                                    optional($._whitespace)
+                    choice(
+                        seq(
+                            repeat1(prec.right(seq(
+                                choice(
+                                    $._pipe_table_cell,
+                                    alias($._pipe_table_empty_cell, $.pipe_table_cell),
                                 ),
-                                alias($._whitespace, $.pipe_table_cell)
-                            ),
-                            '|',
-                        ))),
-                        optional($._whitespace),
-                        optional(seq(
+                                '|',
+                            ))),
+                            optional($._whitespace),
+                            optional(seq(
+                                $.pipe_table_cell,
+                                optional($._whitespace)
+                            )),
+                        ),
+                        seq(
+                            optional($._whitespace),
                             $.pipe_table_cell,
                             optional($._whitespace)
-                        )),
+                        ),
+                        // a row that is a single pipe has one cell, holding only whitespace or empty
+                        alias($._whitespace, $.pipe_table_cell),
+                        alias($._pipe_table_empty_row_cell, $.pipe_table_cell),
                     ),
-                    seq(
-                        optional($._whitespace),
+                ),
+                seq(
+                    // without a leading pipe the first cell is not empty (leading whitespace before a
+                    // pipe is the indentation of a leading pipe)
+                    optional($._whitespace),
+                    $.pipe_table_cell,
+                    optional($._whitespace),
+                    '|',
+                    repeat(prec.right(seq(
+                        choice(
+                            $._pipe_table_cell,
+                            alias($._pipe_table_empty_cell, $.pipe_table_cell),
+                        ),
+                        '|',
+                    ))),
+                    optional($._whitespace),
+                    optional(seq(
                         $.pipe_table_cell,
                         optional($._whitespace)
-                    )
+                    )),
                 ),
+                seq(
+                    optional($._whitespace),
+                    $.pipe_table_cell,
+                    optional($._whitespace)
+                ),
+            ),
+
+            _pipe_table_cell: $ => choice(
+                seq(
+                    optional($._whitespace),
+                    $.pipe_table_cell,
+                    optional($._whitespace)
+                ),
+                alias($._whitespace, $.pipe_table_cell)
             ),
 
             pipe_table_cell: $ => prec.right(seq(
@@ -580,6 +652,10 @@ module.exports = grammar({
 
         $._pipe_table_start,
         $._pipe_table_line_ending,
+        // A zero-width empty cell between two pipes of a table row (`||`).
+        $._pipe_table_empty_cell,
+        // Zero-width empty cell of a row that is a single pipe.
+        $._pipe_table_empty_row_cell,
     ],
     precedences: $ => [
         [$._setext_heading1, $._block],

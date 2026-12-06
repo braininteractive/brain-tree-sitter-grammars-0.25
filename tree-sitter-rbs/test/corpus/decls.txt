@@ -401,3 +401,230 @@ end
                             (class_type
                               (class_name
                                 (constant)))))))))))))))))
+
+================================================================================
+type parameter defaults, lower bounds and bounds of any type
+================================================================================
+
+class Enumerator[unchecked out E, out R = void] < Object
+end
+
+interface _Each[T < _ToS & _Inspect, U > Integer < Numeric = Integer]
+  def each: [V > T] () { (V) -> void } -> void
+end
+
+type list[T = untyped] = Array[T]
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (class_decl
+      (class_name
+        (constant))
+      (module_type_parameters
+        (module_type_parameter
+          (generics_unchecked)
+          (generics_variance)
+          (type_variable
+            (constant)))
+        (module_type_parameter
+          (generics_variance)
+          (type_variable
+            (constant))
+          (default_type
+            (type
+              (builtin_type)))))
+      (superclass
+        (class_name
+          (constant)))))
+  (decl
+    (interface_decl
+      (interface_name
+        (interface))
+      (module_type_parameters
+        (module_type_parameter
+          (type_variable
+            (constant))
+          (generics_bound
+            (bound_type
+              (intersection_type
+                (type
+                  (interface_type
+                    (interface_name
+                      (interface))))
+                (type
+                  (interface_type
+                    (interface_name
+                      (interface))))))))
+        (module_type_parameter
+          (type_variable
+            (constant))
+          (generics_lower_bound
+            (bound_type
+              (class_type
+                (class_name
+                  (constant)))))
+          (generics_bound
+            (bound_type
+              (class_type
+                (class_name
+                  (constant)))))
+          (default_type
+            (type
+              (class_type
+                (class_name
+                  (constant)))))))
+      (interface_members
+        (interface_member
+          (method_member
+            (method_name
+              (identifier))
+            (method_types
+              (method_type
+                (method_type_parameters
+                  (type_variable
+                    (constant))
+                  (generics_lower_bound
+                    (bound_type
+                      (class_type
+                        (class_name
+                          (constant))))))
+                (method_type_body
+                  (parameters)
+                  (block
+                    (parameters
+                      (required_positionals
+                        (parameter
+                          (type
+                            (class_type
+                              (class_name
+                                (constant)))))))
+                    (type
+                      (builtin_type)))
+                  (type
+                    (builtin_type))))))))))
+  (decl
+    (type_alias_decl
+      (alias_name
+        (identifier))
+      (module_type_parameters
+        (module_type_parameter
+          (type_variable
+            (constant))
+          (default_type
+            (type
+              (builtin_type)))))
+      (type
+        (class_type
+          (class_name
+            (constant))
+          (type_arguments
+            (type
+              (class_type
+                (class_name
+                  (constant))))))))))
+
+================================================================================
+special global variable names
+================================================================================
+
+$!: Exception?
+$0: String
+$-w: bool
+$_: String?
+$1: String?
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (global_decl
+      (global_name)
+      (type
+        (optional_type
+          (type
+            (class_type
+              (class_name
+                (constant))))))))
+  (decl
+    (global_decl
+      (global_name)
+      (type
+        (class_type
+          (class_name
+            (constant))))))
+  (decl
+    (global_decl
+      (global_name)
+      (type
+        (builtin_type))))
+  (decl
+    (global_decl
+      (global_name)
+      (type
+        (optional_type
+          (type
+            (class_type
+              (class_name
+                (constant))))))))
+  (decl
+    (global_decl
+      (global_name)
+      (type
+        (optional_type
+          (type
+            (class_type
+              (class_name
+                (constant)))))))))
+
+================================================================================
+annotations on nested declarations
+================================================================================
+
+module Zlib
+  %a{annotate:rdoc:skip}
+  class GzipFile
+  end
+
+  %a{private}
+  interface _Pattern
+  end
+
+  %a{deprecated}
+  type path = String
+end
+
+--------------------------------------------------------------------------------
+
+(program
+  (decl
+    (module_decl
+      (module_name
+        (constant))
+      (members
+        (decl
+          (annotations
+            (annotation
+              (annotation_text)))
+          (class_decl
+            (class_name
+              (constant))))
+        (decl
+          (annotations
+            (annotation
+              (annotation_text)))
+          (interface_decl
+            (interface_name
+              (interface))))
+        (decl
+          (annotations
+            (annotation
+              (annotation_text)))
+          (type_alias_decl
+            (alias_name
+              (identifier))
+            (type
+              (class_type
+                (class_name
+                  (constant))))))))))

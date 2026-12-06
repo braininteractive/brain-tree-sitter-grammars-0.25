@@ -122,3 +122,20 @@ Unterminated block comment
       (block_comment_content)
       (block_comment_close))
     (primitive_expression (numeric_literal (natural_literal)))))
+
+================================================================================
+Shebang lines
+================================================================================
+
+#!/usr/bin/env -S dhall text --file
+#! nix-shell -i dhall
+"A"
+
+---
+
+(expression
+  (shebang)
+  (shebang)
+  (primitive_expression
+    (text_literal
+      (double_quote_literal))))

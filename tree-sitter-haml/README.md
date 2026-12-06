@@ -22,6 +22,15 @@
 > both entries exist (additive: kind `id` added). Same tree (`(id)` holding `#` and `"id"`); parse table
 > 324 → 322 states. Local corpus (129 files) and mastodon views (332) against fork.13: 0 regressions,
 > 0 changed trees. Corpus: upstream `tags.txt`. Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
+> **fork.15 (Windows line breaks, a bare `-`):** with `\r\n` line breaks the content of a line no longer
+> ends with the CR (text, Ruby code, interpolated and verbatim text: one `line_content` pattern, as
+> Haml reads `\r\n` as one break); the scanner takes every CR before a LF (`\r\r\n`). A `-` alone on
+> its line is a silent script with empty code, as Haml reads it (a zero-width `ruby_code` from the
+> scanner); the next line was read as its code. node-types unchanged; 322 parse states (unchanged).
+> `test/corpus/line_endings.txt` now holds real CR bytes (`.gitattributes`: `-text`);
+> `tests/line_endings.rs` checks that a CRLF document gives the tree of its LF copy and that no leaf
+> ends with a CR (a corpus test shows kinds, not text). Local corpus (129 files): 1 changed tree (the
+> bare `-`), 0 regressions; CRLF copies of 224 files: 0 errors, the trees of their LF copies.
 
 # tree-sitter-haml
 

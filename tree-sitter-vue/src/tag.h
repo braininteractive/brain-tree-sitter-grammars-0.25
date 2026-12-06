@@ -277,10 +277,6 @@ static const TagMapEntry TAG_TYPES_BY_TAG_NAME[126] = {
     {"CUSTOM",     CUSTOM    },
 };
 
-static const TagType TAG_TYPES_NOT_ALLOWED_IN_PARAGRAPHS[] = {
-    ADDRESS, ARTICLE, ASIDE, BLOCKQUOTE, DETAILS, DIV,    DL, FIELDSET, FIGCAPTION, FIGURE, FOOTER, FORM, H1,
-    H2,      H3,      H4,    H5,         H6,      HEADER, HR, MAIN,     NAV,        OL,     P,      PRE,  SECTION,
-};
 
 static TagType tag_type_for_name(const String *tag_name) {
     for (int i = 0; i < 126; i++) {
@@ -317,10 +313,56 @@ static inline void tag_free(Tag *self) {
     }
 }
 
-static inline bool tag_is_void(const Tag *self) { return self->type < END_OF_VOID_TAGS; }
+// Vue's void elements (`isVoidTag` of the Vue compiler); only lower-case names
+// are given these types (see `tag_for_vue_name`).
+static inline bool tag_is_void(const Tag *self) {
+    switch (self->type) {
+        case AREA:
+        case BASE:
+        case BR:
+        case COL:
+        case EMBED:
+        case HR:
+        case IMG:
+        case INPUT:
+        case LINK:
+        case META:
+        case PARAM:
+        case SOURCE:
+        case TRACK:
+        case WBR:
+            return true;
+        default:
+            return false;
+    }
+}
 
+static inline const char *tag_type_name(TagType type) {
+    for (unsigned i = 0; i < sizeof(TAG_TYPES_BY_TAG_NAME) / sizeof(TAG_TYPES_BY_TAG_NAME[0]); i++) {
+        if (TAG_TYPES_BY_TAG_NAME[i].tag_type == type) {
+            return TAG_TYPES_BY_TAG_NAME[i].tag_name;
+        }
+    }
+    return "";
+}
+
+// Whether `custom` (a custom-typed tag) has the name of the known tag `known`.
+static inline bool tag_custom_named_as(const Tag *custom, const Tag *known) {
+    const char *name = tag_type_name(known->type);
+    return custom->custom_tag_name.size == strlen(name) &&
+           memcmp(custom->custom_tag_name.contents, name, custom->custom_tag_name.size) == 0;
+}
+
+// Tag names are compared without case: a custom-typed tag (`<Input>`, a
+// component) matches the known tag of the same name (`</input>`).
 static inline bool tag_eq(const Tag *self, const Tag *other) {
     if (self->type != other->type) {
+        if (self->type == CUSTOM && other->type != CUSTOM) {
+            return tag_custom_named_as(self, other);
+        }
+        if (other->type == CUSTOM && self->type != CUSTOM) {
+            return tag_custom_named_as(other, self);
+        }
         return false;
     }
     if (self->type == CUSTOM) {
@@ -334,44 +376,3 @@ static inline bool tag_eq(const Tag *self, const Tag *other) {
     return true;
 }
 
-static bool tag_can_contain(Tag *self, const Tag *other) {
-    TagType child = other->type;
-
-    switch (self->type) {
-        case LI:
-            return child != LI;
-
-        case DT:
-        case DD:
-            return child != DT && child != DD;
-
-        case P:
-            for (int i = 0; i < 26; i++) {
-                if (child == TAG_TYPES_NOT_ALLOWED_IN_PARAGRAPHS[i]) {
-                    return false;
-                }
-            }
-            return true;
-
-        case COLGROUP:
-            return child == COL;
-
-        case RB:
-        case RT:
-        case RP:
-            return child != RB && child != RT && child != RP;
-
-        case OPTGROUP:
-            return child != OPTGROUP;
-
-        case TR:
-            return child != TR;
-
-        case TD:
-        case TH:
-            return child != TD && child != TH && child != TR;
-
-        default:
-            return true;
-    }
-}

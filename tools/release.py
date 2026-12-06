@@ -11,10 +11,12 @@ Gates, on every grammar changed since the previous release tag:
     tolerated only if listed in tools/release-known-failures.txt with a reason
   - `cargo test` passes for its crate
   - node-types changes since the previous tag are additive, or listed (with the
-    reason) in tools/release-accepted-changes.txt
+    release and the reason) in tools/release-accepted-changes.txt
   - no C symbol is defined by two parsers of the collection (bar_check symbols)
   - every named type in node-types.json, and every visible named symbol of
     parser.c, has its own node-types entry (tools/node_types_complete.py)
+  - no file of the commit reaches GitHub's 100 MiB limit (files over 50 MiB, which
+    GitHub warns about, are listed)
 
 The tag `latest` always points at the newest release, so a consumer can follow
 it; a consumer that wants a fixed version pins the fork tag.
@@ -107,8 +109,22 @@ def cargo_failures(grammars: list[str]) -> list[str]:
     return problems
 
 
-def node_type_breaks(prev: str) -> tuple[list[str], str]:
-    accepted = read_list("release-accepted-changes.txt")
+GITHUB_LIMIT = 100 * 1024 * 1024  # GitHub rejects a push holding a larger file
+GITHUB_WARN = 50 * 1024 * 1024
+
+
+def large_files() -> tuple[list[str], list[str]]:
+    """Files the release commit would hold: those over GitHub's limit fail, those over its warning size are listed."""
+    files = sh("git", "ls-files", "--cached", "--others", "--exclude-standard", "-z").split("\0")
+    sizes = sorted(((REPO / f).stat().st_size, f) for f in files if f and (REPO / f).is_file())
+    problems = [f"{f}: {size / 2**20:.1f} MiB, over GitHub's 100 MiB file limit" for size, f in sizes if size >= GITHUB_LIMIT]
+    warnings = [f"{f}: {size / 2**20:.1f} MiB" for size, f in reversed(sizes) if GITHUB_WARN <= size < GITHUB_LIMIT]
+    return problems, warnings
+
+
+def node_type_breaks(prev: str, tag: str) -> tuple[list[str], str]:
+    release = tag.removeprefix("v0.25.0-")
+    accepted = [a for a, rel in read_list("release-accepted-changes.txt") if rel == release]
     old_paths = set(ntd.node_types_paths(prev))
     new_paths = set(ntd.node_types_paths("WORKTREE"))
     problems, report = [], [f"# Node-type changes since {prev}", ""]
@@ -122,7 +138,7 @@ def node_type_breaks(prev: str) -> tuple[list[str], str]:
             continue
         report += ntd.render(name, d, status)
         if status == "removed" or (status == "changed" and ntd.breaking(d)):
-            if not any(name.startswith(a) for a, _ in accepted):
+            if not any(name == a or name.startswith(a + "/") for a in accepted):  # a grammar dir or one parser
                 problems.append(f"{name}: breaking node-type change not listed in release-accepted-changes.txt")
     return problems, "\n".join(report)
 
@@ -151,7 +167,7 @@ def main() -> int:
     if not args.skip_cargo:
         problems += cargo_failures(grammars)
         print("cargo: done", flush=True)
-    breaks, report = node_type_breaks(prev)
+    breaks, report = node_type_breaks(prev, tag)
     problems += breaks
     sym = subprocess.run([sys.executable, str(REPO / "tools/bar/bar_check.py"), "--checks", "static,symbols",
                           "--out", str(REPO / "target/release-bar")], capture_output=True, text=True)
@@ -161,6 +177,9 @@ def main() -> int:
     nt = subprocess.run([sys.executable, str(REPO / "tools/node_types_complete.py")], capture_output=True, text=True)
     problems += [f"node-types incomplete: {l}" for l in nt.stdout.splitlines()]
     print("node-types completeness: done", flush=True)
+    big, warn = large_files()
+    problems += big
+    print("file sizes: done" + (f"; over 50 MiB (GitHub warns): {', '.join(warn)}" if warn else ""), flush=True)
 
     notes = REPO / "census" / "_releases" / tag
     notes.mkdir(parents=True, exist_ok=True)

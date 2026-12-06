@@ -1,0 +1,2257 @@
+===============================================
+Attribute names with a dot; a slash ends a name
+===============================================
+
+<div attr.aria-label="Close" animate.enter="fade-in"></div>
+<input required/>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value)))
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (end_tag
+      (tag_name)))
+  (element
+    (self_closing_tag
+      (tag_name)
+      (attribute
+        (attribute_name)))))
+
+==============================
+Single-quoted binding values
+==============================
+
+<div [ngStyle]='{"color": color}' (click)='open()'></div>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (property_binding
+          (binding_name
+            (identifier))
+          (expression
+            (object
+              (pair
+                key: (string)
+                value: (expression
+                  (identifier)))))))
+      (attribute
+        (event_binding
+          (binding_name
+            (identifier))
+          (expression
+            (call_expression
+              function: (identifier))))))
+    (end_tag
+      (tag_name))))
+
+==============================
+Non-null assertions
+==============================
+
+<x-list [items]="(items | async)!" [label]="item.label! | upper" (change)="check($event.target!)"></x-list>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (property_binding
+          (binding_name
+            (identifier))
+          (expression
+            (non_null_expression
+              (group
+                (expression
+                  (identifier)
+                  pipes: (pipe_sequence
+                    (pipe_operator)
+                    (pipe_call
+                      name: (identifier)))))))))
+      (attribute
+        (property_binding
+          (binding_name
+            (identifier))
+          (expression
+            (non_null_expression
+              (member_expression
+                object: (identifier)
+                property: (identifier)))
+            pipes: (pipe_sequence
+              (pipe_operator)
+              (pipe_call
+                name: (identifier))))))
+      (attribute
+        (event_binding
+          (binding_name
+            (identifier))
+          (expression
+            (call_expression
+              function: (identifier)
+              arguments: (arguments
+                (non_null_expression
+                  (member_expression
+                    object: (identifier)
+                    property: (identifier)))))))))
+    (end_tag
+      (tag_name))))
+
+===============================================================================
+Microsyntax: then and else, trailing separators, let bindings, a key-value pair
+===============================================================================
+
+<p *ngIf="ready; then done else loading"></p>
+<li *ngFor="let item of items; trackBy: byId;"></li>
+<li *ngFor="let item of items | async; let i = index; let last = last"></li>
+<div *modal="dialog; closeAlways: true"></div>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_expression
+            (expression
+              (identifier))
+            (special_keyword)
+            (identifier)
+            (special_keyword)
+            (identifier)))))
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_declaration
+            (special_keyword)
+            (structural_assignment
+              name: (identifier)
+              operator: (identifier)
+              value: (expression
+                (identifier)))
+            (structural_assignment
+              name: (identifier)
+              value: (identifier))))))
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_declaration
+            (special_keyword)
+            (structural_assignment
+              name: (identifier)
+              operator: (identifier)
+              value: (expression
+                (identifier)
+                pipes: (pipe_sequence
+                  (pipe_operator)
+                  (pipe_call
+                    name: (identifier)))))
+            (structural_assignment
+              (special_keyword)
+              name: (identifier)
+              value: (expression
+                (identifier)))
+            (structural_assignment
+              (special_keyword)
+              name: (identifier)
+              value: (expression
+                (identifier)))))))
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_expression
+            (expression
+              (identifier))
+            named: (identifier)
+            (expression
+              (identifier))))))
+    (end_tag
+      (tag_name))))
+
+==============================
+A sign as a unary operator
+==============================
+
+{{ index === -1 }}
+<button (click)="go(-1)" [disabled]="count !== +limit"></button>
+{{ format(value, size * 2, -offset) }}
+
+---
+
+(document
+  (interpolation
+    (binary_expression
+      left: (expression
+        (identifier))
+      right: (unary_expression
+        operator: (unary_operator)
+        value: (expression
+          (number)))))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (event_binding
+          (binding_name
+            (identifier))
+          (expression
+            (call_expression
+              function: (identifier)
+              arguments: (arguments
+                (unary_expression
+                  operator: (unary_operator)
+                  value: (expression
+                    (number))))))))
+      (attribute
+        (property_binding
+          (binding_name
+            (identifier))
+          (binary_expression
+            left: (expression
+              (identifier))
+            right: (unary_expression
+              operator: (unary_operator)
+              value: (expression
+                (identifier)))))))
+    (end_tag
+      (tag_name)))
+  (interpolation
+    (expression
+      (call_expression
+        function: (identifier)
+        arguments: (arguments
+          (identifier)
+          (binary_expression
+            left: (expression
+              (identifier))
+            right: (expression
+              (number)))
+          (unary_expression
+            operator: (unary_operator)
+            value: (expression
+              (identifier))))))))
+
+==============================================================
+@for over an array with a trailing comma, several let bindings
+==============================================================
+
+@for (item of [
+  { title: 'A' },
+  { title: 'B' },
+]; track item.title; let i = $index; let odd = $odd) {
+  {{ i }}
+}
+
+---
+
+(document
+  (for_statement
+    (control_keyword)
+    declaration: (for_declaration
+      name: (identifier)
+      (special_keyword)
+      value: (expression
+        (array
+          (expression
+            (object
+              (pair
+                key: (identifier)
+                value: (expression
+                  (string)))))
+          (expression
+            (object
+              (pair
+                key: (identifier)
+                value: (expression
+                  (string)))))))
+      (special_keyword)
+      track: (expression
+        (member_expression
+          object: (identifier)
+          property: (identifier))))
+    reference: (for_reference
+      (special_keyword)
+      alias: (assignment_expression
+        name: (identifier)
+        value: (expression
+          (identifier)))
+      (special_keyword)
+      alias: (assignment_expression
+        name: (identifier)
+        value: (expression
+          (identifier))))
+    body: (statement_block
+      (interpolation
+        (expression
+          (identifier))))))
+
+==============================
+Namespaced attribute binding
+==============================
+
+<svg><use [attr.xlink:href]="href"></use></svg>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name))
+    (element
+      (start_tag
+        (tag_name)
+        (attribute
+          (property_binding
+            (binding_name
+              (member_expression
+                object: (identifier)
+                property: (identifier)))
+            (expression
+              (identifier)))))
+      (end_tag
+        (tag_name)))
+    (end_tag
+      (tag_name))))
+
+=======================================
+A pipe on the last operand of || and &&
+=======================================
+
+{{ title || name | translate }}
+@if (user && user$ | async; as current) {
+  {{ current.name }}
+}
+
+---
+
+(document
+  (interpolation
+    (expression
+      (conditional_expression
+        left: (identifier)
+        (conditional_operator)
+        right: (identifier))
+      pipes: (pipe_sequence
+        (pipe_operator)
+        (pipe_call
+          name: (identifier)))))
+  (if_statement
+    (control_keyword)
+    condition: (if_condition
+      (expression
+        (conditional_expression
+          left: (identifier)
+          (conditional_operator)
+          right: (identifier))
+        pipes: (pipe_sequence
+          (pipe_operator)
+          (pipe_call
+            name: (identifier)))))
+    reference: (if_reference
+      (special_keyword)
+      (identifier))
+    consequence: (statement_block
+      (interpolation
+        (expression
+          (member_expression
+            object: (identifier)
+            property: (identifier)))))))
+
+=========================================
+Text: >, a < that starts no tag, a lone &
+=========================================
+
+<p>a -> b, Tom & Jerry</p>
+<span class="back"><</span>
+<a><{{ label }}</a>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name))
+    (text)
+    (text)
+    (text)
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (text)
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name))
+    (text)
+    (interpolation
+      (expression
+        (identifier)))
+    (end_tag
+      (tag_name))))
+
+============================================
+An element still open at the end of the file
+============================================
+
+<div class="page">
+  <p>text</p>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (element
+      (start_tag
+        (tag_name))
+      (text)
+      (end_tag
+        (tag_name)))))
+
+===========================================
+Pipes take the whole expression before them
+===========================================
+
+{{ total + tax | currency }}
+{{ !ready | async }}
+{{ ok ? 'yes' : label | translate }}
+
+---
+
+(document
+  (interpolation
+    (expression
+      (binary_expression
+        left: (expression
+          (identifier))
+        right: (expression
+          (identifier)))
+      pipes: (pipe_sequence
+        (pipe_operator)
+        (pipe_call
+          name: (identifier)))))
+  (interpolation
+    (expression
+      (unary_expression
+        operator: (unary_operator)
+        value: (expression
+          (identifier)))
+      pipes: (pipe_sequence
+        (pipe_operator)
+        (pipe_call
+          name: (identifier)))))
+  (interpolation
+    (ternary_expression
+      condition: (expression
+        (identifier))
+      (ternary_operator)
+      consequence: (string)
+      (ternary_operator)
+      alternative: (expression
+        (identifier)
+        pipes: (pipe_sequence
+          (pipe_operator)
+          (pipe_call
+            name: (identifier)))))))
+
+==============================================
+Binary operators: precedence and associativity
+==============================================
+
+{{ a * b + c }}
+{{ a - b - c }}
+{{ a + b * c }}
+{{ a ** b ** c }}
+{{ i + 1 >= max === last }}
+
+---
+
+(document
+  (interpolation
+    (binary_expression
+      left: (binary_expression
+        left: (expression
+          (identifier))
+        right: (expression
+          (identifier)))
+      right: (expression
+        (identifier))))
+  (interpolation
+    (binary_expression
+      left: (binary_expression
+        left: (expression
+          (identifier))
+        right: (expression
+          (identifier)))
+      right: (expression
+        (identifier))))
+  (interpolation
+    (binary_expression
+      left: (expression
+        (identifier))
+      right: (binary_expression
+        left: (expression
+          (identifier))
+        right: (expression
+          (identifier)))))
+  (interpolation
+    (binary_expression
+      left: (expression
+        (identifier))
+      right: (binary_expression
+        left: (expression
+          (identifier))
+        right: (expression
+          (identifier)))))
+  (interpolation
+    (binary_expression
+      left: (binary_expression
+        left: (binary_expression
+          left: (expression
+            (identifier))
+          right: (expression
+            (number)))
+        right: (expression
+          (identifier)))
+      right: (expression
+        (identifier)))))
+
+==============================
+&& binds tighter than ||
+==============================
+
+@if (a || b && c) {}
+@if (a && b || c) {}
+@if (a && b && c) {}
+
+---
+
+(document
+  (if_statement
+    (control_keyword)
+    condition: (if_condition
+      (conditional_expression
+        left: (identifier)
+        (conditional_operator)
+        right: (conditional_expression
+          left: (identifier)
+          (conditional_operator)
+          right: (identifier))))
+    consequence: (statement_block))
+  (if_statement
+    (control_keyword)
+    condition: (if_condition
+      (conditional_expression
+        left: (conditional_expression
+          left: (identifier)
+          (conditional_operator)
+          right: (identifier))
+        (conditional_operator)
+        right: (identifier)))
+    consequence: (statement_block))
+  (if_statement
+    (control_keyword)
+    condition: (if_condition
+      (conditional_expression
+        left: (conditional_expression
+          left: (identifier)
+          (conditional_operator)
+          right: (identifier))
+        (conditional_operator)
+        right: (identifier)))
+    consequence: (statement_block)))
+
+==================================================
+?? binds tighter than || and looser than + and ===
+==================================================
+
+{{ a ?? b ?? c }}
+{{ a || b ?? c }}
+{{ a ?? b || c }}
+{{ a ?? b + 1 }}
+
+---
+
+(document
+  (interpolation
+    (nullish_coalescing_expression
+      condition: (nullish_coalescing_expression
+        condition: (expression
+          (identifier))
+        (coalescing_operator)
+        default: (identifier))
+      (coalescing_operator)
+      default: (identifier)))
+  (interpolation
+    (conditional_expression
+      left: (identifier)
+      (conditional_operator)
+      right: (nullish_coalescing_expression
+        condition: (expression
+          (identifier))
+        (coalescing_operator)
+        default: (identifier))))
+  (interpolation
+    (conditional_expression
+      left: (nullish_coalescing_expression
+        condition: (expression
+          (identifier))
+        (coalescing_operator)
+        default: (identifier))
+      (conditional_operator)
+      right: (identifier)))
+  (interpolation
+    (nullish_coalescing_expression
+      condition: (expression
+        (identifier))
+      (coalescing_operator)
+      default: (binary_expression
+        left: (expression
+          (identifier))
+        right: (expression
+          (number))))))
+
+======================================================
+Ternaries: operators in the branches, nested ternaries
+======================================================
+
+{{ a ? b + 1 : c ?? d }}
+{{ a || b ? c : d }}
+{{ a ? b ? c : d : e ? f : g }}
+
+---
+
+(document
+  (interpolation
+    (ternary_expression
+      condition: (expression
+        (identifier))
+      (ternary_operator)
+      consequence: (binary_expression
+        left: (expression
+          (identifier))
+        right: (expression
+          (number)))
+      (ternary_operator)
+      alternative: (nullish_coalescing_expression
+        condition: (expression
+          (identifier))
+        (coalescing_operator)
+        default: (identifier))))
+  (interpolation
+    (ternary_expression
+      condition: (conditional_expression
+        left: (identifier)
+        (conditional_operator)
+        right: (identifier))
+      (ternary_operator)
+      consequence: (identifier)
+      (ternary_operator)
+      alternative: (expression
+        (identifier))))
+  (interpolation
+    (ternary_expression
+      condition: (expression
+        (identifier))
+      (ternary_operator)
+      consequence: (ternary_expression
+        condition: (expression
+          (identifier))
+        (ternary_operator)
+        consequence: (identifier)
+        (ternary_operator)
+        alternative: (expression
+          (identifier)))
+      (ternary_operator)
+      alternative: (ternary_expression
+        condition: (expression
+          (identifier))
+        (ternary_operator)
+        consequence: (identifier)
+        (ternary_operator)
+        alternative: (expression
+          (identifier))))))
+
+=======================================================
+Calls of calls and groups, safe calls, safe keyed reads
+=======================================================
+
+{{ getFormatter()(value) }}
+{{ (label | translate)() }}
+{{ item.action?.() }}
+{{ map?.[key] }}
+
+---
+
+(document
+  (interpolation
+    (expression
+      (call_expression
+        function: (call_expression
+          function: (identifier))
+        arguments: (arguments
+          (identifier)))))
+  (interpolation
+    (expression
+      (call_expression
+        function: (group
+          (expression
+            (identifier)
+            pipes: (pipe_sequence
+              (pipe_operator)
+              (pipe_call
+                name: (identifier))))))))
+  (interpolation
+    (expression
+      (call_expression
+        function: (member_expression
+          object: (identifier)
+          property: (identifier)))))
+  (interpolation
+    (expression
+      (bracket_expression
+        object: (identifier)
+        property: (expression
+          (identifier))))))
+
+=========================================
+Prefix operators: typeof, double negation
+=========================================
+
+{{ typeof value === 'string' }}
+{{ !!flag }}
+{{ !done === expected }}
+
+---
+
+(document
+  (interpolation
+    (binary_expression
+      left: (unary_expression
+        operator: (unary_operator)
+        value: (expression
+          (identifier)))
+      right: (expression
+        (string))))
+  (interpolation
+    (unary_expression
+      operator: (unary_operator)
+      value: (unary_expression
+        operator: (unary_operator)
+        value: (expression
+          (identifier)))))
+  (interpolation
+    (binary_expression
+      left: (unary_expression
+        operator: (unary_operator)
+        value: (expression
+          (identifier)))
+      right: (expression
+        (identifier)))))
+
+====================================================
+Ternaries, pipes and ?? in call arguments and arrays
+====================================================
+
+{{ format(a ? b : c, rows | async, d ?? e) }}
+<p [class]="[on ? 'a' : 'b', size | cls]"></p>
+
+---
+
+(document
+  (interpolation
+    (expression
+      (call_expression
+        function: (identifier)
+        arguments: (arguments
+          (ternary_expression
+            condition: (expression
+              (identifier))
+            (ternary_operator)
+            consequence: (identifier)
+            (ternary_operator)
+            alternative: (expression
+              (identifier)))
+          (expression
+            (identifier)
+            pipes: (pipe_sequence
+              (pipe_operator)
+              (pipe_call
+                name: (identifier))))
+          (nullish_coalescing_expression
+            condition: (expression
+              (identifier))
+            (coalescing_operator)
+            default: (identifier))))))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (property_binding
+          (class_binding
+            (identifier))
+          (expression
+            (array
+              (ternary_expression
+                condition: (expression
+                  (identifier))
+                (ternary_operator)
+                consequence: (string)
+                (ternary_operator)
+                alternative: (expression
+                  (string)))
+              (expression
+                (identifier)
+                pipes: (pipe_sequence
+                  (pipe_operator)
+                  (pipe_call
+                    name: (identifier)))))))))
+    (end_tag
+      (tag_name))))
+
+=========================================
+Pipe arguments with operators and objects
+=========================================
+
+{{ value | slice:0:limit + 1 | translate: { n: count || 0 } }}
+
+---
+
+(document
+  (interpolation
+    (expression
+      (identifier)
+      pipes: (pipe_sequence
+        (pipe_operator)
+        (pipe_call
+          name: (identifier)
+          arguments: (pipe_arguments
+            (number)
+            (binary_expression
+              left: (expression
+                (identifier))
+              right: (expression
+                (number)))))
+        (pipe_operator)
+        (pipe_call
+          name: (identifier)
+          arguments: (pipe_arguments
+            (object
+              (pair
+                key: (identifier)
+                value: (conditional_expression
+                  left: (identifier)
+                  (conditional_operator)
+                  right: (number))))))))))
+
+==================================================
+@for: ?? in the iterable, a concatenation in track
+==================================================
+
+@for (item of items ?? []; track item.id + '-' + $index) {}
+
+---
+
+(document
+  (for_statement
+    (control_keyword)
+    declaration: (for_declaration
+      name: (identifier)
+      (special_keyword)
+      value: (nullish_coalescing_expression
+        condition: (expression
+          (identifier))
+        (coalescing_operator)
+        default: (array))
+      (special_keyword)
+      track: (binary_expression
+        left: (binary_expression
+          left: (expression
+            (member_expression
+              object: (identifier)
+              property: (identifier)))
+          right: (expression
+            (string)))
+        right: (expression
+          (identifier))))
+    body: (statement_block)))
+
+=========================================================================
+Event bindings: compound and keyed assignments; a binding without a value
+=========================================================================
+
+<button (click)="count += step * 2" (dblclick)="cache[key] = value" [disabled]></button>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (event_binding
+          (binding_name
+            (identifier))
+          (binary_expression
+            left: (expression
+              (identifier))
+            right: (binary_expression
+              left: (expression
+                (identifier))
+              right: (expression
+                (number))))))
+      (attribute
+        (event_binding
+          (binding_name
+            (identifier))
+          (assignment_expression
+            name: (bracket_expression
+              object: (identifier)
+              property: (expression
+                (identifier)))
+            value: (expression
+              (identifier)))))
+      (attribute
+        (property_binding
+          (binding_name
+            (identifier)))))
+    (end_tag
+      (tag_name))))
+
+====================================
+String concatenation and comparisons
+====================================
+
+{{ 'Hello ' + name + '!' }}
+{{ count + 1 > max }}
+
+---
+
+(document
+  (interpolation
+    (concatenation_expression
+      (string)
+      (expression
+        (identifier))
+      (string)))
+  (interpolation
+    (binary_expression
+      left: (binary_expression
+        left: (expression
+          (identifier))
+        right: (expression
+          (number)))
+      right: (expression
+        (identifier)))))
+
+==========================================================
+Microsyntax: key values that are calls, numbers and arrays
+==========================================================
+
+<tr *matRowDef="let row; columns: displayedColumns()"></tr>
+<p *cdkVirtualFor="let item of rows$; trackBy: trackByFn; templateCacheSize: 0"></p>
+<p *matHeaderRowDef="let r; columns: ['a', 'b']"></p>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_declaration
+            (special_keyword)
+            (structural_assignment
+              name: (identifier))
+            (structural_assignment
+              name: (identifier)
+              value: (expression
+                (call_expression
+                  function: (identifier))))))))
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_declaration
+            (special_keyword)
+            (structural_assignment
+              name: (identifier)
+              operator: (identifier)
+              value: (expression
+                (identifier)))
+            (structural_assignment
+              name: (identifier)
+              value: (identifier))
+            (structural_assignment
+              name: (identifier)
+              value: (expression
+                (number)))))))
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_declaration
+            (special_keyword)
+            (structural_assignment
+              name: (identifier))
+            (structural_assignment
+              name: (identifier)
+              value: (expression
+                (array
+                  (expression
+                    (string))
+                  (expression
+                    (string)))))))))
+    (end_tag
+      (tag_name))))
+
+========================================================
+Microsyntax: `row as file` bindings after the expression
+========================================================
+
+<div *cell="'title'; row as file; rowContext as context"></div>
+<div *cell="'errors'; row as row; config: { width: 25 }"></div>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_expression
+            (expression
+              (string))
+            (structural_assignment
+              name: (identifier)
+              (special_keyword)
+              alias: (identifier))
+            (structural_assignment
+              name: (identifier)
+              (special_keyword)
+              alias: (identifier))))))
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_expression
+            (expression
+              (string))
+            (structural_assignment
+              name: (identifier)
+              (special_keyword)
+              alias: (identifier))
+            named: (identifier)
+            (expression
+              (object
+                (pair
+                  key: (identifier)
+                  value: (expression
+                    (number)))))))))
+    (end_tag
+      (tag_name))))
+
+==================================
+Microsyntax: `let` without a value
+==================================
+
+<li *itemDef="let item; let i"></li>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_declaration
+            (special_keyword)
+            (structural_assignment
+              name: (identifier))
+            (structural_assignment
+              (special_keyword)
+              name: (identifier))))))
+    (end_tag
+      (tag_name))))
+
+===============================
+@for: let bindings before track
+===============================
+
+@for (item of items; let i = $index, last = $last; track item.id) {}
+
+---
+
+(document
+  (for_statement
+    (control_keyword)
+    declaration: (for_declaration
+      name: (identifier)
+      (special_keyword)
+      value: (expression
+        (identifier))
+      reference: (for_reference
+        (special_keyword)
+        alias: (assignment_expression
+          name: (identifier)
+          value: (expression
+            (identifier)))
+        alias: (assignment_expression
+          name: (identifier)
+          value: (expression
+            (identifier))))
+      (special_keyword)
+      track: (expression
+        (member_expression
+          object: (identifier)
+          property: (identifier))))
+    body: (statement_block)))
+
+==================================================================
+Microsyntax: several key-value pairs, `as` bindings, then and else
+==================================================================
+
+<ng-container *perms="canManage; committeeId: committee.id; orRole: role; then yes; else no"></ng-container>
+<div *cell="'menu'; row as user; config: { width: 40 }; isHidden: !canSee() && mobile"></div>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_expression
+            (expression
+              (identifier))
+            (structural_assignment
+              name: (identifier)
+              value: (expression
+                (member_expression
+                  object: (identifier)
+                  property: (identifier))))
+            (structural_assignment
+              name: (identifier)
+              value: (expression
+                (identifier)))
+            (special_keyword)
+            (identifier)
+            (special_keyword)
+            (identifier)))))
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_expression
+            (expression
+              (string))
+            (structural_assignment
+              name: (identifier)
+              (special_keyword)
+              alias: (identifier))
+            (structural_assignment
+              name: (identifier)
+              value: (expression
+                (object
+                  (pair
+                    key: (identifier)
+                    value: (expression
+                      (number))))))
+            named: (identifier)
+            (conditional_expression
+              left: (unary_expression
+                operator: (unary_operator)
+                value: (expression
+                  (call_expression
+                    function: (identifier))))
+              (conditional_operator)
+              right: (identifier))))))
+    (end_tag
+      (tag_name))))
+
+=================================
+An @ that starts no block is text
+=================================
+
+<code>@angular/core</code> user@example.com {{ '{' }}@@key{{ '}' }}
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name))
+    (text)
+    (text)
+    (end_tag
+      (tag_name)))
+  (text)
+  (text)
+  (text)
+  (interpolation
+    (expression
+      (string)))
+  (text)
+  (text)
+  (text)
+  (interpolation
+    (expression
+      (string))))
+
+==============================
+ICU cases on several lines
+==============================
+
+<span i18n>{count, plural,
+  =1 {one item}
+  other {{{ count }} items}
+}</span>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (attribute_name)))
+    (icu_expression
+      (expression
+        (identifier))
+      (icu_clause)
+      (icu_case
+        (icu_category)
+        (text))
+      (icu_case
+        (icu_category)
+        (interpolation
+          (expression
+            (identifier)))
+        (text)))
+    (end_tag
+      (tag_name))))
+
+================================================
+An assignment in parentheses in an event binding
+================================================
+
+<button (click)="open ? (open = false) : (open = true)"></button>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (event_binding
+          (binding_name
+            (identifier))
+          (ternary_expression
+            condition: (expression
+              (identifier))
+            (ternary_operator)
+            consequence: (group
+              (assignment_expression
+                name: (identifier)
+                value: (expression
+                  (identifier))))
+            (ternary_operator)
+            alternative: (expression
+              (group
+                (assignment_expression
+                  name: (identifier)
+                  value: (expression
+                    (identifier)))))))))
+    (end_tag
+      (tag_name))))
+
+====================================
+Void elements end at their start tag
+====================================
+
+<p>a<br>b {{ c }}<img src="x"> d</p>
+@if (on) {
+  <hr>
+}
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name))
+    (text)
+    (element
+      (start_tag
+        (tag_name)))
+    (text)
+    (interpolation
+      (expression
+        (identifier)))
+    (element
+      (start_tag
+        (tag_name)
+        (attribute
+          (attribute_name)
+          (quoted_attribute_value
+            (attribute_value)))))
+    (text)
+    (end_tag
+      (tag_name)))
+  (if_statement
+    (control_keyword)
+    condition: (if_condition
+      (expression
+        (identifier)))
+    consequence: (statement_block
+      (element
+        (start_tag
+          (tag_name))))))
+
+=================================
+Unquoted binding values stay text
+=================================
+
+<item [linkType]=linkTypes.None (select)=pick [x]="1"></item>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (property_binding
+          (binding_name
+            (identifier))
+          (attribute_value)))
+      (attribute
+        (event_binding
+          (binding_name
+            (identifier))
+          (attribute_value)))
+      (attribute
+        (property_binding
+          (binding_name
+            (identifier))
+          (expression
+            (number)))))
+    (end_tag
+      (tag_name))))
+
+==================================
+Microsyntax: a key without a value
+==================================
+
+<p *ngIf="ready; $"></p>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_expression
+            (expression
+              (identifier))
+            (structural_assignment
+              name: (identifier))))))
+    (end_tag
+      (tag_name))))
+
+============================================================
+Template literals: a dollar sign that starts no substitution
+============================================================
+
+{{ `$${price} or $` }}
+
+---
+
+(document
+  (interpolation
+    (expression
+      (template_string
+        (template_chars)
+        (template_substitution
+          (expression
+            (identifier)))
+        (template_chars)
+        (template_chars)))))
+
+==============================================
+Block parameters: empty parameters are skipped
+==============================================
+
+@if (ready;) {
+  a
+}
+@if (user$ | async; as user;) {
+  {{ user }}
+}
+@for (tab of tabs; track tab;) {
+  b
+}
+
+---
+
+(document
+  (if_statement
+    (control_keyword)
+    condition: (if_condition
+      (expression
+        (identifier)))
+    consequence: (statement_block
+      (text)))
+  (if_statement
+    (control_keyword)
+    condition: (if_condition
+      (expression
+        (identifier)
+        pipes: (pipe_sequence
+          (pipe_operator)
+          (pipe_call
+            name: (identifier)))))
+    reference: (if_reference
+      (special_keyword)
+      (identifier))
+    consequence: (statement_block
+      (interpolation
+        (expression
+          (identifier)))))
+  (for_statement
+    (control_keyword)
+    declaration: (for_declaration
+      name: (identifier)
+      (special_keyword)
+      value: (expression
+        (identifier))
+      (special_keyword)
+      track: (expression
+        (identifier)))
+    body: (statement_block
+      (text))))
+
+=====================================
+Animation callbacks as event bindings
+=====================================
+
+<div [@slide]="state" (@slide.start)="start($event)" (@slide.done)="done($event)"></div>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (animation_binding
+          (binding_name
+            (identifier))
+          trigger: (expression
+            (identifier))))
+      (attribute
+        (event_binding
+          (binding_name
+            (member_expression
+              object: (identifier)
+              property: (identifier)))
+          (expression
+            (call_expression
+              function: (identifier)
+              arguments: (arguments
+                (identifier))))))
+      (attribute
+        (event_binding
+          (binding_name
+            (member_expression
+              object: (identifier)
+              property: (identifier)))
+          (expression
+            (call_expression
+              function: (identifier)
+              arguments: (arguments
+                (identifier)))))))
+    (end_tag
+      (tag_name))))
+
+===================================================
+Assignments in the branches of a conditional action
+===================================================
+
+<button (click)="open ? count = count + 1 : (open = true)"></button>
+<button (click)="a ? b = 1 : c = 2"></button>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (event_binding
+          (binding_name
+            (identifier))
+          (ternary_expression
+            condition: (expression
+              (identifier))
+            (ternary_operator)
+            consequence: (assignment_expression
+              name: (identifier)
+              value: (binary_expression
+                left: (expression
+                  (identifier))
+                right: (expression
+                  (number))))
+            (ternary_operator)
+            alternative: (expression
+              (group
+                (assignment_expression
+                  name: (identifier)
+                  value: (expression
+                    (identifier)))))))))
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (event_binding
+          (binding_name
+            (identifier))
+          (ternary_expression
+            condition: (expression
+              (identifier))
+            (ternary_operator)
+            consequence: (assignment_expression
+              name: (identifier)
+              value: (expression
+                (number)))
+            (ternary_operator)
+            alternative: (assignment_expression
+              name: (identifier)
+              value: (expression
+                (number)))))))
+    (end_tag
+      (tag_name))))
+
+====================================================
+A no-break space between the tokens of an expression
+====================================================
+
+{{ a | translate }}
+<p> </p>
+
+---
+
+(document
+  (interpolation
+    (expression
+      (identifier)
+      pipes: (pipe_sequence
+        (pipe_operator)
+        (pipe_call
+          name: (identifier)))))
+  (element
+    (start_tag
+      (tag_name))
+    (text)
+    (end_tag
+      (tag_name))))
+
+=======================================
+Animations turned off with [@.disabled]
+=======================================
+
+<mat-tab-group [@.disabled]="true"></mat-tab-group>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (animation_binding
+          (binding_name
+            (identifier))
+          trigger: (expression
+            (identifier)))))
+    (end_tag
+      (tag_name))))
+
+==================================
+Microsyntax: a key without a colon
+==================================
+
+<div *popover="open; at position; type: kind"></div>
+<div *popover='open; at "top"'></div>
+<div *popover="open; at"></div>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_expression
+            (expression
+              (identifier))
+            (structural_assignment
+              name: (identifier)
+              value: (expression
+                (identifier)))
+            named: (identifier)
+            (expression
+              (identifier))))))
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_expression
+            (expression
+              (identifier))
+            (structural_assignment
+              name: (identifier)
+              value: (expression
+                (string)))))))
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_expression
+            (expression
+              (identifier))
+            (structural_assignment
+              name: (identifier))))))
+    (end_tag
+      (tag_name))))
+
+================================
+Event names with a leading colon
+================================
+
+<gv-link (:gv-link:click)="open($event)"></gv-link>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (event_binding
+          (binding_name
+            (identifier))
+          (expression
+            (call_expression
+              function: (identifier)
+              arguments: (arguments
+                (identifier)))))))
+    (end_tag
+      (tag_name))))
+
+=======================================
+Microsyntax: then and else with a colon
+=======================================
+
+<p *ngIf="ready; then: content; else: loading"></p>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_expression
+            (expression
+              (identifier))
+            (special_keyword)
+            (identifier)
+            (special_keyword)
+            (identifier)))))
+    (end_tag
+      (tag_name))))
+
+===================================
+Attribute names starting with a dot
+===================================
+
+<gv-popover .arrow="x"></gv-popover>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (end_tag
+      (tag_name))))
+
+==================
+ICU: an empty case
+==================
+
+<span>{count, plural, =0 {} =1 {one} other {many}}</span>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name))
+    (icu_expression
+      (expression
+        (identifier))
+      (icu_clause)
+      (icu_case
+        (icu_category))
+      (icu_case
+        (icu_category)
+        (text))
+      (icu_case
+        (icu_category)
+        (text)))
+    (end_tag
+      (tag_name))))
+
+==============================================
+Class bindings: escaped and dotted class names
+==============================================
+
+<p [class.max-w-\[600px\]]="a" [class.py-1.5]="b"></p>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (property_binding
+          (class_binding
+            (identifier)
+            (class_name))
+          (expression
+            (identifier))))
+      (attribute
+        (property_binding
+          (class_binding
+            (identifier)
+            (class_name))
+          (expression
+            (identifier)))))
+    (end_tag
+      (tag_name))))
+
+
+================================
+A processing instruction is text
+================================
+
+<p>a</p><?xml version="1.0"?><p>b</p>
+<div><svg><?xml version="1.0"?></svg></div>
+<br><?php echo 1; ?>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name))
+    (text)
+    (end_tag
+      (tag_name)))
+  (text)
+  (text)
+  (element
+    (start_tag
+      (tag_name))
+    (text)
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name))
+    (element
+      (start_tag
+        (tag_name))
+      (text)
+      (text)
+      (end_tag
+        (tag_name)))
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)))
+  (text)
+  (text))
+
+==============================
+Defer: a time without a unit
+==============================
+
+@defer {
+  <p>a</p>
+} @placeholder (minimum 300) {
+  <p>b</p>
+} @loading (after 100; minimum 1) {
+  <i>c</i>
+}
+
+---
+
+(document
+  (defer_statement
+    (control_keyword)
+    body: (statement_block
+      (element
+        (start_tag
+          (tag_name))
+        (text)
+        (end_tag
+          (tag_name)))))
+  placeholder: (placeholder_statement
+    (control_keyword)
+    (placeholder_minimum
+      minimum: (timed_expression
+        (special_keyword)
+        value: (number)))
+    body: (statement_block
+      (element
+        (start_tag
+          (tag_name))
+        (text)
+        (end_tag
+          (tag_name)))))
+  loading: (loading_statement
+    (control_keyword)
+    (loading_condition
+      condition: (timed_expression
+        (special_keyword)
+        value: (number))
+      condition: (timed_expression
+        (special_keyword)
+        value: (number)))
+    body: (statement_block
+      (element
+        (start_tag
+          (tag_name))
+        (text)
+        (end_tag
+          (tag_name))))))
+
+
+============================================
+For: a trailing semicolon after let bindings
+============================================
+
+@for (s of list; track s.id; let i = $index; let last = $last;) {
+  {{ i }}
+}
+
+---
+
+(document
+  (for_statement
+    (control_keyword)
+    declaration: (for_declaration
+      name: (identifier)
+      (special_keyword)
+      value: (expression
+        (identifier))
+      (special_keyword)
+      track: (expression
+        (member_expression
+          object: (identifier)
+          property: (identifier))))
+    reference: (for_reference
+      (special_keyword)
+      alias: (assignment_expression
+        name: (identifier)
+        value: (expression
+          (identifier)))
+      (special_keyword)
+      alias: (assignment_expression
+        name: (identifier)
+        value: (expression
+          (identifier))))
+    body: (statement_block
+      (interpolation
+        (expression
+          (identifier))))))
+
+
+========================================
+Structural directives: an unquoted value
+========================================
+
+<ng-container *ngTemplateOutlet=content></ng-container>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (attribute_value))))
+    (end_tag
+      (tag_name))))
+
+
+=======================================================
+Class bindings: any character up to the closing bracket
+=======================================================
+
+<p [class.max-w-33%]="a" [class.@lg:flex]="b" [class.*:p-2]="c"></p>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (property_binding
+          (class_binding
+            (identifier)
+            (class_name))
+          (expression
+            (identifier))))
+      (attribute
+        (property_binding
+          (class_binding
+            (identifier)
+            (class_name))
+          (expression
+            (identifier))))
+      (attribute
+        (property_binding
+          (class_binding
+            (identifier)
+            (class_name))
+          (expression
+            (identifier)))))
+    (end_tag
+      (tag_name))))
+
+
+=====================================
+Character references as string quotes
+=====================================
+
+<span>{{ "k" | translate: {e: (s | truncate: true: 6: &apos;...&apos;)} }}</span>
+<span [p]="{i: s | truncate:6:&apos;...&apos;}" [q]="&quot;x&quot; + y"></span>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name))
+    (interpolation
+      (expression
+        (string)
+        pipes: (pipe_sequence
+          (pipe_operator)
+          (pipe_call
+            name: (identifier)
+            arguments: (pipe_arguments
+              (object
+                (pair
+                  key: (identifier)
+                  value: (expression
+                    (group
+                      (expression
+                        (identifier)
+                        pipes: (pipe_sequence
+                          (pipe_operator)
+                          (pipe_call
+                            name: (identifier)
+                            arguments: (pipe_arguments
+                              (identifier)
+                              (number)
+                              (string))))))))))))))
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (property_binding
+          (binding_name
+            (identifier))
+          (expression
+            (object
+              (pair
+                key: (identifier)
+                value: (expression
+                  (identifier)
+                  pipes: (pipe_sequence
+                    (pipe_operator)
+                    (pipe_call
+                      name: (identifier)
+                      arguments: (pipe_arguments
+                        (number)
+                        (string))))))))))
+      (attribute
+        (property_binding
+          (binding_name
+            (identifier))
+          (binary_expression
+            left: (expression
+              (string))
+            right: (expression
+              (identifier))))))
+    (end_tag
+      (tag_name))))
+
+=====================================
+Regular expressions as call arguments
+=====================================
+
+<p [a]="x.replace(/\s+/g, '-')"></p>
+<p [a]="
+  's-' +
+  x.replace(/\s+/g, '-') +
+  y
+"></p>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (property_binding
+          (binding_name
+            (identifier))
+          (expression
+            (member_expression
+              object: (identifier)
+              call: (call_expression
+                function: (identifier)
+                arguments: (arguments
+                  (regular_expression
+                    pattern: (regular_expression_pattern)
+                    flags: (regular_expression_flags))
+                  (string))))))))
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (property_binding
+          (binding_name
+            (identifier))
+          (binary_expression
+            left: (binary_expression
+              left: (expression
+                (string))
+              right: (expression
+                (member_expression
+                  object: (identifier)
+                  call: (call_expression
+                    function: (identifier)
+                    arguments: (arguments
+                      (regular_expression
+                        pattern: (regular_expression_pattern)
+                        flags: (regular_expression_flags))
+                      (string))))))
+            right: (expression
+              (identifier))))))
+    (end_tag
+      (tag_name))))
+
+====================================================
+Assignments as the right operand of a logical action
+====================================================
+
+<p (mouseenter)="ok && open = true" (click)="ok && x = a || b" (blur)="a || b && c = !c"></p>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (event_binding
+          (binding_name
+            (identifier))
+          (conditional_expression
+            left: (identifier)
+            (conditional_operator)
+            right: (assignment_expression
+              name: (identifier)
+              value: (identifier)))))
+      (attribute
+        (event_binding
+          (binding_name
+            (identifier))
+          (conditional_expression
+            left: (identifier)
+            (conditional_operator)
+            right: (assignment_expression
+              name: (identifier)
+              value: (conditional_expression
+                left: (identifier)
+                (conditional_operator)
+                right: (identifier))))))
+      (attribute
+        (event_binding
+          (binding_name
+            (identifier))
+          (conditional_expression
+            left: (identifier)
+            (conditional_operator)
+            right: (conditional_expression
+              left: (identifier)
+              (conditional_operator)
+              right: (assignment_expression
+                name: (identifier)
+                value: (unary_expression
+                  operator: (unary_operator)
+                  value: (expression
+                    (identifier)))))))))
+    (end_tag
+      (tag_name))))
+
+====================================
+Microsyntax: context without a colon
+====================================
+
+<ng-template *ngTemplateOutlet="node; context { $implicit: item }"></ng-template>
+<ng-template *ngTemplateOutlet="node; context: ctx"></ng-template>
+
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_expression
+            (expression
+              (identifier))
+            (special_keyword)
+            (expression
+              (object
+                (pair
+                  key: (identifier)
+                  value: (expression
+                    (identifier)))))))))
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (structural_directive
+          (identifier)
+          (structural_expression
+            (expression
+              (identifier))
+            (special_keyword)
+            (expression
+              (identifier))))))
+    (end_tag
+      (tag_name))))

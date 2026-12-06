@@ -156,6 +156,7 @@
 (ref_specifier) @keyword.storage.modifier.ref
 
 (snapshot_type "@" @keyword.storage.modifier.ref)
+(reference_type "&" @keyword.storage.modifier.ref)
 
 [
   "const"

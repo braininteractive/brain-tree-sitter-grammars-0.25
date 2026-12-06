@@ -66,6 +66,8 @@ enum TokenType {
 
   T_TABLE,
   T_CLASSIFIER_MARK,
+
+  T_LINK,
 };
 
 #endif /* TREE_SITTER_RST_TOKENS_H_ */

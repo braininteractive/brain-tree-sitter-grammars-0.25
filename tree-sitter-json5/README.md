@@ -5,7 +5,8 @@
 ## Provenance
 
 - **Upstream:** <https://github.com/Joakker/tree-sitter-json5> (fork of commit `248b856`, 2026-05-04)
-- **Changes vs upstream:** Rust binding modernized to the `tree-sitter-language` `LanguageFn` API (`pub const LANGUAGE`); `tree-sitter` moved from a hard dependency to a dev-dependency; `parser.c` regenerated with tree-sitter-cli 0.25.10 (ABI 15); added a smoke-test corpus (`test/corpus_smoke/`, synthetic samples) and `tests/smoke.rs`. No grammar-rule changes.
+- **Changes vs upstream:** Rust binding modernized to the `tree-sitter-language` `LanguageFn` API (`pub const LANGUAGE`); `tree-sitter` moved from a hard dependency to a dev-dependency; `parser.c` regenerated with tree-sitter-cli 0.25.10 (ABI 15); added a smoke-test corpus (`test/corpus_smoke/`, synthetic samples) and `tests/smoke.rs`. No grammar-rule changes until fork.15 (see below).
+- **fork.15 (reference cross-check):** compared with the reference `json5` package (parsed values) on the local corpus: 51 of 51 files agree before and after. Fixes, from the JSON5 specification: white space includes NBSP, BOM, LS, PS and every `Zs` character; identifiers follow ECMAScript `IdentifierName` (Unicode letters, combining marks, digits, connectors, ZWNJ/ZWJ and `\uXXXX` escapes); in strings any character but a digit 1-9 or a line terminator may be escaped, `\0` is NUL and an escaped LS, PS or CR continues the line; a line comment ends at any line terminator (LF, CR, LS, PS). `grammar.ts` and `grammar.js` both changed. Cases in `test/corpus/fork.txt` and `test/corpus/fork_crlf.txt` (kept byte for byte by `.gitattributes`). Parse states 31 → 31; node-types.json unchanged. Real code (local corpus, 51 files): clean 100% of valid files before and after, 0 regressions, 0 changed trees.
 - **Rebase policy:** binding-only diff — this fork is rebased onto upstream whenever upstream moves, and retired if upstream adopts the same binding shape.
 - **Upstream PR:** pending (link will be added here once opened).
 
@@ -35,7 +36,7 @@ presence of the expected node kinds (`object`, `array`, `member`, `comment`).
 
 ## License
 
-MIT, unchanged from upstream — see [LICENSE](LICENSE).
+MIT, © 2026 braininteractive; the upstream notice (© 2021 Joaquín Andrés León Ulloa) is kept in [LICENSE](LICENSE).
 
 ## Maintenance & support
 

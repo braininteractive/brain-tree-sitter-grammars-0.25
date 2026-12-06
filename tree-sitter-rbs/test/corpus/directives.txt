@@ -88,3 +88,31 @@ use Foo::*
   (use_clause
    (namespace
     (constant)))))
+
+==================
+use clauses for interfaces and type aliases
+==================
+
+use Parser::AST::_Condition, Steep::Diagnostic::Ruby::template as diagnostics_config
+
+---
+
+(program
+  (use_directive
+    (use_clause
+      (type_name
+        (namespace
+          (namespace
+            (constant))
+          (constant))
+        (interface)))
+    (use_clause
+      (type_name
+        (namespace
+          (namespace
+            (namespace
+              (constant))
+            (constant))
+          (constant))
+        (identifier))
+      (simple_type_name))))

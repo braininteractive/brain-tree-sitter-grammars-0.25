@@ -299,17 +299,21 @@ in the "Dynamic Argument Expression Constraints" section below.
         (tag_name)
         (directive_attribute
           (directive_name)
-          (dynamic_directive_value
-            (ERROR
-              (UNEXPECTED 'f')
-              (UNEXPECTED '+' )))
-            (quoted_attribute_value
-              (attribute_value))))
-        (text)
-        (end_tag
-          (tag_name)))
+          (ERROR)
+          (directive_value))
+        (attribute
+          (attribute_name))
+        (attribute
+          (attribute_name))
+        (attribute
+          (attribute_name)
+          (quoted_attribute_value
+            (attribute_value))))
+      (text)
       (end_tag
-        (tag_name))))
+        (tag_name)))
+    (end_tag
+      (tag_name))))
 
 ================================================================================
 Directives - Modifiers (https://vuejs.org/v2/guide/syntax.html#Modifiers)

@@ -364,8 +364,20 @@ static bool tag_can_contain(Tag *self, const Tag *other) {
         case OPTGROUP:
             return child != OPTGROUP;
 
+        // The implied end tags the Svelte compiler also closes
+        // (`closing_tag_omitted`): `<option>a<option>b`, `<thead><tbody>`.
+        case OPTION:
+            return child != OPTION && child != OPTGROUP;
+
+        case THEAD:
+        case TBODY:
+            return child != TBODY && child != TFOOT;
+
+        case TFOOT:
+            return child != TBODY;
+
         case TR:
-            return child != TR;
+            return child != TR && child != TBODY;
 
         case TD:
         case TH:

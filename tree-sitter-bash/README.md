@@ -98,12 +98,121 @@
 >   `translated_string`, `negated_command` `variable_assignments`. The six snippets parked in
 >   `test/corpus_gaps/` parse and the folder is removed. Corpus: `test/corpus/fork_additions.txt`
 >   (9 cases).
+> - fork.15, cross-checked against `shfmt` and `bash -n`. Method: each file is parsed by the fork,
+>   by `shfmt --to-json` (mvdan/sh v3.15.0) and by `bash -n` (bash 5.3.0); where shfmt and the
+>   fork both parse a file, its commands, pipelines, lists, redirections, expansions and
+>   substitutions and their nesting are compared. Each class of disagreement was reduced to a
+>   synthetic case, checked against the bash manual and fixed in `grammar.js` or `src/scanner.c`.
+>   Inputs: the local corpus (29,017 files) and 64 downloaded projects in 15 rounds (5,674 files,
+>   deleted after use: version managers, test frameworks, shell frameworks and prompts, security
+>   audits, Docker images and installers, distro build scripts, git, Kubernetes and tmux tools,
+>   VPN installers, ACME clients, game servers, mail stacks); the last two rounds found no new
+>   class. Fixes (cases in `test/corpus/fork_additions.txt` and `test/corpus/crlf.txt`):
+>   1. Statements (SHELL GRAMMAR): `!` negates a whole pipeline (`! a | b`, `! cmd 2>&1`); a
+>      pipeline holds no `&&`/`||` list (`a | b || c`); a redirection belongs to the command
+>      before it, never to a list or a pipeline (`a && b >x`, `a | b 2>&1`); redirections
+>      between the arguments are the command's (`echo >&2 "msg"`, `redirect` children of
+>      `command`; upstream made the arguments more destinations); every redirection after a
+>      function body is the function's; redirections or assignments alone end at the end of the
+>      line (a newline token with lexical precedence); `time` before any compound command;
+>      `if a && { b; } then`.
+>   2. Redirections: `{fd}>file` and `{a[i]}<&-` (`file_descriptor`), `0</dev/null`, `2>&-` takes
+>      no word, a destination is one word, `cat - <<EOF` keeps its `-` (the scanner skipped it).
+>   3. Here-documents: the here-document is the last redirection; the rest of its line, its body
+>      and the statement continued by a line-ending `&&`/`||`/`|` are inside it
+>      (`cat <<EOF | sort &&`), also `cat <<EOF &`; in an unquoted body, expansions after the
+>      blanks that start a line (`  $a`), backtick substitutions and `$((…))`; a `$` that starts
+>      no expansion is text; an empty CRLF line no longer hides the delimiter.
+>   4. `[ ]` and `[[ ]]` (CONDITIONAL EXPRESSIONS): `!` negates a whole comparison; `=` and `=~`
+>      have the precedence of `==`; the right side of `==`, `=` and `!=` is a pattern, with
+>      quoted and expanded parts and text glued after them (`a${v}-b*`), and only `=~` takes a
+>      regex; operands are words, without arithmetic operators (`~/f`, `=~ --x`); escaped
+>      grouping parentheses in `[ ]` (`[ \( -f a \) -o \( -f b \) ]`); a word of `[` or `]` ends
+>      at a blank (`echo [ a ] ]`).
+>   5. Strings and words: the text of a double-quoted string is one `string_content` up to `"`, a
+>      backtick or `$`, blanks and newlines included (upstream dropped the blank of `" $x"`); `$`
+>      before a blank is text, `$1z` is `$1` and `z`, `$"…"` is a `translated_string` wherever a
+>      word stands; a backslash escapes any character, a blank included (`tr -d \ `); a line
+>      continuation is removed before the next token is read: inside a word it joins the halves
+>      (`--opt=a,\` newline `b`), and after it the scanner still reads its own tokens (a
+>      backtick, a name before `=`, a file descriptor, `<<`); `$d/$a-x`, `export GIT_$1_NAME`
+>      and `--file=<(cmd)` are one word each; `0x7f` is a number.
+>   6. Backtick substitutions are scanned (the open substitution is kept in the scanner state) in
+>      words, strings and here-document bodies. bash removes one level of backslashes first, so
+>      `\\(` is an escaped `(`, `\"` in a substitution inside a string is a quote, and of a run of
+>      N backslashes before `$` the string sees N/2 (`` `echo "\\$x"` `` is text). A backtick
+>      pair holding only a comment is a `command_substitution` with a `comment` (fork.13 aliased
+>      it to `comment`).
+>   7. `${…}` operands: the pattern of `${v#p}`, `${v%p}`, `${v/p/s}` and `${v^p}` is a word whose
+>      quoted and expanded parts are parsed; offsets `$n`, `a[0]`, `(…)`, `~0`; `$((…))`,
+>      `<(cmd)`, `$@` and `$_x` in operands; a `(` that no `)` closes is text (`${v-(}`).
+>   8. Arithmetic: `$((…))` is an `arithmetic_expansion` in words, strings, operands and
+>      here-documents, nested ones too (upstream: a command substitution holding a subshell); an
+>      index inside arithmetic is arithmetic; assignment operators share one level and, like `**`,
+>      group to the right; `a ? b : c ? d : e` nests in the alternative; unary operators bind
+>      tighter than binary ones; `for ((i = -n; !done; i++))`, `c <= '30'`, `0x$h`.
+>   9. `case`: the last item's `;;` is its `termination`, and it may end with `;&` or `;;&`; a
+>      pattern ends at its `)` (`*)cmd;;`) and may hold `$name`, `$((…))` or `$'…'`.
+>      `unset arr[$i]` is a `subscript`.
+>   10. Long invalid input: in error recovery the scanner no longer reads an expansion word
+>      ahead, like its other read-ahead branches; each position read on to the next `}` or
+>      quote, which was quadratic. A 1 MB run of NUL bytes and 50,000 nested `<a>` tags took more
+>      than a minute; now 0.06 s and 1.6 s (runtime 0.25.10; 0.06 s and 0.37 s on 0.27.1).
+> - fork.15 node-types (`tools/node_types_diff.py` against fork.14), four breaking changes:
+>   (a) `comment` leaves the `_primary_expression` supertype, and so every field and unnamed
+>   child list that took it (a backtick comment is a `command_substitution` now);
+>   (b) `function_definition.redirect` is multiple (`f() { …; } >log 2>&1`);
+>   (c) `redirected_statement.body` no longer takes `list`, `negated_command`, `pipeline` or
+>   `redirected_statement` (a redirection binds to the command before it);
+>   (d) `test_command` no longer takes `postfix_expression` or `ternary_expression` children.
+>   Additive: `command` takes the compound commands and `test_command` after `time`;
+>   `negated_command` a pipeline and any statement; `test_command` a `negated_command`;
+>   `unset_command` a `subscript`; `heredoc_redirect` the operator `&`; arithmetic nodes,
+>   `heredoc_body` and `compound_statement` an `arithmetic_expansion`; C-style `for` operands,
+>   subscripts and assignment values a `ternary_expression`; two anonymous tokens.
+> - fork.15 corrected expectations: the old tree contradicted `bash -n`, shfmt and the rule cited
+>   (bash manual sections; POSIX where named). Test names and inputs are kept.
+>   - Commands with arguments: `echo $sing\` newline `levar` is `$singlevar` (QUOTING, Escape
+>     Character: a backslash-newline is removed before the word is read; POSIX 2.2.1).
+>   - File redirects: `{fd}<&-` is a redirection (REDIRECTION: `{varname}` may stand for the file
+>     descriptor); `cmd 2>/dev/null -q x` keeps `-q x` as arguments (redirections may appear
+>     anywhere in a simple command); `! cmd >x` negates the redirected command (Pipelines).
+>   - Variable expansions with operators: the quoted `'N'` of `${M/'N'*/O}` is a `raw_string`
+>     (Parameter Expansion: the pattern is expanded like a word, and its quoted characters match
+>     themselves).
+>   - Variable Expansions: Regex: the same rule for `'-roff2html'` in `${f/'-roff2html'*/'-ref'}`.
+>   - Variable Expansions: Bizarre Cases: blanks inside double quotes are text (Double Quotes).
+>   - Escaped whitespace: `echo 1 \ 2 \ 3` passes `1`, ` 2` and ` 3` (Escape Character: the
+>     backslash keeps the next character, a blank included).
+>   - C-style for statements: in `((i%9)) || printf " " >&2` the redirection is `printf`'s
+>     (SHELL GRAMMAR, Simple Commands and Lists).
+>   - Test commands with regexes: `[[ ! a =~ b ]]` negates the comparison, and the right side of
+>     `[[ $b = foo* ]]` is a pattern (`[[`: `=` is `==`, whose right side is a pattern).
+>   - Literal dollar (fork13): `$" "` keeps its blank (Locale-Specific Translation, Double Quotes).
+>   - Quoted pattern parts in a replacement (fork13): the quoted part is a `raw_string`
+>     (Parameter Expansion, as above).
+>   - Pattern comparison combined with && / || (fork13): `=` takes a pattern and `! $1 =~ x`
+>     negates the comparison (`[[`, as above).
+>   - Backtick comment between arguments (fork13): `` `# note` `` is a command substitution
+>     holding a comment (Command Substitution; Comments).
+>   - Escaped characters inside a word (fork13): `$dir/$a\,$b,*` is one word (Escape Character;
+>     Definitions: only a metacharacter ends a word).
+>   - Closing braces that are words or close a group (fork): `] ]` is two words (Definitions).
+>   - Substitutions and subshells that start with a subshell (fork.14): ``` y=$() z=`` ``` ends
+>     at the newline (Simple Commands: a newline is a control operator).
+>   - Patterns and regular expressions with brackets, quotes and continuations (fork.14):
+>     `[[ $s = *"a b"* ]]` is a pattern; the `1` of `test $c == 1` is a plain argument, not a
+>     `regex` (outside `[[ ]]` an operator is a word; only `[[ … =~ … ]]` takes a regex).
+>   - Here-document bodies starting with an escape, braces in patterns, here-strings after groups
+>     (fork.14): `` `c` `` in an unquoted body is a command substitution (Here Documents: an
+>     unquoted body undergoes command substitution).
 > - Rust crate: version 0.25.1 kept, `links = "tree_sitter_bash"`, `cc` 1.1 → 1.2;
 >   `bindings/rust/lib.rs` keeps the upstream API (`LANGUAGE`, `NODE_TYPES`, `HIGHLIGHT_QUERY`) —
 >   its doc example now parses Bash 5.3 code; `bindings/rust/build.rs` unchanged (C11, `parser.c`
 >   + `scanner.c`). Only `tree_sitter_bash` and `tree_sitter_bash_external_scanner_*` are exported.
 > - Added a synthetic smoke set (`test/corpus_smoke/`) and `tests/smoke.rs`.
-> **Upstream corpus:** 100/100 (136/136 with the fork cases).
+> **Upstream corpus:** 100/100, eight expectations corrected in fork.15 (212/212 with the fork
+> cases).
 > **Real code (fork.13):** a local corpus of 29,171 `.sh`/`.bash` files: 28,404 → 28,983 clean
 > (97.37 % → 99.36 % of all files), 0 regressions and 608 fixed against crates.io 0.25.1; clean
 > trees that changed are fixes (`-$$`, backticks in operands, escaped characters, `$$`). Of the
@@ -128,6 +237,27 @@
 > levels of a backtick inside double quotes): 28,890 of 28,893 valid files clean (99.99 %).
 > Downloaded checks (deleted after use): neofetch + Bash-it + acme.sh, 651 files: fork.13 4
 > failing, fork.14 0.
+> **Real code (fork.15):** the same 29,017 files: 28,890 → 28,889 clean (99.56 %). Against
+> fork.14, 4 fixed (the 3 files of the fork.14 backtick-escape gap and one on the invalid list) and
+> 5 newly failing: five copies of one script whose unquoted here-document holds
+> `` `docs/<name>/<version>` ``, which bash runs as a command substitution and rejects (a `>`
+> with no word), as does shfmt; fork.14 read those backticks as text. 9,896 files changed their
+> tree, every change traced to a fix above (the most files: the text of a string kept whole,
+> 3,553; the last `;;` of a `case`, 3,169; a redirection bound to the command before it, 2,755;
+> `!` over a whole pipeline, 1,953; redirections between arguments, 791). AddressSanitizer: 0
+> findings; 0 timeouts, 0 crashes. Of the 128 failing files, 43 are rejected by `bash -n` (20 Helm
+> templates, 15 PHP, 4 Tcl, Ruby, Scala, a Symfony template, a placeholder) and 85 pass it but
+> fail when run or are not Bash: 63 Maven-filtered `${a.b}`, 12 Helm/Go `{{ }}`, the 5
+> here-documents above, 2 `${v:%.*}`, 2 words after the closing `]` of a test, one zsh-only
+> branch. Agreement with shfmt on the files both parse (the same commands, pipelines, lists,
+> redirections, expansions, substitutions and nesting): fork.14 21,549 of 28,846 (74.70 %),
+> fork.15 28,807 of 28,850 (99.85 %). The 43 that differ: a shfmt precedence bug with `&&`/`||`
+> inside `[[ ]]` (18), here-documents whose line goes on after the operator (7, the fork's
+> here-document design), `!(…)` and `![` (5), `[["$x"` without a blank (4; bash runs a command
+> whose name starts with `[[`), `time` pipelines (3) and 6 single cases. Cost against fork.14:
+> 14,363 → 13,011 parse states (the here-document pipeline takes 1,252 of them), 1,858 → 1,408
+> large states, `src/parser.c` 23.7 → 19.0 MB, corpus parse time 5.71 → 5.61 s.
+> `tree-sitter fuzz` with seeds 1, 2 and 3: 0 failures.
 > **Smoke set:** Bash 5.3, 17 synthetic files — indexed/associative arrays, `[[ ]]` with `=~`,
 > `(( ))`/`$(( ))`/`let`, process substitution, heredocs (`<<EOF`, `<<-EOF`, `<<'EOF'`,
 > `<<"EOF"`, piped, inside `$( )`), here-strings, parameter expansions (`${v:-d}`, `${v//a/b}`,
@@ -137,13 +267,21 @@
 > `select`, `trap`, subshells, `|&`, `&>`, `>&2`, `{fd}>`, `<>`, nested command substitution in
 > strings, `set -euo pipefail` scripts, Bash 5.1/5.2 additions and Bash 5.3 `${ …; }` /
 > `${| …; }` — 0 ERROR / 0 MISSING nodes (`cargo test` gate: `!root.has_error()`).
-> **Known gaps:** a backtick substitution inside double quotes is lexed once, so its second
-> level of escapes is not undone (`` "`eval echo \"\\${${p}_x}\"`" ``, `` "`find \\( … \\)`" ``);
-> a here-document opened in a pipeline whose line ends with `&&` after a later command
-> (`cat <<E | x &&`). The parked snippets of fork.12 and fork.13 (`test/corpus_gaps/`) are all
-> fixed (fork.14) and the folder is gone.
-> Notes: `{fd}>file` parses without error but the `{fd}` name is a plain `concatenation`
-> argument; only numeric ranges `{1..10}` become `brace_expression` (`{a,b}` stays words).
+> **Known gaps:** a here-document followed on its line by `; then`, `; do` or `; }`
+> (`if grep -q x <<EOF; then`, `{ cat <<EOF; }`) is an ERROR, as in fork.14: the rest of the line
+> is nested in the `heredoc_redirect`, so the keyword or brace that closes the enclosing command
+> cannot be reached. Reading here-document bodies as extras, as tree-sitter-ruby does, would fix
+> it but changes the tree of every here-document; none of the 29,017 files has it. Also an ERROR:
+> `${a: -$n}` (a blank, then an expansion as the offset), and constructs seen only in ble.sh:
+> names glued to more text in arithmetic, nested subscripts outside arithmetic (`${a[b[1]]}`),
+> `${v:$'1'}`, some function names with braces, and `{ time ( a ) }`, which fork.14 parsed
+> (covering it again costs 47 % more parse states). An unquoted `\$` in a backtick substitution
+> is still read as an escaped `$` (bash removes the backslash, then expands). Clean although bash
+> rejects them: placeholders such as `<x y>` at the end of a line, whose `>` takes the next line's
+> first word (11 files), CRLF scripts, where bash reads the CR as part of a word (6), and a
+> gettext call `_("…")` (1). The parked snippets of fork.12 and fork.13 (`test/corpus_gaps/`) are
+> all fixed (fork.14) and the folder is gone.
+> Notes: only numeric ranges `{1..10}` become `brace_expression` (`{a,b}` stays words).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** grammar fixes + regenerated sources + Rust binding/test diff, rebased onto
 > upstream when it moves; each fix is dropped once upstream ships an equivalent.

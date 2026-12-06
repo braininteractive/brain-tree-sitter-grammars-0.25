@@ -12,6 +12,9 @@ enum TokenType {
     LEADING_CHILD_COMBINATOR,
     LEADING_SIBLING_COMBINATOR,
     LEADING_ADJACENT_SIBLING_COMBINATOR,
+    BINARY_PLUS,
+    BINARY_MINUS,
+    UNARY_MINUS,
 };
 
 static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
@@ -285,12 +288,42 @@ bool tree_sitter_less_external_scanner_scan(void *payload, TSLexer *lexer, const
         return false;
     }
 
-    if (valid_symbols[URL_NAME] && !valid_symbols[DESCENDANT_OP] && !valid_symbols[PSEUDO_CLASS_SELECTOR_COLON]) {
+    if ((valid_symbols[URL_NAME] || valid_symbols[BINARY_PLUS] || valid_symbols[BINARY_MINUS] ||
+         valid_symbols[UNARY_MINUS]) &&
+        !valid_symbols[DESCENDANT_OP] && !valid_symbols[PSEUDO_CLASS_SELECTOR_COLON]) {
+        bool spaced = false;
         while (iswspace(lexer->lookahead)) {
             skip(lexer);
+            spaced = true;
         }
-        if (towlower(lexer->lookahead) == 'u') {
+        if (valid_symbols[URL_NAME] && towlower(lexer->lookahead) == 'u') {
             return scan_url_name(lexer);
+        }
+        int32_t op = lexer->lookahead;
+        if (op != '+' && op != '-') {
+            return false;
+        }
+        advance(lexer);
+        lexer->mark_end(lexer);
+        int32_t next = lexer->lookahead;
+        // As in Less's parser: `+` and `-` are operators when no space precedes them
+        // or a space follows them (`@a+15px`, `10px-5px`, `@a - 1`), never in `@a -1px`
+        // (two values).
+        if (!spaced || iswspace(next) || lexer->eof(lexer)) {
+            if (op == '+' && valid_symbols[BINARY_PLUS]) {
+                lexer->result_symbol = BINARY_PLUS;
+                return true;
+            }
+            if (op == '-' && valid_symbols[BINARY_MINUS]) {
+                lexer->result_symbol = BINARY_MINUS;
+                return true;
+            }
+        }
+        // Otherwise a `-` right before a variable, a property reference or a
+        // parenthesis negates it: `@a -@b` is two values, `-(@a / 2)` one.
+        if (op == '-' && valid_symbols[UNARY_MINUS] && (next == '@' || next == '$' || next == '(')) {
+            lexer->result_symbol = UNARY_MINUS;
+            return true;
         }
         return false;
     }

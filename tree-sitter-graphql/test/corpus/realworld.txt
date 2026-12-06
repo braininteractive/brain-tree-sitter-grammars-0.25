@@ -129,3 +129,174 @@ Comment-only document
 
 (source_file
   (comment))
+
+================================================================================
+Descriptions on operations, fragments and variable definitions
+================================================================================
+
+"""
+Fetch the viewer.
+"""
+query Viewer(
+  "Page size"
+  $first: Int = 10
+) {
+  viewer { name }
+}
+
+"Reusable fields"
+fragment Names on User {
+  name
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (document
+    (definition
+      (executable_definition
+        (operation_definition
+          (description
+            (string_value))
+          (operation_type)
+          (name)
+          (variable_definitions
+            (variable_definition
+              (description
+                (string_value))
+              (variable
+                (name))
+              (type
+                (named_type
+                  (name)))
+              (default_value
+                (value
+                  (int_value)))))
+          (selection_set
+            (selection
+              (field
+                (name)
+                (selection_set
+                  (selection
+                    (field
+                      (name))))))))))
+    (definition
+      (executable_definition
+        (fragment_definition
+          (description
+            (string_value))
+          (fragment_name
+            (name))
+          (type_condition
+            (named_type
+              (name)))
+          (selection_set
+            (selection
+              (field
+                (name)))))))))
+
+================================================================================
+String escapes of the specification
+================================================================================
+
+query {
+  search(text: "tab\t quote\" slash\/ é \u{1F600}")
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (document
+    (definition
+      (executable_definition
+        (operation_definition
+          (operation_type)
+          (selection_set
+            (selection
+              (field
+                (name)
+                (arguments
+                  (argument
+                    (name)
+                    (value
+                      (string_value))))))))))))
+
+================================================================================
+Unknown string escape is an error
+================================================================================
+
+query {
+  search(text: "\x41")
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (document
+    (definition
+      (executable_definition
+        (operation_definition
+          (operation_type)
+          (selection_set
+            (selection
+              (field
+                (name)
+                (arguments
+                  (argument
+                    (name)
+                    (ERROR
+                      (UNEXPECTED '\'))
+                    (value
+                      (int_value)))
+                  (ERROR))))))))))
+
+================================================================================
+Form feed is not ignored whitespace
+================================================================================
+
+query {
+  a  b
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (document
+    (definition
+      (executable_definition
+        (operation_definition
+          (operation_type)
+          (selection_set
+            (selection
+              (field
+                (name)))
+            (ERROR
+              (UNEXPECTED 12))))))))
+
+================================================================================
+Directive definition location
+================================================================================
+
+directive @specifiedBy(url: String!) on SCALAR | DIRECTIVE_DEFINITION
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (document
+    (definition
+      (type_system_definition
+        (directive_definition
+          (name)
+          (arguments_definition
+            (input_value_definition
+              (name)
+              (type
+                (non_null_type
+                  (named_type
+                    (name))))))
+          (directive_locations
+            (directive_locations
+              (directive_location
+                (type_system_directive_location)))
+            (directive_location
+              (type_system_directive_location))))))))

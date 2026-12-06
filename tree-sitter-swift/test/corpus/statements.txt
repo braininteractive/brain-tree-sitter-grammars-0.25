@@ -350,7 +350,7 @@ case let .isExecutable(path?):
           (pattern
             (simple_identifier))))
       (statements
-        (simple_identifier)))
+        (control_transfer_statement)))
     (switch_entry
       (switch_pattern
         (pattern
@@ -361,7 +361,7 @@ case let .isExecutable(path?):
         (pattern
           (simple_identifier)))
       (statements
-        (simple_identifier)))
+        (control_transfer_statement)))
     (switch_entry
       (modifiers
         (attribute
@@ -2430,17 +2430,17 @@ If try
 
 (source_file
   (if_statement
-    (conjunction_expression
+    (try_expression
+      (try_operator)
       (conjunction_expression
-        (try_expression
-          (try_operator)
+        (conjunction_expression
           (equality_expression
             (simple_identifier)
-            (nil_literal)))
-        (simple_identifier))
-      (prefix_expression
-        (bang)
-        (simple_identifier)))
+            (nil_literal))
+          (simple_identifier))
+        (prefix_expression
+          (bang)
+          (simple_identifier))))
     (statements
       (control_transfer_statement
         (simple_identifier)))))

@@ -1,0 +1,314 @@
+================================================================================
+Brace-delimited macro statement ends the statement
+================================================================================
+
+fn f() {
+    m! {}
+    &x;
+    m! {} - 1;
+    m! {}
+    (a, b)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (macro_invocation
+        macro: (identifier)
+        (token_tree))
+      (expression_statement
+        (reference_expression
+          value: (identifier)))
+      (macro_invocation
+        macro: (identifier)
+        (token_tree))
+      (expression_statement
+        (unary_expression
+          (integer_literal)))
+      (macro_invocation
+        macro: (identifier)
+        (token_tree))
+      (tuple_expression
+        (identifier)
+        (identifier)))))
+
+================================================================================
+Brace-delimited macro statement continued by a method call or try
+================================================================================
+
+fn f() {
+    m! {}.len();
+    m! {}?;
+    let x = m! {} - 1;
+    m!() - 1;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (expression_statement
+        (call_expression
+          function: (field_expression
+            value: (macro_invocation
+              macro: (identifier)
+              (token_tree))
+            field: (field_identifier))
+          arguments: (arguments)))
+      (expression_statement
+        (try_expression
+          (macro_invocation
+            macro: (identifier)
+            (token_tree))))
+      (let_declaration
+        pattern: (identifier)
+        value: (binary_expression
+          left: (macro_invocation
+            macro: (identifier)
+            (token_tree))
+          right: (integer_literal)))
+      (expression_statement
+        (binary_expression
+          left: (macro_invocation
+            macro: (identifier)
+            (token_tree))
+          right: (integer_literal))))))
+
+================================================================================
+Assignments are right-associative
+================================================================================
+
+fn f() {
+    a = b = c;
+    a = b += c;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (expression_statement
+        (assignment_expression
+          left: (identifier)
+          right: (assignment_expression
+            left: (identifier)
+            right: (identifier))))
+      (expression_statement
+        (assignment_expression
+          left: (identifier)
+          right: (compound_assignment_expr
+            left: (identifier)
+            right: (identifier)))))))
+
+================================================================================
+Underscore assignment as a closure body
+================================================================================
+
+fn f() {
+    g(|x| _ = h(x));
+    _ = k();
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (expression_statement
+        (call_expression
+          function: (identifier)
+          arguments: (arguments
+            (closure_expression
+              parameters: (closure_parameters
+                (identifier))
+              body: (assignment_expression
+                left: (identifier)
+                right: (call_expression
+                  function: (identifier)
+                  arguments: (arguments
+                    (identifier))))))))
+      (expression_statement
+        (assignment_expression
+          left: (identifier)
+          right: (call_expression
+            function: (identifier)
+            arguments: (arguments)))))))
+
+================================================================================
+Break without a value in a condition
+================================================================================
+
+fn f() {
+    loop {
+        if break {}
+        while break 'a {}
+        match break {}
+        break {};
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (expression_statement
+        (loop_expression
+          body: (block
+            (expression_statement
+              (if_expression
+                condition: (break_expression)
+                consequence: (block)))
+            (expression_statement
+              (while_expression
+                condition: (break_expression
+                  (label
+                    (identifier)))
+                body: (block)))
+            (expression_statement
+              (match_expression
+                value: (break_expression)
+                body: (match_block)))
+            (expression_statement
+              (break_expression
+                (block)))))))))
+
+================================================================================
+Bindings named like contextual keywords
+================================================================================
+
+match token {
+    raw @ (Kind::Byte | Kind::Str) => raw,
+    union @ Some(_) => union,
+    default @ None => default,
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (expression_statement
+    (match_expression
+      value: (identifier)
+      body: (match_block
+        (match_arm
+          pattern: (match_pattern
+            (captured_pattern
+              (identifier)
+              (tuple_pattern
+                (or_pattern
+                  (scoped_identifier
+                    path: (identifier)
+                    name: (identifier))
+                  (scoped_identifier
+                    path: (identifier)
+                    name: (identifier))))))
+          value: (identifier))
+        (match_arm
+          pattern: (match_pattern
+            (captured_pattern
+              (identifier)
+              (tuple_struct_pattern
+                type: (identifier))))
+          value: (identifier))
+        (match_arm
+          pattern: (match_pattern
+            (captured_pattern
+              (identifier)
+              (identifier)))
+          value: (identifier))))))
+
+================================================================================
+Leading vertical bar in nested or-patterns
+================================================================================
+
+let (| Ok(n) | Err(n)) = checked(input);
+
+match (shape, sizes) {
+    (
+        | Shape::Circle
+        | Shape::Square,
+        _,
+    ) => 1,
+    (_, [| 0 | 1, ..]) => 2,
+    (Shape::Other(| Kind::A | Kind::B), _) => 3,
+    _ => 0,
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (let_declaration
+    pattern: (tuple_pattern
+      (or_pattern
+        (or_pattern
+          (tuple_struct_pattern
+            type: (identifier)
+            (identifier)))
+        (tuple_struct_pattern
+          type: (identifier)
+          (identifier))))
+    value: (call_expression
+      function: (identifier)
+      arguments: (arguments
+        (identifier))))
+  (expression_statement
+    (match_expression
+      value: (tuple_expression
+        (identifier)
+        (identifier))
+      body: (match_block
+        (match_arm
+          pattern: (match_pattern
+            (tuple_pattern
+              (or_pattern
+                (or_pattern
+                  (scoped_identifier
+                    path: (identifier)
+                    name: (identifier)))
+                (scoped_identifier
+                  path: (identifier)
+                  name: (identifier)))))
+          value: (integer_literal))
+        (match_arm
+          pattern: (match_pattern
+            (tuple_pattern
+              (slice_pattern
+                (or_pattern
+                  (or_pattern
+                    (integer_literal))
+                  (integer_literal))
+                (remaining_field_pattern))))
+          value: (integer_literal))
+        (match_arm
+          pattern: (match_pattern
+            (tuple_pattern
+              (tuple_struct_pattern
+                type: (scoped_identifier
+                  path: (identifier)
+                  name: (identifier))
+                (or_pattern
+                  (or_pattern
+                    (scoped_identifier
+                      path: (identifier)
+                      name: (identifier)))
+                  (scoped_identifier
+                    path: (identifier)
+                    name: (identifier))))))
+          value: (integer_literal))
+        (match_arm
+          pattern: (match_pattern)
+          value: (integer_literal))))))

@@ -121,8 +121,16 @@
                   "value": "\""
                 },
                 {
-                  "type": "SYMBOL",
-                  "name": "subsection_name"
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "subsection_name"
+                    },
+                    {
+                      "type": "BLANK"
+                    }
+                  ]
                 },
                 {
                   "type": "STRING",
@@ -143,7 +151,7 @@
     },
     "section_name": {
       "type": "PATTERN",
-      "value": "[\\w\\.]+"
+      "value": "[\\w\\.\\-]+"
     },
     "_section_line": {
       "type": "CHOICE",

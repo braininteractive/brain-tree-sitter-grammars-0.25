@@ -11,12 +11,18 @@ enum TokenType {
     ESCAPE_SEQUENCE,
     REGEX_PATTERN,
     JSX_TEXT,
-    // Declared by the JavaScript grammar; never produced here: before a '(' or '[' that cannot
-    // continue an expression, this scanner already inserts an AUTOMATIC_SEMICOLON.
+    // Declared by the JavaScript grammar. Produced where no expression ends (`return`, `var x`,
+    // an import) before a line starting with a template, a regex or a sign; before a '(' or '['
+    // there, this scanner inserts an AUTOMATIC_SEMICOLON instead (see scan_automatic_semicolon).
     AUTOMATIC_SEMICOLON_BEFORE_BRACKET,
+    // Declared by the JavaScript grammar; never produced (see `_await_operand`).
+    AWAIT_OPERAND,
     FUNCTION_SIGNATURE_AUTOMATIC_SEMICOLON,
     ERROR_RECOVERY,
     LESS_THAN,
+    TYPE_MEMBER_AUTOMATIC_SEMICOLON,
+    // Zero-width, after a `>` comparison operator (see scan_comparison_line_break).
+    COMPARISON_LINE_BREAK,
 };
 
 static void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
@@ -93,25 +99,20 @@ static bool scan_whitespace_and_comments(TSLexer *lexer, bool *scanned_comment) 
 }
 
 static bool scan_automatic_semicolon(TSLexer *lexer, const bool *valid_symbols, bool *scanned_comment) {
-    lexer->result_symbol = AUTOMATIC_SEMICOLON;
+    // Where only a member of an object type or an interface can end, the separator is optional
+    // before the closing brace and nothing is inserted there: `{ a }` in `({ a }) => T` must stay
+    // open to the object pattern reading.
+    const bool type_member_only =
+        !valid_symbols[AUTOMATIC_SEMICOLON] && !valid_symbols[FUNCTION_SIGNATURE_AUTOMATIC_SEMICOLON];
+    lexer->result_symbol = type_member_only ? TYPE_MEMBER_AUTOMATIC_SEMICOLON : AUTOMATIC_SEMICOLON;
     lexer->mark_end(lexer);
 
     for (;;) {
         if (lexer->lookahead == 0) {
-            return true;
+            return !type_member_only;
         }
         if (lexer->lookahead == '}') {
-            // Automatic semicolon insertion breaks detection of object patterns
-            // in a typed context:
-            //   type F = ({a}: {a: number}) => number;
-            // Therefore, disable automatic semicolons when followed by typing
-            do {
-                skip(lexer);
-            } while (iswspace(lexer->lookahead));
-            if (lexer->lookahead == ':') {
-                return valid_symbols[LOGICAL_OR]; // Don't return false if we're in a ternary by checking if || is valid
-            }
-            return true;
+            return !type_member_only;
         }
         if (!iswspace(lexer->lookahead)) {
             return false;
@@ -124,11 +125,55 @@ static bool scan_automatic_semicolon(TSLexer *lexer, const bool *valid_symbols, 
 
     skip(lexer);
 
+    // At the end of an import, an export clause, a declaration whose last declarator has no
+    // initializer, or a bare `return` / `break` / `continue` (no line break is allowed before their
+    // operand), nothing can continue: a line starting with a template, a regex or a sign starts the
+    // next statement. That position is told by the validity of the dedicated token and the
+    // invalidity of `||` (no expression ends here).
+    bool statement_ends = valid_symbols[AUTOMATIC_SEMICOLON_BEFORE_BRACKET] && !valid_symbols[LOGICAL_OR];
+
     if (!scan_whitespace_and_comments(lexer, scanned_comment)) {
+        // A `/` that opens no comment: a division, or a regex at the start of the next statement.
+        if (statement_ends) {
+            lexer->result_symbol = AUTOMATIC_SEMICOLON_BEFORE_BRACKET;
+            return true;
+        }
         return false;
     }
 
+    if (statement_ends) {
+        switch (lexer->lookahead) {
+            case '`':
+            case '+':
+            case '-':
+                lexer->result_symbol = AUTOMATIC_SEMICOLON_BEFORE_BRACKET;
+                return true;
+            default:
+                break;
+        }
+    }
+
+    // After `await` (an operator in modules and async functions), its operand may start on the
+    // next line; only a line that cannot start an expression ends a statement there.
+    if (valid_symbols[AWAIT_OPERAND]) {
+        switch (lexer->lookahead) {
+            case '}':
+            case ')':
+            case ']':
+            case ';':
+            case ',':
+            case ':':
+            case 0:
+                break;
+            default:
+                return false;
+        }
+    }
+
     switch (lexer->lookahead) {
+        case '}':
+            return !type_member_only;
+
         case '`':
         case ',':
         case '.':
@@ -522,6 +567,70 @@ static bool scan_jsx_text(TSLexer *lexer) {
     return saw_text;
 }
 
+// Right after a `>` comparison operator: a line break before the right operand. tsc reads
+// `a < b >` + line break as type arguments (`f<T>`, then the next statement) unless the next line
+// continues a call (`(`, a template) or a comparison (`<`, `>`, a binary `+` or `-`)
+// (canFollowTypeArgumentsInExpression). The token is zero-width, before any comment.
+static bool scan_comparison_line_break(TSLexer *lexer) {
+    lexer->result_symbol = COMPARISON_LINE_BREAK;
+    lexer->mark_end(lexer);
+    bool line_break = false;
+    for (;;) {
+        if (lexer->lookahead == '\n') {
+            line_break = true;
+            skip(lexer);
+        } else if (iswspace(lexer->lookahead)) {
+            skip(lexer);
+        } else if (lexer->lookahead == '/') {
+            skip(lexer);
+            if (lexer->lookahead == '/') {
+                while (lexer->lookahead != 0 && lexer->lookahead != '\n') {
+                    skip(lexer);
+                }
+            } else if (lexer->lookahead == '*') {
+                skip(lexer);
+                for (;;) {
+                    if (lexer->lookahead == 0) {
+                        return false;
+                    }
+                    if (lexer->lookahead == '*') {
+                        skip(lexer);
+                        if (lexer->lookahead == '/') {
+                            skip(lexer);
+                            break;
+                        }
+                    } else {
+                        skip(lexer);
+                    }
+                }
+            } else {
+                return line_break; // a regex operand
+            }
+        } else {
+            break;
+        }
+    }
+    if (!line_break) {
+        return false;
+    }
+    switch (lexer->lookahead) {
+        case '(':
+        case '`':
+        case '<':
+        case '>':
+        case 0:
+            return false;
+        case '+':
+        case '-': {
+            int32_t sign = lexer->lookahead;
+            skip(lexer);
+            return lexer->lookahead == sign;
+        }
+        default:
+            return true;
+    }
+}
+
 static inline bool external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
     if (valid_symbols[TEMPLATE_CHARS]) {
         if (valid_symbols[AUTOMATIC_SEMICOLON]) {
@@ -534,13 +643,18 @@ static inline bool external_scanner_scan(void *payload, TSLexer *lexer, const bo
         return true;
     }
 
+    if (valid_symbols[COMPARISON_LINE_BREAK] && !valid_symbols[ERROR_RECOVERY]) {
+        return scan_comparison_line_break(lexer);
+    }
+
     // Where `<<` may follow (a binary operator is valid), no other token here starts with `<`.
     if (valid_symbols[LESS_THAN] && valid_symbols[LOGICAL_OR] && !valid_symbols[ERROR_RECOVERY] &&
         lexer->lookahead == '<') {
         return scan_less_than_before_generic_function(lexer);
     }
 
-    if (valid_symbols[AUTOMATIC_SEMICOLON] || valid_symbols[FUNCTION_SIGNATURE_AUTOMATIC_SEMICOLON]) {
+    if (valid_symbols[AUTOMATIC_SEMICOLON] || valid_symbols[FUNCTION_SIGNATURE_AUTOMATIC_SEMICOLON] ||
+        valid_symbols[TYPE_MEMBER_AUTOMATIC_SEMICOLON]) {
         bool scanned_comment = false;
         bool ret = scan_automatic_semicolon(lexer, valid_symbols, &scanned_comment);
         if (!ret && !scanned_comment && valid_symbols[TERNARY_QMARK] && lexer->lookahead == '?') {

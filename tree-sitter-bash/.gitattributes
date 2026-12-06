@@ -39,3 +39,6 @@ Package.resolved linguist-generated
 # Zig bindings
 build.zig linguist-generated
 build.zig.zon linguist-generated
+
+# CRLF test inputs keep their CRs (text=auto eol=lf would store them with LF)
+test/corpus/crlf.txt -text whitespace=cr-at-eol

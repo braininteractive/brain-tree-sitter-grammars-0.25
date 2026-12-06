@@ -107,3 +107,50 @@ OTHER=1
       (integer
         (decimal)))))
 
+
+================================================================================
+Keys with dots and dashes, quotes and hashes inside unquoted values
+================================================================================
+
+my.key=1
+my-key=2
+PASSWORD=it's#1
+JSON={"a":1}
+GREETING=Hello world $USER
+QUOTE='it\'s'
+DB=${HOST:-localhost}
+
+--------------------------------------------------------------------------------
+
+(document
+  (assignment
+    key: (identifier)
+    value: (number
+      (integer
+        (decimal))))
+  (assignment
+    key: (identifier)
+    value: (number
+      (integer
+        (decimal))))
+  (assignment
+    key: (identifier)
+    value: (value))
+  (assignment
+    key: (identifier)
+    value: (value))
+  (assignment
+    key: (identifier)
+    value: (string
+      (string_content)
+      (variable
+        (identifier))))
+  (assignment
+    key: (identifier)
+    value: (string
+      (string_content)))
+  (assignment
+    key: (identifier)
+    value: (variable
+      (identifier)
+      (expansion))))

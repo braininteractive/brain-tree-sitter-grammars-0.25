@@ -23,6 +23,9 @@ module.exports = grammar({
     $.regex_pattern,
     $.jsx_text,
     $._automatic_semicolon_before_bracket,
+    // Never produced: its validity tells the scanner that the operand of `await` may start
+    // here, so a line break after `await` inserts no semicolon (`await\n  f()` awaits `f()`).
+    $._await_operand,
   ],
 
   extras: $ => [
@@ -129,6 +132,7 @@ module.exports = grammar({
     [$.import_statement, $.import],
     [$.export_statement, $.primary_expression],
     [$.lexical_declaration, $.primary_expression],
+    [$._for_lexical_declaration, $.primary_expression],
   ],
 
   conflicts: $ => [
@@ -141,7 +145,6 @@ module.exports = grammar({
     [$.primary_expression, $.rest_pattern],
     [$.primary_expression, $.pattern],
     [$.primary_expression, $._for_header],
-    [$.variable_declarator, $._for_header],
     [$.array, $.array_pattern],
     [$.object, $.object_pattern],
     [$.assignment_expression, $.pattern],
@@ -342,6 +345,19 @@ module.exports = grammar({
       $._declaration_semicolon,
     ),
 
+    // The declarations of a for statement's header (see `for_statement`).
+    _for_variable_declaration: $ => seq(
+      'var',
+      commaSep1($.variable_declarator),
+      ';',
+    ),
+
+    _for_lexical_declaration: $ => seq(
+      field('kind', choice('let', 'const')),
+      commaSep1($.variable_declarator),
+      ';',
+    ),
+
     using_declaration: $ => seq(
       field('kind', choice(
         'using',
@@ -386,7 +402,15 @@ module.exports = grammar({
       'for',
       '(',
       choice(
-        field('initializer', choice($.lexical_declaration, $.variable_declaration)),
+        // ECMAScript never inserts a semicolon in a for statement's header: a declaration there
+        // ends at its `;`, and the head of a for-in statement (`_for_header`) takes none either.
+        // With automatic semicolons, `for (let x` + line break + `of y)` was a declaration and a
+        // for-in head at once up to the `of`, and an incremental reparse could keep the wrong one
+        // (`for (var x` + line break + `of y)` failed outright).
+        field('initializer', choice(
+          alias($._for_lexical_declaration, $.lexical_declaration),
+          alias($._for_variable_declaration, $.variable_declaration),
+        )),
         seq(field('initializer', $._expressions), ';'),
         field('initializer', $.empty_statement),
       ),
@@ -429,7 +453,6 @@ module.exports = grammar({
             alias('of', $.identifier),
             $._destructuring_pattern,
           )),
-          optional($._automatic_semicolon),
         ),
         seq(
           field('kind', choice(
@@ -441,11 +464,13 @@ module.exports = grammar({
             alias('of', $.identifier),
             $._destructuring_pattern,
           )),
-          optional($._automatic_semicolon),
         ),
       ),
-      field('operator', choice('in', 'of')),
-      field('right', $._expressions),
+      // `for (x in a, b)` takes an expression, `for (x of a)` an assignment expression only.
+      choice(
+        seq(field('operator', 'in'), field('right', $._expressions)),
+        seq(field('operator', 'of'), field('right', $.expression)),
+      ),
       ')',
     ),
 
@@ -479,13 +504,13 @@ module.exports = grammar({
     break_statement: $ => seq(
       'break',
       field('label', optional(alias($.identifier, $.statement_identifier))),
-      $._semicolon,
+      $._declaration_semicolon,
     ),
 
     continue_statement: $ => seq(
       'continue',
       field('label', optional(alias($.identifier, $.statement_identifier))),
-      $._semicolon,
+      $._declaration_semicolon,
     ),
 
     debugger_statement: $ => seq(
@@ -496,7 +521,7 @@ module.exports = grammar({
     return_statement: $ => seq(
       'return',
       optional($._expressions),
-      $._semicolon,
+      $._declaration_semicolon,
     ),
 
     throw_statement: $ => seq(
@@ -903,10 +928,13 @@ module.exports = grammar({
       field('arguments', optional(prec.dynamic(1, $.arguments))),
     )),
 
-    await_expression: $ => prec('unary_void', seq(
+    // `await` is a keyword in modules and async functions, an identifier only in sloppy scripts
+    // outside them; where both readings parse (`await (x).y`, `await [a]`), prefer the operator.
+    await_expression: $ => prec.dynamic(1, prec('unary_void', seq(
       'await',
+      optional($._await_operand),
       $.expression,
-    )),
+    ))),
 
     member_expression: $ => prec('member', seq(
       field('object', choice($.expression, $.primary_expression, $.import)),
@@ -1185,7 +1213,8 @@ module.exports = grammar({
       return token(seq('#', alpha, repeat(alphanumeric)));
     },
 
-    meta_property: _ => choice(seq('new', '.', 'target'), seq('import', '.', 'meta')),
+    // `import.defer(...)` is the dynamic form of `import defer` (deferred module evaluation).
+    meta_property: _ => choice(seq('new', '.', 'target'), seq('import', '.', choice('meta', 'defer'))),
 
     this: _ => 'this',
     super: _ => 'super',
@@ -1334,8 +1363,9 @@ module.exports = grammar({
 
     _semicolon: $ => choice($._automatic_semicolon, ';'),
 
-    // The end of an import, an export clause or a declaration: when no expression ends there
-    // (`import a from "a"`, `var x`), a line starting with `(` or `[` is the next statement.
+    // The end of an import, an export clause, a declaration or a `return` / `break` / `continue`:
+    // when no expression ends there (`import a from "a"`, `var x`, `return`), a line starting with
+    // `(`, `[`, a template, a regex, `<` or a sign is the next statement.
     _declaration_semicolon: $ => choice($._automatic_semicolon, $._automatic_semicolon_before_bracket, ';'),
   },
 });

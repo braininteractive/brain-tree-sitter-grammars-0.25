@@ -407,10 +407,11 @@ func main() {
           (expression_list
             (identifier))
           (expression_list
-            (type_conversion_expression
-              (channel_type
-                (type_identifier))
-              (identifier))))
+            (unary_expression
+              (type_conversion_expression
+                (channel_type
+                  (type_identifier))
+                (identifier)))))
         (comment)
         (expression_statement
           (unary_expression

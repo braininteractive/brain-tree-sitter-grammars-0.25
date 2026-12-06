@@ -23,6 +23,15 @@
 > parser tries both readings: `method(I[B)V=a`, `start=${`, `help=written as ${}`); an index or
 > a substitution that closes keeps its tree (5 clean files change, where the literal reading is
 > the one Java makes, e.g. a key that is just `[`). node-types.json byte-identical.
+> **fork.15 (reference cross-check):** compared with `java.util.Properties.load` (the pairs of every
+> logical line) on all local files: 41836 → 41853 of 41853 files agree. Fixes: the key ends only at
+> an unescaped space, `=` or `:` (`a${b}=c` has the key `a${b}`), a line that starts with `=` or `:`
+> has an empty key, `\r` alone ends a line (Java reads CR, LF and CR LF), a key goes on after a line
+> continuation without the next line's leading blanks, and a backslash that ends the file is
+> dropped. Cases in `test/corpus/fork.txt`, the CR one in `test/corpus/fork_crlf.txt` (kept byte for
+> byte by `.gitattributes`). Parse states 74 → 75; node-types.json unchanged. Real code (local
+> corpus, 41853 files): clean 100% of valid files before and after, 0 regressions, 153 trees change
+> (keys holding `${`, CR line ends).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-properties

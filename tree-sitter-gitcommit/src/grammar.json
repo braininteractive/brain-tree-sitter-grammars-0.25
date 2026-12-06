@@ -16,56 +16,105 @@
           "type": "CHOICE",
           "members": [
             {
-              "type": "SEQ",
+              "type": "CHOICE",
               "members": [
                 {
                   "type": "SEQ",
                   "members": [
                     {
-                      "type": "SYMBOL",
-                      "name": "subject"
+                      "type": "SEQ",
+                      "members": [
+                        {
+                          "type": "SYMBOL",
+                          "name": "subject"
+                        },
+                        {
+                          "type": "CHOICE",
+                          "members": [
+                            {
+                              "type": "PATTERN",
+                              "value": "\\r?\\n"
+                            },
+                            {
+                              "type": "SYMBOL",
+                              "name": "_eof"
+                            }
+                          ]
+                        }
+                      ]
                     },
                     {
-                      "type": "PATTERN",
-                      "value": "\\r?\\n"
+                      "type": "REPEAT",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "comment"
+                      }
+                    },
+                    {
+                      "type": "CHOICE",
+                      "members": [
+                        {
+                          "type": "CHOICE",
+                          "members": [
+                            {
+                              "type": "SEQ",
+                              "members": [
+                                {
+                                  "type": "PATTERN",
+                                  "value": "\\r?\\n"
+                                },
+                                {
+                                  "type": "ALIAS",
+                                  "content": {
+                                    "type": "REPEAT",
+                                    "content": {
+                                      "type": "SYMBOL",
+                                      "name": "_body_line"
+                                    }
+                                  },
+                                  "named": true,
+                                  "value": "message"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "ALIAS",
+                              "content": {
+                                "type": "SYMBOL",
+                                "name": "_unseparated_body"
+                              },
+                              "named": true,
+                              "value": "message"
+                            }
+                          ]
+                        },
+                        {
+                          "type": "BLANK"
+                        }
+                      ]
                     }
                   ]
                 },
                 {
-                  "type": "REPEAT",
-                  "content": {
-                    "type": "SYMBOL",
-                    "name": "comment"
-                  }
-                }
-              ]
-            },
-            {
-              "type": "BLANK"
-            }
-          ]
-        },
-        {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "SEQ",
-              "members": [
-                {
-                  "type": "PATTERN",
-                  "value": "\\r?\\n"
-                },
-                {
-                  "type": "ALIAS",
-                  "content": {
-                    "type": "REPEAT",
-                    "content": {
-                      "type": "SYMBOL",
-                      "name": "_body_line"
+                  "type": "SEQ",
+                  "members": [
+                    {
+                      "type": "PATTERN",
+                      "value": "\\r?\\n"
+                    },
+                    {
+                      "type": "ALIAS",
+                      "content": {
+                        "type": "REPEAT",
+                        "content": {
+                          "type": "SYMBOL",
+                          "name": "_body_line"
+                        }
+                      },
+                      "named": true,
+                      "value": "message"
                     }
-                  },
-                  "named": true,
-                  "value": "message"
+                  ]
                 }
               ]
             },
@@ -236,6 +285,35 @@
         }
       ]
     },
+    "_unseparated_body": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "message_line"
+            },
+            {
+              "type": "SYMBOL",
+              "name": "trailer"
+            },
+            {
+              "type": "SYMBOL",
+              "name": "breaking_change"
+            }
+          ]
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_body_line"
+          }
+        }
+      ]
+    },
     "_body_line": {
       "type": "CHOICE",
       "members": [
@@ -392,6 +470,10 @@
                       "value": "[^\\n\\r]*\\r?\\n"
                     }
                   }
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_comment_tail"
                 }
               ]
             },
@@ -5430,6 +5512,14 @@
     {
       "type": "SYMBOL",
       "name": "_trailer_value"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_eof"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_comment_tail"
     }
   ],
   "inline": [],

@@ -80,9 +80,7 @@ ignore all white space   =   my value
       (setting_value))
     (setting
       (setting_name)
-      (setting_value))
-    (setting
-      (setting_name)
+      (setting_value)
       (setting_value))))
 
 ================================================================================

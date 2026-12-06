@@ -35,3 +35,6 @@ go.sum linguist-generated
 bindings/swift/** linguist-generated
 Package.swift linguist-generated
 Package.resolved linguist-generated
+
+# CRLF test inputs keep their CRs (text=auto eol=lf would store them with LF)
+test/corpus/line-endings.txt -text whitespace=cr-at-eol

@@ -79,9 +79,10 @@ const http_raw = () => {
   const pct_encoded = seq("%", hexdigit, hexdigit);
   const sub_delims = /[\!\$\&\'\*\+;=]/;
 
+  // fork: RFC 3986 IPvFuture takes hex digits, and ABNF "v" is case-insensitive
   const ipvfuture = seq(
-    "v",
-    repeat1(digit),
+    choice("v", "V"),
+    repeat1(hexdigit),
     ".",
     repeat1(choice(unreserved, sub_delims, ":")),
   );
@@ -120,9 +121,14 @@ module.exports = grammar({
   // The scanner never produced it (its token enum has `BLOCK_COMMENT_CONTENT`
   // only; `-}` is the `block_comment_close` token) and no rule used it, so it
   // was a visible named symbol with no node-types entry.
-  externals: ($) => [$.block_comment_content],
+  // fork: `_error_sentinel` is never produced; it is valid only during error
+  // recovery, where the scanner then reads nothing (no comment content up to
+  // the end of the file from every position)
+  externals: ($) => [$.block_comment_content, $._error_sentinel],
 
-  extras: ($) => [$.line_comment, $.block_comment, /\s/],
+  // fork: `#!` lines before the expression (Dhall 23 `shebang`); `#!` cannot
+  // start anything else outside text, so an extra is enough
+  extras: ($) => [$.line_comment, $.block_comment, $.shebang, /\s/],
 
   inline: ($) => [
     $.empty_list_literal,
@@ -417,6 +423,8 @@ module.exports = grammar({
     env_variable: ($) => choice($._env_bash, $._env_posix),
     _env_bash: (_) => /[A-Z_a-z][0-9A-Z_a-z]*/,
     _env_posix: (_) => /"(:?\\[\"\\abfnrtv]|[ \!\#-<>-\[\]-~])+"/,
+
+    shebang: (_) => token(seq("#!", /[^\n]*/)),
 
     line_comment: ($) => seq($.line_comment_prefix, $.line_comment_content),
     line_comment_prefix: (_) => "--",

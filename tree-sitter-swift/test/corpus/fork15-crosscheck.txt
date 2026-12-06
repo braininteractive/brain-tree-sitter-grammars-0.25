@@ -1,0 +1,4335 @@
+================================================================================
+fork.15: implicit member chain as an initial value
+================================================================================
+
+let a: Shape = .circle.scaled
+let b = f(.make(1), .none)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (user_type
+        (type_identifier)))
+    (navigation_expression
+      (prefix_expression
+        (simple_identifier))
+      (navigation_suffix
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (simple_identifier)
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (call_expression
+              (prefix_expression
+                (simple_identifier))
+              (call_suffix
+                (value_arguments
+                  (value_argument
+                    (integer_literal))))))
+          (value_argument
+            (prefix_expression
+              (simple_identifier))))))))
+
+================================================================================
+fork.15: nested ternary in the else branch
+================================================================================
+
+let t = a ? b : c ? d : e
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (ternary_expression
+      (simple_identifier)
+      (simple_identifier)
+      (ternary_expression
+        (simple_identifier)
+        (simple_identifier)
+        (simple_identifier)))))
+
+================================================================================
+fork.15: binary operator with no spaces after an identifier
+================================================================================
+
+let p = a*b
+let q = v*2
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (multiplicative_expression
+      (simple_identifier)
+      (simple_identifier)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (multiplicative_expression
+      (simple_identifier)
+      (integer_literal))))
+
+================================================================================
+fork.15: trailing closure in a condition before its block
+================================================================================
+
+if items.contains { $0 > 1 } {
+    run()
+}
+for x in xs.filter({ $0 > 0 }) where x < 9 { use(x) }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (if_statement
+    (call_expression
+      (navigation_expression
+        (simple_identifier)
+        (navigation_suffix
+          (simple_identifier)))
+      (call_suffix
+        (lambda_literal
+          (statements
+            (comparison_expression
+              (simple_identifier)
+              (integer_literal))))))
+    (statements
+      (call_expression
+        (simple_identifier)
+        (call_suffix
+          (value_arguments)))))
+  (for_statement
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (navigation_expression
+        (simple_identifier)
+        (navigation_suffix
+          (simple_identifier)))
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (lambda_literal
+              (statements
+                (comparison_expression
+                  (simple_identifier)
+                  (integer_literal))))))))
+    (where_clause
+      (where_keyword)
+      (comparison_expression
+        (simple_identifier)
+        (integer_literal)))
+    (statements
+      (call_expression
+        (simple_identifier)
+        (call_suffix
+          (value_arguments
+            (value_argument
+              (simple_identifier))))))))
+
+================================================================================
+fork.15: try and await cover the whole binary expression
+================================================================================
+
+func f() async throws {
+    let a = try g() + h()
+    let b = await g() + h()
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (throws)
+    (function_body
+      (statements
+        (property_declaration
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (try_expression
+            (try_operator)
+            (additive_expression
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments)))
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments))))))
+        (property_declaration
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (await_expression
+            (additive_expression
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments)))
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments))))))))))
+
+================================================================================
+fork.15: copy and consume take one unary operand
+================================================================================
+
+func f(a: consuming A, b: A) -> Bool {
+    let c = copy b
+    return consume a == c
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (parameter
+      (simple_identifier)
+      (parameter_modifiers
+        (parameter_modifier))
+      (user_type
+        (type_identifier)))
+    (parameter
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (user_type
+      (type_identifier))
+    (function_body
+      (statements
+        (property_declaration
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (consume_expression
+            (simple_identifier)))
+        (control_transfer_statement
+          (equality_expression
+            (consume_expression
+              (simple_identifier))
+            (simple_identifier)))))))
+
+================================================================================
+fork.15: prefix operator on a parenthesized operand
+================================================================================
+
+let n = !(a && b)
+let m = -(x + 1)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (prefix_expression
+      (bang)
+      (tuple_expression
+        (conjunction_expression
+          (simple_identifier)
+          (simple_identifier)))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (prefix_expression
+      (tuple_expression
+        (additive_expression
+          (simple_identifier)
+          (integer_literal))))))
+
+================================================================================
+fork.15: raw multi-line string with a quote and a hash inside
+================================================================================
+
+let s = #"""
+    a "# b \#(x)
+    """#
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (raw_string_literal
+      (raw_str_part)
+      (raw_str_interpolation
+        (raw_str_interpolation_start)
+        (interpolated_expression
+          (simple_identifier)))
+      (raw_str_end_part))))
+
+================================================================================
+fork.15: operator that starts a continuation line
+================================================================================
+
+let v = a.b
+    * c.d
+let w = x
+    === y
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (multiplicative_expression
+      (navigation_expression
+        (simple_identifier)
+        (navigation_suffix
+          (simple_identifier)))
+      (navigation_expression
+        (simple_identifier)
+        (navigation_suffix
+          (simple_identifier)))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (equality_expression
+      (simple_identifier)
+      (simple_identifier))))
+
+================================================================================
+fork.15: copy and consume as plain identifiers
+================================================================================
+
+let copy = original
+let y = copy.count
+let z = consume.value
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (simple_identifier))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (navigation_expression
+      (simple_identifier)
+      (navigation_suffix
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (navigation_expression
+      (simple_identifier)
+      (navigation_suffix
+        (simple_identifier)))))
+
+================================================================================
+fork.15: block comment markers inside a string's text
+================================================================================
+
+let s = " /* \(f(x)) */ "
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (line_string_literal
+      (line_str_text)
+      (interpolated_expression
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (simple_identifier))))))
+      (line_str_text))))
+
+================================================================================
+fork.15: attributes with arguments on function types
+================================================================================
+
+let f: @Sendable (A.B) async throws -> C = g
+let h: @convention(c) (Int32) -> Void = k
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (type_modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (function_type
+        (tuple_type
+          (tuple_type_item
+            (user_type
+              (type_identifier)
+              (type_identifier))))
+        (throws)
+        (user_type
+          (type_identifier))))
+    (simple_identifier))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (type_modifiers
+        (attribute
+          (user_type
+            (type_identifier))
+          (simple_identifier)))
+      (function_type
+        (tuple_type
+          (tuple_type_item
+            (user_type
+              (type_identifier))))
+        (user_type
+          (type_identifier))))
+    (simple_identifier)))
+
+================================================================================
+fork.15: local class inside a computed property
+================================================================================
+
+var x: Int {
+    final class R {}
+    return 1
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (user_type
+        (type_identifier)))
+    (computed_property
+      (statements
+        (class_declaration
+          (inheritance_modifier)
+          (type_identifier)
+          (class_body))
+        (control_transfer_statement
+          (integer_literal))))))
+
+================================================================================
+fork.15: range operators as function names
+================================================================================
+
+extension R {
+    static func ..< (a: R, b: R) -> S { S() }
+    static func ... (a: R, b: R) -> S { S() }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    (user_type
+      (type_identifier))
+    (class_body
+      (function_declaration
+        (modifiers
+          (property_modifier))
+        (parameter
+          (simple_identifier)
+          (user_type
+            (type_identifier)))
+        (parameter
+          (simple_identifier)
+          (user_type
+            (type_identifier)))
+        (user_type
+          (type_identifier))
+        (function_body
+          (statements
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments))))))
+      (function_declaration
+        (modifiers
+          (property_modifier))
+        (parameter
+          (simple_identifier)
+          (user_type
+            (type_identifier)))
+        (parameter
+          (simple_identifier)
+          (user_type
+            (type_identifier)))
+        (user_type
+          (type_identifier))
+        (function_body
+          (statements
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments)))))))))
+
+================================================================================
+fork.15: variadic parameters in function types
+================================================================================
+
+let f: (Int...) -> Void = { (a: Int...) in }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (function_type
+        (tuple_type
+          (tuple_type_item
+            (user_type
+              (type_identifier))))
+        (user_type
+          (type_identifier))))
+    (lambda_literal
+      (lambda_function_type
+        (lambda_function_type_parameters
+          (lambda_parameter
+            (simple_identifier)
+            (user_type
+              (type_identifier))))))))
+
+================================================================================
+fork.15: for case with a tuple of bindings
+================================================================================
+
+for case (let x, let y) in pairs { use(x, y) }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (for_statement
+    (pattern
+      (pattern
+        (value_binding_pattern)
+        (simple_identifier))
+      (pattern
+        (value_binding_pattern)
+        (simple_identifier)))
+    (simple_identifier)
+    (statements
+      (call_expression
+        (simple_identifier)
+        (call_suffix
+          (value_arguments
+            (value_argument
+              (simple_identifier))
+            (value_argument
+              (simple_identifier))))))))
+
+================================================================================
+fork.15: each covers one operand inside repeat
+================================================================================
+
+func f<each T: Numeric>(_ a: repeat each T) {
+    let s = (repeat 2 * each a + 3)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (type_parameters
+      (type_parameter
+        (type_parameter_pack
+          (user_type
+            (type_identifier)))
+        (user_type
+          (type_identifier))))
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (type_pack_expansion
+        (type_parameter_pack
+          (user_type
+            (type_identifier)))))
+    (function_body
+      (statements
+        (property_declaration
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (tuple_expression
+            (value_pack_expansion
+              (additive_expression
+                (multiplicative_expression
+                  (integer_literal)
+                  (value_parameter_pack
+                    (simple_identifier)))
+                (integer_literal)))))))))
+
+================================================================================
+fork.15: associatedtype default before a where clause
+================================================================================
+
+protocol P {
+    associatedtype A = [Int] where A: Collection
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (protocol_declaration
+    (type_identifier)
+    (protocol_body
+      (associatedtype_declaration
+        (type_identifier)
+        (array_type
+          (user_type
+            (type_identifier)))
+        (type_constraints
+          (where_keyword)
+          (type_constraint
+            (inheritance_constraint
+              (identifier
+                (simple_identifier))
+              (user_type
+                (type_identifier)))))))))
+
+================================================================================
+fork.15: defer statement
+================================================================================
+
+func f() {
+    defer { close() }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (function_body
+      (statements
+        (defer_statement
+          (statements
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments)))))))))
+
+================================================================================
+fork.15: attributes on function and closure parameters
+================================================================================
+
+func f(@A @B x: Int) {}
+let g = { (@A y: Int) in y }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (attribute
+      (user_type
+        (type_identifier)))
+    (attribute
+      (user_type
+        (type_identifier)))
+    (parameter
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (function_body))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (lambda_literal
+      (lambda_function_type
+        (lambda_function_type_parameters
+          (attribute
+            (user_type
+              (type_identifier)))
+          (lambda_parameter
+            (simple_identifier)
+            (user_type
+              (type_identifier)))))
+      (statements
+        (simple_identifier)))))
+
+================================================================================
+fork.15: attributed default after a return of an identifier
+================================================================================
+
+func f(x: X) -> Int {
+    switch x {
+    case .a: return required
+    @unknown default: return 0
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (parameter
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (user_type
+      (type_identifier))
+    (function_body
+      (statements
+        (switch_statement
+          (simple_identifier)
+          (switch_entry
+            (switch_pattern
+              (pattern
+                (simple_identifier)))
+            (statements
+              (control_transfer_statement
+                (simple_identifier))))
+          (switch_entry
+            (modifiers
+              (attribute
+                (user_type
+                  (type_identifier))))
+            (default_keyword)
+            (statements
+              (control_transfer_statement
+                (integer_literal)))))))))
+
+================================================================================
+fork.15: macro expansion with a trailing closure
+================================================================================
+
+let e = #expect(throws: E.self) { try run() }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (macro_invocation
+      (simple_identifier)
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (value_argument_label
+              (simple_identifier))
+            (navigation_expression
+              (simple_identifier)
+              (navigation_suffix
+                (simple_identifier)))))
+        (lambda_literal
+          (statements
+            (try_expression
+              (try_operator)
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments))))))))))
+
+================================================================================
+fork.15: keyword argument labels in attributes
+================================================================================
+
+func f() {
+    @Attr(where: x, if: y) var v = 1
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (function_body
+      (statements
+        (property_declaration
+          (attribute
+            (user_type
+              (type_identifier))
+            (simple_identifier)
+            (simple_identifier)
+            (simple_identifier)
+            (simple_identifier))
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (integer_literal))))))
+
+================================================================================
+fork.15: bodiless functions completed by a macro
+================================================================================
+
+struct J {
+    @JavaMethod
+    func size() -> Int32
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    (type_identifier)
+    (class_body
+      (protocol_function_declaration
+        (modifiers
+          (attribute
+            (user_type
+              (type_identifier))))
+        (simple_identifier)
+        (user_type
+          (type_identifier))))))
+
+================================================================================
+fork.15: dotted types in casts
+================================================================================
+
+let a = (x as? A.B)?.c
+let b = !(y is any P.Q)
+let c = z as? (A & B).Type
+let d = w as [A].Index
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (navigation_expression
+      (tuple_expression
+        (as_expression
+          (simple_identifier)
+          (as_operator)
+          (user_type
+            (type_identifier)
+            (type_identifier))))
+      (navigation_suffix
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (prefix_expression
+      (bang)
+      (tuple_expression
+        (check_expression
+          (simple_identifier)
+          (existential_type
+            (user_type
+              (type_identifier)
+              (type_identifier)))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (as_expression
+      (simple_identifier)
+      (as_operator)
+      (metatype
+        (tuple_type
+          (tuple_type_item
+            (protocol_composition_type
+              (user_type
+                (type_identifier))
+              (user_type
+                (type_identifier))))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (as_expression
+      (simple_identifier)
+      (as_operator)
+      (bracket_qualified_type
+        (array_type
+          (user_type
+            (type_identifier)))
+        (type_identifier)))))
+
+================================================================================
+fork.15: block comment after a line break
+================================================================================
+
+f()
+/* c */ g()
+class C {
+    var s/* c */: T { 1 }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (call_expression
+    (simple_identifier)
+    (call_suffix
+      (value_arguments)))
+  (multiline_comment)
+  (call_expression
+    (simple_identifier)
+    (call_suffix
+      (value_arguments)))
+  (class_declaration
+    (type_identifier)
+    (class_body
+      (property_declaration
+        (value_binding_pattern)
+        (pattern
+          (simple_identifier))
+        (multiline_comment)
+        (type_annotation
+          (user_type
+            (type_identifier)))
+        (computed_property
+          (statements
+            (integer_literal)))))))
+
+================================================================================
+fork.15: expression patterns in if case
+================================================================================
+
+if case 200..<300 = code, case 401? = other { }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (if_statement
+    (range_expression
+      (integer_literal)
+      (integer_literal))
+    (simple_identifier)
+    (integer_literal)
+    (simple_identifier)))
+
+================================================================================
+fork.15: ownership modifiers on accessors
+================================================================================
+
+struct S: ~Copyable {
+    var v: Int {
+        borrowing get { 1 }
+        consuming set { }
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    (type_identifier)
+    (inheritance_specifier
+      (suppressed_constraint
+        (type_identifier)))
+    (class_body
+      (property_declaration
+        (value_binding_pattern)
+        (pattern
+          (simple_identifier))
+        (type_annotation
+          (user_type
+            (type_identifier)))
+        (computed_property
+          (computed_getter
+            (getter_specifier
+              (parameter_modifier))
+            (statements
+              (integer_literal)))
+          (computed_setter
+            (setter_specifier
+              (parameter_modifier))))))))
+
+================================================================================
+fork.15: self as a typed closure parameter
+================================================================================
+
+f(handler: { (self: Self, previous: T) in g() })
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (call_expression
+    (simple_identifier)
+    (call_suffix
+      (value_arguments
+        (value_argument
+          (value_argument_label
+            (simple_identifier))
+          (lambda_literal
+            (lambda_function_type
+              (lambda_function_type_parameters
+                (lambda_parameter
+                  (self_expression)
+                  (user_type
+                    (type_identifier)))
+                (lambda_parameter
+                  (simple_identifier)
+                  (user_type
+                    (type_identifier)))))
+            (statements
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments))))))))))
+
+================================================================================
+fork.15: nonisolated(nonsending) function type
+================================================================================
+
+func f(_ b: nonisolated(nonsending) @escaping () async -> Void) {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (type_modifiers
+        (member_modifier)
+        (attribute
+          (user_type
+            (type_identifier))))
+      (function_type
+        (tuple_type)
+        (user_type
+          (type_identifier))))
+    (function_body)))
+
+================================================================================
+fork.15: one-character postfix ? and ! before an operator
+================================================================================
+
+let a = x??.y
+let b = z!!
+c!=d
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (navigation_expression
+      (simple_identifier)
+      (navigation_suffix
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (postfix_expression
+      (postfix_expression
+        (simple_identifier)
+        (bang))
+      (bang)))
+  (assignment
+    (directly_assignable_expression
+      (postfix_expression
+        (simple_identifier)
+        (bang)))
+    (simple_identifier)))
+
+================================================================================
+fork.15: keyword names after an implicit member dot
+================================================================================
+
+let r: Pattern = .repeat(p, atLeast: 1)
+let k = .keyword(.await)
+switch s {
+case .if(let c): use(c)
+default: break
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (user_type
+        (type_identifier)))
+    (call_expression
+      (prefix_expression
+        (simple_identifier))
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (simple_identifier))
+          (value_argument
+            (value_argument_label
+              (simple_identifier))
+            (integer_literal))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (prefix_expression
+        (simple_identifier))
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (prefix_expression
+              (simple_identifier)))))))
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)
+          (pattern
+            (value_binding_pattern)
+            (simple_identifier))))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (simple_identifier)))))))
+    (switch_entry
+      (default_keyword)
+      (statements
+        (control_transfer_statement)))))
+
+================================================================================
+fork.15: arrow inside generic arguments
+================================================================================
+
+let c = F<([Int]) -> [Int]> { $0 }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (constructor_expression
+      (user_type
+        (type_identifier)
+        (type_arguments
+          (function_type
+            (tuple_type
+              (tuple_type_item
+                (array_type
+                  (user_type
+                    (type_identifier)))))
+            (array_type
+              (user_type
+                (type_identifier))))))
+      (constructor_suffix
+        (lambda_literal
+          (statements
+            (simple_identifier)))))))
+
+================================================================================
+fork.15: accessor keywords that are also identifiers
+================================================================================
+
+struct S {
+    subscript(i: Int) -> Int {
+        @_transparent _read { yield v }
+        set (newValue) { v = newValue }
+    }
+    var b: Int {
+        borrow { v }
+        set { v = newValue }
+    }
+    var c: Int { mutate { v } }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    (type_identifier)
+    (class_body
+      (subscript_declaration
+        (parameter
+          (simple_identifier)
+          (user_type
+            (type_identifier)))
+        (user_type
+          (type_identifier))
+        (computed_property
+          (computed_getter
+            (attribute
+              (user_type
+                (type_identifier)))
+            (getter_specifier)
+            (statements
+              (control_transfer_statement
+                (simple_identifier))))
+          (computed_setter
+            (setter_specifier)
+            (simple_identifier)
+            (statements
+              (assignment
+                (directly_assignable_expression
+                  (simple_identifier))
+                (simple_identifier))))))
+      (property_declaration
+        (value_binding_pattern)
+        (pattern
+          (simple_identifier))
+        (type_annotation
+          (user_type
+            (type_identifier)))
+        (computed_property
+          (computed_getter
+            (getter_specifier)
+            (statements
+              (simple_identifier)))
+          (computed_setter
+            (setter_specifier)
+            (statements
+              (assignment
+                (directly_assignable_expression
+                  (simple_identifier))
+                (simple_identifier))))))
+      (property_declaration
+        (value_binding_pattern)
+        (pattern
+          (simple_identifier))
+        (type_annotation
+          (user_type
+            (type_identifier)))
+        (computed_property
+          (statements
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (lambda_literal
+                  (statements
+                    (simple_identifier)))))))))))
+
+================================================================================
+fork.15: overflow and compound assignment operators
+================================================================================
+
+let a = x &+ y &* z
+x &-= y &* 2
+bits |= 1 &<< n
+let h = (h &<< 5) &+ h ^ c
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (additive_expression
+      (simple_identifier)
+      (multiplicative_expression
+        (simple_identifier)
+        (simple_identifier))))
+  (assignment
+    (directly_assignable_expression
+      (simple_identifier))
+    (multiplicative_expression
+      (simple_identifier)
+      (integer_literal)))
+  (assignment
+    (directly_assignable_expression
+      (simple_identifier))
+    (bitwise_operation
+      (integer_literal)
+      (simple_identifier)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (bitwise_operation
+      (additive_expression
+        (tuple_expression
+          (bitwise_operation
+            (simple_identifier)
+            (integer_literal)))
+        (simple_identifier))
+      (simple_identifier))))
+
+================================================================================
+fork.15: observers after an initial value with operators
+================================================================================
+
+struct S {
+    var size = 4 * 1024 { didSet { resize() } }
+    var name = a ?? b {
+        willSet { log() }
+    }
+    var items = xs.map { $0 } {
+        @MainActor didSet { reload() }
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    (type_identifier)
+    (class_body
+      (property_declaration
+        (value_binding_pattern)
+        (pattern
+          (simple_identifier))
+        (multiplicative_expression
+          (integer_literal)
+          (integer_literal))
+        (willset_didset_block
+          (didset_clause
+            (statements
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments)))))))
+      (property_declaration
+        (value_binding_pattern)
+        (pattern
+          (simple_identifier))
+        (nil_coalescing_expression
+          (simple_identifier)
+          (simple_identifier))
+        (willset_didset_block
+          (willset_clause
+            (statements
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments)))))))
+      (property_declaration
+        (value_binding_pattern)
+        (pattern
+          (simple_identifier))
+        (call_expression
+          (navigation_expression
+            (simple_identifier)
+            (navigation_suffix
+              (simple_identifier)))
+          (call_suffix
+            (lambda_literal
+              (statements
+                (simple_identifier)))))
+        (willset_didset_block
+          (didset_clause
+            (modifiers
+              (attribute
+                (user_type
+                  (type_identifier))))
+            (statements
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments))))))))))
+
+================================================================================
+fork.15: optional and force-unwrap key path components
+================================================================================
+
+let n = xs.map(\.?.count)
+let m = \S.!.x
+let r = opts.map(\.!)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (navigation_expression
+        (simple_identifier)
+        (navigation_suffix
+          (simple_identifier)))
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (navigation_expression
+              (key_path_expression)
+              (navigation_suffix
+                (simple_identifier))))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (navigation_expression
+      (key_path_expression
+        (type_identifier)
+        (bang))
+      (navigation_suffix
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (navigation_expression
+        (simple_identifier)
+        (navigation_suffix
+          (simple_identifier)))
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (key_path_expression
+              (bang))))))))
+
+================================================================================
+fork.15: labeled three-part version in an attribute
+================================================================================
+
+@available(macOS, introduced: 10.12.1, deprecated: 10.13)
+func f() {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (modifiers
+      (attribute
+        (user_type
+          (type_identifier))
+        (simple_identifier)
+        (simple_identifier)
+        (real_literal)
+        (integer_literal)
+        (simple_identifier)
+        (real_literal)))
+    (simple_identifier)
+    (function_body)))
+
+================================================================================
+fork.15: range after a comparison
+================================================================================
+
+let a = r == 0...1
+let b = x ?? 0...n
+let c = 0...(n / 2)
+let d = xs[1...]
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (equality_expression
+      (simple_identifier)
+      (range_expression
+        (integer_literal)
+        (integer_literal))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (nil_coalescing_expression
+      (simple_identifier)
+      (range_expression
+        (integer_literal)
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (range_expression
+      (integer_literal)
+      (tuple_expression
+        (multiplicative_expression
+          (simple_identifier)
+          (integer_literal)))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (simple_identifier)
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (open_end_range_expression
+              (integer_literal))))))))
+
+================================================================================
+fork.15: postfix custom operators
+================================================================================
+
+postfix operator ^
+postfix operator °
+let a = box^
+let b = box^.value
+let c = make(box)^.run()
+let d = items.map { $0^ }
+let e = [left^, right^]
+let f = (box^)
+let g = angle° + 1
+let h = a ^ b
+let i = a^b
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (operator_declaration)
+  (operator_declaration
+    (custom_operator))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (postfix_expression
+      (simple_identifier)
+      (custom_operator)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (navigation_expression
+      (postfix_expression
+        (simple_identifier)
+        (custom_operator))
+      (navigation_suffix
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (navigation_expression
+        (postfix_expression
+          (call_expression
+            (simple_identifier)
+            (call_suffix
+              (value_arguments
+                (value_argument
+                  (simple_identifier)))))
+          (custom_operator))
+        (navigation_suffix
+          (simple_identifier)))
+      (call_suffix
+        (value_arguments))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (navigation_expression
+        (simple_identifier)
+        (navigation_suffix
+          (simple_identifier)))
+      (call_suffix
+        (lambda_literal
+          (statements
+            (postfix_expression
+              (simple_identifier)
+              (custom_operator)))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (array_literal
+      (postfix_expression
+        (simple_identifier)
+        (custom_operator))
+      (postfix_expression
+        (simple_identifier)
+        (custom_operator))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (tuple_expression
+      (postfix_expression
+        (simple_identifier)
+        (custom_operator))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (additive_expression
+      (postfix_expression
+        (simple_identifier)
+        (custom_operator))
+      (integer_literal)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (bitwise_operation
+      (simple_identifier)
+      (simple_identifier)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (bitwise_operation
+      (simple_identifier)
+      (simple_identifier))))
+
+================================================================================
+fork.15: prefix tilde inside an array literal
+================================================================================
+
+let a = [~mask, bits]
+let b = [~mask: 1, ~bits: 2]
+let c = [[~mask, bits]]
+let d = [~mask].count
+struct S<T: ~Copyable>: ~Copyable {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (array_literal
+      (prefix_expression
+        (simple_identifier))
+      (simple_identifier)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (dictionary_literal
+      (prefix_expression
+        (simple_identifier))
+      (integer_literal)
+      (prefix_expression
+        (simple_identifier))
+      (integer_literal)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (array_literal
+      (array_literal
+        (prefix_expression
+          (simple_identifier))
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (navigation_expression
+      (array_literal
+        (prefix_expression
+          (simple_identifier)))
+      (navigation_suffix
+        (simple_identifier))))
+  (class_declaration
+    (type_identifier)
+    (type_parameters
+      (type_parameter
+        (type_identifier)
+        (suppressed_constraint
+          (type_identifier))))
+    (inheritance_specifier
+      (suppressed_constraint
+        (type_identifier)))
+    (class_body)))
+
+================================================================================
+fork.15: operator names ending in <
+================================================================================
+
+infix operator <<<: AdditionPrecedence
+infix operator <=<
+func <<<(lhs: Int, rhs: Int) -> Int { lhs }
+func <<<<A, B>(lhs: A, rhs: B) -> A { lhs }
+func ==<T: Equatable>(lhs: T, rhs: T) -> Bool { true }
+let a = f <<< g
+let b = f<<<g
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (operator_declaration
+    (custom_operator)
+    (simple_identifier))
+  (operator_declaration
+    (custom_operator))
+  (function_declaration
+    (custom_operator)
+    (parameter
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (parameter
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (user_type
+      (type_identifier))
+    (function_body
+      (statements
+        (simple_identifier))))
+  (function_declaration
+    (custom_operator)
+    (type_parameters
+      (type_parameter
+        (type_identifier))
+      (type_parameter
+        (type_identifier)))
+    (parameter
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (parameter
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (user_type
+      (type_identifier))
+    (function_body
+      (statements
+        (simple_identifier))))
+  (function_declaration
+    (custom_operator)
+    (type_parameters
+      (type_parameter
+        (type_identifier)
+        (user_type
+          (type_identifier))))
+    (parameter
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (parameter
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (user_type
+      (type_identifier))
+    (function_body
+      (statements
+        (boolean_literal))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (infix_expression
+      (simple_identifier)
+      (custom_operator)
+      (simple_identifier)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (infix_expression
+      (simple_identifier)
+      (custom_operator)
+      (simple_identifier))))
+
+================================================================================
+fork.15: each as an identifier
+================================================================================
+
+let a = each + other
+let b = each(value)
+let c = each [index]
+let d = each.count
+let e = each { }
+for each in list { }
+func f<each T>(_ v: repeat each T) {
+    repeat print(each v)
+    let t = (repeat [each v])
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (additive_expression
+      (simple_identifier)
+      (simple_identifier)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (simple_identifier)
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (simple_identifier))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (simple_identifier)
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (simple_identifier))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (navigation_expression
+      (simple_identifier)
+      (navigation_suffix
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (simple_identifier)
+      (call_suffix
+        (lambda_literal))))
+  (for_statement
+    (pattern
+      (simple_identifier))
+    (simple_identifier))
+  (function_declaration
+    (simple_identifier)
+    (type_parameters
+      (type_parameter
+        (type_parameter_pack
+          (user_type
+            (type_identifier)))))
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (type_pack_expansion
+        (type_parameter_pack
+          (user_type
+            (type_identifier)))))
+    (function_body
+      (statements
+        (value_pack_expansion
+          (call_expression
+            (simple_identifier)
+            (call_suffix
+              (value_arguments
+                (value_argument
+                  (value_parameter_pack
+                    (simple_identifier)))))))
+        (property_declaration
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (tuple_expression
+            (value_pack_expansion
+              (array_literal
+                (value_parameter_pack
+                  (simple_identifier))))))))))
+
+================================================================================
+fork.15: empty tuple patterns
+================================================================================
+
+let () = make()
+var () = make()
+for () in units { }
+switch unit { case (): break }
+if case () = unit { }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern)
+    (call_expression
+      (simple_identifier)
+      (call_suffix
+        (value_arguments))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern)
+    (call_expression
+      (simple_identifier)
+      (call_suffix
+        (value_arguments))))
+  (for_statement
+    (pattern)
+    (simple_identifier))
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (empty_tuple_expression)))
+      (statements
+        (control_transfer_statement))))
+  (if_statement
+    (empty_tuple_expression)
+    (simple_identifier)))
+
+================================================================================
+fork.15: generic type with a trailing closure after a prefix operator
+================================================================================
+
+let a = -Box<Int> { 1 }
+let b = Box<Int> { 1 }
+let c = !Flag<Bool>.value
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (prefix_expression
+      (constructor_expression
+        (user_type
+          (type_identifier)
+          (type_arguments
+            (user_type
+              (type_identifier))))
+        (constructor_suffix
+          (lambda_literal
+            (statements
+              (integer_literal)))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (constructor_expression
+      (user_type
+        (type_identifier)
+        (type_arguments
+          (user_type
+            (type_identifier))))
+      (constructor_suffix
+        (lambda_literal
+          (statements
+            (integer_literal))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (prefix_expression
+      (bang)
+      (navigation_expression
+        (user_type
+          (type_identifier)
+          (type_arguments
+            (user_type
+              (type_identifier))))
+        (navigation_suffix
+          (simple_identifier))))))
+
+================================================================================
+fork.15: the .. operator
+================================================================================
+
+infix operator ..: RangeFormationPrecedence
+let a = grid[0..<8 .. 2]
+let b = low .. high
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (operator_declaration
+    (custom_operator)
+    (simple_identifier))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (simple_identifier)
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (infix_expression
+              (range_expression
+                (integer_literal)
+                (integer_literal))
+              (custom_operator)
+              (integer_literal)))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (infix_expression
+      (simple_identifier)
+      (custom_operator)
+      (simple_identifier))))
+
+================================================================================
+fork.15: binary ~ and ++
+================================================================================
+
+infix operator ~: AdditionPrecedence
+infix operator ++: AdditionPrecedence
+let a = left ~ right
+let b = (\Node.parent ~ \.children).path
+let c = ~mask
+let d = head ++ tail
+let e = count++
+let f = --count
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (operator_declaration
+    (simple_identifier))
+  (operator_declaration
+    (simple_identifier))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (infix_expression
+      (simple_identifier)
+      (custom_operator)
+      (simple_identifier)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (navigation_expression
+      (tuple_expression
+        (infix_expression
+          (navigation_expression
+            (key_path_expression
+              (type_identifier))
+            (navigation_suffix
+              (simple_identifier)))
+          (custom_operator)
+          (navigation_expression
+            (key_path_expression)
+            (navigation_suffix
+              (simple_identifier)))))
+      (navigation_suffix
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (prefix_expression
+      (simple_identifier)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (infix_expression
+      (simple_identifier)
+      (custom_operator)
+      (simple_identifier)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (postfix_expression
+      (simple_identifier)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (prefix_expression
+      (simple_identifier))))
+
+================================================================================
+fork.15: where clause ending attribute arguments
+================================================================================
+
+@differentiable(reverse, wrt: self where Scalar: BinaryFloatingPoint)
+func f() {}
+@differentiable(reverse where T: Differentiable)
+func g<T>(_ x: T) -> T { x }
+@_specialize(where T == Int)
+func h<T>(_ x: T) {}
+@_specialize(exported: true, kind: full, where T == Int)
+func k<T>(_ x: T) {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (modifiers
+      (attribute
+        (user_type
+          (type_identifier))
+        (simple_identifier)
+        (simple_identifier)
+        (self_expression)
+        (type_constraints
+          (where_keyword)
+          (type_constraint
+            (inheritance_constraint
+              (identifier
+                (simple_identifier))
+              (user_type
+                (type_identifier)))))))
+    (simple_identifier)
+    (function_body))
+  (function_declaration
+    (modifiers
+      (attribute
+        (user_type
+          (type_identifier))
+        (simple_identifier)
+        (type_constraints
+          (where_keyword)
+          (type_constraint
+            (inheritance_constraint
+              (identifier
+                (simple_identifier))
+              (user_type
+                (type_identifier)))))))
+    (simple_identifier)
+    (type_parameters
+      (type_parameter
+        (type_identifier)))
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (user_type
+      (type_identifier))
+    (function_body
+      (statements
+        (simple_identifier))))
+  (function_declaration
+    (modifiers
+      (attribute
+        (user_type
+          (type_identifier))
+        (type_constraints
+          (where_keyword)
+          (type_constraint
+            (equality_constraint
+              (identifier
+                (simple_identifier))
+              (user_type
+                (type_identifier)))))))
+    (simple_identifier)
+    (type_parameters
+      (type_parameter
+        (type_identifier)))
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (function_body))
+  (function_declaration
+    (modifiers
+      (attribute
+        (user_type
+          (type_identifier))
+        (simple_identifier)
+        (boolean_literal)
+        (simple_identifier)
+        (simple_identifier)
+        (type_constraints
+          (where_keyword)
+          (type_constraint
+            (equality_constraint
+              (identifier
+                (simple_identifier))
+              (user_type
+                (type_identifier)))))))
+    (simple_identifier)
+    (type_parameters
+      (type_parameter
+        (type_identifier)))
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (function_body)))
+
+================================================================================
+fork.15: prefix range after a comma
+================================================================================
+
+let a = table[Range.all, ..<limit]
+let b = clamp(value, ..<limit)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (simple_identifier)
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (navigation_expression
+              (simple_identifier)
+              (navigation_suffix
+                (simple_identifier))))
+          (value_argument
+            (open_start_range_expression
+              (simple_identifier)))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (simple_identifier)
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (simple_identifier))
+          (value_argument
+            (open_start_range_expression
+              (simple_identifier))))))))
+
+================================================================================
+fork.15: escaped slash in a regex literal
+================================================================================
+
+let path = /usr\/local/
+let close = /<\/p>/.ignoresCase()
+let one = /a/
+let classes = /[a-z]+\/[0-9]/
+let escapedSpace = /a\ /
+let words = text.split(separator: /\s*\/\s*/)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (regex_literal))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (navigation_expression
+        (regex_literal)
+        (navigation_suffix
+          (simple_identifier)))
+      (call_suffix
+        (value_arguments))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (regex_literal))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (regex_literal))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (regex_literal))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (navigation_expression
+        (simple_identifier)
+        (navigation_suffix
+          (simple_identifier)))
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (value_argument_label
+              (simple_identifier))
+            (regex_literal)))))))
+
+================================================================================
+fork.15: wildcard argument label in a case pattern
+================================================================================
+
+switch result {
+case .loaded(_: let value): print(value)
+case .failed(_: let error, code: _): print(error)
+case .pair(_: 0, let rest): print(rest)
+default: break
+}
+if case .pair(_: let a, _: let b) = item { print(a, b) }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)
+          (simple_identifier)
+          (pattern
+            (value_binding_pattern)
+            (simple_identifier))))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (simple_identifier)))))))
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)
+          (simple_identifier)
+          (pattern
+            (value_binding_pattern)
+            (simple_identifier))
+          (simple_identifier)
+          (pattern
+            (wildcard_pattern))))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (simple_identifier)))))))
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)
+          (simple_identifier)
+          (pattern
+            (integer_literal))
+          (pattern
+            (value_binding_pattern)
+            (simple_identifier))))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (simple_identifier)))))))
+    (switch_entry
+      (default_keyword)
+      (statements
+        (control_transfer_statement))))
+  (if_statement
+    (simple_identifier)
+    (simple_identifier)
+    (pattern
+      (value_binding_pattern)
+      (simple_identifier))
+    (simple_identifier)
+    (pattern
+      (value_binding_pattern)
+      (simple_identifier))
+    (simple_identifier)
+    (statements
+      (call_expression
+        (simple_identifier)
+        (call_suffix
+          (value_arguments
+            (value_argument
+              (simple_identifier))
+            (value_argument
+              (simple_identifier))))))))
+
+================================================================================
+fork.15: self as an enum case name in a pattern
+================================================================================
+
+switch name {
+case .self(let base): print(base)
+case .self: break
+case Kind.self: break
+case .`self`(let other), .super(let other): print(other)
+default: break
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)
+          (pattern
+            (value_binding_pattern)
+            (simple_identifier))))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (simple_identifier)))))))
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)))
+      (statements
+        (control_transfer_statement)))
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (user_type
+            (type_identifier))
+          (simple_identifier)))
+      (statements
+        (control_transfer_statement)))
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)
+          (pattern
+            (value_binding_pattern)
+            (simple_identifier))))
+      (switch_pattern
+        (pattern
+          (simple_identifier)
+          (pattern
+            (value_binding_pattern)
+            (simple_identifier))))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (simple_identifier)))))))
+    (switch_entry
+      (default_keyword)
+      (statements
+        (control_transfer_statement)))))
+
+================================================================================
+fork.15: placeholder type as a tuple element
+================================================================================
+
+let pair: (Int, _) = (1, "a")
+let both: (_, _) = (1, 2)
+let fn: (_) -> Int = { $0 }
+let closure = { (v: Int) -> (Int, _)? in nil }
+let named: (_ label: Int) -> Int = { $0 }
+if case ((_)) = value { }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (tuple_type
+        (tuple_type_item
+          (user_type
+            (type_identifier)))
+        (tuple_type_item
+          (user_type
+            (type_identifier)))))
+    (tuple_expression
+      (integer_literal)
+      (line_string_literal
+        (line_str_text))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (tuple_type
+        (tuple_type_item
+          (user_type
+            (type_identifier)))
+        (tuple_type_item
+          (user_type
+            (type_identifier)))))
+    (tuple_expression
+      (integer_literal)
+      (integer_literal)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (function_type
+        (tuple_type
+          (tuple_type_item
+            (user_type
+              (type_identifier))))
+        (user_type
+          (type_identifier))))
+    (lambda_literal
+      (statements
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (lambda_literal
+      (lambda_function_type
+        (lambda_function_type_parameters
+          (lambda_parameter
+            (simple_identifier)
+            (user_type
+              (type_identifier))))
+        (optional_type
+          (tuple_type
+            (tuple_type_item
+              (user_type
+                (type_identifier)))
+            (tuple_type_item
+              (user_type
+                (type_identifier))))))
+      (statements
+        (nil_literal))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (function_type
+        (tuple_type
+          (tuple_type_item
+            (wildcard_pattern)
+            (simple_identifier)
+            (user_type
+              (type_identifier))))
+        (user_type
+          (type_identifier))))
+    (lambda_literal
+      (statements
+        (simple_identifier))))
+  (if_statement
+    (pattern
+      (pattern
+        (wildcard_pattern)))
+    (simple_identifier)))
+
+================================================================================
+fork.15: member type with generic arguments in a where clause
+================================================================================
+
+extension Grid where Shape.Cell<Value>: Equatable {}
+func render<T>(_ t: T) where Units.Meters<T>.Base == Double, T.Element: Hashable {}
+extension Grid where Row.Index == Int, Row.Element: Codable {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    (user_type
+      (type_identifier))
+    (type_constraints
+      (where_keyword)
+      (type_constraint
+        (inheritance_constraint
+          (user_type
+            (type_identifier)
+            (type_identifier)
+            (type_arguments
+              (user_type
+                (type_identifier))))
+          (user_type
+            (type_identifier)))))
+    (class_body))
+  (function_declaration
+    (simple_identifier)
+    (type_parameters
+      (type_parameter
+        (type_identifier)))
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (type_constraints
+      (where_keyword)
+      (type_constraint
+        (equality_constraint
+          (user_type
+            (type_identifier)
+            (type_identifier)
+            (type_arguments
+              (user_type
+                (type_identifier)))
+            (type_identifier))
+          (user_type
+            (type_identifier))))
+      (type_constraint
+        (inheritance_constraint
+          (identifier
+            (simple_identifier)
+            (simple_identifier))
+          (user_type
+            (type_identifier)))))
+    (function_body))
+  (class_declaration
+    (user_type
+      (type_identifier))
+    (type_constraints
+      (where_keyword)
+      (type_constraint
+        (equality_constraint
+          (identifier
+            (simple_identifier)
+            (simple_identifier))
+          (user_type
+            (type_identifier))))
+      (type_constraint
+        (inheritance_constraint
+          (identifier
+            (simple_identifier)
+            (simple_identifier))
+          (user_type
+            (type_identifier)))))
+    (class_body)))
+
+================================================================================
+fork.15: yield as a function name
+================================================================================
+
+struct Box {
+  var stored: Int
+  var value: Int {
+    _read { yield stored }
+    _modify { yield &stored }
+  }
+}
+func report(yield: (String) -> Void) {
+  yield(message: "done")
+  yield ("spaced")
+  yield { "closure" }
+  yield
+  let count = yield.hashValue - 1
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    (type_identifier)
+    (class_body
+      (property_declaration
+        (value_binding_pattern)
+        (pattern
+          (simple_identifier))
+        (type_annotation
+          (user_type
+            (type_identifier))))
+      (property_declaration
+        (value_binding_pattern)
+        (pattern
+          (simple_identifier))
+        (type_annotation
+          (user_type
+            (type_identifier)))
+        (computed_property
+          (computed_getter
+            (getter_specifier)
+            (statements
+              (control_transfer_statement
+                (simple_identifier))))
+          (computed_modify
+            (modify_specifier)
+            (statements
+              (control_transfer_statement
+                (prefix_expression
+                  (simple_identifier)))))))))
+  (function_declaration
+    (simple_identifier)
+    (parameter
+      (simple_identifier)
+      (function_type
+        (tuple_type
+          (tuple_type_item
+            (user_type
+              (type_identifier))))
+        (user_type
+          (type_identifier))))
+    (function_body
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (value_argument_label
+                  (simple_identifier))
+                (line_string_literal
+                  (line_str_text))))))
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (line_string_literal
+                  (line_str_text))))))
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (lambda_literal
+              (statements
+                (line_string_literal
+                  (line_str_text))))))
+        (simple_identifier)
+        (property_declaration
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (additive_expression
+            (navigation_expression
+              (simple_identifier)
+              (navigation_suffix
+                (simple_identifier)))
+            (integer_literal)))))))
+
+================================================================================
+fork.15: nonisolated as an identifier
+================================================================================
+
+let label = "\(prefix)\(nonisolated)\(suffix)"
+let flags = check(nonisolated, isolated)
+nonisolated(unsafe) var registry = Registry()
+nonisolated func describe() -> String { "" }
+func schedule(_ job: @Sendable nonisolated(nonsending) () async -> Void) {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (line_string_literal
+      (interpolated_expression
+        (simple_identifier))
+      (interpolated_expression
+        (simple_identifier))
+      (interpolated_expression
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (simple_identifier)
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (simple_identifier))
+          (value_argument
+            (simple_identifier))))))
+  (property_declaration
+    (modifiers
+      (member_modifier))
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (simple_identifier)
+      (call_suffix
+        (value_arguments))))
+  (function_declaration
+    (modifiers
+      (member_modifier))
+    (simple_identifier)
+    (user_type
+      (type_identifier))
+    (function_body
+      (statements
+        (line_string_literal))))
+  (function_declaration
+    (simple_identifier)
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (type_modifiers
+        (attribute
+          (user_type
+            (type_identifier)))
+        (member_modifier))
+      (function_type
+        (tuple_type)
+        (user_type
+          (type_identifier))))
+    (function_body)))
+
+================================================================================
+fork.15: any and some as identifiers
+================================================================================
+
+let empty = !(any.isEmpty)
+let pair = (some, any)
+let list = [any, some]
+let boxed = (any P).self
+let made = [any P]()
+func pick(_ value: some Q) -> any P { value }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (prefix_expression
+      (bang)
+      (tuple_expression
+        (navigation_expression
+          (simple_identifier)
+          (navigation_suffix
+            (simple_identifier))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (tuple_expression
+      (simple_identifier)
+      (simple_identifier)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (array_literal
+      (simple_identifier)
+      (simple_identifier)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (navigation_expression
+      (existential_type
+        (user_type
+          (type_identifier)))
+      (navigation_suffix
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (constructor_expression
+      (array_type
+        (existential_type
+          (user_type
+            (type_identifier))))
+      (constructor_suffix
+        (value_arguments))))
+  (function_declaration
+    (simple_identifier)
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (opaque_type
+        (user_type
+          (type_identifier))))
+    (existential_type
+      (user_type
+        (type_identifier)))
+    (function_body
+      (statements
+        (simple_identifier)))))
+
+================================================================================
+fork.15: unsafe as a name before a condition's block
+================================================================================
+
+if unsafe { proceed() }
+while ready && unsafe { step() }
+let value = unsafe { compute() }()
+let other = unsafe (pointer.pointee)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (if_statement
+    (simple_identifier)
+    (statements
+      (call_expression
+        (simple_identifier)
+        (call_suffix
+          (value_arguments)))))
+  (while_statement
+    (conjunction_expression
+      (simple_identifier)
+      (simple_identifier))
+    (statements
+      (call_expression
+        (simple_identifier)
+        (call_suffix
+          (value_arguments)))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (unsafe_expression
+      (call_expression
+        (lambda_literal
+          (statements
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments)))))
+        (call_suffix
+          (value_arguments)))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (unsafe_expression
+      (tuple_expression
+        (navigation_expression
+          (simple_identifier)
+          (navigation_suffix
+            (simple_identifier)))))))
+
+================================================================================
+fork.15: keyword argument labels
+================================================================================
+
+let a = f(self: x, true: y)
+let b = g(try: 1, await: 2, super: 3, false: 4)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (simple_identifier)
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (value_argument_label
+              (simple_identifier))
+            (simple_identifier))
+          (value_argument
+            (value_argument_label
+              (simple_identifier))
+            (simple_identifier))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (simple_identifier)
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (value_argument_label
+              (simple_identifier))
+            (integer_literal))
+          (value_argument
+            (value_argument_label
+              (simple_identifier))
+            (integer_literal))
+          (value_argument
+            (value_argument_label
+              (simple_identifier))
+            (integer_literal))
+          (value_argument
+            (value_argument_label
+              (simple_identifier))
+            (integer_literal)))))))
+
+================================================================================
+fork.15: enum case pattern without its type
+================================================================================
+
+enum Signal {
+    case tone(Int)
+    case pulse(width: Int)
+    case quiet
+
+    var level: Int {
+        switch self {
+        case tone(let pitch): return pitch
+        case pulse(width: let w) where w > 2: return w
+        case pulse, quiet: return 0
+        }
+    }
+
+    var isTone: Bool {
+        if case tone(_) = self { return true }
+        return false
+    }
+}
+
+func widths(_ signals: [Signal]) -> [Int] {
+    var found: [Int] = []
+    for case Signal.pulse(let w) in signals { found.append(w) }
+    return found
+}
+
+switch (low, high) {
+case clamp(low, high): break
+default: break
+}
+
+switch byte {
+case Code(raw: 0)...Code(raw: 9), Code(raw: 32): break
+case limit(byte) + 1: break
+default: break
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    (type_identifier)
+    (enum_class_body
+      (enum_entry
+        (simple_identifier)
+        (enum_type_parameters
+          (user_type
+            (type_identifier))))
+      (enum_entry
+        (simple_identifier)
+        (enum_type_parameters
+          (simple_identifier)
+          (user_type
+            (type_identifier))))
+      (enum_entry
+        (simple_identifier))
+      (property_declaration
+        (value_binding_pattern)
+        (pattern
+          (simple_identifier))
+        (type_annotation
+          (user_type
+            (type_identifier)))
+        (computed_property
+          (statements
+            (switch_statement
+              (self_expression)
+              (switch_entry
+                (switch_pattern
+                  (pattern
+                    (simple_identifier)
+                    (pattern
+                      (value_binding_pattern)
+                      (simple_identifier))))
+                (statements
+                  (control_transfer_statement
+                    (simple_identifier))))
+              (switch_entry
+                (switch_pattern
+                  (pattern
+                    (simple_identifier)
+                    (simple_identifier)
+                    (pattern
+                      (value_binding_pattern)
+                      (simple_identifier))))
+                (where_keyword)
+                (comparison_expression
+                  (simple_identifier)
+                  (integer_literal))
+                (statements
+                  (control_transfer_statement
+                    (simple_identifier))))
+              (switch_entry
+                (switch_pattern
+                  (pattern
+                    (simple_identifier)))
+                (switch_pattern
+                  (pattern
+                    (simple_identifier)))
+                (statements
+                  (control_transfer_statement
+                    (integer_literal))))))))
+      (property_declaration
+        (value_binding_pattern)
+        (pattern
+          (simple_identifier))
+        (type_annotation
+          (user_type
+            (type_identifier)))
+        (computed_property
+          (statements
+            (if_statement
+              (call_expression
+                (simple_identifier)
+                (call_suffix
+                  (value_arguments
+                    (value_argument
+                      (simple_identifier)))))
+              (self_expression)
+              (statements
+                (control_transfer_statement
+                  (boolean_literal))))
+            (control_transfer_statement
+              (boolean_literal)))))))
+  (function_declaration
+    (simple_identifier)
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (array_type
+        (user_type
+          (type_identifier))))
+    (array_type
+      (user_type
+        (type_identifier)))
+    (function_body
+      (statements
+        (property_declaration
+          (value_binding_pattern)
+          (pattern
+            (simple_identifier))
+          (type_annotation
+            (array_type
+              (user_type
+                (type_identifier))))
+          (array_literal))
+        (for_statement
+          (pattern
+            (user_type
+              (type_identifier))
+            (simple_identifier)
+            (pattern
+              (value_binding_pattern)
+              (simple_identifier)))
+          (simple_identifier)
+          (statements
+            (call_expression
+              (navigation_expression
+                (simple_identifier)
+                (navigation_suffix
+                  (simple_identifier)))
+              (call_suffix
+                (value_arguments
+                  (value_argument
+                    (simple_identifier)))))))
+        (control_transfer_statement
+          (simple_identifier)))))
+  (switch_statement
+    (tuple_expression
+      (simple_identifier)
+      (simple_identifier))
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (call_expression
+            (simple_identifier)
+            (call_suffix
+              (value_arguments
+                (value_argument
+                  (simple_identifier))
+                (value_argument
+                  (simple_identifier)))))))
+      (statements
+        (control_transfer_statement)))
+    (switch_entry
+      (default_keyword)
+      (statements
+        (control_transfer_statement))))
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (range_expression
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments
+                  (value_argument
+                    (value_argument_label
+                      (simple_identifier))
+                    (integer_literal)))))
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments
+                  (value_argument
+                    (value_argument_label
+                      (simple_identifier))
+                    (integer_literal))))))))
+      (switch_pattern
+        (pattern
+          (call_expression
+            (simple_identifier)
+            (call_suffix
+              (value_arguments
+                (value_argument
+                  (value_argument_label
+                    (simple_identifier))
+                  (integer_literal)))))))
+      (statements
+        (control_transfer_statement)))
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (additive_expression
+            (call_expression
+              (simple_identifier)
+              (call_suffix
+                (value_arguments
+                  (value_argument
+                    (simple_identifier)))))
+            (integer_literal))))
+      (statements
+        (control_transfer_statement)))
+    (switch_entry
+      (default_keyword)
+      (statements
+        (control_transfer_statement)))))
+
+================================================================================
+fork.15: argument-less type attributes before a parenthesized type
+================================================================================
+
+func later(_ job: @escaping @Sendable(any Store) async -> Int) {}
+func keep(_ job: @escaping(Int) -> Void, _ test: @autoclosure() -> Bool) {}
+let raw: @convention(c) (Int32) -> Int32 = { $0 }
+let main: @MainActor (Int) -> Void = { _ in }
+@Sendable func ping() {}
+final class Box: @unchecked Sendable {}
+extension Int: @retroactive Identifiable {}
+@preconcurrency import Dispatch
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (parameter_modifiers
+        (parameter_modifier))
+      (type_modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (function_type
+        (tuple_type
+          (tuple_type_item
+            (existential_type
+              (user_type
+                (type_identifier)))))
+        (user_type
+          (type_identifier))))
+    (function_body))
+  (function_declaration
+    (simple_identifier)
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (parameter_modifiers
+        (parameter_modifier))
+      (function_type
+        (tuple_type
+          (tuple_type_item
+            (user_type
+              (type_identifier))))
+        (user_type
+          (type_identifier))))
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (parameter_modifiers
+        (parameter_modifier))
+      (function_type
+        (tuple_type)
+        (user_type
+          (type_identifier))))
+    (function_body))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (type_modifiers
+        (attribute
+          (user_type
+            (type_identifier))
+          (simple_identifier)))
+      (function_type
+        (tuple_type
+          (tuple_type_item
+            (user_type
+              (type_identifier))))
+        (user_type
+          (type_identifier))))
+    (lambda_literal
+      (statements
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (type_modifiers
+        (attribute
+          (user_type
+            (type_identifier))))
+      (function_type
+        (tuple_type
+          (tuple_type_item
+            (user_type
+              (type_identifier))))
+        (user_type
+          (type_identifier))))
+    (lambda_literal
+      (lambda_function_type
+        (lambda_function_type_parameters
+          (lambda_parameter
+            (simple_identifier))))))
+  (function_declaration
+    (modifiers
+      (attribute
+        (user_type
+          (type_identifier))))
+    (simple_identifier)
+    (function_body))
+  (class_declaration
+    (modifiers
+      (inheritance_modifier))
+    (type_identifier)
+    (attribute
+      (user_type
+        (type_identifier)))
+    (inheritance_specifier
+      (user_type
+        (type_identifier)))
+    (class_body))
+  (class_declaration
+    (user_type
+      (type_identifier))
+    (attribute
+      (user_type
+        (type_identifier)))
+    (inheritance_specifier
+      (user_type
+        (type_identifier)))
+    (class_body))
+  (import_declaration
+    (modifiers
+      (attribute
+        (user_type
+          (type_identifier))))
+    (identifier
+      (simple_identifier))))
+
+================================================================================
+fork.15: optional member types in a where clause
+================================================================================
+
+func merge<L, R>(_ l: L, _ r: R) where L.Item? == R.Item, L.Key: Hashable {}
+extension Table where Column.Value<Cell>? == Fallback {}
+func deep<T>(_ t: T) where T.Inner.Leaf?? == Int {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (type_parameters
+      (type_parameter
+        (type_identifier))
+      (type_parameter
+        (type_identifier)))
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (type_constraints
+      (where_keyword)
+      (type_constraint
+        (equality_constraint
+          (optional_type
+            (user_type
+              (type_identifier)
+              (type_identifier)))
+          (user_type
+            (type_identifier)
+            (type_identifier))))
+      (type_constraint
+        (inheritance_constraint
+          (identifier
+            (simple_identifier)
+            (simple_identifier))
+          (user_type
+            (type_identifier)))))
+    (function_body))
+  (class_declaration
+    (user_type
+      (type_identifier))
+    (type_constraints
+      (where_keyword)
+      (type_constraint
+        (equality_constraint
+          (optional_type
+            (user_type
+              (type_identifier)
+              (type_identifier)
+              (type_arguments
+                (user_type
+                  (type_identifier)))))
+          (user_type
+            (type_identifier)))))
+    (class_body))
+  (function_declaration
+    (simple_identifier)
+    (type_parameters
+      (type_parameter
+        (type_identifier)))
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (type_constraints
+      (where_keyword)
+      (type_constraint
+        (equality_constraint
+          (optional_type
+            (user_type
+              (type_identifier)
+              (type_identifier)
+              (type_identifier)))
+          (user_type
+            (type_identifier)))))
+    (function_body)))
+
+================================================================================
+fork.15: any before a parenthesized type in a cast
+================================================================================
+
+let kind = value as! any (Codable & Sendable).Type
+let maybe = value as? any (Equatable)
+let check = value is any (Hashable).Type
+let first = (any (left, right))
+let items = [any (flags)]
+let element = (any [0])
+let call = some (x)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (as_expression
+      (simple_identifier)
+      (as_operator)
+      (existential_type
+        (metatype
+          (tuple_type
+            (tuple_type_item
+              (protocol_composition_type
+                (user_type
+                  (type_identifier))
+                (user_type
+                  (type_identifier)))))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (as_expression
+      (simple_identifier)
+      (as_operator)
+      (existential_type
+        (tuple_type
+          (tuple_type_item
+            (user_type
+              (type_identifier)))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (check_expression
+      (simple_identifier)
+      (existential_type
+        (metatype
+          (tuple_type
+            (tuple_type_item
+              (user_type
+                (type_identifier))))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (tuple_expression
+      (call_expression
+        (simple_identifier)
+        (call_suffix
+          (value_arguments
+            (value_argument
+              (simple_identifier))
+            (value_argument
+              (simple_identifier)))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (array_literal
+      (call_expression
+        (simple_identifier)
+        (call_suffix
+          (value_arguments
+            (value_argument
+              (simple_identifier)))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (tuple_expression
+      (call_expression
+        (simple_identifier)
+        (call_suffix
+          (value_arguments
+            (value_argument
+              (integer_literal)))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (simple_identifier)
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (simple_identifier)))))))
+
+================================================================================
+fork.15: extended regex literals that start with a slash
+================================================================================
+
+let path = #//usr/local/bin/#
+if line.contains(#//[a-z]+/v[0-9]+//#) { print(line) }
+let escaped = #/a\/#b/#
+let hashed = #/a#b/#
+check(#//tmp/#, #/ x /#)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (regex_literal))
+  (if_statement
+    (call_expression
+      (navigation_expression
+        (simple_identifier)
+        (navigation_suffix
+          (simple_identifier)))
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (regex_literal)))))
+    (statements
+      (call_expression
+        (simple_identifier)
+        (call_suffix
+          (value_arguments
+            (value_argument
+              (simple_identifier)))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (regex_literal))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (regex_literal))
+  (call_expression
+    (simple_identifier)
+    (call_suffix
+      (value_arguments
+        (value_argument
+          (regex_literal))
+        (value_argument
+          (regex_literal))))))
+
+================================================================================
+fork.15: member of an optional generic type
+================================================================================
+
+let raw = buffer.bindMemory(to: UnsafeMutablePointer<CChar>?.self, capacity: count)
+let empty = Optional<Int>?.none
+let kind = Result<Int, Error>??.self
+let size = MemoryLayout<Int?>.size
+let list = [Box<Int>?]()
+let types = [Box<Int>?.self, Box<String>?.self]
+let ordered = a < b, flipped = c > d
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (navigation_expression
+        (simple_identifier)
+        (navigation_suffix
+          (simple_identifier)))
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (value_argument_label
+              (simple_identifier))
+            (navigation_expression
+              (optional_type
+                (user_type
+                  (type_identifier)
+                  (type_arguments
+                    (user_type
+                      (type_identifier)))))
+              (navigation_suffix
+                (simple_identifier))))
+          (value_argument
+            (value_argument_label
+              (simple_identifier))
+            (simple_identifier))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (navigation_expression
+      (optional_type
+        (user_type
+          (type_identifier)
+          (type_arguments
+            (user_type
+              (type_identifier)))))
+      (navigation_suffix
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (navigation_expression
+      (optional_type
+        (user_type
+          (type_identifier)
+          (type_arguments
+            (user_type
+              (type_identifier))
+            (user_type
+              (type_identifier)))))
+      (navigation_suffix
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (navigation_expression
+      (user_type
+        (type_identifier)
+        (type_arguments
+          (optional_type
+            (user_type
+              (type_identifier)))))
+      (navigation_suffix
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (constructor_expression
+      (array_type
+        (optional_type
+          (user_type
+            (type_identifier)
+            (type_arguments
+              (user_type
+                (type_identifier))))))
+      (constructor_suffix
+        (value_arguments))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (array_literal
+      (navigation_expression
+        (optional_type
+          (user_type
+            (type_identifier)
+            (type_arguments
+              (user_type
+                (type_identifier)))))
+        (navigation_suffix
+          (simple_identifier)))
+      (navigation_expression
+        (optional_type
+          (user_type
+            (type_identifier)
+            (type_arguments
+              (user_type
+                (type_identifier)))))
+        (navigation_suffix
+          (simple_identifier)))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (comparison_expression
+      (simple_identifier)
+      (simple_identifier))
+    (pattern
+      (simple_identifier))
+    (comparison_expression
+      (simple_identifier)
+      (simple_identifier))))
+
+================================================================================
+fork.15: comment right after an operator
+================================================================================
+
+let a = x^/* c */
+let b = y +/* c */ z
+let c =/* c */ z
+let d = w <*>/* c */ v
+let e = u &&// c
+  t
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (postfix_expression
+      (simple_identifier)
+      (custom_operator)))
+  (multiline_comment)
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (additive_expression
+      (simple_identifier)
+      (multiline_comment)
+      (simple_identifier)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (multiline_comment)
+    (simple_identifier))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (infix_expression
+      (simple_identifier)
+      (custom_operator)
+      (multiline_comment)
+      (simple_identifier)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (conjunction_expression
+      (simple_identifier)
+      (comment)
+      (simple_identifier))))
+
+================================================================================
+fork.15: prefix operator spelled like a binary one
+================================================================================
+
+prefix operator ==
+prefix func == (value: Int) -> Bool { value == 0 }
+let isZero = ==count
+let flags = values.map { ==$0 }
+func ==(lhs: Box, rhs: Box) -> Bool { lhs.id == rhs.id }
+func +=(lhs: inout Box, rhs: Box) { lhs.id += rhs.id }
+let same = first==second
+let byEquality = items.sorted(by: ==)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (operator_declaration)
+  (function_declaration
+    (modifiers
+      (function_modifier))
+    (parameter
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (user_type
+      (type_identifier))
+    (function_body
+      (statements
+        (equality_expression
+          (simple_identifier)
+          (integer_literal)))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (prefix_expression
+      (custom_operator)
+      (simple_identifier)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (navigation_expression
+        (simple_identifier)
+        (navigation_suffix
+          (simple_identifier)))
+      (call_suffix
+        (lambda_literal
+          (statements
+            (prefix_expression
+              (custom_operator)
+              (simple_identifier)))))))
+  (function_declaration
+    (parameter
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (parameter
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (user_type
+      (type_identifier))
+    (function_body
+      (statements
+        (equality_expression
+          (navigation_expression
+            (simple_identifier)
+            (navigation_suffix
+              (simple_identifier)))
+          (navigation_expression
+            (simple_identifier)
+            (navigation_suffix
+              (simple_identifier)))))))
+  (function_declaration
+    (parameter
+      (simple_identifier)
+      (parameter_modifiers
+        (parameter_modifier))
+      (user_type
+        (type_identifier)))
+    (parameter
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (function_body
+      (statements
+        (assignment
+          (directly_assignable_expression
+            (navigation_expression
+              (simple_identifier)
+              (navigation_suffix
+                (simple_identifier))))
+          (navigation_expression
+            (simple_identifier)
+            (navigation_suffix
+              (simple_identifier)))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (equality_expression
+      (simple_identifier)
+      (simple_identifier)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (call_expression
+      (navigation_expression
+        (simple_identifier)
+        (navigation_suffix
+          (simple_identifier)))
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (value_argument_label
+              (simple_identifier))))))))
+
+================================================================================
+fork.15: keyword labels in case patterns
+================================================================================
+
+enum Token {
+  case flag(true: Int, false: Int)
+  case node(self: String, is: Bool)
+}
+switch token {
+case .flag(true: let yes, false: let no): print(yes, no)
+case .node(self: let name, is: _): print(name)
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (class_declaration
+    (type_identifier)
+    (enum_class_body
+      (enum_entry
+        (simple_identifier)
+        (enum_type_parameters
+          (simple_identifier)
+          (user_type
+            (type_identifier))
+          (simple_identifier)
+          (user_type
+            (type_identifier))))
+      (enum_entry
+        (simple_identifier)
+        (enum_type_parameters
+          (simple_identifier)
+          (user_type
+            (type_identifier))
+          (simple_identifier)
+          (user_type
+            (type_identifier))))))
+  (switch_statement
+    (simple_identifier)
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)
+          (simple_identifier)
+          (pattern
+            (value_binding_pattern)
+            (simple_identifier))
+          (simple_identifier)
+          (pattern
+            (value_binding_pattern)
+            (simple_identifier))))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (simple_identifier))
+              (value_argument
+                (simple_identifier)))))))
+    (switch_entry
+      (switch_pattern
+        (pattern
+          (simple_identifier)
+          (simple_identifier)
+          (pattern
+            (value_binding_pattern)
+            (simple_identifier))
+          (simple_identifier)
+          (pattern
+            (wildcard_pattern))))
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments
+              (value_argument
+                (simple_identifier)))))))))
+
+================================================================================
+fork.15: identifier characters beyond letters
+================================================================================
+
+let y² = 1
+let x₁ = y² + 1
+let ① = x₁
+let á = ①
+let µs = 0.5
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (integer_literal))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (additive_expression
+      (simple_identifier)
+      (integer_literal)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (simple_identifier))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (simple_identifier))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (real_literal)))
+
+================================================================================
+fork.15: member of a parenthesized or optional type
+================================================================================
+
+func firsts<each S: Sequence>(_ s: repeat each S) -> (repeat (each S).Element?) { fatalError() }
+let wrapped: Int?.Wrapped.Type = Int.self
+let meta: (any Error).Type = MyError.self
+let opt: Int?.Type = Int?.self
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (simple_identifier)
+    (type_parameters
+      (type_parameter
+        (type_parameter_pack
+          (user_type
+            (type_identifier)))
+        (user_type
+          (type_identifier))))
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (type_pack_expansion
+        (type_parameter_pack
+          (user_type
+            (type_identifier)))))
+    (tuple_type
+      (tuple_type_item
+        (type_pack_expansion
+          (optional_type
+            (bracket_qualified_type
+              (tuple_type
+                (tuple_type_item
+                  (type_parameter_pack
+                    (user_type
+                      (type_identifier)))))
+              (type_identifier))))))
+    (function_body
+      (statements
+        (call_expression
+          (simple_identifier)
+          (call_suffix
+            (value_arguments))))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (bracket_qualified_type
+        (optional_type
+          (user_type
+            (type_identifier)))
+        (type_identifier)
+        (type_identifier)))
+    (navigation_expression
+      (simple_identifier)
+      (navigation_suffix
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (metatype
+        (tuple_type
+          (tuple_type_item
+            (existential_type
+              (user_type
+                (type_identifier)))))))
+    (navigation_expression
+      (simple_identifier)
+      (navigation_suffix
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (metatype
+        (optional_type
+          (user_type
+            (type_identifier)))))
+    (navigation_expression
+      (simple_identifier)
+      (navigation_suffix
+        (simple_identifier)))))
+
+================================================================================
+fork.15: optional placeholder in a tuple type
+================================================================================
+
+let pair: (_?, Int) = (Optional(1), 2)
+let both: (_, _??) = (1, nil)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (tuple_type
+        (tuple_type_item
+          (optional_type
+            (user_type
+              (type_identifier))))
+        (tuple_type_item
+          (user_type
+            (type_identifier)))))
+    (tuple_expression
+      (call_expression
+        (simple_identifier)
+        (call_suffix
+          (value_arguments
+            (value_argument
+              (integer_literal)))))
+      (integer_literal)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (tuple_type
+        (tuple_type_item
+          (user_type
+            (type_identifier)))
+        (tuple_type_item
+          (optional_type
+            (user_type
+              (type_identifier))))))
+    (tuple_expression
+      (integer_literal)
+      (nil_literal))))
+
+================================================================================
+fork.15: nested empty tuples
+================================================================================
+
+let unit = ((()))
+let pair = ((()), 1)
+let type = ((()) -> Void).self
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (tuple_expression
+      (tuple_expression
+        (empty_tuple_expression))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (tuple_expression
+      (tuple_expression
+        (empty_tuple_expression))
+      (integer_literal)))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (navigation_expression
+      (function_type
+        (tuple_type
+          (tuple_type_item
+            (tuple_type)))
+        (user_type
+          (type_identifier)))
+      (navigation_suffix
+        (simple_identifier)))))
+
+================================================================================
+fork.15: extended regex literal with several hashes
+================================================================================
+
+let path = ##/usr/#bin/##
+let deep = ###/a/##b/###
+let block = ##/
+  (\d+) /# digits
+  /##
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (regex_literal))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (regex_literal))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (regex_literal)))
+
+================================================================================
+fork.15: function declaration in an attribute
+================================================================================
+
+@abi(func oldName(_ value: Int) -> Int)
+public func newName(_ value: Int) -> Int { value }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    (modifiers
+      (attribute
+        (user_type
+          (type_identifier))
+        (protocol_function_declaration
+          (simple_identifier)
+          (parameter
+            (simple_identifier)
+            (simple_identifier)
+            (user_type
+              (type_identifier)))
+          (user_type
+            (type_identifier))))
+      (visibility_modifier))
+    (simple_identifier)
+    (parameter
+      (simple_identifier)
+      (simple_identifier)
+      (user_type
+        (type_identifier)))
+    (user_type
+      (type_identifier))
+    (function_body
+      (statements
+        (simple_identifier)))))
+
+================================================================================
+fork.15: module selectors
+================================================================================
+
+let count: Swift::Int = Swift::max(1, 2)
+Swift::print(count)
+let text = count.Swift::description
+let table: [Swift::String: Foundation::Data] = [:]
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (user_type
+        (module_selector)
+        (type_identifier)))
+    (call_expression
+      (module_selector)
+      (simple_identifier)
+      (call_suffix
+        (value_arguments
+          (value_argument
+            (integer_literal))
+          (value_argument
+            (integer_literal))))))
+  (call_expression
+    (module_selector)
+    (simple_identifier)
+    (call_suffix
+      (value_arguments
+        (value_argument
+          (simple_identifier)))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (navigation_expression
+      (simple_identifier)
+      (navigation_suffix
+        (module_selector)
+        (simple_identifier))))
+  (property_declaration
+    (value_binding_pattern)
+    (pattern
+      (simple_identifier))
+    (type_annotation
+      (dictionary_type
+        (user_type
+          (module_selector)
+          (type_identifier))
+        (user_type
+          (module_selector)
+          (type_identifier))))
+    (dictionary_literal)))

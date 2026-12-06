@@ -44,7 +44,8 @@
 >   authors/licence/repository updated. Exported C symbols: `tree_sitter_javascript` and
 >   `tree_sitter_javascript_external_scanner_*` only.
 >
-> **Tests:** upstream corpus **116/116** (+ 17 fork cases in `test/corpus/modern_syntax.txt` = 133/133);
+> **Tests:** upstream corpus **116/116** (+ 28 fork cases: 17 in `test/corpus/modern_syntax.txt`, 4 in
+> `realworld.txt`, 7 in `cross_check.txt` = 144/144);
 > upstream highlight and tag tests pass. Smoke set `test/corpus_smoke/`: **15 synthetic ES2025 + JSX files**
 > (`.js`, `.mjs`, `.jsx`), **0 ERROR / 0 MISSING nodes**, enforced by `tests/smoke.rs`.
 > **fork.13 (real code):** on a 50,000-file local corpus of JS/JSX/MJS/CJS, clean files went from 46,301
@@ -66,13 +67,42 @@
 > Corpus cases `test/corpus/realworld.txt` (4). Fresh downloads, not in the corpus: chart.js,
 > webtorrent, svelte (4,676/4,676 clean), eslint (1,453/1,461; the 8 left are its broken-syntax fixtures).
 >
+> **fork.15 (cross-check against the reference parsers):** trees compared with the TypeScript compiler's
+> AST (definitions and their nesting, imports, calls and callees, bindings, operators, statement kinds) on a
+> 30,000-file sample of the corpus, validity also checked with @babel/parser and acorn, then six rounds of
+> fresh projects (libraries, applications, frameworks, CLI tools, 10-year-old code, newest syntax) until two
+> rounds in a row found nothing new. Fixes (`grammar.js`, `src/scanner.c`): `await (x).y()` / `await [a]`
+> are the `await` operator, not a call or subscript of an identifier `await` (`prec.dynamic`); `await` +
+> line break + operand inserts no semicolon (new external `_await_operand`, never produced: its validity
+> tells the scanner that an operand may start); a bare `return` / `break` / `continue` ends at a line
+> break, and after it, a declaration without initializer, an import or an export clause a line starting
+> with a regex, a template, `<`, `+` or `-` starts the next statement (fork.14: `(` and `[`); a comment
+> then `;` on the next line ends the statement (`var a // c` + `;`, no stray `empty_statement`);
+> `import.defer(...)` is a `meta_property` call (TC39 deferred import evaluation, formerly a known gap);
+> `for (x of a, b)` is an ERROR, as in every edition (for-of takes an AssignmentExpression, for-in an
+> Expression); no semicolon is inserted in a for statement's header, as ECMAScript says: its declarations
+> end at `;` (hidden rules aliased to `lexical_declaration` / `variable_declaration`) and the for-in head
+> takes none, so `for (var x` + line break + `of y)` parses (fork.14: ERROR) and `tree-sitter fuzz`
+> passes (fork.14 failed on `for (let x` + line break + `of y)`, a declaration and a for-in head at once
+> up to the `of`: an incremental reparse could reuse the declaration, with runtime 0.25.10 or 0.27.1).
+> node-types unchanged; parse states 2,186 → 2,234 (+2.2%), parse speed unchanged. Sample files whose
+> tree matches tsc's AST: 27,623 → 27,637 of the 27,673 compared (valid, not Flow, parsed without
+> error). Full corpus: 224,491 → **224,499 clean**; the 2 files clean before and not now are Babel's
+> must-throw fixture `for (let x of y, z) {}` (rejected by Babel, acorn and tsc); 10 Babel fixtures fixed
+> (`import.defer`, `let x` + `/re/` or `<div />`); 159 clean trees changed, each checked: 151 now match
+> tsc's AST (148 `await` operands -- fork.14 read `await (0, f)(x)` as a call of `await` -- and 3 ASI
+> cases; 21 bundles over 1 MB compared node by node) and 8 are Babel fixtures that use `await` as an
+> identifier in a script. Corpus cases `test/corpus/cross_check.txt` (8).
+>
 > **Known gaps** (snippets in `test/corpus_gaps/`, not read by the smoke test): post-ES2025 proposals --
-> source phase imports (`import source m from "./m.wasm"`, `import.source()`) and `import.defer()`.
-> Valid code still failing in the corpus above (each < 0.02% of files): a `/` line after a declaration
-> without initializer or an import (the scanner cannot tell it from a division; `(` / `[` handled since
-> fork.14); parenthesized destructuring targets `[(x)] = v` (8); `yield` as an
-> identifier in sloppy code (7); class members split across lines
-> (`get\n*a(){}`, 3); the Annex B `for (var x = a in b)` initializer (2); a call as `for-in` target (1).
+> source phase imports (`import source m from "./m.wasm"`, `import.source()`). Valid code still failing
+> or read differently from the reference (each < 0.02% of files): an arrow function with a block body
+> followed by a line starting with `(` or `[` (ECMAScript inserts a semicolon; here the arrow becomes a
+> callee or object, because `arrow_function` is a `primary_expression`, which node-types keeps);
+> parenthesized destructuring targets `[(x)] = v` (8); `yield` / `await` as identifiers in sloppy
+> scripts (read as the operators: the grammar has no [Yield] / [Await] context); class members split
+> across lines (`get\n*a(){}`, `async\n*m(){}`); `export default class {};` keeps the `;`; the Annex B
+> `for (var x = a in b)` initializer (2); a call as `for-in` target (1).
 >
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 >

@@ -47,7 +47,21 @@ const WORD_CONTINUE_NEG_PATTERN = regexChars([
     '\\s',
 ]);
 
-const WORD_PATTERN = new RegExp(`[^${WORD_START_NEG_PATTERN}][^${WORD_CONTINUE_NEG_PATTERN}]*`);
+const ESCAPE_SEQUENCE = seq('\\', token.immediate(choice(
+    /[^xXuUc]/,
+    /[0-7]{1,3}/,
+    /x[0-9a-fA-F]{0,2}/,
+    /X[0-9a-fA-F]{0,2}/,
+    /u[0-9a-fA-F]{0,4}/,
+    /U[0-9a-fA-F]{0,8}/,
+    /c[a-zA-Z]?/,
+)));
+
+// `&` inside a word is a character when a word character follows (fish 3.5,
+// `ampersand-nobg-in-token`): `curl https://host/?a=1&b=2`. Before a blank, `;`,
+// `|`, `<`, `>`, another `&` or the end, it still sends the job to the background.
+const WORD_REST = `([^${WORD_CONTINUE_NEG_PATTERN}]|&[^${WORD_CONTINUE_NEG_PATTERN}])*`;
+const WORD_PATTERN = new RegExp(`[^${WORD_START_NEG_PATTERN}]${WORD_REST}`);
 
 module.exports = grammar({
     name: 'fish',
@@ -57,6 +71,13 @@ module.exports = grammar({
         $._brace_concat,
         $._concat_list,
         $._begin_brace,
+        $._variable_assignment_name,
+        // blanks, `\` and a line break outside quotes (`cmd \<newline>arg`): the
+        // scanner notes it, so that a word at the start of the next line is a new word
+        $._blank_line_continuation,
+        // never produced: valid inside quotes only, where blanks and `\` are text
+        // (the scanner leaves them to the string rules)
+        $._inside_quotes,
     ],
 
     inline: $ => [
@@ -68,6 +89,8 @@ module.exports = grammar({
     extras: $ => [
         $.comment,
         WHITESPACE,
+        $._line_continuation,
+        $._blank_line_continuation,
     ],
 
     word: ($) => $.word,
@@ -87,9 +110,11 @@ module.exports = grammar({
             prec.right(-1, seq($._statement, choice('||', '&&'), $._statement)),
         ),
 
+        // `|&` is another spelling of `&|` (fish 4.6): both pipe stdout and stderr;
+        // any file descriptor can be piped (fish): `cmd 3>| cat`
         pipe: $ => prec.left(seq(
             $._statement,
-            choice('&|', '2>|', '|'),
+            choice('&|', '|&', '2>|', /\d+>\|/, '|'),
             $._statement,
         )),
 
@@ -107,6 +132,7 @@ module.exports = grammar({
         ),
 
         _statement: $ => choice(
+            $.prefixed_statement,
             $.conditional_execution,
             $.pipe,
             $.command,
@@ -115,12 +141,39 @@ module.exports = grammar({
             $.if_statement,
             $.while_statement,
             $.for_statement,
+            $.empty_for_statement,
             $.switch_statement,
             $.function_definition,
             $.break,
             $.continue,
             $.return,
             $.negated_statement,
+        ),
+
+        // `NAME=value` before a statement sets NAME for that statement only
+        // (fish 3.1): `PATH= command ls`, `LC_ALL=C sort`, `x=1 for i in $x; end`
+        prefixed_statement: $ => prec(1, seq(
+            repeat1($.variable_assignment),
+            choice(
+                $.command,
+                $.begin_statement,
+                $.if_statement,
+                $.while_statement,
+                $.for_statement,
+            $.empty_for_statement,
+                $.switch_statement,
+                $.function_definition,
+                $.break,
+                $.continue,
+                $.return,
+                $.negated_statement,
+            ),
+        )),
+
+        variable_assignment: $ => seq(
+            field('name', alias($._variable_assignment_name, $.variable_name)),
+            alias(token.immediate(/=/), '='),
+            optional(seq($._concat, field('value', $._expression))),
         ),
 
         _terminated_statement: $ => seq(
@@ -190,14 +243,28 @@ module.exports = grammar({
             optional(repeat1($._terminated_statement)),
         ),
 
-        break: () => 'break',
-        continue: () => 'continue',
+        // `-h` or `--help` prints the help, also outside a loop (fish): `break -h`
+        break: $ => prec.left(seq('break', optional($._expression))),
+        continue: $ => prec.left(seq('continue', optional($._expression))),
 
+        // the name may come from a variable (fish): `for $name in 1 2`
         for_statement: $ => seq(
             'for',
-            field('variable', $.variable_name),
+            field('variable', choice($.variable_name, $.variable_expansion)),
             'in',
             repeat1(field('value', $._expression)),
+            $._terminator,
+            optional(repeat1($._terminated_statement)),
+            'end',
+        ),
+
+        // `for x in` with no value, which fish accepts (the body never runs):
+        // `for x in; end`. A kind of its own, so that `value` stays required in
+        // for_statement.
+        empty_for_statement: $ => seq(
+            'for',
+            field('variable', choice($.variable_name, $.variable_expansion)),
+            'in',
             $._terminator,
             optional(repeat1($._terminated_statement)),
             'end',
@@ -245,6 +312,12 @@ module.exports = grammar({
                 '}',
             ),
         ),
+
+        // A backslash before a line break continues the command on the next line,
+        // past comment lines (`cmd \<newline> # note<newline> --flag`). Outside
+        // quotes only: in quotes the escape sequences below take precedence. A
+        // token, not a separator: the external scanner runs again after it.
+        _line_continuation: () => token(prec(1, /\\\r?\n([ \t]*#[^\r\n]*\r?\n)*/)),
 
         comment: () => token(prec(-11, /#.*/)),
 
@@ -297,8 +370,9 @@ module.exports = grammar({
             repeat(choice(
                 /[^\$\\"]+/,
                 $.variable_expansion,
-                $.escape_sequence,
+                alias($._quoted_escape_sequence, $.escape_sequence),
                 alias($._command_substitution_dollar, $.command_substitution),
+                $._inside_quotes,
             )),
             '"',
         ),
@@ -307,20 +381,17 @@ module.exports = grammar({
             '\'',
             repeat(choice(
                 /[^'\\]+/,
-                $.escape_sequence,
+                alias($._quoted_escape_sequence, $.escape_sequence),
+                $._inside_quotes,
             )),
             '\'',
         ),
 
-        escape_sequence: () => token(seq('\\', token.immediate(choice(
-            /[^xXuUc]/,
-            /[0-7]{1,3}/,
-            /x[0-9a-fA-F]{0,2}/,
-            /X[0-9a-fA-F]{0,2}/,
-            /u[0-9a-fA-F]{0,4}/,
-            /U[0-9a-fA-F]{0,8}/,
-            /c[a-zA-Z]?/,
-        )))),
+        escape_sequence: () => token(ESCAPE_SEQUENCE),
+
+        // in quotes, a backslash before a line break is an escape sequence, not a
+        // line continuation
+        _quoted_escape_sequence: () => token(prec(2, ESCAPE_SEQUENCE)),
 
         command: $ => prec.right(seq(
             field('name', $._expression),
@@ -330,8 +401,10 @@ module.exports = grammar({
             )),
         )),
 
-        stream_redirect: () => /\d*(>>|>|<)&[012-]/,
-        direction: () => /(\d*|&)(>>?\??|<)/,
+        // any file descriptor (fish): `>&3`, `2>&10`; `>&` before a blank or an
+        // expansion takes the next word as the descriptor: `>& 3`, `>&$fd`
+        stream_redirect: () => /\d*(>>|>|<)&(\d+|-)/,
+        direction: () => /(\d*|&)(>>?\??|<)&?/,
 
         file_redirect: $ => seq(
             field('operator', $.direction),
@@ -345,10 +418,14 @@ module.exports = grammar({
             repeat1(
                 seq(
                     $._concat,
-                    choice($._base_expression, $._special_character, '#'),
+                    choice($._base_expression, $._special_character, '#', alias($._ampersand_word, $.word)),
                 ),
             ),
         ),
+
+        // the part of a word after a quote, a variable or a substitution that starts
+        // with `&` (fish 3.5): `$a&b`, `"x"&"y"`; the scanner checks what follows the `&`
+        _ampersand_word: () => new RegExp(`&${WORD_REST}`),
 
         _expression: $ => choice(
             $._base_expression,

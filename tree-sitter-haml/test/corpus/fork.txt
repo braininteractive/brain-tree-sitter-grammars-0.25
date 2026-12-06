@@ -99,3 +99,29 @@ Last line without a line break
     (ruby_code)
     (ruby_block_output
       (ruby_code))))
+
+================================================================================
+Silent script without code
+================================================================================
+
+- if a
+  %p one
+  -
+- else
+  %p two
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (ruby_block_run
+    (ruby_code)
+    (tag
+      (tag_name)
+      (verbatim_string))
+    (ruby_block_run
+      (ruby_code)))
+  (ruby_block_run
+    (ruby_code)
+    (tag
+      (tag_name)
+      (verbatim_string))))
