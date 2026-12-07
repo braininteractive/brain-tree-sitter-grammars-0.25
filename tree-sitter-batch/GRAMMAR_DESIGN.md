@@ -175,7 +175,8 @@ there is unreliable. PowerShell comment markers have no special meaning.
 
 A colon comment may start with redirections, as in the `<# : …` and
 `<!-- : …` headers of hybrid scripts. With no block open, a line whose
-command starts with `)` followed by text is a `paren_comment`.
+command starts with `)` followed by text is a `paren_comment`. A `)` alone on
+such a line is an `empty_paren_comment`.
 
 ## Unreachable text
 

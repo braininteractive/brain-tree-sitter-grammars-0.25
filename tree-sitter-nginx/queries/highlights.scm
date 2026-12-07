@@ -4,6 +4,8 @@
 
 (attribute (keyword) @attribute)
 
+(lua_block (keyword) @attribute)
+
 [
   (location_modifier)
   "="

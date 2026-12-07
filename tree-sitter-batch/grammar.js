@@ -237,6 +237,7 @@ module.exports = grammar({
     $._stray_rparen,
     $._macro_block_open,
     $._call_label_colon,
+    $._lone_rparen,
     // Tree-sitter marks every external token valid during error recovery. Keep
     // this unused token last so the scanner can detect that state and decline
     // zero-width tokens that would otherwise prevent recovery from advancing.
@@ -322,11 +323,14 @@ module.exports = grammar({
         $.label,
         $.colon_comment,
         $.paren_comment,
+        $.empty_paren_comment,
         // cmd skips leading separators, so a line may hold only separators
         // or put them before a label or comment.
         seq(
           $._standard_separator,
-          optional(choice($.label, $.colon_comment, $.paren_comment)),
+          optional(
+            choice($.label, $.colon_comment, $.paren_comment, $.empty_paren_comment),
+          ),
         ),
       ),
 
@@ -1650,6 +1654,8 @@ module.exports = grammar({
       ),
     // With no block open, cmd ignores a command line that starts with `)`
     // followed by more text, such as a stray `) else (` line.
+    // A `)` alone on its line with no block open: cmd ignores it as well.
+    empty_paren_comment: ($) => alias($._lone_rparen, ')'),
     paren_comment: ($) =>
       seq(alias($._stray_rparen, ')'), alias($._line_text, $.comment_text)),
     _line_text: ($) => token(/[^\r\n]+/),

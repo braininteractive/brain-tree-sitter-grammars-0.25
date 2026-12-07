@@ -1,0 +1,119 @@
+================================================================================
+Legacy unquoted arguments: quoted strings and make-style references inside
+================================================================================
+
+add_definitions(-DX="a b" -Da=$(v) a" "b)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (normal_command
+    (identifier)
+    (argument_list
+      (argument
+        (unquoted_argument))
+      (argument
+        (unquoted_argument))
+      (argument
+        (unquoted_argument)))))
+
+================================================================================
+End commands with several arguments
+================================================================================
+
+foreach(f a b)
+endforeach(f a b)
+while(A AND B)
+endwhile( A AND B )
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (foreach_loop
+    (foreach_command
+      (foreach)
+      (argument_list
+        (argument
+          (unquoted_argument))
+        (argument
+          (unquoted_argument))
+        (argument
+          (unquoted_argument))))
+    (body)
+    (endforeach_command
+      (endforeach)
+      (argument_list
+        (argument
+          (unquoted_argument))
+        (argument
+          (unquoted_argument))
+        (argument
+          (unquoted_argument)))))
+  (while_loop
+    (while_command
+      (while)
+      (argument_list
+        (argument
+          (unquoted_argument))
+        (argument
+          (unquoted_argument))
+        (argument
+          (unquoted_argument))))
+    (body)
+    (endwhile_command
+      (endwhile)
+      (argument_list
+        (argument
+          (unquoted_argument))
+        (argument
+          (unquoted_argument))
+        (argument
+          (unquoted_argument))))))
+
+================================================================================
+Empty conditions
+================================================================================
+
+if()
+elseif()
+endif()
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (if_condition
+    (if_command
+      (if))
+    (body)
+    (elseif_command
+      (elseif))
+    (body)
+    (endif_command
+      (endif))))
+
+================================================================================
+ENV and CACHE without a brace are text
+================================================================================
+
+set(a "$ENV\{X}" "$CACHE_DIR" $ENV{Y})
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (normal_command
+    (identifier)
+    (argument_list
+      (argument
+        (unquoted_argument))
+      (argument
+        (quoted_argument
+          (quoted_element
+            (escape_sequence))))
+      (argument
+        (quoted_argument
+          (quoted_element)))
+      (argument
+        (unquoted_argument
+          (variable_ref
+            (env_var
+              (variable))))))))

@@ -15,6 +15,13 @@ const keyword = (word, name = 'keyword') =>
   field(name, alias(new RegExp(word, 'i'), word));
 
 /**
+ * A value that ssh compares without case
+ * (readconf.c `parse_multistate`, log.c `log_level_number`)
+ * @param word {string}
+ */
+const value = (word) => alias(new RegExp(word, 'i'), word);
+
+/**
  * @param arg {RuleOrLiteral}
  */
 const argument = (arg) => field('argument', arg);
@@ -42,13 +49,14 @@ const token_ = (content, token, ...extra) =>
   repeat1(choice(content, token, ...extra));
 
 /**
+ * @param $ {GrammarSymbols<string>}
  * @param prefix {'+-'|'+-^'}
  * @param option {SymbolRule<'cipher'|'kex'|'key_sig'|'mac'|'sig'>}
  */
-const algorithms = (prefix, option) =>
+const algorithms = ($, prefix, option) =>
   argument(seq(
     optional(choice(...prefix)),
-    list(',', option)
+    list(',', choice(option, alias($._algorithm_pattern, $.pattern)))
   ));
 
 /**
@@ -69,9 +77,15 @@ export default grammar({
 
   extras: _ => [],
 
+  // src/scanner.c: the end of a last line that has no newline, and the host
+  // of `host:port`, which needs to see the colon
+  externals: $ => [$._eof, $._address],
+
   conflicts: $ => [
     [$._file_string, $._string],
-    [$._file_string, $._plain_string]
+    [$._file_string, $._plain_string],
+    [$._match_canonical],
+    [$._match_final]
   ],
 
   inline: $ => [
@@ -123,7 +137,7 @@ export default grammar({
       optional($._space),
       optional($.comment),
       $._eol,
-      $._declarations
+      optional($._declarations)
     )),
 
     match_declaration: $ => prec.right(seq(
@@ -149,22 +163,26 @@ export default grammar({
         $._match_host,
         $._match_originalhost,
         $._match_tagged,
+        $._match_command,
         $._match_user,
-        $._match_localuser
+        $._match_localuser,
+        $._match_version,
+        $._match_sessiontype
       )
     ),
 
     _all: _ => alias(/[aA][lL][lL]/, 'all'),
 
-    _match_canonical: $ => prec.right(seq(
+    // `canonical all` or `canonical host x`: the next word decides
+    _match_canonical: $ => seq(
       keyword('canonical', 'criteria'),
       optional(seq($._sep, $._all))
-    )),
+    ),
 
-    _match_final: $ => prec.right(seq(
+    _match_final: $ => seq(
       keyword('final', 'criteria'),
       optional(seq($._sep, $._all))
-    )),
+    ),
 
     _match_exec: $ => seq(
       keyword('exec', 'criteria'),
@@ -202,6 +220,24 @@ export default grammar({
       argument($._match_value)
     ),
 
+    _match_command: $ => seq(
+      keyword('command', 'criteria'),
+      $._sep,
+      argument($._match_value)
+    ),
+
+    _match_version: $ => seq(
+      keyword('version', 'criteria'),
+      $._sep,
+      argument($._match_value)
+    ),
+
+    _match_sessiontype: $ => seq(
+      keyword('sessiontype', 'criteria'),
+      $._sep,
+      argument($._match_value)
+    ),
+
     _match_user: $ => seq(
       keyword('user', 'criteria'),
       $._sep,
@@ -216,15 +252,26 @@ export default grammar({
 
     _match_value: $ => choice(
       list(',', alias(pattern(/\S/), $.pattern)),
-      seq('"', list(',', alias(pattern($._char), $.pattern)), '"')
+      // `tagged ""` and `command ""`: no tag or command
+      seq('"', optional(list(',', alias(pattern($._char), $.pattern))), '"')
     ),
 
+    // a section runs to the next Host or Match: blank lines do not end it,
+    // and a parameter may end with a comment, as in the global section
     _declarations: $ => prec.right(
-      repeat1(seq(
-        optional($._space),
-        choice($.comment, $.parameter),
-        optional($._space),
-        $._eol
+      repeat1(choice(
+        seq(
+          optional($._space),
+          optional($.comment),
+          $._eol
+        ),
+        seq(
+          optional($._space),
+          $.parameter,
+          optional($._space),
+          optional($.comment),
+          $._eol
+        )
       ))
     ),
 
@@ -332,6 +379,7 @@ export default grammar({
       $._visual_host_key,
       $._warn_weak_crypto,
       $._xauth_location,
+      $._deprecated,
     ),
 
     _add_keys_to_agent: $ => seq(
@@ -342,9 +390,9 @@ export default grammar({
 
     _add_keys_to_agent_arg: $ => choice(
       $._boolean,
-      'ask',
+      value('ask'),
       prec.right(seq(
-        'confirm',
+        value('confirm'),
         optional(seq($._space, $.time))
       )),
       $.time
@@ -353,7 +401,7 @@ export default grammar({
     _address_family: $ => seq(
       keyword('AddressFamily'),
       $._sep,
-      argument(choice('any', 'inet', 'inet6'))
+      argument(choice(value('any'), value('inet'), value('inet6')))
     ),
 
     _batch_mode: $ => seq(
@@ -389,7 +437,7 @@ export default grammar({
     _canonicalize_hostname: $ => seq(
       keyword('CanonicalizeHostname'),
       $._sep,
-      argument(choice('always', $._boolean))
+      argument(choice(value('always'), $._boolean))
     ),
 
     _canonicalize_max_dots: $ => seq(
@@ -416,7 +464,7 @@ export default grammar({
     _ca_signature_algorithms: $ => seq(
       keyword('CASignatureAlgorithms'),
       $._sep,
-      algorithms('+-', $.sig)
+      algorithms($, '+-', $.sig)
     ),
 
     _certificate_file: $ => seq(
@@ -457,7 +505,7 @@ export default grammar({
     _ciphers: $ => seq(
       keyword('Ciphers'),
       $._sep,
-      algorithms('+-^', $.cipher)
+      algorithms($, '+-^', $.cipher)
     ),
 
     _clear_all_forwardings: $ => seq(
@@ -492,9 +540,9 @@ export default grammar({
 
     _control_master_arg: $ => choice(
       $._boolean,
-      'ask',
-      'auto',
-      'autoask'
+      value('ask'),
+      value('auto'),
+      value('autoask')
     ),
 
     _control_path: $ => seq(
@@ -521,7 +569,7 @@ export default grammar({
     ),
 
     _forward_value_inner: $ => seq(
-        field('bind_address', choice('*', $._string)),
+        field('bind_address', choice('*', alias($._address, $.string), $._string)),
         ':',
         field('port', $.number)
     ),
@@ -634,7 +682,7 @@ export default grammar({
         keyword('HostbasedKeyTypes')
       ),
       $._sep,
-      algorithms('+-^', $.key_sig)
+      algorithms($, '+-^', $.key_sig)
     ),
 
     _hostbased_authentication: $ => seq(
@@ -646,7 +694,7 @@ export default grammar({
     _host_key_algorithms: $ => seq(
       keyword('HostKeyAlgorithms'),
       $._sep,
-      algorithms('+-^', $.key_sig)
+      algorithms($, '+-^', $.key_sig)
     ),
 
     _host_key_alias: $ => seq(
@@ -681,7 +729,10 @@ export default grammar({
     ),
 
     _identity_file: $ => seq(
-      keyword('IdentityFile'),
+      choice(
+        keyword('IdentityFile'),
+        keyword('IdentityFile2')
+      ),
       $._sep,
       argument($._file_string)
     ),
@@ -695,7 +746,7 @@ export default grammar({
     _include: $ => seq(
       keyword('Include'),
       $._sep,
-      argument($._pattern)
+      list($._space, argument($._pattern))
     ),
 
     _ipqos: $ => prec.right(seq(
@@ -714,7 +765,9 @@ export default grammar({
     _kbd_interactive_authentication: $ => seq(
       choice(
         keyword('KbdInteractiveAuthentication'),
-        keyword('ChallengeResponseAuthentication')
+        keyword('ChallengeResponseAuthentication'),
+        keyword('SKeyAuthentication'),
+        keyword('TISAuthentication')
       ),
       $._sep,
       argument($._boolean)
@@ -729,7 +782,7 @@ export default grammar({
     _kex_algorithms: $ => seq(
       keyword('KexAlgorithms'),
       $._sep,
-      algorithms('+-^', $.kex)
+      algorithms($, '+-^', $.kex)
     ),
 
     _known_hosts_command: $ => seq(
@@ -781,7 +834,7 @@ export default grammar({
     ),
 
     _log_verbose_value: $ =>
-      override(/S/, $.number),
+      override(/\S/, $.number),
 
     _log_verbose_quoted: $ =>
       override($._char, $.number),
@@ -789,7 +842,7 @@ export default grammar({
     _macs: $ => seq(
       keyword('MACs'),
       $._sep,
-      algorithms('+-^', $.mac)
+      algorithms($, '+-^', $.mac)
     ),
 
     _no_host_authentication_for_localhost: $ => seq(
@@ -837,7 +890,7 @@ export default grammar({
       'any',
       'none',
       seq(
-        field('host', choice('*', alias(/\S+/, $.string))),
+        field('host', choice('*', alias($._address, $.string))),
         ':',
         field('port', choice('*', $.number))
       ),
@@ -851,7 +904,10 @@ export default grammar({
     ),
 
     _pkcs11_provider: $ => seq(
-      keyword('PKCS11Provider'),
+      choice(
+        keyword('PKCS11Provider'),
+        keyword('SmartcardDevice')
+      ),
       $._sep,
       argument($._string)
     ),
@@ -913,31 +969,35 @@ export default grammar({
         keyword('PubkeyAcceptedKeyTypes')
       ),
       $._sep,
-      algorithms('+-^', $.key_sig)
+      algorithms($, '+-^', $.key_sig)
     ),
 
     _pubkey_authentication: $ => seq(
-      keyword('PubkeyAuthentication'),
+      choice(
+        keyword('PubkeyAuthentication'),
+        keyword('DSAAuthentication')
+      ),
       $._sep,
       argument($._pubkey_authentication_arg)
     ),
 
     _pubkey_authentication_arg: $ => choice(
       $._boolean,
-      'unbound',
-      'host-bound'
+      value('unbound'),
+      value('host-bound')
     ),
 
     _rekey_limit: $ => prec.right(seq(
       keyword('RekeyLimit'),
       $._sep,
+      // readconf.c: `default` or a size, then `none` or a time
       choice(
         argument('none'),
-        argument($.bytes),
+        argument(choice($.bytes, 'default')),
         seq(
-          argument($.bytes),
+          argument(choice($.bytes, 'default')),
           $._space,
-          argument($.time)
+          argument(choice($.time, 'none'))
         )
       )
     )),
@@ -975,8 +1035,8 @@ export default grammar({
 
     _request_tty_arg: $ => choice(
       $._boolean,
-      'force',
-      'auto'
+      value('force'),
+      value('auto')
     ),
 
     _required_rsa_size: $ => seq(
@@ -1032,7 +1092,7 @@ export default grammar({
       keyword('SessionType'),
       $._sep,
       argument(choice(
-        'none', 'subsystem', 'default'
+        value('none'), value('subsystem'), value('default')
       ))
     ),
 
@@ -1074,9 +1134,9 @@ export default grammar({
 
     _strict_host_key_checking_arg: $ => choice(
       $._boolean,
-      'accept-new',
-      'off',
-      'ask'
+      value('accept-new'),
+      value('off'),
+      value('ask')
     ),
 
     _syslog_facility: $ => seq(
@@ -1086,7 +1146,10 @@ export default grammar({
     ),
 
     _tcp_keep_alive: $ => seq(
-      keyword('TCPKeepAlive'),
+      choice(
+        keyword('TCPKeepAlive'),
+        keyword('KeepAlive')
+      ),
       $._sep,
       argument($._boolean)
     ),
@@ -1105,8 +1168,8 @@ export default grammar({
 
     _tunnel_arg: $ => choice(
       $._boolean,
-      'point-to-point',
-      'ethernet'
+      value('point-to-point'),
+      value('ethernet')
     ),
 
     _tunnel_device: $ => seq(
@@ -1126,7 +1189,7 @@ export default grammar({
     _update_host_keys: $ => seq(
       keyword('UpdateHostKeys'),
       $._sep,
-      argument(choice($._boolean, 'ask'))
+      argument(choice($._boolean, value('ask')))
     ),
 
     _use_keychain: $ => seq(
@@ -1152,7 +1215,7 @@ export default grammar({
     _verify_host_key_dns: $ => seq(
       keyword('VerifyHostKeyDNS'),
       $._sep,
-      argument(choice($._boolean, 'ask'))
+      argument(choice($._boolean, value('ask')))
     ),
 
     _version_addendum: $ => seq(
@@ -1179,28 +1242,54 @@ export default grammar({
       argument($._string)
     ),
 
+    // ssh reads these and their arguments, then ignores them
+    // (readconf.c oIgnore, oDeprecated and oUnsupported)
+    _deprecated: $ => seq(
+      choice(
+        keyword('AFSTokenPassing'),
+        keyword('Cipher'),
+        keyword('CompressionLevel'),
+        keyword('FallBackToRsh'),
+        keyword('GlobalKnownHostsFile2'),
+        keyword('KerberosAuthentication'),
+        keyword('KerberosTGTPassing'),
+        keyword('Protocol'),
+        keyword('RhostsAuthentication'),
+        keyword('RhostsRSAAuthentication'),
+        keyword('RSAAuthentication'),
+        keyword('UsePrivilegedPort'),
+        keyword('UserKnownHostsFile2'),
+        keyword('UseRoaming'),
+        keyword('UseRsh')
+      ),
+      $._sep,
+      list($._space, argument($._string))
+    ),
+
+    // misc.c parse_ipqos, log.c log_level_number and log_facility_number
+    // compare these without case
     ipqos: _ => token(choice(
-      'af11', 'af12', 'af13',
-      'af21', 'af22', 'af23',
-      'af31', 'af32', 'af33',
-      'af41', 'af42', 'af43',
-      'cs0', 'cs1', 'cs2',
-      'cs3', 'cs4', 'cs5',
-      'cs6', 'cs7', 'ef',
-      'le', 'lowdelay',
-      'throughput',
-      'reliability'
+      /af11/i, /af12/i, /af13/i,
+      /af21/i, /af22/i, /af23/i,
+      /af31/i, /af32/i, /af33/i,
+      /af41/i, /af42/i, /af43/i,
+      /cs0/i, /cs1/i, /cs2/i,
+      /cs3/i, /cs4/i, /cs5/i,
+      /cs6/i, /cs7/i, /ef/i,
+      /le/i, /lowdelay/i,
+      /throughput/i,
+      /reliability/i
     )),
 
     verbosity: _ => token(choice(
-      'QUIET', 'FATAL', 'ERROR', 'INFO', 'VERBOSE',
-      'DEBUG', 'DEBUG1', 'DEBUG2', 'DEBUG3'
+      /QUIET/i, /FATAL/i, /ERROR/i, /INFO/i, /VERBOSE/i,
+      /DEBUG/i, /DEBUG1/i, /DEBUG2/i, /DEBUG3/i
     )),
 
     facility: _ => token(choice(
-      'DAEMON', 'USER', 'AUTH',
-      'LOCAL0', 'LOCAL1', 'LOCAL2', 'LOCAL3',
-      'LOCAL4', 'LOCAL5', 'LOCAL6', 'LOCAL7'
+      /DAEMON/i, /USER/i, /AUTH/i,
+      /LOCAL0/i, /LOCAL1/i, /LOCAL2/i, /LOCAL3/i,
+      /LOCAL4/i, /LOCAL5/i, /LOCAL6/i, /LOCAL7/i
     )),
 
     authentication: _ => token(choice(
@@ -1302,6 +1391,10 @@ export default grammar({
       'rsa-sha2-512',
     )),
 
+    // a name with wildcards, as a list that removes algorithms holds
+    // (`-*-cbc`) and any list of key types (sshkey.c sshkey_names_valid2)
+    _algorithm_pattern: _ => /[\w@.-]*[*?][\w@.*?-]*/,
+
     _file_token: $ => alias(/%[%CdhikLlnpru]/, $.token),
 
     _hosts_token: $ => alias(/%[%CdhikLlnprufHIKt]/, $.token),
@@ -1368,7 +1461,8 @@ export default grammar({
       seq('"', alias(pattern($._char), $.pattern), '"')
     ),
 
-    _boolean: _ => choice('yes', 'no'),
+    // readconf.c multistate_flag
+    _boolean: _ => choice(value('yes'), value('no'), value('true'), value('false')),
 
     _number: _ => /[1-9][0-9]*|0/,
 
@@ -1417,6 +1511,6 @@ export default grammar({
 
     _space: _ => /[ \t]+/,
 
-    _eol: _ => /\r?\n/
+    _eol: $ => choice(/\r?\n/, $._eof)
   }
 });

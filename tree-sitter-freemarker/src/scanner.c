@@ -9,6 +9,9 @@
 //   SQUARE_DIRECTIVE_CONTENT  `[#...]`: before `]` or `/]`
 //   EXPRESSION                `${...}`: before `}`
 //
+// It also reads the unparsed bodies of `<#noparse>` and of the legacy
+// `<#comment>`.
+//
 // The scanner keeps no state between tokens.
 
 #include "tree_sitter/parser.h"
@@ -21,6 +24,9 @@ enum TokenType {
     SQUARE_DIRECTIVE_CONTENT,
     EXPRESSION,
     IMPLICIT_DIRECTIVE_NAME,
+    NOPARSE_TEXT,
+    COMMENT_TEXT,
+    NOPARSE_EMPTY,
 };
 
 void *tree_sitter_freemarker_external_scanner_create(void) { return NULL; }
@@ -41,10 +47,18 @@ void tree_sitter_freemarker_external_scanner_deserialize(void *payload, const ch
 
 static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
 
+static inline bool is_name_start(int32_t c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_' || c == '$' || c == '@' ||
+           c == '\\' || c == '.' || c > 127;
+}
+
 // Scan up to the terminator of `kind`. Nesting is kept in a small stack of
-// the expected closing characters; `"` / `'` entries are string literals, in
-// which `${` opens a nested expression (closed by `}`).
+// the expected closing characters; `"` / `'` entries are string literals.
 static bool scan_content(TSLexer *lexer, enum TokenType kind) {
+    // Content never starts with a name: where a name may come (after `<@`),
+    // the grammar's directive_name takes it.
+    if (kind != EXPRESSION && is_name_start(lexer->lookahead)) return false;
+
     char stack[MAX_DEPTH];
     unsigned depth = 0;
     unsigned length = 0;
@@ -56,7 +70,10 @@ static bool scan_content(TSLexer *lexer, enum TokenType kind) {
         char top = depth > 0 ? stack[depth - 1] : 0;
 
         if (top == '"' || top == '\'') {
-            // Inside a string literal.
+            // Inside a string literal. It ends at the first unescaped quote,
+            // as FreeMarker's lexer reads it: an interpolation in the string
+            // (`"${x}"`) is found in the string's value later, so a quote
+            // inside it must be escaped (`"${x!\"\"}"`).
             if (c == top) {
                 depth--;
                 raw = false;
@@ -64,15 +81,6 @@ static bool scan_content(TSLexer *lexer, enum TokenType kind) {
                 advance(lexer);
                 length++;
                 if (lexer->eof(lexer)) break;
-            } else if (c == '$' && !raw) {
-                advance(lexer);
-                length++;
-                if (lexer->lookahead == '{') {
-                    if (depth < MAX_DEPTH) stack[depth++] = '}';
-                    advance(lexer);
-                    length++;
-                }
-                continue;
             }
             advance(lexer);
             length++;
@@ -100,12 +108,39 @@ static bool scan_content(TSLexer *lexer, enum TokenType kind) {
             }
         }
 
+        // `<#-- ... -->` (also `[#--`, `<!--`, `[!--`) inside an FTL tag or an
+        // interpolation is a comment, ended by `-->` or `--]`.
+        if (c == '<' || c == '[') {
+            advance(lexer);
+            length++;
+            if (lexer->lookahead == '#' || lexer->lookahead == '!') {
+                advance(lexer);
+                length++;
+                if (lexer->lookahead == '-') {
+                    advance(lexer);
+                    length++;
+                    if (lexer->lookahead == '-') {
+                        advance(lexer);
+                        length++;
+                        unsigned dashes = 0;
+                        while (!lexer->eof(lexer)) {
+                            int32_t d = lexer->lookahead;
+                            advance(lexer);
+                            length++;
+                            if (dashes >= 2 && (d == '>' || d == ']')) break;
+                            dashes = d == '-' ? dashes + 1 : 0;
+                        }
+                        continue;
+                    }
+                }
+            }
+            if (c == '[' && depth < MAX_DEPTH) stack[depth++] = ']';
+            continue;
+        }
+
         switch (c) {
             case '(':
                 if (depth < MAX_DEPTH) stack[depth++] = ')';
-                break;
-            case '[':
-                if (depth < MAX_DEPTH) stack[depth++] = ']';
                 break;
             case '{':
                 if (depth < MAX_DEPTH) stack[depth++] = '}';
@@ -144,6 +179,66 @@ static bool scan_content(TSLexer *lexer, enum TokenType kind) {
     return true;
 }
 
+static inline bool is_ascii_letter(int32_t c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+}
+
+static inline bool is_blank(int32_t c) {
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+}
+
+// Reads the rest of an end tag after `</#`: the letters of `name` (or of
+// `alt`), blanks, then `>` or `]`.
+static bool scan_end_tag_rest(TSLexer *lexer, const char *name, const char *alt) {
+    unsigned i = 0;
+    bool match_name = true, match_alt = alt != NULL;
+    while (is_ascii_letter(lexer->lookahead)) {
+        char c = (char)lexer->lookahead;
+        if (match_name && (name[i] == 0 || name[i] != c)) match_name = false;
+        if (match_alt && (alt[i] == 0 || alt[i] != c)) match_alt = false;
+        i++;
+        advance(lexer);
+    }
+    if (!((match_name && name[i] == 0) || (match_alt && alt[i] == 0))) return false;
+    while (is_blank(lexer->lookahead)) advance(lexer);
+    return lexer->lookahead == '>' || lexer->lookahead == ']';
+}
+
+// The body of <#noparse> or of the legacy <#comment>: everything up to the end
+// tag, which FreeMarker recognizes as `<` or `[`, `/`, an optional `#`, the
+// name, blanks, then `>` or `]` (`</#noparse>`, `</noparse >`, `[/#comment]`).
+// An empty <#noparse> body is the zero-width NOPARSE_EMPTY.
+static bool scan_unparsed_text(TSLexer *lexer, const bool *valid_symbols, enum TokenType symbol,
+                               const char *name, const char *alt) {
+    bool has_text = false;
+    bool closed = false;
+    while (!closed && !lexer->eof(lexer)) {
+        if (lexer->lookahead == '<' || lexer->lookahead == '[') {
+            lexer->mark_end(lexer);
+            advance(lexer);
+            if (lexer->lookahead == '/') {
+                advance(lexer);
+                if (lexer->lookahead == '#') advance(lexer);
+                closed = scan_end_tag_rest(lexer, name, alt);
+            }
+            if (!closed) has_text = true;
+            continue;
+        }
+        advance(lexer);
+        has_text = true;
+    }
+    if (!closed) lexer->mark_end(lexer);
+    if (has_text) {
+        lexer->result_symbol = symbol;
+        return true;
+    }
+    if (symbol == NOPARSE_TEXT && valid_symbols[NOPARSE_EMPTY]) {
+        lexer->result_symbol = NOPARSE_EMPTY;
+        return true;
+    }
+    return false;
+}
+
 bool tree_sitter_freemarker_external_scanner_scan(void *payload, TSLexer *lexer,
                                                   const bool *valid_symbols) {
     (void)payload;
@@ -157,6 +252,12 @@ bool tree_sitter_freemarker_external_scanner_scan(void *payload, TSLexer *lexer,
         // `</@>`: a zero-width name
         lexer->result_symbol = IMPLICIT_DIRECTIVE_NAME;
         return true;
+    }
+    if (valid_symbols[NOPARSE_TEXT]) {
+        return scan_unparsed_text(lexer, valid_symbols, NOPARSE_TEXT, "noparse", "noParse");
+    }
+    if (valid_symbols[COMMENT_TEXT]) {
+        return scan_unparsed_text(lexer, valid_symbols, COMMENT_TEXT, "comment", NULL);
     }
     if (valid_symbols[EXPRESSION]) return scan_content(lexer, EXPRESSION);
     if (valid_symbols[DIRECTIVE_CONTENT]) return scan_content(lexer, DIRECTIVE_CONTENT);

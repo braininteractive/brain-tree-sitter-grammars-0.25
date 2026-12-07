@@ -32,6 +32,7 @@
 (rule
   [
     "&:"
+    "&::"
     ":"
     "::"
     "|"
@@ -53,13 +54,21 @@
   filenames: (list
     (word) @string.special.path))
 
+(load_directive
+  [
+    "load"
+    "-load"
+  ] @keyword.import
+  filenames: (list
+    (word) @string.special.path))
+
 (variable_assignment
   name: (word) @string.special.symbol
   [
     "?="
     ":="
     "::="
-    ; ":::="
+    ":::="
     "+="
     "="
   ] @operator)
@@ -75,7 +84,7 @@
     "="
     ":="
     "::="
-    ; ":::="
+    ":::="
     "?="
     "!="
   ]? @operator

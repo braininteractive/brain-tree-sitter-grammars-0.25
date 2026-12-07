@@ -7,6 +7,7 @@ Set
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (assignment_statement
       (keyword)
@@ -23,6 +24,7 @@ Several variables set
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (assignment_statement
       (keyword)
@@ -41,6 +43,7 @@ Block set
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (assignment_statement
       (keyword)
@@ -58,6 +61,7 @@ Apply
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (tag_statement
       (tag)
@@ -79,6 +83,7 @@ For
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (for_statement
       (repeat)
@@ -93,6 +98,7 @@ For
           (argument
             (argument_value
               (number)))))))
+  (content)
   (output_directive
     (variable))
   (content)
@@ -113,6 +119,7 @@ if
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (if_statement
       (conditional)
@@ -140,6 +147,7 @@ Block
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (tag_statement
       (tag)
@@ -167,6 +175,7 @@ extends
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (tag_statement
       (tag)
@@ -184,6 +193,7 @@ Cache
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (tag_statement
       (tag)
@@ -211,6 +221,7 @@ Include
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (tag_statement
       (tag)
@@ -234,6 +245,7 @@ with
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (tag_statement
       (tag)
@@ -254,6 +266,7 @@ macro
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (macro_statement
       (tag)
@@ -276,6 +289,7 @@ import
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (import_statement
       (tag)
@@ -293,6 +307,7 @@ from
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (from_statement
       (tag)
@@ -310,6 +325,7 @@ from with as
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (from_statement
       (tag)
@@ -330,6 +346,7 @@ same as
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (if_statement
       (conditional)
@@ -352,6 +369,7 @@ constant
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (if_statement
       (conditional)
@@ -377,6 +395,7 @@ empty
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (if_statement
       (conditional)
@@ -395,6 +414,7 @@ test and binary
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (if_statement
       (conditional)
@@ -417,6 +437,7 @@ multiple for
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (for_statement
       (repeat)
@@ -435,6 +456,7 @@ Empty string
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (assignment_statement
       (keyword)
@@ -451,6 +473,7 @@ Empty interpolated string
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (assignment_statement
       (keyword)
@@ -467,6 +490,7 @@ Empty interpolated string w/ expression
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (assignment_statement
       (keyword)

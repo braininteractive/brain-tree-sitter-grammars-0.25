@@ -1,0 +1,193 @@
+================================================================================
+Whitespace between tags is text
+================================================================================
+{% if a %}
+  {{ b }}
+{% endif %}
+--------------------------------------------------------------------------------
+
+(template
+  (statement_directive
+    (if_statement
+      (conditional)
+      (variable)))
+  (content)
+  (output_directive
+    (variable))
+  (content)
+  (statement_directive
+    (tag_statement
+      (conditional))))
+
+================================================================================
+Space before an interpolation is string text
+================================================================================
+{{ "#{first} #{last}" }}
+--------------------------------------------------------------------------------
+
+(template
+  (output_directive
+    (interpolated_string
+      (variable)
+      (variable))))
+
+================================================================================
+Inline comment runs to the end of the line
+================================================================================
+{{ user.name # the name }}
+}}
+--------------------------------------------------------------------------------
+
+(template
+  (output_directive
+    (variable)
+    (inline_comment)))
+
+================================================================================
+Numbers with underscores and exponents
+================================================================================
+{{ 1_000 + 1.5e3 + 2E-1 }}
+--------------------------------------------------------------------------------
+
+(template
+  (output_directive
+    (binary_expression
+      (number)
+      (operator)
+      (binary_expression
+        (number)
+        (operator)
+        (number)))))
+
+================================================================================
+Operators of two words with any whitespace
+================================================================================
+{% if a not  in b %}{% endif %}{{ c is
+  not empty }}{{ d starts  with "x" }}
+{% include "a" ignore
+  missing %}
+--------------------------------------------------------------------------------
+
+(template
+  (statement_directive
+    (if_statement
+      (conditional)
+      (binary_expression
+        (variable)
+        (operator)
+        (variable))))
+  (statement_directive
+    (tag_statement
+      (conditional)))
+  (output_directive
+    (test_expression
+      (variable)
+      (operator)
+      (test)))
+  (output_directive
+    (binary_expression
+      (variable)
+      (operator)
+      (interpolated_string)))
+  (content)
+  (statement_directive
+    (tag_statement
+      (tag)
+      (interpolated_string)
+      (attribute))))
+
+================================================================================
+Exclusive or, and the elvis operator with a space
+================================================================================
+{{ a xor b }}{{ a ? : b }}
+--------------------------------------------------------------------------------
+
+(template
+  (output_directive
+    (binary_expression
+      (variable)
+      (operator)
+      (variable)))
+  (output_directive
+    (binary_expression
+      (variable)
+      (operator)
+      (variable))))
+
+================================================================================
+Tests of one argument without parentheses
+================================================================================
+{% if a is same as '' or n is divisible by 3 %}{% endif %}
+{{ a is same as(false) }}
+--------------------------------------------------------------------------------
+
+(template
+  (statement_directive
+    (if_statement
+      (conditional)
+      (binary_expression
+        (test_expression
+          (variable)
+          (operator)
+          (test)
+          (string))
+        (operator)
+        (test_expression
+          (variable)
+          (operator)
+          (test)
+          (number)))))
+  (statement_directive
+    (tag_statement
+      (conditional)))
+  (content)
+  (output_directive
+    (test_expression
+      (variable)
+      (operator)
+      (test)
+      (arguments
+        (argument
+          (argument_value
+            (boolean)))))))
+
+================================================================================
+Null-safe attribute access
+================================================================================
+{{ item.city?.name }}{{ a?.b(1) }}
+--------------------------------------------------------------------------------
+
+(template
+  (output_directive
+    (variable))
+  (output_directive
+    (function_call
+      (function_identifier)
+      (arguments
+        (argument
+          (argument_value
+            (number)))))))
+
+================================================================================
+Macro parameters with constant defaults, a variadic and a trailing comma
+================================================================================
+{% macro m(a, b = -1, c = none, ...rest,) %}{% endmacro %}
+--------------------------------------------------------------------------------
+
+(template
+  (statement_directive
+    (macro_statement
+      (tag)
+      (method)
+      (parameters
+        (parameter)
+        (parameter
+          (unary_expression
+            (operator)
+            (number)))
+        (parameter
+          (variable))
+        (parameter))))
+  (statement_directive
+    (tag_statement
+      (tag))))

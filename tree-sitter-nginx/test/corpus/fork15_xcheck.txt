@@ -1,0 +1,251 @@
+==================
+Directives and blocks on one line
+==================
+
+http { server { listen 80; location / { return 200; } } }
+worker_processes 1; pid /run/nginx.pid;
+
+---
+
+(source_file
+  (attribute
+    (keyword)
+    (block
+      (attribute
+        (keyword)
+        (block
+          (attribute
+            (keyword)
+            (numeric_literal))
+          (location
+            (location_route)
+            (block
+              (directive
+                (keyword)
+                (numeric_literal))))))))
+  (directive
+    (keyword)
+    (numeric_literal))
+  (directive
+    (keyword)
+    (file)))
+
+==================
+Addresses, parameters before a block, entries that start with a digit
+==================
+
+upstream app { server 127.0.0.1:8080; }
+geo $a { default 0; 10.0.0.0/8 1; }
+
+---
+
+(source_file
+  (attribute
+    (keyword)
+    (value)
+    (block
+      (attribute
+        (keyword)
+        (value))))
+  (attribute
+    (keyword)
+    (value)
+    (block
+      (attribute
+        (keyword)
+        (numeric_literal))
+      (attribute
+        (keyword)
+        (numeric_literal)))))
+
+==================
+Words end where nginx ends them
+==================
+
+upstream app{ server unix:/run/app.sock; }
+location ~ "^/[a-z]{2}/" { return 200; }
+map "$scheme:$host" $site { default 0; }
+
+---
+
+(source_file
+  (attribute
+    (keyword)
+    (value)
+    (block
+      (attribute
+        (keyword)
+        (value))))
+  (location
+    (location_modifier)
+    (location_route)
+    (block
+      (directive
+        (keyword)
+        (numeric_literal))))
+  (map
+    (string_literal)
+    (var)
+    (block
+      (attribute
+        (keyword)
+        (numeric_literal)))))
+
+==================
+Directives without parameters
+==================
+
+location / { internal; }
+upstream b { ip_hash; }
+
+---
+
+(source_file
+  (location
+    (location_route)
+    (block
+      (attribute
+        (keyword))))
+  (attribute
+    (keyword)
+    (value)
+    (block
+      (attribute
+        (keyword)))))
+
+==================
+Names past letters, digits, dashes and underscores
+==================
+
+types { text/html html; image/svg+xml svg; }
+
+---
+
+(source_file
+  (attribute
+    (keyword)
+    (block
+      (attribute
+        (keyword)
+        (value))
+      (attribute
+        (keyword)
+        (value)))))
+
+==================
+return with a URL only, a negative worker priority
+==================
+
+return https://example.com$request_uri;
+worker_priority -10;
+
+---
+
+(source_file
+  (directive
+    (keyword)
+    (value))
+  (directive
+    (keyword)
+    (numeric_literal)))
+
+==================
+Lua blocks
+==================
+
+location / {
+  content_by_lua_block {
+    ngx.say("}") -- }
+  }
+  set_by_lua_block $res { return [[}]] }
+}
+
+---
+
+(source_file
+  (location
+    (location_route)
+    (block
+      (lua_block
+        (keyword)
+        (lua_code))
+      (lua_block
+        (keyword)
+        (var)
+        (lua_code)))))
+
+==================
+A blank before the semicolon
+==================
+
+listen 80 default_server ;
+
+---
+
+(source_file
+  (attribute
+    (keyword)
+    (numeric_literal)
+    (value)))
+
+==================
+A reserved word only as a whole word
+==================
+
+server_name onetimesecret.* autoconfig.* alertmanager;
+access_log off;
+
+---
+
+(source_file
+  (attribute
+    (keyword)
+    (value)
+    (value)
+    (value))
+  (attribute
+    (keyword)
+    (boolean
+      (off))))
+
+==================
+A quote inside a word is part of it
+==================
+
+location ~* .(\;|'|%22).*(insert|drop)$ { return 444; }
+if ($query_string ~ .*'.*) { return 403; }
+
+---
+
+(source_file
+  (location
+    (location_modifier)
+    (location_route)
+    (block
+      (directive
+        (keyword)
+        (numeric_literal))))
+  (if
+    (condition)
+    (block
+      (directive
+        (keyword)
+        (numeric_literal)))))
+
+==================
+Quoted paths, syslog and memory error logs
+==================
+
+include "fastcgi.conf";
+error_log syslog:server=unix:/dev/log debug;
+
+---
+
+(source_file
+  (directive
+    (keyword)
+    (string_literal))
+  (directive
+    (keyword)
+    (value)
+    (level)))

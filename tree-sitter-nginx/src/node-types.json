@@ -87,6 +87,10 @@
           "named": true
         },
         {
+          "type": "lua_block",
+          "named": true
+        },
+        {
           "type": "map",
           "named": true
         }
@@ -177,7 +181,15 @@
           "named": true
         },
         {
+          "type": "quoted_string_literal",
+          "named": true
+        },
+        {
           "type": "size",
+          "named": true
+        },
+        {
+          "type": "string_literal",
           "named": true
         },
         {
@@ -265,6 +277,29 @@
     "fields": {}
   },
   {
+    "type": "lua_block",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "keyword",
+          "named": true
+        },
+        {
+          "type": "lua_code",
+          "named": true
+        },
+        {
+          "type": "var",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "map",
     "named": true,
     "fields": {},
@@ -274,6 +309,18 @@
       "types": [
         {
           "type": "block",
+          "named": true
+        },
+        {
+          "type": "quoted_string_literal",
+          "named": true
+        },
+        {
+          "type": "string_literal",
+          "named": true
+        },
+        {
+          "type": "value",
           "named": true
         },
         {
@@ -320,6 +367,10 @@
         },
         {
           "type": "location",
+          "named": true
+        },
+        {
+          "type": "lua_block",
           "named": true
         },
         {
@@ -463,6 +514,10 @@
   {
     "type": "lock_file",
     "named": false
+  },
+  {
+    "type": "lua_code",
+    "named": true
   },
   {
     "type": "map",

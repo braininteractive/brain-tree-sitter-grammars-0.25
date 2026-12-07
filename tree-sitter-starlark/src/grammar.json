@@ -485,94 +485,66 @@
       "type": "SEQ",
       "members": [
         {
+          "type": "ALIAS",
+          "content": {
+            "type": "STRING",
+            "value": "assert"
+          },
+          "named": true,
+          "value": "assert_keyword"
+        },
+        {
           "type": "CHOICE",
           "members": [
             {
               "type": "SEQ",
               "members": [
                 {
-                  "type": "ALIAS",
-                  "content": {
-                    "type": "STRING",
-                    "value": "assert"
-                  },
-                  "named": true,
-                  "value": "assert_keyword"
+                  "type": "STRING",
+                  "value": "."
                 },
                 {
-                  "type": "CHOICE",
-                  "members": [
-                    {
-                      "type": "SEQ",
-                      "members": [
-                        {
-                          "type": "STRING",
-                          "value": "."
-                        },
-                        {
-                          "type": "ALIAS",
-                          "content": {
-                            "type": "CHOICE",
-                            "members": [
-                              {
-                                "type": "STRING",
-                                "value": "eq"
-                              },
-                              {
-                                "type": "STRING",
-                                "value": "ne"
-                              },
-                              {
-                                "type": "STRING",
-                                "value": "contains"
-                              },
-                              {
-                                "type": "STRING",
-                                "value": "fails"
-                              }
-                            ]
-                          },
-                          "named": true,
-                          "value": "assert_builtin"
-                        }
-                      ]
-                    },
-                    {
-                      "type": "BLANK"
-                    }
-                  ]
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "STRING",
+                        "value": "eq"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "ne"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "true"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "lt"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "contains"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "fails"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "fail"
+                      }
+                    ]
+                  },
+                  "named": true,
+                  "value": "assert_builtin"
                 }
               ]
             },
             {
-              "type": "ALIAS",
-              "content": {
-                "type": "CHOICE",
-                "members": [
-                  {
-                    "type": "STRING",
-                    "value": "assert_"
-                  },
-                  {
-                    "type": "STRING",
-                    "value": "assert_eq"
-                  },
-                  {
-                    "type": "STRING",
-                    "value": "assert_ne"
-                  },
-                  {
-                    "type": "STRING",
-                    "value": "assert_contains"
-                  },
-                  {
-                    "type": "STRING",
-                    "value": "assert_fails"
-                  }
-                ]
-              },
-              "named": true,
-              "value": "assert_keyword"
+              "type": "BLANK"
             }
           ]
         },
@@ -6049,10 +6021,6 @@
                 },
                 {
                   "type": "STRING",
-                  "value": "match"
-                },
-                {
-                  "type": "STRING",
                   "value": "struct"
                 }
               ]
@@ -6064,8 +6032,17 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "STRING",
-            "value": "type"
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "STRING",
+                "value": "type"
+              },
+              {
+                "type": "STRING",
+                "value": "match"
+              }
+            ]
           },
           "named": true,
           "value": "identifier"
@@ -6221,6 +6198,10 @@
     ],
     [
       "type_alias_statement",
+      "primary_expression"
+    ],
+    [
+      "match_statement",
       "primary_expression"
     ]
   ],

@@ -336,6 +336,17 @@ SH_TEMPLATE = re.compile(rb"<%|\{\{[ .-]|\$\{[A-Za-z_][\w-]*\.[\w.-]+\}|<your[_-
 # or SCSS (lines ending in `{`)
 SASS_RUBY_DIALECT = re.compile(rb"^[ \t]+:[a-z-]+[ \t]+\S|^[ \t]*![a-z_]\w*[ \t]*\|?\|?=", re.M)
 SASS_SCSS_BRACES = re.compile(rb"\{[ \t]*\r?$", re.M)
+# .bat/.cmd that are not cmd scripts: OS/2 REXX or IBM i CL (start with a /* comment); batch+WSF hybrids
+CMD_OTHER = re.compile(rb"\A\s*/\*")
+CMD_WSF_HYBRID = re.compile(rb"<job\b|<package>|----- Begin wsf script", re.I)
+# PowerShell templates (Ansible win_psmodule, FreeMarker) and deliberate syntax-error tests
+PS_TEMPLATE = re.compile(rb"\[#ftl\]|\$\{attribute\[")
+PS_TEMPLATE_PATH = re.compile(r"(^|/)win_psmodule/files/module/template\.ps[^/]*$")
+PS_SYNTAX_ERROR_TEST = re.compile(r"_syntax_error\.ps1$")
+FISH_ERROR_TEST = re.compile(rb"^#CHECKERR", re.M)  # fish's error-message tests
+# Elvish documentation stubs and Lua template leftovers named .elv
+ELVISH_DOC_STUB = re.compile(r"\.d\.elv$")
+ELVISH_LUA = re.compile(rb"\b(describe|require)\(")
 CAIRO0 = re.compile(rb"^%(lang|builtins)\b|^from starkware\.\S+ import\b", re.M)  # Cairo 0, not Cairo 1+
 PROTO_MAKEFILE = re.compile(r"(^|/)(Makefile|mkfile)\.proto$")  # make/mk files named after their protobuf target
 # a JavaScript module named .graphql (GraphQL has no `import ... from`, `export const`, `module.exports`)
@@ -425,6 +436,17 @@ def categorize(label: str, path: str, data: bytes) -> str:
     if label == "tree-sitter-bash" and SH_TEMPLATE.search(data):
         return "template"
     if label == "tree-sitter-sass" and (SASS_RUBY_DIALECT.search(data) or SASS_SCSS_BRACES.search(data)):
+        return "other-format"
+    if label == "tree-sitter-batch" and (CMD_OTHER.match(data) or CMD_WSF_HYBRID.search(data)):
+        return "other-format"
+    if label == "tree-sitter-powershell":
+        if PS_SYNTAX_ERROR_TEST.search(path):
+            return "fixture"
+        if PS_TEMPLATE_PATH.search(path) or PS_TEMPLATE.search(data):
+            return "template"
+    if label == "tree-sitter-fish" and FISH_ERROR_TEST.search(data):
+        return "fixture"
+    if label == "tree-sitter-elvish" and (ELVISH_DOC_STUB.search(path) or ELVISH_LUA.search(data)):
         return "other-format"
     if label == "tree-sitter-cairo" and CAIRO0.search(data):
         return "other-format"

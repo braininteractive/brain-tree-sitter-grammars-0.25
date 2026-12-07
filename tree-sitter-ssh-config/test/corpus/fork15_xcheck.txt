@@ -1,0 +1,174 @@
+================================
+Values ssh compares without case
+================================
+
+ForwardAgent Yes
+Compression true
+StrictHostKeyChecking No
+LogLevel quiet
+SyslogFacility local0
+ControlMaster Auto
+IPQoS AF21 cs1
+
+---
+
+(config
+  (parameter)
+  (parameter)
+  (parameter)
+  (parameter
+    argument: (verbosity))
+  (parameter
+    argument: (facility))
+  (parameter)
+  (parameter
+    argument: (ipqos)
+    argument: (ipqos)))
+
+==========================================
+Options ssh reads and ignores, other names
+==========================================
+
+Protocol 2
+UseRoaming no
+Cipher blowfish
+KeepAlive yes
+IdentityFile2 ~/.ssh/id_rsa
+SKeyAuthentication no
+
+---
+
+(config
+  (parameter
+    argument: (string))
+  (parameter
+    argument: (string))
+  (parameter
+    argument: (string))
+  (parameter)
+  (parameter
+    argument: (string))
+  (parameter))
+
+=======================================
+A section runs to the next Host or Match
+=======================================
+
+Host a
+  User x # the user
+
+  Port 22
+
+# about b
+Host b
+
+---
+
+(config
+  (host_declaration
+    argument: (pattern)
+    (parameter
+      argument: (string))
+    (comment)
+    (parameter
+      argument: (number))
+    (comment))
+  (host_declaration
+    argument: (pattern)))
+
+====================================
+No newline at the end of the file
+====================================
+
+Host a
+  Port 22
+---
+
+(config
+  (host_declaration
+    argument: (pattern)
+    (parameter
+      argument: (number))))
+
+=================================================
+Criteria after canonical or final, OpenSSH 10 ones
+=================================================
+
+Match canonical host *.example.com
+Match !final all
+Match version OpenSSH_10* sessiontype shell command "sftp"
+Match tagged ""
+
+---
+
+(config
+  (match_declaration
+    (condition)
+    (condition
+      argument: (pattern)))
+  (match_declaration
+    (condition))
+  (match_declaration
+    (condition
+      argument: (pattern))
+    (condition
+      argument: (pattern))
+    (condition
+      argument: (pattern)))
+  (match_declaration
+    (condition)))
+
+============================================================
+Hosts before a port: digits first, IPv6, not a socket path
+============================================================
+
+LocalForward 127.0.0.1:8080 [::1]:80
+DynamicForward 127.0.0.1:1080
+RemoteForward 8080 run/app.sock
+PermitRemoteOpen localhost:8080 [::1]:22 *:*
+
+---
+
+(config
+  (parameter
+    bind_address: (string)
+    port: (number)
+    bind_address: (string)
+    port: (number))
+  (parameter
+    bind_address: (string)
+    port: (number))
+  (parameter
+    port: (number)
+    socket: (string))
+  (parameter
+    host: (string)
+    port: (number)
+    host: (string)
+    port: (number)))
+
+==========================================================
+Algorithm patterns, several files, default rekey, overrides
+==========================================================
+
+PubkeyAcceptedAlgorithms -ssh-rsa*,ecdsa-sha2-*
+HostKeyAlgorithms +ssh-ed25519,*ed25519-cert*
+Include config.d/*.conf ~/.ssh/extra
+RekeyLimit default none
+LogVerbose kex.c:*:1000,*:kex_exchange_identification():*
+
+---
+
+(config
+  (parameter
+    argument: (pattern)
+    argument: (pattern))
+  (parameter
+    argument: (key_sig)
+    argument: (pattern))
+  (parameter
+    argument: (pattern)
+    argument: (pattern))
+  (parameter)
+  (parameter
+    line: (number)))

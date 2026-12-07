@@ -12,6 +12,9 @@ const START_CHARSET = 'a-zA-Z0-9%\\+\\-\\.@_\\*\\?\\/~\\u0080-\\uFFFF';
 // glob brackets (`*.[ch]`) inside a word, not at its start
 const CHARSET = START_CHARSET + '\\[\\]';
 const ESCAPE_SET = 'abtnvfrE!"#\\$&\'\\(\\)\\*,;<>\\?\\[\\\\\\]^`{\\|}~';
+// a backslash keeps the next character in the name (`a\ b`, `a\:b`, and
+// `$(TOPDIR)\Make.defs` on Windows); before a line break it continues the line
+const WORD_ESCAPES = [/\\[^\t\n\r]/];
 
 const NEWLINE = token.immediate(/[\r\n]+/);
 // A line terminator: a newline, or the end of the file when its last line has
@@ -20,9 +23,11 @@ const NL = choice(NEWLINE, sym('_eof'));
 const WS = token.immediate(/[\t ]+/);
 const SPLIT = alias(token.immediate(seq('\\', /\r?\n|\r/)), '\\');
 
-const AUTOMATIC_VARS = ['@', '%', '<', '?', '^', '+', '/', '*'];
+// 10.5.3 (`$|` is the order-only prerequisites; `$/` is no automatic variable)
+const AUTOMATIC_VARS = ['@', '%', '<', '?', '^', '+', '|', '*'];
 
-const DEFINE_OPS = ['=', ':=', '::=', '?=', '+='];
+// 6.5 (`:::=`: the POSIX immediately expanded assignment of GNU make 4.4)
+const DEFINE_OPS = ['=', ':=', '::=', ':::=', '?=', '+='];
 
 const FUNCTIONS = [
   'subst',
@@ -65,6 +70,24 @@ const FUNCTIONS = [
   'guile',
 ];
 
+// The most arguments a builtin function takes, when not one (GNU make's
+// function table, src/function.c; 0: no limit). make splits the arguments at
+// the commas outside nested parentheses (braces), and the last one keeps the
+// rest of the text, commas included: `$(info a, b)` has one argument,
+// `$(word 2,a,b)` two.
+const MAX_ARGUMENTS = {
+  'findstring': 2, 'filter': 2, 'filter-out': 2, 'word': 2, 'addsuffix': 2,
+  'addprefix': 2, 'join': 2, 'file': 2,
+  'subst': 3, 'patsubst': 3, 'wordlist': 3, 'foreach': 3, 'if': 3, 'let': 3,
+  'intcmp': 5,
+  'call': 0, 'or': 0, 'and': 0,
+};
+
+const ARITIES = [1, 2, 3, 5, 0];
+
+/** @param {number} max */
+const functionsTaking = max => FUNCTIONS.filter(f => (MAX_ARGUMENTS[f] ?? 1) === max);
+
 export default grammar({
   name: 'make',
 
@@ -77,6 +100,9 @@ export default grammar({
     $._dollar_eol,
     $._empty_line,
     $._define_body,
+    $._empty_argument,
+    $._empty_target,
+    $._automatic_name,
   ],
 
   conflicts: $ => [
@@ -125,7 +151,7 @@ export default grammar({
 
     _ordinary_rule: $ => prec.right(seq(
       $._targets,
-      choice(':', '&:', '::'),
+      choice(':', '&:', '::', '&::'),
       optional(WS),
       optional($._prerequisites),
       choice(
@@ -158,10 +184,15 @@ export default grammar({
       alias($.list, $.targets),
       // a directive name used as a target: `include: a.h b.h`
       alias($._keyword_target, $.targets),
+      // `: a.o` / `&: ;`, a rule with no target, which make reads and ignores
+      // (src/read.c, for SunOS 4 make): a zero-width word
+      alias($._no_targets, $.targets),
     ),
 
+    _no_targets: $ => alias($._empty_target, $.word),
+
     _keyword_target: $ => alias(
-      choice('include', 'sinclude', 'export', 'unexport', 'vpath'),
+      choice('include', 'sinclude', 'load', 'export', 'unexport', 'vpath'),
       $.word,
     ),
 
@@ -229,12 +260,14 @@ export default grammar({
       NL,
     ),
 
-    recipe_line: $ => seq(
-      optional(choice(
-        ...['@', '-', '+'].map(c => token(prec(1, c))),
-      )),
-      alias($._line_text, $.shell_text),
-    ),
+    recipe_line: $ => {
+      const prefix = choice(...['@', '-', '+'].map(c => token(prec(1, c))));
+      return choice(
+        seq(optional(prefix), alias($._line_text, $.shell_text)),
+        // `@` alone: a silent empty command (an empty shell_text)
+        seq(prefix, alias($._empty_line, $.shell_text)),
+      );
+    },
     // }}}
     // Variables {{{
     _variable_definition: $ => choice(
@@ -281,7 +314,7 @@ export default grammar({
       field('target_or_pattern', $.list),
       choice(':', '::'),
       optional(WS),
-      repeat(choice('export', 'override', 'private')),
+      repeat(choice('export', 'unexport', 'override', 'private')),
     ),
 
     shell_assignment: $ => seq(
@@ -318,6 +351,7 @@ export default grammar({
     // Directives {{{
     _directive: $ => choice(
       $.include_directive,
+      $.load_directive,
       $.vpath_directive,
       $.export_directive,
       $.unexport_directive,
@@ -334,6 +368,13 @@ export default grammar({
       seq('-include', field('filenames', $.list), NL),
     ),
 
+    // 12.2.1: loads dynamic objects (`load ext.so(init_ext)`)
+    load_directive: $ => seq(
+      choice('load', '-load'),
+      field('filenames', $.list),
+      NL,
+    ),
+
     // 4.5.2
     vpath_directive: $ => choice(
       seq('vpath', NL),
@@ -345,30 +386,50 @@ export default grammar({
     export_directive: $ => choice(
       seq('export', NL),
       seq('export', field('variables', $.list), NL),
-      seq('export', $.variable_assignment),
+      seq('export', $._modified_assignment),
     ),
 
     // 5.7.2
     unexport_directive: $ => choice(
       seq('unexport', NL),
       seq('unexport', field('variables', $.list), NL),
+      seq('unexport', $._modified_assignment),
     ),
 
     // 6.7
     override_directive: $ => choice(
       seq('override', $.define_directive),
-      seq('override', $.variable_assignment),
+      seq('override', $._modified_assignment),
       seq('override', $.undefine_directive),
+    ),
+
+    // the modifiers of an assignment come in any order (src/read.c,
+    // parse_var_assignment): `override export X = 1`, `private export X = 1`
+    _modified_assignment: $ => choice(
+      $.variable_assignment,
+      $.export_directive,
+      $.unexport_directive,
+      $.override_directive,
+      $.private_directive,
     ),
 
     // 6.9
     undefine_directive: $ => seq(
-      'undefine', field('variable', $.word), optional(WS), NL,
+      'undefine',
+      // a computed name, as for `define`: `undefine $(1)_FLAGS`
+      field('variable', choice(
+        $.word,
+        $.concatenation,
+        $._variable,
+        $._function,
+      )),
+      optional(WS),
+      NL,
     ),
 
     // 6.13
     private_directive: $ => seq(
-      'private', $.variable_assignment,
+      'private', $._modified_assignment,
     ),
     // }}}
     // Conditionals {{{
@@ -443,6 +504,7 @@ export default grammar({
     _conditional_arg: $ => choice(
       $._primary,
       alias($._conditional_text, $.concatenation),
+      alias($._conditional_punctuation, $.word), // `ifeq ($(X),:)`
     ),
 
     _conditional_text: $ => choice(
@@ -491,9 +553,13 @@ export default grammar({
       $.automatic_variable,
     ),
 
-    variable_reference: $ => seq(
-      choice('$', '$$'),
-      choice(
+    variable_reference: $ => choice(
+      // `one$\` at the end of a line: make reads the line break and the
+      // blanks after it as one blank, so the lines join with no blank between
+      // them (the variable named ` ` is empty; manual 3.1.1)
+      // (precedence: the line break would otherwise end the reference here)
+      seq('$', alias(token.immediate(prec(1, /\\(\r?\n|\r)[\t ]*/)), $.word)),
+      seq(choice('$', '$$'), choice(
         delimitedVariable(choice(
           $._primary,
           // a function name not followed by arguments names a variable
@@ -510,8 +576,14 @@ export default grammar({
         )),
         // TODO are those legal? $) $$$
         alias(token.immediate(/./), $.word), // match any single digit
-        // alias(token.immediate('\\\n'), $.word)
-      ),
+      )),
+    ),
+
+    // `$(@D)`, `$(<:.c=.o)`: the character (with `D` or `F`) is the whole
+    // name (scanner); `$(%-objs)` and `$(@x)` name other variables
+    _automatic_character: $ => seq(
+      $._automatic_name,
+      choice(...AUTOMATIC_VARS.map(c => token(prec(1, c)))),
     ),
 
     // 6.3.1
@@ -520,7 +592,10 @@ export default grammar({
       delimitedVariable(seq(
         field('text', choice(
           $._primary,
-          ...AUTOMATIC_VARS.map(c => token(prec(1, c))),
+          $._automatic_character,
+          // the variable named `/`: no automatic variable, so the name
+          // `/etc/x` of `$(/etc/x:a=b)` stays a word
+          '/',
         )),
         ':',
         field('pattern', choice($._primary, alias($._empty_pattern, $.word))),
@@ -534,23 +609,26 @@ export default grammar({
     ),
 
     // 10.5.3
-    automatic_variable: _ => seq(
-      choice('$', '$$'),
-      choice(
+    automatic_variable: $ => choice(
+      // `$|`; `$$|` stays an escaped dollar before text, as in the shell
+      // pattern `grep -E 'a$$|b'`
+      seq('$', token.immediate(prec(1, '|'))),
+      seq(
+        choice('$', '$$'),
         choice(
-          ...AUTOMATIC_VARS
-            .map(c => token.immediate(prec(1, c))),
-        ),
-        delimitedVariable(seq(
           choice(
             ...AUTOMATIC_VARS
-              .map(c => token(prec(1, c))),
+              .filter(c => c !== '|')
+              .map(c => token.immediate(prec(1, c))),
           ),
-          optional(choice(
-            token.immediate('D'),
-            token.immediate('F'),
+          delimitedVariable(seq(
+            $._automatic_character,
+            optional(choice(
+              token.immediate('D'),
+              token.immediate('F'),
+            )),
           )),
-        )),
+        ),
       ),
     ),
     // }}}
@@ -560,45 +638,47 @@ export default grammar({
       $.shell_function,
     ),
 
+    // 8.1: the arguments of each function as make splits them (see
+    // MAX_ARGUMENTS); an empty argument is a zero-width text (`$(info )`,
+    // `$(if $(X),,y)`)
     function_call: $ => choice(
-      seq(
-        choice('$', '$$'),
-        token.immediate('('),
-        field('function', choice(
-          ...FUNCTIONS.map(f => token.immediate(f)),
-        )),
-        optional(WS),
-        $.arguments,
-        ')',
-      ),
-      seq(
-        choice('$', '$$'),
-        token.immediate('{'),
-        field('function', choice(
-          ...FUNCTIONS.map(f => token.immediate(f)),
-        )),
-        optional(WS),
-        alias($._brace_arguments, $.arguments),
-        '}',
-      ),
+      seq(choice('$', '$$'), token.immediate('('), $._call, ')'),
+      seq(choice('$', '$$'), token.immediate('{'), $._brace_call, '}'),
     ),
 
-    arguments: $ => seq(
-      // `$(info )`: an empty sole argument (a zero-width text)
-      field('argument', choice($.text, alias($._empty_value, $.text))),
-      repeat(seq(
-        ',',
-        optional(field('argument', $.text)),
+    // the name and the arguments, apart from the delimiters: one set of
+    // parse states wherever a call is. A blank follows the name (src/function.c,
+    // lookup_function): `$(dir)` names a variable.
+    _call: $ => choice(...ARITIES.map(max => seq(
+      field('function', choice(
+        ...functionsTaking(max).map(f => token.immediate(f)),
       )),
-    ),
+      $._function_blank,
+      max === 0 ? $.arguments : alias($[`_arguments_${max}`], $.arguments),
+    ))),
 
-    _brace_arguments: $ => seq(
-      field('argument', choice(alias($._brace_text, $.text), alias($._empty_value, $.text))),
-      repeat(seq(
-        ',',
-        optional(field('argument', alias($._brace_text, $.text))),
+    _brace_call: $ => choice(...ARITIES.map(max => seq(
+      field('function', choice(
+        ...functionsTaking(max).map(f => token.immediate(f)),
       )),
-    ),
+      $._function_blank,
+      alias($[`_brace_arguments_${max}`], $.arguments),
+    ))),
+
+    // not part of the first argument (8.1: its leading blanks are no text)
+    _function_blank: _ => token.immediate(prec(1, /[\t ]+/)),
+
+    arguments: $ => argumentList($, 0, false),
+    _arguments_1: $ => argumentList($, 1, false),
+    _arguments_2: $ => argumentList($, 2, false),
+    _arguments_3: $ => argumentList($, 3, false),
+    _arguments_5: $ => argumentList($, 5, false),
+
+    _brace_arguments_0: $ => argumentList($, 0, true),
+    _brace_arguments_1: $ => argumentList($, 1, true),
+    _brace_arguments_2: $ => argumentList($, 2, true),
+    _brace_arguments_3: $ => argumentList($, 3, true),
+    _brace_arguments_5: $ => argumentList($, 5, true),
 
     // 8.13
     shell_function: $ => choice(
@@ -631,6 +711,8 @@ export default grammar({
     )),
 
     paths: $ => seq(
+      // `VPATH = :src`: an empty first directory
+      optional(choice(':', ';')),
       $._primary,
       repeat(seq(
         choice(...[':', ';'].map(c => token.immediate(c))),
@@ -671,17 +753,16 @@ export default grammar({
       token(prec(-1, /([^'"$\r\n\\]|\\\\|\\[^\r\n])+/)),
     )),
 
-    word: _ => {
-      const escapes = [
-        new RegExp('\\\\[' + ESCAPE_SET + ']'),
-        new RegExp('\\\\[0-9]{3}'),
-        /\\[ :=%]/, // escaped space, colon, equals sign, percent
-      ];
-      return token(seq(
-        choice(new RegExp('[' + START_CHARSET + ']'), ...escapes),
-        repeat(choice(new RegExp('[' + CHARSET + ']'), ...escapes)),
-      ));
-    },
+    word: _ => token(seq(
+      // `!` only starts a name (`$(!CONFIG_X)`): `a!=b` is a shell assignment
+      choice(new RegExp('[' + START_CHARSET + '!]'), ...WORD_ESCAPES),
+      repeat(choice(
+        new RegExp('[' + CHARSET + ']'),
+        // a negated glob bracket: `a.[!o]*`, `*.[^ch]`
+        /\[[!^]/,
+        ...WORD_ESCAPES,
+      )),
+    )),
 
     // 11.1
     archive: $ => seq(
@@ -724,10 +805,12 @@ export default grammar({
       '}',
     ),
 
+    // `,` is a token of its own: the text of an argument (below) ends there
     _brace_text: $ => makeText($, {
-      disallow: ['\\$', '\\{', '\\}', '\\n', '\\r', '\\'],
+      disallow: ['\\$', '\\{', '\\}', '\\n', '\\r', '\\', ','],
       allowSplit: true,
-      extraFenced: [$._brace_group],
+      separator: ',{}',
+      extraFenced: [$._brace_group, ','],
     }),
 
     _line_text: $ => makeText($, {
@@ -742,9 +825,27 @@ export default grammar({
     }),
 
     _paren_text: $ => makeText($, {
-      disallow: ['\\$', '\\(', '\\)', '\\n', '\\r', '\\'],
+      disallow: ['\\$', '\\(', '\\)', '\\n', '\\r', '\\', ','],
       allowSplit: true,
+      separator: ',()',
+      extraFenced: [$._paren_group, ','],
+    }),
+
+    // an argument before a function's last one: it ends at a comma outside
+    // nested parentheses (`\` before a comma or a parenthesis is text:
+    // `$(subst \,/,$(P))`, `$(strip \)`)
+    _argument_text: $ => makeText($, {
+      disallow: ['\\$', '\\(', '\\)', '\\n', '\\r', '\\', ','],
+      allowSplit: true,
+      separator: ',()',
       extraFenced: [$._paren_group],
+    }),
+
+    _brace_argument_text: $ => makeText($, {
+      disallow: ['\\$', '\\{', '\\}', '\\n', '\\r', '\\', ','],
+      allowSplit: true,
+      separator: ',{}',
+      extraFenced: [$._brace_group],
     }),
 
     text: $ => $._paren_text,
@@ -777,7 +878,7 @@ function delimitedVariable(rule) {
 /**
  *
  * @param {GrammarSymbols<string>} $
- * @param {{ disallow: string[], allowSplit?: boolean, extraFenced?: RuleOrLiteral[] }} opts
+ * @param {{ disallow: string[], allowSplit?: boolean, separator?: string, extraFenced?: RuleOrLiteral[] }} opts
  */
 function makeText($, opts) {
   const rawText = opts.allowSplit ?
@@ -794,21 +895,29 @@ function makeText($, opts) {
     ...(opts.extraFenced ?? []),
   );
 
-  return text(rawText, fencedVars);
+  return text(rawText, fencedVars, opts.separator);
 }
 
 /**
  *
  * @param {RuleOrLiteral} text
  * @param {RuleOrLiteral} fenced_vars
+ * @param {string} [separator] characters that end the text, even after `\`
+ *   (make counts parentheses with no regard to backslashes)
  */
-function text(text, fenced_vars) {
-  const raw_text = token(repeat1(choice(
-    text,
-    new RegExp('\\\\[' + ESCAPE_SET + ']'),
-    new RegExp('\\\\[0-9]{3}'),
-    new RegExp('\\\\[^\n\r]'), // used in cmd like sed \1
-  )));
+function text(text, fenced_vars, separator) {
+  const escapes = separator ?
+    [
+      // make has no escape before a separator: `\` stays text there
+      '\\',
+      new RegExp('\\\\[^\n\r' + separator + ']'),
+    ] :
+    [
+      new RegExp('\\\\[' + ESCAPE_SET + ']'),
+      new RegExp('\\\\[0-9]{3}'),
+      new RegExp('\\\\[^\n\r]'), // used in cmd like sed \1
+    ];
+  const raw_text = token(repeat1(choice(text, ...escapes)));
   return choice(
     seq(
       raw_text,
@@ -826,4 +935,38 @@ function text(text, fenced_vars) {
       optional(raw_text),
     ),
   );
+}
+
+/**
+ * The arguments of a builtin function that takes at most `max` of them (0: no
+ * limit): make splits them at the commas outside nested parentheses (braces)
+ * and the last one keeps its commas (src/function.c). An empty argument is a
+ * zero-width text.
+ *
+ * @param {GrammarSymbols<string>} $
+ * @param {number} max
+ * @param {boolean} brace
+ */
+function argumentList($, max, brace) {
+  const empty = alias($._empty_value, $.text); // before `)` / `}`
+  const last = field('argument', choice(
+    brace ? alias($._brace_text, $.text) : $.text,
+    empty,
+  ));
+  if (max === 1) {
+    return last;
+  }
+  const middle = field('argument', choice(
+    alias(brace ? $._brace_argument_text : $._argument_text, $.text),
+    alias($._empty_argument, $.text), // before `,`
+    empty,
+  ));
+  if (max === 0) {
+    return seq(middle, repeat(seq(',', middle)));
+  }
+  let rest = seq(',', last);
+  for (let i = 2; i < max; i++) {
+    rest = seq(',', middle, optional(rest));
+  }
+  return seq(middle, optional(rest));
 }

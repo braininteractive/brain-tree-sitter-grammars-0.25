@@ -15,37 +15,31 @@ void tree_sitter_jsp_external_scanner_deserialize(void *payload, const char *buf
 bool tree_sitter_jsp_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
     if (!valid_symbols[COMMENT_CONTENT]) return false;
 
+    // The comment ends at the first "--%>". That is always the end of a run
+    // of two or more dashes followed by "%>"; the grammar's closing token
+    // takes the whole run, so the content stops before the run.
     bool has_content = false;
-
-    while (lexer->lookahead != 0) {
-        // Check for the end delimiter --%>
+    lexer->result_symbol = COMMENT_CONTENT;
+    while (!lexer->eof(lexer)) {
         if (lexer->lookahead == '-') {
             lexer->mark_end(lexer);
-
-            lexer->advance(lexer, false);  // consume first '-'
-            if (lexer->lookahead == '-') {
-                lexer->advance(lexer, false);  // consume second '-'
-                if (lexer->lookahead == '%') {
-                    lexer->advance(lexer, false);  // consume '%'
-                    if (lexer->lookahead == '>') {
-                        // Found --%> — don't consume it; mark_end was set before
-                        lexer->result_symbol = COMMENT_CONTENT;
-                        return has_content;
-                    }
-                }
+            unsigned dashes = 0;
+            while (lexer->lookahead == '-') {
+                lexer->advance(lexer, false);
+                dashes++;
+            }
+            if (dashes >= 2 && lexer->lookahead == '%') {
+                lexer->advance(lexer, false);
+                if (lexer->lookahead == '>') return has_content;
             }
             has_content = true;
         } else {
-            has_content = true;
             lexer->advance(lexer, false);
+            has_content = true;
         }
     }
 
     // EOF reached without finding --%>
-    if (has_content) {
-        lexer->mark_end(lexer);
-        lexer->result_symbol = COMMENT_CONTENT;
-        return true;
-    }
-    return false;
+    lexer->mark_end(lexer);
+    return has_content;
 }

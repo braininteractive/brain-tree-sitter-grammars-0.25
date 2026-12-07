@@ -51,7 +51,14 @@ Directive
 (template
   (content)
   (directive
-    (directive_attribute))
+    (directive_attribute
+      (directive_name)
+      (attribute
+        (attribute_name)
+        (attribute_value))
+      (attribute
+        (attribute_name)
+        (attribute_value))))
   (content))
 
 ================================================================================
@@ -115,7 +122,11 @@ Mixed JSP page
 (template
   (content)
   (directive
-    (directive_attribute))
+    (directive_attribute
+      (directive_name)
+      (attribute
+        (attribute_name)
+        (attribute_value))))
   (content)
   (comment)
   (content)

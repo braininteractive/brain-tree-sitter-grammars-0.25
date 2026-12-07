@@ -11,6 +11,25 @@
 > **Rebase policy:** binding-only diff, rebased onto upstream when it moves; retired if
 > upstream ships an equivalent 0.25 binding.
 > **Upstream PR:** pending (link will be added here once opened).
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice (MIT, Nikita Galaiko) is kept verbatim in LICENSE.
+> - **fork.19: trees checked against Go's `text/template/parse` (Go 1.27.4).** The check parses only, with
+>   `ParseComments|SkipFuncCheck`, and uses the same package's lexer. It compares every action delimiter (trim
+>   markers included), keyword, comment, operand (field, variable, identifier, literal, `.`, `nil`), `|`, `:=`,
+>   `=` and parenthesis, with byte positions; every `if`/`range`/`with`/`define`/`block` block from its opening
+>   action to its `{{end}}`; and the text around them. Local corpus (2,459 `.tmpl`/`.gotmpl`/`.gohtml` files):
+>   2,450 → 2,451 identical, which is every file Go accepts. The other 8 are Handlebars and Jinja templates. Two
+>   rounds of fresh projects, 1,098 files, were identical: pkgsite, Alertmanager, go-swagger, the
+>   prometheus-community Helm charts and Hugo's embedded templates; Hugo PaperMod, ent, Mattermost e-mails, gqlgen
+>   and Bitnami charts. Parse table 367 → 372 states (both dialects); speed unchanged (paired CPU time, within
+>   ±2%). Corpus: `test/corpus/fork15-xcheck.txt` (2 cases). node-types: `function_call`'s `function` field also
+>   allows the new operand kinds (additive).
+>   1. A command may start with any operand followed by arguments, as `text/template` parses it:
+>      `{{ or ((not .A) (and .B .C)) }}`, `{{ $f 1 }}`, `{{ "x" "y" }}`. This is a `function_call` whose
+>      `function` is that `parenthesized_pipeline`, `variable` or literal. Executing such a command fails unless
+>      the operand is a function or a method, but the template parses.
+>   2. `{{ range $i, $e = .L }}`: a range may assign its two variables (`=`) as well as declare them (`:=`).
+>   Known limit: `{{ . arg }}` (the dot called with arguments) still does not parse; Go accepts it, and executing it
+>   always fails.
 
 ## Announcement
 

@@ -11,6 +11,8 @@ enum TokenType {
   BRACKET_COMMENT_CONTENT,
   BRACKET_COMMENT_CLOSE,
   LINE_COMMENT,
+  ENV_NAME,
+  CACHE_NAME,
 };
 
 struct TreeSitterCMakeState {
@@ -26,6 +28,25 @@ static void mark_end(TSLexer *lexer) { lexer->mark_end(lexer); }
 static void advance_mark(TSLexer *lexer) {
   advance(lexer);
   mark_end(lexer);
+}
+
+// `ENV` or `CACHE` right after `$`, when `{` follows: only then does CMake read
+// an environment or cache variable reference (`"$ENV\{X}"` and `"$CACHE_DIR"`
+// are text).
+static bool scan_variable_kind(TSLexer *lexer, char const *word,
+                               enum TokenType symbol) {
+  for (; *word; ++word) {
+    if (lexer->lookahead != *word) {
+      return false;
+    }
+    advance(lexer);
+  }
+  if (lexer->lookahead != '{') {
+    return false;
+  }
+  mark_end(lexer);
+  lexer->result_symbol = symbol;
+  return true;
 }
 
 static void skip_wspace(TSLexer *lexer) {
@@ -144,6 +165,13 @@ bool tree_sitter_cmake_external_scanner_scan(void *payload, TSLexer *lexer,
                                              bool const *valid_symbols) {
 
   struct TreeSitterCMakeState *state = payload;
+
+  if (valid_symbols[ENV_NAME] && lexer->lookahead == 'E') {
+    return scan_variable_kind(lexer, "ENV", ENV_NAME);
+  }
+  if (valid_symbols[CACHE_NAME] && lexer->lookahead == 'C') {
+    return scan_variable_kind(lexer, "CACHE", CACHE_NAME);
+  }
 
   skip_wspace(lexer);
 

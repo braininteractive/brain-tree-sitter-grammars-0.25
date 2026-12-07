@@ -187,8 +187,7 @@ echo after
 ---
 
 (program
-  (ERROR
-    (UNEXPECTED ')'))
+  (empty_paren_comment)
   (block
     (command
       name: (command_name)

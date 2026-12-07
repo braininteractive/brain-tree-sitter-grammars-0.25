@@ -160,6 +160,10 @@
           "name": "paren_comment"
         },
         {
+          "type": "SYMBOL",
+          "name": "empty_paren_comment"
+        },
+        {
           "type": "SEQ",
           "members": [
             {
@@ -183,6 +187,10 @@
                     {
                       "type": "SYMBOL",
                       "name": "paren_comment"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "empty_paren_comment"
                     }
                   ]
                 },
@@ -5981,6 +5989,15 @@
         ]
       }
     },
+    "empty_paren_comment": {
+      "type": "ALIAS",
+      "content": {
+        "type": "SYMBOL",
+        "name": "_lone_rparen"
+      },
+      "named": false,
+      "value": ")"
+    },
     "paren_comment": {
       "type": "SEQ",
       "members": [
@@ -6254,6 +6271,10 @@
     {
       "type": "SYMBOL",
       "name": "_call_label_colon"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_lone_rparen"
     },
     {
       "type": "SYMBOL",

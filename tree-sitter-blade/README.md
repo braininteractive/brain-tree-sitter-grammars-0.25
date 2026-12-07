@@ -7,9 +7,9 @@
 > binding already uses the `tree-sitter-language` `LanguageFn` API and exposes
 > `HIGHLIGHTS_QUERY` / `INJECTIONS_QUERY`, both kept as-is); external scanner
 > (`src/scanner.c`) kept compiled; added a synthetic smoke-test corpus
-> (`test/corpus_smoke/`) and `tests/smoke.rs`. The `queries/` directory
-> (including `injections.scm` for the embedded PHP/HTML/JS regions) is preserved
-> verbatim. Grammar changes: see fork.13.
+> (`test/corpus_smoke/`) and `tests/smoke.rs`. The `queries/` directory is
+> preserved verbatim but for `injections.scm` (fork.19: the script and style rules
+> of tree-sitter-html, combined). Grammar changes: see fork.13 and fork.19.
 > **Rebase policy:** grammar diff since fork.13, rebased onto upstream when it moves;
 > retired if upstream ships equivalent fixes.
 > **Upstream PR:** pending (link will be added here once opened); the fork.13 fixes are upstream
@@ -37,6 +37,70 @@
 > Unbiased check: laravel/framework, Filament and Livewire views (539 files) 89.2% → 100%;
 > Akaunting, Pterodactyl, Breeze, Jetstream and Bagisto (1,284 files) 73.0% → 99.53% (99.61% of
 > the valid files; see the fork.13 report for the 5 interleaved-tag files left).
+> **fork.19 (scanner state):** the open elements that do not fit in the 1024-byte serialized state
+> are kept as a count above the serialized ones, instead of one placeholder tag each re-created on
+> every deserialization (code shared with tree-sitter-html, quadratic in the nesting depth); each still
+> behaves exactly as the placeholder did. 50,000 nested tags: 13.6 s → 0.70 s CPU (paired runs). Trees
+> unchanged: the local corpus (375 files) parses identically, and so do synthetic files nested past the
+> state (standard, custom, void and raw-text tags, directives, slots, mismatched and unclosed tags).
+> Serialization format unchanged. New corpus case: `test/corpus/scanner_state.txt`.
+> **fork.19: trees checked against Blade** (the `BladeCompiler` of Laravel 13, illuminate/view v13.45:
+> each template is compiled and PHP's parser checks the result; nothing is rendered or run). The check
+> compares, in document order, the directives Blade compiles (name and arguments), the echoes (kind and
+> body), the `{{-- --}}` comments and the bodies of `@verbatim` and `@php` blocks. Local corpus (375
+> files): 289 → 374 identical; the last file holds invalid markup (`<div class=>`). Twelve rounds of
+> fresh projects, 12,532 files: Snipe-IT, Coolify, FreeScout, Backpack, Hyde, TALLStackUI; Voyager,
+> UNIT3D, Invoice Ninja, Krayin, Leantime, Sage; Monica, Pixelfed, Laravel.io, Attendize, Orchid,
+> Statamic; Filament, Bagisto, LibreNMS, Lychee, laravel/framework, Azuriom; Akaunting, WireUI,
+> Jetstream, phpVMS, Wave; Livewire, maryUI, Lunar, a Laravel 4 starter site, OpenDominion, a course
+> blog; Pelican, Pulse, Blade UI Kit, laravel-starter, Laravel Boilerplate, AsgardCMS; Scribe,
+> spatie.be, ProcessMaker, Aimeos, InvoiceShelf, UnoPim; OGameX, Vito, Twill, Chatter, Sendportal;
+> InfyOm Generator, laravel-forum, Laravel Livewire Tables, laravel-filemanager, Shopper, Log Viewer;
+> Ticketit, LaraAdmin, LaRecipe, Zeus Sky, a shop example; Kanka, Unifiedtransform, Grocy, Polr,
+> Chandler. Every file Blade accepts is identical but for the limits below; the last two rounds found
+> nothing new. Parse table 7,352 → 5,333 states. Speed unchanged (1.00-1.01 of fork.14, paired
+> runs). node-types: `verbatim` no longer holds nodes (its body is text, as Blade leaves it: the one
+> breaking change); otherwise additive (`script_element`, `style_element` and `comment` may hold `php_statement`,
+> `directive`, `parameter`, `comment` and `verbatim`; `end_tag` an `attribute`; `erroneous_end_tag` a
+> `php_statement`; `attribute` a `loop`, `loop` an `attribute`; `section` a `once`; `stack` a
+> `conditional`, `loop` or `verbatim`; tokens `{{{` and `}}}`). Corpus: `test/corpus/fork15-xcheck.txt`
+> (38 cases); upstream test expectations unchanged.
+>   1. `@verbatim ... @endverbatim` keeps its body as text (an echo or an unclosed `@if` inside it).
+>   2. Blade compiles echoes, `{!! !!}`, `{{-- --}}`, `@php`, `@verbatim` and directives inside a
+>      script or a style too: they are nodes between `raw_text` pieces (`@{{`, `v@{{`, `@@name` and
+>      `user@name` stay text; block directives there are flat `directive` nodes).
+>      `queries/injections.scm` injects the pieces of a script or a style as one document
+>      (`injection.combined`).
+>   3. An HTML comment holding Blade constructs is a `comment` with them as children. A CDATA section
+>      is one too and runs to its `]]>` anywhere (tree-sitter-html does so in SVG and MathML): Blade
+>      templates hold CDATA in feeds and sitemaps, which are XML.
+>   4. Built-in directive names in any letter case (`@endIf`, `@endGuest`), as Blade resolves them;
+>      package directives keep their exact names. A custom block whose name starts with a built-in one
+>      (`@canBeImpersonated(...) ... @endCanBeImpersonated`). `@section(Config::get('x'))`.
+>   5. A `{{-- --}}` comment ends at the first `--}}`. `@php (string) $a = f(); @endphp`: Blade takes
+>      `@php` up to the next `@endphp` first, also when `(` follows it.
+>   6. Among attributes and in attribute values: `@php ... @endphp`, `@guest` / `@auth` without a guard
+>      (`<button @guest disabled @endguest>`), loops with echo-named attributes, custom directives;
+>      whitespace before an echo in a value is value text; end tags with attributes (`</x-slot
+>      name="x">`; browsers ignore them, as tree-sitter-html does).
+>   7. `@once('id')` and `@once` in a section; any markup or Blade in `@persist`; `@break` /
+>      `@continue` after text, after `@default` and in an `@if` inside a loop; `@isset` / `@can` closed
+>      by `@endif`; conditionals and loops in `@push`; `{{{ }}}` echoes; `<?php` code holding `<` or a
+>      quoted `?>`.
+>   8. Elements left open at the end of a file end with it (a `header` partial whose `footer` closes
+>      them). An element whose tag name is an echo (`<{{ $tag }}>`) without its end tag ends with the
+>      enclosing element, block or file; an echo-named end tag with no such element open is an
+>      `erroneous_end_tag`.
+>   9. As in HTML: a `<` that starts no tag is text; bogus comments (`<!x>`, `</ 3>`); a stray quote in
+>      an attribute name; tag names with `_`. A package directive name without arguments is text
+>      (`@import "x";`).
+>   Limits (Blade accepts these; the trees differ): start tags or blocks interleaved across `@if` /
+>   `@else` branches; `@switch` among attributes; an argument-less directive followed by `(...)`
+>   (`@else ({{ $a }})`: Blade takes the parentheses as its arguments); parentheses inside strings in
+>   directive arguments; an echo inside a directive's arguments or a directive inside an echo
+>   (`@stack('tab_{{ $key }}')`: Blade compiles both, the grammar keeps the PHP whole); a built-in name
+>   right after a letter (`user@guest.com`) is still a directive; templates of other languages are
+>   read as HTML (a shell script's `<<EOF` starts a tag).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 ---

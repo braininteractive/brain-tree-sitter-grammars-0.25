@@ -27,6 +27,29 @@ A Tree-sitter parser for CMake
    (100% of valid, unchanged); Kitware/CMake + protobuf + extra-cmake-modules + grpc +
    googletest 1892/1904 → 1893/1904 (100% of valid).
    **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
+   **fork.19 — checked against cmakelang 0.6.13** (its lexer and parser; one fact per command:
+   nesting, name, and the kind of each argument: unquoted, quoted, bracket, parentheses). Local
+   corpus: 1,213 of 1,219 clean before and after, 0 regressions, 36 changed trees (fixes 1 and 2);
+   of the 1,212 files cmakelang reads, 1,175 → 1,211 agree (the one left is cmakelang's: it joins
+   ``"a: "${b}`` into one argument, CMake reads two). Four rounds of fresh repos (20 projects,
+   16,869 files) until two rounds found nothing new. Parse table 832 → 783 states, lexer 136 → 122
+   states; speed unchanged (paired CPU time 0.97×). node-types additive: ``endforeach_command``
+   and ``endwhile_command`` may hold an ``argument_list``. Fixes, as cmake-language(7) reads them:
+
+   1. Legacy unquoted arguments ("Unquoted Argument", note): after its first character an
+      unquoted argument may hold double-quoted strings (``-Da="b c"``, ``a" "b"c"d``), and
+      make-style references (``$(v)``) anywhere: one argument (it was two or three, or a
+      parenthesised group).
+   2. ``endforeach`` and ``endwhile`` with blanks or several arguments (``endforeach( x )``,
+      ``endforeach(f ${files})``, ``endwhile(A AND B)``): an ``argument_list`` (it was one
+      argument holding the blanks and the other arguments); ``endforeach(x)`` is unchanged.
+   3. ``if()``, ``elseif()``, ``while()``: an empty condition (false) — an error before.
+   4. ``ENV`` and ``CACHE`` start a variable reference only before ``{`` (the scanner checks):
+      ``"$ENV\{X}"`` and ``"$CACHE_DIR"`` are text — errors before.
+
+   Cases: ``test/corpus/fork15_xcheck.txt`` (4). Known differences: two commands on one line
+   (``set(a b)set(c d)``), or a bracket comment before a command, parse (CMake wants a line
+   break); ``configure_file`` templates (``@VAR@`` lines) stay errors.
 
 This project provides a `cmake` parser. Its primary use case is to provide a `cmake`
 parser for `nvim-treesitter`.

@@ -1,0 +1,92 @@
+================================================================================
+Assertion helpers are calls
+================================================================================
+
+assert_eq(len(x), 2)
+assert_fails(lambda: f(), "error")
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (call
+      function: (identifier)
+      arguments: (argument_list
+        (call
+          function: (identifier)
+          arguments: (argument_list
+            (identifier)))
+        (integer))))
+  (expression_statement
+    (call
+      function: (identifier)
+      arguments: (argument_list
+        (lambda
+          body: (call
+            function: (identifier)
+            arguments: (argument_list)))
+        (string
+          (string_start)
+          (string_content)
+          (string_end))))))
+
+================================================================================
+Statements starting with a call of a function named match
+================================================================================
+
+match(env, kind = kind)
+match[0] = 1
+match - x
+
+--------------------------------------------------------------------------------
+
+(module
+  (expression_statement
+    (call
+      function: (identifier)
+      arguments: (argument_list
+        (identifier)
+        (keyword_argument
+          name: (identifier)
+          value: (identifier)))))
+  (expression_statement
+    (assignment
+      left: (subscript
+        value: (identifier)
+        subscript: (integer))
+      right: (integer)))
+  (expression_statement
+    (binary_operator
+      left: (identifier)
+      right: (identifier))))
+
+================================================================================
+Every function of the assert test module
+================================================================================
+
+assert.true(x)
+assert.lt(a, b)
+assert.fail("x")
+
+--------------------------------------------------------------------------------
+
+(module
+  (assert_statement
+    (assert_keyword)
+    (assert_builtin)
+    (parenthesized_expression
+      (identifier)))
+  (assert_statement
+    (assert_keyword)
+    (assert_builtin)
+    (tuple
+      (identifier)
+      (identifier)))
+  (assert_statement
+    (assert_keyword)
+    (assert_builtin)
+    (parenthesized_expression
+      (string
+        (string_start)
+        (string_content)
+        (string_end)))))

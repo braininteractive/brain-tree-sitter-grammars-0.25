@@ -1,22 +1,26 @@
+// Pipe operators (`x |> f`, `f <| x`; Nix "pipe-operators", experimental) bind
+// loosest, as in nix-community/tree-sitter-nix#159
 const PREC = {
-  impl: 1,
-  or: 2,
-  and: 3,
-  eq: 4,
-  neq: 4,
-  "<": 5,
-  ">": 5,
-  leq: 5,
-  geq: 5,
-  update: 6,
-  not: 7,
-  "+": 8,
-  "-": 8,
-  "*": 9,
-  "/": 9,
-  concat: 10,
-  "?": 11,
-  negate: 12,
+  pipel: 1,
+  piper: 1,
+  impl: 2,
+  or: 3,
+  and: 4,
+  eq: 5,
+  neq: 5,
+  "<": 6,
+  ">": 6,
+  leq: 6,
+  geq: 6,
+  update: 7,
+  not: 8,
+  "+": 9,
+  "-": 9,
+  "*": 10,
+  "/": 10,
+  concat: 11,
+  "?": 12,
+  negate: 13,
 };
 
 module.exports = grammar({
@@ -69,7 +73,9 @@ module.exports = grammar({
         ),
       ),
 
-    _hpath_start: ($) => /\~\/[a-zA-Z0-9\._\-\+\/]+/,
+    // `~/${x}`: an interpolation may follow `~/` right away, as after `./`
+    // (Nix lexer: HPATH_START `\~\/` before `${`)
+    _hpath_start: ($) => /\~\/[a-zA-Z0-9\._\-\+\/]*/,
     hpath_expression: ($) =>
       seq(
         alias($._hpath_start, $.path_fragment),
@@ -224,6 +230,7 @@ module.exports = grammar({
           [">=", PREC.geq],
           ["&&", PREC.and],
           ["||", PREC.or],
+          ["|>", PREC.piper],
           ["+", PREC["+"]],
           ["-", PREC["-"]],
           ["*", PREC["*"]],
@@ -240,6 +247,7 @@ module.exports = grammar({
         ),
         // right assoc.
         ...[
+          ["<|", PREC.pipel],
           ["->", PREC.impl],
           ["//", PREC.update],
           ["++", PREC.concat],
@@ -391,8 +399,12 @@ module.exports = grammar({
     list_expression: ($) =>
       seq("[", repeat(field("element", $._expr_select_expression)), "]"),
 
+    // A carriage return ends a `#` comment too (Nix lexer: `\#[^\r\n]*`):
+    // `# a<CR>x = 1;` holds a binding
     comment: ($) =>
-      token(choice(seq("#", /.*/), seq("/*", /[^*]*\*+([^/*][^*]*\*+)*/, "/"))),
+      token(
+        choice(seq("#", /[^\r\n]*/), seq("/*", /[^*]*\*+([^/*][^*]*\*+)*/, "/")),
+      ),
   },
 });
 

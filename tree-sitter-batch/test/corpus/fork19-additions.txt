@@ -1,0 +1,37 @@
+================================================================================
+A lone close paren with no block open is ignored
+================================================================================
+
+:main
+rem $Id$
+)
+  )  
+(
+  echo a
+)
+)
+) else (
+echo b
+
+--------------------------------------------------------------------------------
+
+(program
+  (label
+    name: (label_name))
+  (rem_comment
+    (keyword)
+    (comment_text))
+  (empty_paren_comment)
+  (empty_paren_comment)
+  (block
+    (command
+      name: (command_name)
+      argument: (argument
+        (text))))
+  (empty_paren_comment)
+  (paren_comment
+    (comment_text))
+  (command
+    name: (command_name)
+    argument: (argument
+      (text))))

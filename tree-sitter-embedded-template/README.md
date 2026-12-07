@@ -11,6 +11,23 @@
 > **Rebase policy:** conform/tests-only diff, rebased onto upstream when it moves; retired
 > if upstream ships an equivalent 0.25-line release.
 > **Upstream PR:** pending where noted; n/a for pure pins.
+> **fork.19: tags checked against ERB and EJS.** ERB: Ruby 4.0.9's ERB tag scan (`<%%` is a literal `<%`;
+> inside a tag, `%%>` is a literal `%>`), and for validity the Ruby that Erubi (configured as Rails' ERB
+> handler) or ERB compiles the template to, parsed by Prism. EJS 3.1.10: its tag scan and `ejs.compile` (the
+> template function is built, never called). Nothing is rendered. The check compares every tag from `<%` to
+> the end of its `%>` with byte positions, and its kind (code, output, comment). Local corpus (383 `.erb`, 250
+> `.ejs` files): every file the reference accepts is identical (383 + 232; the other 18 `.ejs` are EJS 1
+> includes, `<% include x %>`, and test fixtures with JavaScript errors). Three rounds of fresh projects, 8,725
+> files, all identical: Redmine, Lobsters, Huginn, the Hexo landscape theme, Sails, express-generator; Forem,
+> Canvas LMS, Solidus, Rails, html-webpack-plugin, Discourse; JHipster, OpenProject, Decidim, Mastodon. Parse
+> table 29 → 29 states; speed unchanged (paired CPU time). Corpus: `test/corpus/fork15-xcheck.txt`.
+> node-types: the token `xyz` is gone.
+> 1. Upstream listed `xyz` among the openers of an output directive, so text starting with `xyz` right after a
+>    tag (`<%= name %>xyz</p>`) or at the start of the file opened an output directive that never closed.
+>    Removed.
+> Known limits: `<%-` is an `output_directive` (EJS's unescaped output); in ERB it opens code. Inside a tag,
+> `%%>` is ERB's literal `%>`; Erubi (used by Rails) ends the tag there.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice (MIT, Max Brunsfeld) is kept verbatim in LICENSE.
 
 # tree-sitter-embedded-template
 

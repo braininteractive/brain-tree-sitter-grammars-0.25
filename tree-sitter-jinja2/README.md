@@ -9,7 +9,7 @@
 > (`tree-sitter-jinja/test/corpus_smoke/`, 12 files;
 > `tree-sitter-jinja_inline/test/corpus_smoke/`, 10 files) and `tests/smoke.rs`
 > in each crate. Grammar changes: see fork.13. Upstream queries
-> (`queries/highlights.scm`, `queries/injections.scm`) preserved verbatim.
+> (`queries/highlights.scm`, `queries/injections.scm`) preserved verbatim up to fork.14 (see fork.19).
 > **Layout:** this is upstream's monorepo layout — two independent crates:
 > `tree-sitter-jinja` (block grammar: `{% ... %}`, `{{ ... }}`, `{# ... #}`)
 > exposing `tree_sitter_jinja::LANGUAGE`, and `tree-sitter-jinja-inline`
@@ -43,13 +43,50 @@
 > unbalanced parenthesis); Kubespray, ceph-ansible, kolla, ansible-for-devops, two SaltStack
 > formulas and a set of LLM chat templates (561 files) 90.4% → 100%.
 > **Licence:** upstream's Apache-2.0, unchanged.
+> - **fork.19: trees checked against Jinja 3.1.6.** The check parses only (`Environment.parse`, with the `do`,
+>   `loopcontrols`, `i18n` and `debug` extensions). With positions, it compares every delimiter (`{%`, `%}`, `{{`,
+>   `}}`, `{#`, `#}`, trim markers included), every token of Jinja's lexer inside a tag, every block from its
+>   opening tag to its end tag, raw blocks, and the text around them. Local corpus (2,330 `.j2`/`.jinja`/`.jinja2`
+>   files): 2,266 → 2,330 identical. Ten rounds of fresh projects, 4,799 files: Ansible roles, SaltStack formulas,
+>   Sphinx and MkDocs themes, Flask and Django-Jinja web apps (Zulip, Warehouse, kitsune, CTFd, searxng, Frappe),
+>   network, mail and cloud-init configs, dbt and SQLFluff macros, conda recipes, code generators, notebook
+>   exporters and prompt templates. Every disagreement was fixed or explained, and the last two rounds (518 files)
+>   found nothing new. Parse tables: block grammar 1,028 → 1,061 states, line-statement grammar 988 → 1,046; speed
+>   unchanged (paired CPU time, within ±1%). Corpus: `tree-sitter-jinja/test/corpus/fork15-xcheck.txt` (11 cases),
+>   `tree-sitter-jinja_inline/test/corpus/fork15-xcheck.txt` (1 case).
+>   1. Block grammar: `##` and `# …` lines are text. Jinja's default Environment has no line comment or line
+>      statement prefix, so `## Build stage` and `# for production use:` belong to the host file, and
+>      `## {{ title }}` holds a `render_expression`. The `inline` kind and the `# raw` line form leave the block
+>      grammar; tree-sitter-jinja_inline still parses line statements and `##` comments. The upstream test
+>      `inline.txt` now expects `content`, and `queries/injections.scm` no longer injects `inline` (no rule is left).
+>   2. Loop targets may be parenthesized tuples: `{% for (fn, title), changes in items %}`,
+>      `{% for k, (a, b, _) in rows %}` (a `tuple_literal`).
+>   3. `{% trans %}` takes a message context and `trimmed` / `notrimmed`: `{% trans "menu" trimmed count=n %}`
+>      (highlighted like `recursive`).
+>   4. `_()` takes keyword arguments: `_('Hello %(name)s', name=user.name)` (`arg` children after the message).
+>   5. `{% autoescape off %}`: any expression (a `boolean_literal` stays a direct child).
+>   6. Computed template names: `{% import "partials/" ~ lang ~ ".html" as l %}`,
+>      `{% extends theme("layout.html") %}`.
+>   7. Adjacent strings make one string: `_('a ' "b")` is a `concatenated_string`.
+>   8. Unary `-` and `+` before a name or a call: `range(-n)`. A sign before a number stays in the `number_literal`.
+>   9. `{% if x: %}`: Jinja skips a colon before the end of a tag. The closing delimiter (`%}`) includes it, which
+>      costs no parse states (a separate optional `:` costs 24%).
+>   node-types: tree-sitter-jinja_inline is additive (`concatenated_string`; `in_expression` + `tuple_literal`;
+>   `inline_trans` + `arg`; `autoescape_statement` and `extends_statement` + `expression`; `trans_statement` +
+>   `string_literal`; tokens `trimmed`, `notrimmed`). tree-sitter-jinja has the same additions, and loses the
+>   `inline` kind and the tokens only `inline` used (`##`, `endif`, `endfor` and the other end keywords: the
+>   `end…_statement` nodes keep their kinds and ranges). Known limits: tags of other extensions (`{% now %}`,
+>   `{% csrf_token %}`, dbt's `{% materialization %}`) are errors, as in Jinja without them; `{% print %}`; bare
+>   tuples (`{{ a, b }}`, `{% if a, b %}`, `x[1, 2]`); a test argument without parentheses (`x is match "a"`);
+>   several aliases in one `from … import`; `x.1.2`.
 
 ## Known gaps
 
 The constructs listed here by the fork audit of 2026-07-16 (named `endblock`, `scoped`,
 slices, dotted `call` targets, `*args` / `**kwargs`, chained ternaries) parse since fork.13.
-Still not parsed: implicit string concatenation (`{{ 'a' 'b' }}`), and in `{% with %}` a
-float with an exponent right before the next name without a comma (`with y = 2.5e3 z = 1`).
+Implicit string concatenation (`{{ 'a' 'b' }}`) parses since fork.19. Still not parsed: in
+`{% with %}`, a float with an exponent right before the next name without a comma (`with y = 2.5e3 z = 1`), and
+the fork.19 known limits above.
 
 Covered and verified against realistic Flask/Django templates: template
 inheritance (`extends`/`block`/`super()`), `include` (with

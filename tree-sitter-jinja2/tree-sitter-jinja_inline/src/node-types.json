@@ -133,6 +133,10 @@
         {
           "type": "boolean_literal",
           "named": true
+        },
+        {
+          "type": "expression",
+          "named": true
         }
       ]
     }
@@ -379,6 +383,21 @@
     "fields": {}
   },
   {
+    "type": "concatenated_string",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "string_literal",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "dict_literal",
     "named": true,
     "fields": {},
@@ -612,6 +631,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "expression",
+          "named": true
+        },
         {
           "type": "identifier",
           "named": true
@@ -1026,6 +1049,10 @@
         {
           "type": "identifier",
           "named": true
+        },
+        {
+          "type": "tuple_literal",
+          "named": true
         }
       ]
     }
@@ -1089,9 +1116,13 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "arg",
+          "named": true
+        },
         {
           "type": "expression",
           "named": true
@@ -1159,6 +1190,10 @@
       "types": [
         {
           "type": "boolean_literal",
+          "named": true
+        },
+        {
+          "type": "concatenated_string",
           "named": true
         },
         {
@@ -1714,6 +1749,10 @@
         {
           "type": "identifier",
           "named": true
+        },
+        {
+          "type": "string_literal",
+          "named": true
         }
       ]
     }
@@ -2224,6 +2263,10 @@
     "named": false
   },
   {
+    "type": "notrimmed",
+    "named": false
+  },
+  {
     "type": "null",
     "named": false
   },
@@ -2289,6 +2332,10 @@
   },
   {
     "type": "trans",
+    "named": false
+  },
+  {
+    "type": "trimmed",
     "named": false
   },
   {

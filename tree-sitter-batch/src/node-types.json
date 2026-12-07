@@ -286,6 +286,10 @@
           "named": true
         },
         {
+          "type": "empty_paren_comment",
+          "named": true
+        },
+        {
           "type": "for_statement",
           "named": true
         },
@@ -515,6 +519,11 @@
         ]
       }
     }
+  },
+  {
+    "type": "empty_paren_comment",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "for_option",
@@ -1410,6 +1419,10 @@
         },
         {
           "type": "command",
+          "named": true
+        },
+        {
+          "type": "empty_paren_comment",
           "named": true
         },
         {

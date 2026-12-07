@@ -101,6 +101,7 @@
 //                  escaped line feed in `\n`, so the value continues.
 //   STRAY_RPAREN - a `)` that starts a command line with no block open and has
 //                  more text after it on the line. cmd ignores such a line.
+//   LONE_RPAREN  - the same `)` alone on its line (blanks aside), ignored too.
 //   MACRO_BLOCK_OPEN - a `(` that ends the line after a leading variable, as
 //                  in `%IF_DEBUG% (`. It opens a block like BLOCK_OPEN.
 //   CALL_LABEL_COLON - the `:` of `call :label` when a label name follows it.
@@ -172,6 +173,7 @@ enum TokenType {
     STRAY_RPAREN,
     MACRO_BLOCK_OPEN,
     CALL_LABEL_COLON,
+    LONE_RPAREN,
     ERROR_SENTINEL,
 };
 
@@ -1803,6 +1805,12 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
             if (!lexer->eof(lexer) && lexer->lookahead != '\r' &&
                 lexer->lookahead != '\n') {
                 lexer->result_symbol = STRAY_RPAREN;
+                return true;
+            }
+            // A lone `)`: ignored too ("functions similar to a REM statement"
+            // before a newline or the end of the file).
+            if (valid_symbols[LONE_RPAREN]) {
+                lexer->result_symbol = LONE_RPAREN;
                 return true;
             }
             lexer->result_symbol = RPAREN;

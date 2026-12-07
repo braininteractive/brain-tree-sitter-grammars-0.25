@@ -118,25 +118,25 @@ FILES := $(foreach file,$(ALL),$(file).o)
     (text
       (function_call
         (arguments
+          (text)
           (text
             (variable_reference
               (word)))
           (text
-            (function_call
-              (arguments
-                (text))))))))
+            (variable_reference
+              (word)))))))
   (variable_assignment
     (word)
     (text
       (function_call
         (arguments
+          (text)
           (text
             (variable_reference
               (word)))
           (text
-            (function_call
-              (arguments
-                (text)))))))))
+            (variable_reference
+              (word))))))))
 
 ================================================================================
 Empty variable, empty argument, colon in a variable name
@@ -166,7 +166,9 @@ NUMBER ?= $(NUMBER:)
             (variable_reference
               (word))
             (variable_reference
-              (word))
+              (word)))
+          (text)
+          (text
             (variable_reference
               (word)))))))
   (function_call
@@ -193,6 +195,8 @@ LIST = ${shell ls src}
     (text
       (function_call
         (arguments
+          (text)
+          (text)
           (text
             (automatic_variable))))))
   (variable_assignment
@@ -217,7 +221,9 @@ FLAGS = $(if $(DEBUG),-g,)
         (arguments
           (text
             (variable_reference
-              (word))))))))
+              (word)))
+          (text)
+          (text))))))
 
 ================================================================================
 Shell command substitution after an escaped dollar
@@ -622,4 +628,5 @@ $(eval $(call gen,foo))
       (text
         (function_call
           (arguments
+            (text)
             (text)))))))

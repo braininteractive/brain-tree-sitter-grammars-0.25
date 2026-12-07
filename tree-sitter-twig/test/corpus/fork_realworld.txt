@@ -11,15 +11,18 @@ Method calls and subscripts chained after calls
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (member_expression
       (function_call
         (function_identifier)
         (arguments))
       (variable)))
+  (content)
   (output_directive
     (variable
       (number)))
+  (content)
   (output_directive
     (member_expression
       (binary_expression
@@ -28,10 +31,12 @@ Method calls and subscripts chained after calls
         (string))
       (number)
       (number)))
+  (content)
   (output_directive
     (variable
       (string)
       (string)))
+  (content)
   (output_directive
     (member_expression
       (hash
@@ -56,6 +61,7 @@ Method call on a call result and on a filtered value
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (function_call
       (function_call
@@ -66,6 +72,7 @@ Method call on a call result and on a filtered value
               (number)))))
       (function_identifier)
       (arguments)))
+  (content)
   (output_directive
     (function_call
       (variable)
@@ -98,6 +105,7 @@ Trailing commas, named arguments with a colon, spread
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (function_call
       (function_identifier)
@@ -114,6 +122,7 @@ Trailing commas, named arguments with a colon, spread
                 (array
                   (string)
                   (string)))))))))
+  (content)
   (output_directive
     (function_call
       (function_identifier)
@@ -125,6 +134,7 @@ Trailing commas, named arguments with a colon, spread
           (argument_name)
           (argument_value
             (variable))))))
+  (content)
   (output_directive
     (array
       (unary_expression
@@ -145,6 +155,7 @@ Arrow functions in method arguments and hash values
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (function_call
       (function_identifier)
@@ -153,6 +164,7 @@ Arrow functions in method arguments and hash values
           (arrow_function
             (name)
             (variable))))))
+  (content)
   (output_directive
     (function_call
       (function_identifier)
@@ -185,6 +197,7 @@ Ternary binds looser than null-coalescing; strict comparison
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (assignment_statement
       (keyword)
@@ -211,12 +224,14 @@ Strings: escaped quotes, a lone hash, non-ASCII names
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (binary_expression
       (string)
       (operator)
       (interpolated_string
         (variable))))
+  (content)
   (output_directive
     (variable)
     (filter
@@ -243,6 +258,7 @@ Custom tags with free-form arguments
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (tag_statement
       (tag)
@@ -255,6 +271,7 @@ Custom tags with free-form arguments
       (variable)
       (variable)
       (variable)))
+  (content)
   (statement_directive
     (tag_statement
       (tag)
@@ -278,6 +295,7 @@ Custom tags with free-form arguments
             (argument_name)
             (argument_value
               (boolean)))))))
+  (content)
   (statement_directive
     (tag_statement
       (tag)
@@ -285,6 +303,7 @@ Custom tags with free-form arguments
       (variable)
       (variable)
       (variable)))
+  (content)
   (statement_directive
     (tag_statement
       (tag)
@@ -304,6 +323,7 @@ Loop filter, import list, keyword hash keys
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (for_statement
       (repeat)
@@ -315,6 +335,7 @@ Loop filter, import list, keyword hash keys
   (statement_directive
     (tag_statement
       (repeat)))
+  (content)
   (statement_directive
     (from_statement
       (tag)
@@ -324,6 +345,7 @@ Loop filter, import list, keyword hash keys
       (keyword)
       (name)
       (name)))
+  (content)
   (statement_directive
     (assignment_statement
       (keyword)
@@ -351,6 +373,7 @@ Verbatim body is text
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (tag_statement
       (tag)))
@@ -358,6 +381,7 @@ Verbatim body is text
   (statement_directive
     (tag_statement
       (tag)))
+  (content)
   (statement_directive
     (tag_statement
       (tag)))
@@ -375,11 +399,13 @@ Inline comments inside tags
     ## string|null The 'label' of the "item".
     label = null,  # trailing note
 %}
-<p># not a comment {{ label # comment }}</p>
+<p># not a comment {{ label # comment, up to the end of the line: }}</p>
+}}</p>
 
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (statement_directive
     (tag_statement
       (tag)

@@ -1,0 +1,145 @@
+================================================================================
+Comment closed after a run of dashes
+================================================================================
+
+<%--- note ---%><%= x %>
+
+--------------------------------------------------------------------------------
+
+(template
+  (content)
+  (comment)
+  (expression
+    (code))
+  (content))
+
+================================================================================
+EL string literals with escapes and both quotes
+================================================================================
+
+${'it\'s'} ${"}"} ${'\'\''}
+
+--------------------------------------------------------------------------------
+
+(template
+  (content)
+  (el_expression
+    (el_content))
+  (content)
+  (el_expression
+    (el_content))
+  (content)
+  (el_expression
+    (el_content))
+  (content))
+
+================================================================================
+EL nested braces
+================================================================================
+
+${{1, 2}.stream().count()} ${a ? {'k': 1} : {}}
+
+--------------------------------------------------------------------------------
+
+(template
+  (content)
+  (el_expression
+    (el_content))
+  (content)
+  (el_expression
+    (el_content))
+  (content))
+
+================================================================================
+EL with quotes escaped for a custom action attribute
+================================================================================
+
+<c:out value="${m[\"k\"]}"/>
+
+--------------------------------------------------------------------------------
+
+(template
+  (content)
+  (el_expression
+    (el_content))
+  (content))
+
+================================================================================
+Escaped EL in template text
+================================================================================
+
+\${not.el} \#{not.el} \$${price}
+
+--------------------------------------------------------------------------------
+
+(template
+  (content)
+  (el_expression
+    (el_content))
+  (content))
+
+================================================================================
+Element right after a dollar or hash sign
+================================================================================
+
+$<%= x %> #<%= y %>
+
+--------------------------------------------------------------------------------
+
+(template
+  (content)
+  (expression
+    (code))
+  (content)
+  (expression
+    (code))
+  (content))
+
+================================================================================
+Code ending with a percent sign
+================================================================================
+
+<% // done: 100%%>
+
+--------------------------------------------------------------------------------
+
+(template
+  (content)
+  (scriptlet
+    (code))
+  (content))
+
+================================================================================
+Directive name and attributes
+================================================================================
+
+<%@ page import="java.util.*, java.io.File" session='false'%>
+<%@include file="a.jspf"%><%@ page info="100%> sure" %>
+
+--------------------------------------------------------------------------------
+
+(template
+  (content)
+  (directive
+    (directive_attribute
+      name: (directive_name)
+      (attribute
+        name: (attribute_name)
+        value: (attribute_value))
+      (attribute
+        name: (attribute_name)
+        value: (attribute_value))))
+  (content)
+  (directive
+    (directive_attribute
+      name: (directive_name)
+      (attribute
+        name: (attribute_name)
+        value: (attribute_value))))
+  (directive
+    (directive_attribute
+      name: (directive_name)
+      (attribute
+        name: (attribute_name)
+        value: (attribute_value))))
+  (content))

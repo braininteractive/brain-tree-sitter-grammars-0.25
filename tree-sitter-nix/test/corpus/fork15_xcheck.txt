@@ -1,0 +1,83 @@
+====================
+update operator without blanks is no path
+====================
+[ (a//b) (a //b) ({ }//b) ((a)//b) (./a //b) ]
+---
+(source_code
+    (list_expression
+        (parenthesized_expression
+            (binary_expression
+                (variable_expression (identifier))
+                (variable_expression (identifier))))
+        (parenthesized_expression
+            (binary_expression
+                (variable_expression (identifier))
+                (variable_expression (identifier))))
+        (parenthesized_expression
+            (binary_expression
+                (attrset_expression)
+                (variable_expression (identifier))))
+        (parenthesized_expression
+            (binary_expression
+                (parenthesized_expression
+                    (variable_expression (identifier)))
+                (variable_expression (identifier))))
+        (parenthesized_expression
+            (binary_expression
+                (path_expression
+                    (path_fragment))
+                (variable_expression (identifier))))))
+====================
+hpath_expression starting with an interpolation
+====================
+[ ~/${a} ~/${a}/b ~/a/${b} ]
+---
+(source_code
+    (list_expression
+        (hpath_expression
+            (path_fragment)
+            (interpolation
+                (variable_expression (identifier))))
+        (hpath_expression
+            (path_fragment)
+            (interpolation
+                (variable_expression (identifier)))
+            (path_fragment))
+        (hpath_expression
+            (path_fragment)
+            (interpolation
+                (variable_expression (identifier))))))
+====================
+pipe operators
+====================
+[ ((toString <| 1) |> fn) (x |> f a |> g) (f <| g <| x) (a + b |> f) ]
+---
+(source_code
+    (list_expression
+        (parenthesized_expression
+            (binary_expression
+                (parenthesized_expression
+                    (binary_expression
+                        (variable_expression (identifier))
+                        (integer_expression)))
+                (variable_expression (identifier))))
+        (parenthesized_expression
+            (binary_expression
+                (binary_expression
+                    (variable_expression (identifier))
+                    (apply_expression
+                        (variable_expression (identifier))
+                        (variable_expression (identifier))))
+                (variable_expression (identifier))))
+        (parenthesized_expression
+            (binary_expression
+                (variable_expression (identifier))
+                (binary_expression
+                    (variable_expression (identifier))
+                    (variable_expression (identifier)))))
+        (parenthesized_expression
+            (binary_expression
+                (binary_expression
+                    (variable_expression (identifier))
+                    (variable_expression (identifier)))
+                (variable_expression (identifier))))))

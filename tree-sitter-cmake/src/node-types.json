@@ -265,6 +265,10 @@
           "named": true
         },
         {
+          "type": "argument_list",
+          "named": true
+        },
+        {
           "type": "endforeach",
           "named": true
         }
@@ -338,6 +342,10 @@
       "types": [
         {
           "type": "argument",
+          "named": true
+        },
+        {
+          "type": "argument_list",
           "named": true
         },
         {

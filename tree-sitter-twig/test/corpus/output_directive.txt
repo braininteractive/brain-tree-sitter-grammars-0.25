@@ -131,6 +131,7 @@ Function call w/ named arguments
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (function_call
       (function_identifier)
@@ -154,6 +155,7 @@ Numbers
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (function_call
       (function_identifier)
@@ -172,6 +174,7 @@ Float
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (number))
   (content))
@@ -185,6 +188,7 @@ binary expression
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (binary_expression
       (function_call
@@ -203,6 +207,7 @@ binary expression w/ filter
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (binary_expression
       (function_call
@@ -225,6 +230,7 @@ parenthesis precedence
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (binary_expression
       (variable)
@@ -243,6 +249,7 @@ Arrays
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (array
       (interpolated_string)
@@ -263,6 +270,7 @@ Hashes
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (hash
       (hash_key
@@ -308,6 +316,7 @@ Ternary
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (ternary_expression
       (variable)
@@ -324,6 +333,7 @@ arrow
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (variable)
     (filter
@@ -352,6 +362,7 @@ Trailing comma
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (function_call
       (function_identifier)
@@ -383,6 +394,7 @@ Array access
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (variable
       (string)))
@@ -397,6 +409,7 @@ Array slice
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (variable
       (number)
@@ -412,6 +425,7 @@ Array slice 2
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (variable
       (number)))
@@ -426,6 +440,7 @@ Array slice 3
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (variable
       (number)))
@@ -440,6 +455,7 @@ Fake ternary
 --------------------------------------------------------------------------------
 
 (template
+  (content)
   (output_directive
     (ternary_expression
       (variable)

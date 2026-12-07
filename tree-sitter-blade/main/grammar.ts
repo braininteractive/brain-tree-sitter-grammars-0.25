@@ -9,6 +9,10 @@ import html from "../tree-sitter-html/grammar.js";
 
 const nodes = new NodeMap();
 
+// Blade resolves a built-in directive in any letter case (`@endIf` is
+// `@endif`): its token is case-insensitive (`/@endif/i`). A package directive
+// keeps its exact name, as Blade looks custom directives up by name.
+
 /// <reference types="tree-sitter-cli/dsl" />
 
 export default grammar(html, {
@@ -16,13 +20,33 @@ export default grammar(html, {
   // Appended to tree-sitter-html's external tokens (see src/scanner.c):
   // `@name(...)` custom directives that have no `@endname`, and `@name` text.
   // `_attribute_value_marker` is never produced: it tells the scanner it is
-  // inside a quoted attribute value.
+  // inside a quoted attribute value. Then the body of `@verbatim ... @endverbatim`
+  // and the PHP code after `<?php`, the raw text of a script or style element
+  // that follows a Blade construct in it (never empty), a Blade directive
+  // without arguments in that raw text (`@else`, `@endif`), the pieces of an
+  // HTML comment around the Blade constructs in it, the end of an element
+  // whose tag name is an echo where its end tag is not, and the pieces of a
+  // CDATA section around the Blade constructs in it, and `@php` starting a
+  // block although `(` follows it, and the name of a custom block.
   externals: ($, original) =>
     original.concat([
       $._custom_directive,
       $._at_text,
       $._attribute_value_marker,
       $._at_attribute_name,
+      $._verbatim_body,
+      $._php_body,
+      $._raw_text_continuation,
+      $._raw_text_directive,
+      $._html_comment_start,
+      $._html_comment_text,
+      $._html_comment_end,
+      $._dynamic_implicit_end,
+      $._cdata_start,
+      $._cdata_text,
+      $._cdata_end,
+      $._php_block_start,
+      $._custom_block_start,
     ]),
 
   rules: {
@@ -38,11 +62,14 @@ export default grammar(html, {
           $.script_element,
           $.style_element,
           $.erroneous_end_tag,
+          $._erroneous_dynamic_end_tag,
+          $._lt_text,
           // tree-sitter-blade
           $.keyword,
           $.php_statement,
           $._inline_directive,
           $.comment,
+          $._html_comment,
           $.switch,
           $.loop,
           $.envoy,
@@ -59,19 +86,32 @@ export default grammar(html, {
       ),
     // ------------------
 
-    // https://stackoverflow.com/questions/13014947/regex-to-match-a-c-style-multiline-comment/36328890#36328890
-    comment: (_) => token(seq("{{--", /[^-]*-+([^}-][^-]*-+)*/, "}}")),
+    // As in tree-sitter-html: a `<` that does not start a tag is text (`a < b`,
+    // `<3`, `x <= 2` in a conditional inside an Alpine attribute). The scanner
+    // finds a tag name only right after the `<` and starting with a letter;
+    // `<{{ $tag }}>` stays a tag.
+    _lt_text: ($) => prec(-1, alias("<", $.text)),
+
+    // `{{--` up to the first `--}}`, as Blade's `{{--(.*?)--}}` (`- -}}` and
+    // `-}}` do not end it).
+    comment: (_) =>
+      token(
+        seq(
+          "{{--",
+          /([^-]|-[^-]|--(-|\}--)*([^-}]|\}[^}-]|\}-[^-]))*--(-|\}--)*\}\}/,
+        ),
+      ),
 
     // !keywords
     keyword: ($) =>
       alias(
         choice(
-          "@csrf",
-          "@viteReactRefresh",
+          /@csrf/i,
+          /@viteReactRefresh/i,
           "@livewireStyles",
           "@livewireScripts",
           "@livewireScriptConfig",
-          "@parent",
+          /@parent/i,
           "@inertia",
           "@inertiaHead",
           // log1x/sage-directives #77
@@ -87,15 +127,24 @@ export default grammar(html, {
       ),
     // ! PHP Statements
     php_statement: ($) =>
-      choice($._escaped, $._unescaped, $._setup, $._raw, $._php),
+      choice(
+        $._escaped,
+        $._triple_escaped,
+        $._unescaped,
+        $._setup,
+        $._raw,
+        $._php,
+      ),
 
     // From tree-sitter-php
-    // The closing `?>` is optional at the end of a file, as in PHP.
+    // The closing `?>` is optional at the end of a file, as in PHP. What comes
+    // before it is PHP code, neither Blade nor HTML (`<?php if ($a < 2) { ?>`):
+    // the scanner reads it up to `?>`.
     _php: ($) =>
       prec.right(
         seq(
           $.php_tag,
-          optional(alias($.text, $.php_only)),
+          optional(alias($._php_body, $.php_only)),
           optional($.php_end_tag),
         ),
       ),
@@ -110,6 +159,13 @@ export default grammar(html, {
         optional(alias($.text, $.php_only)),
         "}}",
       ),
+    // `{{{ $a }}}`: Blade's escaped echo, the older spelling of `{{ $a }}`.
+    _triple_escaped: ($) =>
+      seq(
+        "{{{",
+        optional(alias($.text, $.php_only)),
+        "}}}",
+      ),
     _unescaped: ($) =>
       seq(
         "{!!",
@@ -122,22 +178,109 @@ export default grammar(html, {
 
     _inline_raw: ($) => seq(alias("@php", $.directive), $._directive_parameter),
 
+    // `@php (string) $a = f(); @endphp`: Blade takes `@php` up to the next
+    // `@endphp` as PHP before anything else, also when `(` follows it.
     _multi_line_raw: ($) =>
       seq(
-        alias("@php", $.directive_start),
+        alias(choice("@php", $._php_block_start), $.directive_start),
         optional(alias($.text, $.php_only)),
         alias("@endphp", $.directive_end),
       ),
+
+    // tree-sitter-html override: Blade compiles echoes, `{{-- --}}` comments,
+    // PHP, `@verbatim` and its inline directives (`@json(...)`) in a script or
+    // a style too, so the scanner ends the raw text before them. There, block
+    // directives are flat: `@if(...)`, `@else` and `@endif` are each a
+    // `directive`, and what lies between them raw text.
+    script_element: ($) =>
+      seq(
+        alias($.script_start_tag, $.start_tag),
+        optional($.raw_text),
+        repeat(
+          seq(
+            $._blade_in_raw_text,
+            optional(alias($._raw_text_continuation, $.raw_text)),
+          ),
+        ),
+        $.end_tag,
+      ),
+    style_element: ($) =>
+      seq(
+        alias($.style_start_tag, $.start_tag),
+        optional($.raw_text),
+        repeat(
+          seq(
+            $._blade_in_raw_text,
+            optional(alias($._raw_text_continuation, $.raw_text)),
+          ),
+        ),
+        $.end_tag,
+      ),
+    _blade_in_raw_text: ($) =>
+      choice(
+        $.php_statement,
+        $.comment,
+        $._inline_directive,
+        $.verbatim,
+        alias($._raw_text_directive, $.directive),
+      ),
+    // An HTML comment holding what Blade compiles in it, as in a script
+    // (`<!-- {{ $a }} -->`): a `comment` whose text around them is hidden.
+    // A CDATA section is a comment too, as tree-sitter-html keeps it in SVG
+    // and MathML, and runs to its `]]>` wherever it is: Blade templates hold
+    // CDATA in feeds and sitemaps, which are XML (`<![CDATA[{{ $a->b }}]]>`).
+    _html_comment: ($) =>
+      choice(
+        alias($._html_comment_parts, $.comment),
+        alias($._cdata_parts, $.comment),
+      ),
+    _html_comment_parts: ($) =>
+      seq(
+        $._html_comment_start,
+        repeat1(choice($._blade_in_raw_text, $._html_comment_text)),
+        $._html_comment_end,
+      ),
+    _cdata_parts: ($) =>
+      seq(
+        $._cdata_start,
+        repeat1(choice($._blade_in_raw_text, $._cdata_text)),
+        $._cdata_end,
+      ),
+
+    // tree-sitter-html override: attributes on an end tag are ignored by
+    // browsers (`</pre class="x">`), and Blade's component compiler takes
+    // `</x-slot name="...">`.
+    end_tag: ($) =>
+      seq("</", alias($._end_tag_name, $.tag_name), repeat($.attribute), ">"),
 
     // tree-sitter-html override
     attribute: ($) =>
       choice(
         $._blade_attribute,
         $._html_attribute,
-        $.php_statement,
+        // `{{ $attributes }}`, `{{ $key }}="{{ $value }}"`
+        seq(
+          $.php_statement,
+          optional(
+            seq(
+              "=",
+              choice($.attribute_value, $.quoted_attribute_value, $.php_statement),
+            ),
+          ),
+        ),
         alias($._attribute_conditional, $.conditional),
+        alias($._attribute_loop, $.loop),
         // `<div @yield('attrs')>`
         $._inline_directive,
+      ),
+    // `<div @foreach($attributes as $key => $value) {{ $key }}="{{ $value }}"
+    // @endforeach>`: a loop whose body is attributes.
+    _attribute_loop: ($) =>
+      seq(
+        alias(choice(/@foreach/i, /@for/i, /@while/i), $.directive_start),
+        $._directive_parameter,
+        repeat(choice($.attribute, $._loop_jump)),
+        alias(choice(/@endforeach/i, /@endfor/i, /@endwhile/i), $.directive_end),
       ),
     // `<option @if($x) selected @else disabled @endif>`: a conditional whose
     // branches are attributes.
@@ -145,45 +288,31 @@ export default grammar(html, {
       seq(
         alias(
           choice(
-            "@if",
-            "@unless",
-            "@isset",
-            "@empty",
-            "@auth",
-            "@guest",
-            "@can",
-            "@cannot",
-            "@canany",
-            "@error",
-            "@env",
+            /@if/i,
+            /@unless/i,
+            /@isset/i,
+            /@empty/i,
+            /@auth/i,
+            /@guest/i,
+            /@can/i,
+            /@cannot/i,
+            /@canany/i,
+            /@error/i,
+            /@env/i,
             "@feature",
           ),
           $.directive_start,
         ),
         optional($._directive_parameter),
-        // Components sometimes emit markup or loop between attributes.
-        repeat(choice($.attribute, $.conditional_keyword, $.element, $.loop)),
-        alias(
-          choice(
-            "@endif",
-            "@endunless",
-            "@endisset",
-            "@endempty",
-            "@endauth",
-            "@endguest",
-            "@endcan",
-            "@endcannot",
-            "@endcanany",
-            "@enderror",
-            "@endenv",
-            "@endfeature",
-          ),
-          $.directive_end,
-        ),
+        // Components sometimes emit markup or loop between attributes (a loop
+        // there is an attribute too).
+        repeat(choice($.attribute, $.conditional_keyword, $.element)),
+        $._conditional_end,
       ),
     // Stops before `{{` / `{!!`: `x-on:{{ $event }}="..."` is a name and an echo.
+    // As in tree-sitter-html, a stray quote is part of a name (`class="a""`).
     attribute_name: (_) =>
-      token(prec(-1, /([^<>"'/=\s{]|\{[^<>"'/=\s{!])+/)),
+      token(prec(-1, /([^<>/=\s{]|\{[^<>"'/=\s{!])+/)),
 
     attribute_value: (_) => token(prec(-1, /[^<>"'/=\s]+/)),
     quoted_attribute_value: ($) =>
@@ -253,32 +382,39 @@ export default grammar(html, {
 
     // tree-sitter-html override: also an element whose tag name is an echo,
     // `<{{ $tag }} class="x">...</{{ $tag }}>` (the scanner's tag stack does
-    // not see it).
+    // not see it). A partial may open it and another one close it: without its
+    // end tag it ends with the enclosing element, block or file, and an end tag
+    // with no such element open is an `erroneous_end_tag`.
     element: ($, original) =>
       choice(
         original,
         seq(
           alias($._dynamic_start_tag, $.start_tag),
-          repeat($._node),
-          alias($._dynamic_end_tag, $.end_tag),
+          repeat(choice(...nodes.without($._erroneous_dynamic_end_tag))),
+          choice(
+            alias($._dynamic_end_tag, $.end_tag),
+            $._dynamic_implicit_end,
+          ),
         ),
       ),
     _dynamic_start_tag: ($) =>
       seq("<", $.php_statement, repeat($.attribute), ">"),
     _dynamic_end_tag: ($) => seq("</", $.php_statement, ">"),
+    _erroneous_dynamic_end_tag: ($) =>
+      alias($._dynamic_end_tag, $.erroneous_end_tag),
 
     // ! Conditional Blade Attribute Directives
     _blade_attribute: ($) =>
       seq(
         alias(
           choice(
-            "@class",
-            "@style",
-            "@checked",
-            "@selected",
-            "@disabled",
-            "@readonly",
-            "@required",
+            /@class/i,
+            /@style/i,
+            /@checked/i,
+            /@selected/i,
+            /@disabled/i,
+            /@readonly/i,
+            /@required/i,
           ),
           $.directive,
         ),
@@ -290,29 +426,29 @@ export default grammar(html, {
       seq(
         alias(
           choice(
-            "@include",
-            "@includeIf",
-            "@includeWhen",
-            "@includeUnless",
-            "@includeFirst",
-            "@extends",
-            "@yield",
-            "@method",
-            "@inject",
-            "@each",
-            "@vite",
+            /@include/i,
+            /@includeIf/i,
+            /@includeWhen/i,
+            /@includeUnless/i,
+            /@includeFirst/i,
+            /@extends/i,
+            /@yield/i,
+            /@method/i,
+            /@inject/i,
+            /@each/i,
+            /@vite/i,
             "@livewire",
-            "@aware",
+            /@aware/i,
             "@servers",
             "@import",
-            "@js",
+            /@js/i,
             "@svg",
-            "@props",
-            "@use",
-            "@stack",
+            /@props/i,
+            /@use/i,
+            /@stack/i,
             // log1x/sage-directives #77
             "@asset",
-            "@json",
+            /@json/i,
             "@script",
             "@thumbnail",
             "@extract",
@@ -334,7 +470,7 @@ export default grammar(html, {
 
     fragment: ($) =>
       seq(
-        alias("@fragment", $.directive_start),
+        alias(/@fragment/i, $.directive_start),
         $._directive_parameter,
         optional(
           repeat1(
@@ -351,25 +487,25 @@ export default grammar(html, {
             ),
           ),
         ),
-        alias("@endfragment", $.directive_end),
+        alias(/@endfragment/i, $.directive_end),
       ),
 
     // ! section
     section: ($) =>
       choice(
         seq(
-          alias("@section", $.directive),
+          alias(/@section/i, $.directive),
           "(",
-          alias(/[^,()]+/, $.parameter),
+          $._section_name,
           ",",
           // `@section('class', 'a ' . (cond() ? 'b' : ''))`
           repeat1($.parameter),
           ")",
         ),
         seq(
-          alias("@section", $.directive_start),
+          alias(/@section/i, $.directive_start),
           "(",
-          alias(/[^,()]+/, $.parameter),
+          $._section_name,
           ")",
           optional(
             repeat1(
@@ -377,36 +513,43 @@ export default grammar(html, {
                 ...nodes.without(
                   $.doctype,
                   $.section,
-                  $.once,
                   $.envoy,
                   $.fragment,
                 ),
               ),
             ),
           ),
-          alias(/@(end[sS]ection|show|stop|overwrite|append)/, $.directive_end),
+          alias(/@(endsection|show|stop|overwrite|append)/i, $.directive_end),
+        ),
+      ),
+
+    // The name is any PHP expression: `@section(Config::get('yields.head'))`.
+    _section_name: ($) =>
+      repeat1(
+        choice(
+          alias(/[^,()]+/, $.parameter),
+          alias($._nested_parenthases, $.parameter),
         ),
       ),
 
     once: ($) =>
       seq(
-        alias("@once", $.directive_start),
+        alias(/@once/i, $.directive_start),
+        // `@once('id')`
+        optional($._directive_parameter),
         optional(
           repeat1(
             choice(...nodes.without($.doctype, $.envoy, $.section)),
           ),
         ),
-        alias("@endonce", $.directive_end),
+        alias(/@endonce/i, $.directive_end),
       ),
 
+    // Blade leaves the body as it is: one `text`, read by the scanner.
     verbatim: ($) =>
       seq(
         alias("@verbatim", $.directive_start),
-        optional(
-          repeat1(
-            choice(...nodes.without($.doctype, $.livewire, $.envoy)),
-          ),
-        ),
+        optional(alias($._verbatim_body, $.text)),
         alias("@endverbatim", $.directive_end),
       ),
 
@@ -421,7 +564,7 @@ export default grammar(html, {
 
     _push: ($) =>
       seq(
-        alias("@push", $.directive_start),
+        alias(/@push/i, $.directive_start),
         $._directive_parameter,
         optional(
           repeat1(
@@ -430,24 +573,21 @@ export default grammar(html, {
                 $.doctype,
                 $.envoy,
                 $.livewire,
-                $.loop,
                 $._loop_operator,
-                $.conditional,
                 $.stack,
                 $.once,
                 $.fragment,
                 $.section,
-                $.verbatim,
               ),
             ),
           ),
         ),
-        alias(choice("@endpush", /@end[pP]ush/), $.directive_end),
+        alias(/@endpush/i, $.directive_end),
       ),
 
     _pushOnce: ($) =>
       seq(
-        alias(choice("@pushOnce", /@[pP]ush[oO]nce/), $.directive_start),
+        alias(/@pushOnce/i, $.directive_start),
         $._directive_parameter,
         optional(
           repeat1(
@@ -456,24 +596,21 @@ export default grammar(html, {
                 $.doctype,
                 $.envoy,
                 $.livewire,
-                $.loop,
                 $._loop_operator,
-                $.conditional,
                 $.stack,
                 $.once,
                 $.fragment,
                 $.section,
-                $.verbatim,
               ),
             ),
           ),
         ),
-        alias(choice("@endPushOnce", /@end[pP]ush[oO]nce/), $.directive_end),
+        alias(/@endPushOnce/i, $.directive_end),
       ),
 
     _pushIf: ($) =>
       seq(
-        alias(choice("@pushIf", /@[pP]ush[iI]f/), $.directive_start),
+        alias(/@pushIf/i, $.directive_start),
         $._directive_parameter,
         optional(
           repeat1(
@@ -482,24 +619,21 @@ export default grammar(html, {
                 $.doctype,
                 $.envoy,
                 $.livewire,
-                $.loop,
                 $._loop_operator,
-                $.conditional,
                 $.stack,
                 $.once,
                 $.fragment,
                 $.section,
-                $.verbatim,
               ),
             ),
           ),
         ),
-        alias(choice("@endPushIf", /@end[pP]ush[iI]f/), $.directive_end),
+        alias(/@endPushIf/i, $.directive_end),
       ),
 
     _prepend: ($) =>
       seq(
-        alias("@prepend", $.directive_start),
+        alias(/@prepend/i, $.directive_start),
         $._directive_parameter,
         optional(
           repeat1(
@@ -508,24 +642,21 @@ export default grammar(html, {
                 $.doctype,
                 $.envoy,
                 $.livewire,
-                $.loop,
                 $._loop_operator,
-                $.conditional,
                 $.stack,
                 $.once,
                 $.fragment,
                 $.section,
-                $.verbatim,
               ),
             ),
           ),
         ),
-        alias(choice("@endprepend", /@end[pP]repend/), $.directive_end),
+        alias(/@endprepend/i, $.directive_end),
       ),
 
     _prependOnce: ($) =>
       seq(
-        alias(choice("@prependOnce", /@[pP]repend[oO]nce/), $.directive_start),
+        alias(/@prependOnce/i, $.directive_start),
         $._directive_parameter,
         optional(
           repeat1(
@@ -534,19 +665,16 @@ export default grammar(html, {
                 $.doctype,
                 $.envoy,
                 $.livewire,
-                $.loop,
                 $._loop_operator,
-                $.conditional,
                 $.stack,
                 $.once,
                 $.fragment,
                 $.section,
-                $.verbatim,
               ),
             ),
           ),
         ),
-        alias(choice("@endPrependOnce", /@end[pP]repend[oO]nce/), $.directive_end),
+        alias(/@endPrependOnce/i, $.directive_end),
       ),
 
     // !Conditionals
@@ -571,88 +699,88 @@ export default grammar(html, {
     // used in the conditional body rules
     conditional_keyword: ($) =>
       choice(
-        alias("@else", $.directive),
+        alias(/@else/i, $.directive),
         seq(
-          alias(/@(elseif|else[a-zA-Z]+)/, $.directive),
+          alias(/@(elseif|else[a-zA-Z]+)/i, $.directive),
           $._directive_parameter,
         ),
       ),
 
     _if: ($) =>
       seq(
-        alias("@if", $.directive_start),
+        alias(/@if/i, $.directive_start),
         $._conditional_directive_body,
-        alias("@endif", $.directive_end),
+        $._conditional_end,
       ),
 
     _unless: ($) =>
       seq(
-        alias("@unless", $.directive_start),
+        alias(/@unless/i, $.directive_start),
         $._conditional_directive_body,
-        alias("@endunless", $.directive_end),
+        $._conditional_end,
       ),
 
     _isset: ($) =>
       seq(
-        alias("@isset", $.directive_start),
+        alias(/@isset/i, $.directive_start),
         $._conditional_directive_body,
-        alias("@endisset", $.directive_end),
+        $._conditional_end,
       ),
 
     _empty: ($) =>
       seq(
-        alias("@empty", $.directive_start),
+        alias(/@empty/i, $.directive_start),
         $._conditional_directive_body,
-        alias("@endempty", $.directive_end),
+        $._conditional_end,
       ),
 
     _auth: ($) =>
       seq(
-        alias("@auth", $.directive_start),
+        alias(/@auth/i, $.directive_start),
         $._conditional_body_with_optional_parameter,
-        alias("@endauth", $.directive_end),
+        $._conditional_end,
       ),
 
     _guest: ($) =>
       seq(
-        alias("@guest", $.directive_start),
+        alias(/@guest/i, $.directive_start),
         $._conditional_body_with_optional_parameter,
-        alias("@endguest", $.directive_end),
+        $._conditional_end,
       ),
 
     _production: ($) =>
       seq(
-        alias("@production", $.directive_start),
+        alias(/@production/i, $.directive_start),
         optional($._conditonal_body),
-        alias("@endproduction", $.directive_end),
+        $._conditional_end,
       ),
 
     _env: ($) =>
       seq(
-        alias("@env", $.directive_start),
+        alias(/@env/i, $.directive_start),
         $._conditional_directive_body,
-        alias("@endenv", $.directive_end),
+        $._conditional_end,
       ),
 
     _hasSection: ($) =>
       seq(
-        alias("@hasSection", $.directive_start),
+        alias(/@hasSection/i, $.directive_start),
         $._conditional_directive_body,
-        alias("@endif", $.directive_end),
+        $._conditional_end,
       ),
 
     _sectionMissing: ($) =>
       seq(
-        alias("@sectionMissing", $.directive_start),
+        alias(/@sectionMissing/i, $.directive_start),
         $._conditional_directive_body,
-        alias("@endif", $.directive_end),
+        $._conditional_end,
       ),
 
     _error: ($) =>
       seq(
-        alias("@error", $.directive_start),
+        alias(/@error/i, $.directive_start),
         $._conditional_directive_body,
-        alias("@enderror", $.directive_end),
+        $._conditional_end,
       ),
 
     // !Authorisation Directives
@@ -660,29 +788,29 @@ export default grammar(html, {
 
     _can: ($) =>
       seq(
-        alias("@can", $.directive_start),
+        alias(/@can/i, $.directive_start),
         $._conditional_directive_body,
-        alias("@endcan", $.directive_end),
+        $._conditional_end,
       ),
 
     _cannot: ($) =>
       seq(
-        alias("@cannot", $.directive_start),
+        alias(/@cannot/i, $.directive_start),
         $._conditional_directive_body,
-        alias("@endcannot", $.directive_end),
+        $._conditional_end,
       ),
     _canany: ($) =>
       seq(
-        alias("@canany", $.directive_start),
+        alias(/@canany/i, $.directive_start),
         $._conditional_directive_body,
-        alias("@endcanany", $.directive_end),
+        $._conditional_end,
       ),
     // !Laravel Pennant
     _feature: ($) =>
       seq(
         alias("@feature", $.directive_start),
         $._conditional_directive_body,
-        alias("@endfeature", $.directive_end),
+        $._conditional_end,
       ),
 
     // !Custom if Statements
@@ -691,99 +819,82 @@ export default grammar(html, {
         choice(
           alias(/@unless[a-zA-Z\d]+/, $.directive_start),
           alias(token(prec(-1, /@[a-zA-Z\d]+/)), $.directive_start),
+          // from the scanner when a built-in name starts it (`@canBeImpersonated`)
+          alias($._custom_block_start, $.directive_start),
         ),
         $._conditional_directive_body,
         alias(token(prec(1, /@end[a-zA-Z\d]+/)), $.directive_end),
       ),
 
     // !switch
+    // `@break` is a statement of the case: also after `@default`, inside it
+    // or followed by text (`@break;`), as Blade compiles it.
     switch: ($) =>
       seq(
-        alias("@switch", $.directive_start),
+        alias(/@switch/i, $.directive_start),
         $._directive_parameter,
         repeat($._case),
-        optional(
-          seq(
-            alias("@default", $.directive),
-            repeat1(
-              choice(
-                ...nodes.without(
-                  $.doctype,
-                  $.section,
-                  $.once,
-                  $.stack,
-                  $.verbatim,
-                  $.envoy,
-                  $.fragment,
-                  $.switch,
-                ),
-              ),
-            ),
-          ),
-        ),
-        alias("@endswitch", $.directive_end),
+        optional(seq(alias(/@default/i, $.directive), repeat($._case_body))),
+        alias(/@endswitch/i, $.directive_end),
       ),
     _case: ($) =>
       seq(
-        alias("@case", $.directive),
+        alias(/@case/i, $.directive),
         $._directive_parameter,
-        optional(
-          repeat1(
-            choice(
-              ...nodes.without(
-                $.doctype,
-                $.section,
-                $.once,
-                $.stack,
-                $.verbatim,
-                $.envoy,
-                $.fragment,
-                $.switch,
-              ),
-            ),
-          ),
+        repeat($._case_body),
+      ),
+    _case_body: ($) =>
+      choice(
+        ...nodes.with($._loop_jump).without(
+          $.doctype,
+          $.section,
+          $.once,
+          $.stack,
+          $.verbatim,
+          $.envoy,
+          $.fragment,
+          $.switch,
         ),
-        optional(alias("@break", $.directive)),
       ),
 
     // !Loops
     loop: ($) => choice($._for, $._foreach, $._forelse, $._while),
 
-    _loop_operator: ($) =>
-      choice(
-        seq(
-          alias(/@(continue|break)/, $.directive),
-          optional($._directive_parameter),
-        ),
-        alias("@empty", $.directive),
+    _loop_operator: ($) => choice($._loop_jump, alias(/@empty/i, $.directive)),
+
+    // Also in a conditional inside the loop: `@if($a) @continue @endif`.
+    _loop_jump: ($) =>
+      seq(
+        alias(/@(continue|break)/i, $.directive),
+        optional($._directive_parameter),
       ),
 
     _for: ($) =>
       seq(
-        alias("@for", $.directive_start),
+        alias(/@for/i, $.directive_start),
         $._loop_directive_body,
-        alias("@endfor", $.directive_end),
+        alias(/@endfor/i, $.directive_end),
       ),
 
     _foreach: ($) =>
       seq(
-        alias("@foreach", $.directive_start),
+        alias(/@foreach/i, $.directive_start),
         $._loop_directive_body,
-        alias("@endforeach", $.directive_end),
+        alias(/@endforeach/i, $.directive_end),
       ),
 
     _forelse: ($) =>
       seq(
-        alias("@forelse", $.directive_start),
+        alias(/@forelse/i, $.directive_start),
         $._loop_directive_body,
-        alias("@endforelse", $.directive_end),
+        alias(/@endforelse/i, $.directive_end),
       ),
 
     _while: ($) =>
       seq(
-        alias("@while", $.directive_start),
+        alias(/@while/i, $.directive_start),
         $._loop_directive_body,
-        alias("@endwhile", $.directive_end),
+        alias(/@endwhile/i, $.directive_end),
       ),
 
     // !envoy
@@ -833,9 +944,9 @@ export default grammar(html, {
       ),
     _envoy_error: ($) =>
       seq(
-        alias("@error", $.directive_start),
+        alias(/@error/i, $.directive_start),
         optional(repeat($._notification)),
-        alias("@enderror", $.directive_end),
+        alias(/@enderror/i, $.directive_end),
       ),
     _success: ($) =>
       seq(
@@ -862,17 +973,23 @@ export default grammar(html, {
     // !livewire 🪼
     livewire: ($) =>
       choice($._persist, $._teleport, $._volt, $._script, $._assets),
+    // Livewire keeps what `@persist` wraps across pages: any markup or Blade
+    // (`@livewire(...)`, loops), as in `@teleport`.
     _persist: ($) =>
       seq(
         alias("@persist", $.directive_start),
         $._directive_parameter,
-        repeat1(
+        repeat(
           choice(
-            $.entity,
-            $.text,
-            $.element,
-            $.php_statement,
-            $.conditional,
+            ...nodes.without(
+              $.doctype,
+              $.envoy,
+              $.fragment,
+              $.section,
+              $.once,
+              $.verbatim,
+              $.stack,
+            ),
           ),
         ),
         alias("@endpersist", $.directive_end),
@@ -961,7 +1078,31 @@ export default grammar(html, {
     // !conditional helpers
 
     _conditonal_body: ($) =>
-      repeat1(choice(...nodes.with($.conditional_keyword).all())),
+      repeat1(
+        choice(...nodes.with($.conditional_keyword, $._loop_jump).all()),
+      ),
+
+    // Blade compiles each of these to `endif`, so any of them ends any
+    // conditional: `@isset($a) ... @endif`, `@can('x') ... @endif`.
+    _conditional_end: ($) =>
+      alias(
+        choice(
+          /@endif/i,
+          /@endunless/i,
+          /@endisset/i,
+          /@endempty/i,
+          /@endauth/i,
+          /@endguest/i,
+          /@endproduction/i,
+          /@endenv/i,
+          /@enderror/i,
+          /@endcan/i,
+          /@endcannot/i,
+          /@endcanany/i,
+          "@endfeature",
+        ),
+        $.directive_end,
+      ),
 
     _conditional_directive_body: ($) =>
       seq($._directive_parameter, optional($._conditonal_body)),
@@ -972,10 +1113,10 @@ export default grammar(html, {
     // ! envoy helpers
     _envoy_if: ($) =>
       seq(
-        alias("@if", $.directive_start),
+        alias(/@if/i, $.directive_start),
         $._directive_parameter,
         choice($.conditional_keyword, $._envoy_body),
-        alias("@endif", $.directive_end),
+        alias(/@endif/i, $.directive_end),
       ),
 
     _envoy_body: ($) => repeat1(choice($.text, $._envoy_if, $._escaped)),
@@ -1020,8 +1161,9 @@ export default grammar(html, {
     // hidden to reduce AST noise in php_only #39
     // It is selectively unhidden for other areas
 
-    // escaped blade directives e.g. @@if, @@csrf
-    _escaped_directive: (_) => token(prec(1, /@@[a-zA-Z\d]*/)),
+    // escaped blade directives e.g. @@if, @@csrf, and escaped echoes, which
+    // Blade prints as they are: `@{{ $a }}`, `@{!! $a !!}`, also `@@{{ $a }}`
+    _escaped_directive: (_) => token(prec(1, /@@[a-zA-Z\d]*|@+\{(\{|!!)/)),
 
     // Create alternative text rep for php_only
     _text: ($) =>
@@ -1048,8 +1190,12 @@ export default grammar(html, {
             $._escaped_directive,
             $._at_text,
             $._attribute_value_marker,
+            // Whitespace is a token of its own, at a higher precedence than the
+            // separator the lexer can also read it as: otherwise ` {{ $a }}`
+            // and ` @if(...)` start at the whitespace before them.
+            token(prec(1, /\s+/)),
             token(prec(-2, /[{}]/)),
-            token(prec(-1, /[^'{}]/)),
+            token(prec(-1, /[^'{}\s]/)),
           ),
         ),
       ),
@@ -1060,8 +1206,12 @@ export default grammar(html, {
             $._escaped_directive,
             $._at_text,
             $._attribute_value_marker,
+            // Whitespace is a token of its own, at a higher precedence than the
+            // separator the lexer can also read it as: otherwise ` {{ $a }}`
+            // and ` @if(...)` start at the whitespace before them.
+            token(prec(1, /\s+/)),
             token(prec(-2, /[{}]/)),
-            token(prec(-1, /[^"{}]/)),
+            token(prec(-1, /[^"{}\s]/)),
           ),
         ),
       ),

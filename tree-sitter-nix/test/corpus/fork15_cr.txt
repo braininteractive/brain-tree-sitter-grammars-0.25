@@ -1,0 +1,14 @@
+====================
+carriage return ends a line comment
+====================
+{
+  # ax = 1;
+}
+---
+(source_code
+    (attrset_expression
+        (comment)
+        (binding_set
+            (binding
+                (attrpath (identifier))
+                (integer_expression)))))

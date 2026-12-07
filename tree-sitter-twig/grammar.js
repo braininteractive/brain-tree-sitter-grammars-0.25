@@ -2,9 +2,15 @@
 const REGEX_NAME = /([a-zA-Z_]|[^\x00-\x7e])([a-zA-Z0-9_]|[^\x00-\x7e])*/;
 const REGEX_STRING_SIMPLE_QUOTED = /'([^'\\]|\\(.|\r?\n))*'/;
 // Text of a double-quoted string: anything but `"`, `\` and the `#{` that opens
-// an interpolation (a lone `#` is text: `"##{x}"`, `"#anchor"`).
-const REGEX_STRING_INTERPOLATED = /([^#"\\]|#+[^#{"\\])+|#/;
-const REGEX_NUMBER = /[0-9]+(?:\.[0-9]+)?([Ee][\+\-][0-9]+)?/;
+// an interpolation (a lone `#` is text: `"##{x}"`, `"#anchor"`). Two tokens, a
+// run of plain text and a `#` that opens nothing: as one, the space before an
+// interpolation (`"#{a} #{b}"`) went into the `#{` token.
+const REGEX_STRING_TEXT = /[^#"\\]+/;
+const REGEX_STRING_HASH = /#+[^#{"\\]|#/;
+// `1_000`, `1.5e3`, `2E-1`: Twig's REGEX_NUMBER.
+const REGEX_NUMBER = /[0-9]+(_[0-9]+)*(\.[0-9]+(_[0-9]+)*)?([Ee][\+\-]?[0-9]+(_[0-9]+)*)?/;
+// Twig's operators of two words take any whitespace between the words.
+const words = (text) => alias(new RegExp(text.split(' ').join('\\s+')), text);
 
 module.exports = grammar({
   name: 'twig',
@@ -63,8 +69,11 @@ module.exports = grammar({
       ),
     _raw_tag: ($) => alias('raw', $.tag),
 
+    // A text run and a lone `{` are two tokens: as one (`[^{]+|\{`), the
+    // whitespace before a tag (`%}\n{%`) went into the tag's opening token,
+    // because the lexer could still extend the text token with that `{`.
     content: ($) =>
-      prec.right(repeat1(choice(/[^\{]+|\{/, $._no_inline_comment))),
+      prec.right(repeat1(choice(/[^\{]+/, /\{/, $._no_inline_comment))),
 
     comment: ($) =>
       seq(
@@ -138,7 +147,7 @@ module.exports = grammar({
           choice(
             seq(alias('with', $.attribute), $._expression),
             alias('only', $.attribute),
-            alias('ignore missing', $.attribute)
+            alias(/ignore\s+missing/, $.attribute)
           )
         )
       ),
@@ -157,10 +166,20 @@ module.exports = grammar({
         optional($.parameters)
       ),
 
+    // `(a, b = -1,)`: a trailing comma, as in a call.
     parameters: ($) =>
-      seq('(', optional(seq($.parameter, repeat(seq(',', $.parameter)))), ')'),
+      seq(
+        '(',
+        optional(
+          seq($.parameter, repeat(seq(',', $.parameter)), optional(','))
+        ),
+        ')'
+      ),
 
-    parameter: ($) => seq($._name, optional(seq('=', $._literal))),
+    // A default is a constant for Twig (`-1`, `none`, `[]`), a variadic
+    // parameter takes the rest (`...args`).
+    parameter: ($) =>
+      seq(optional('...'), $._name, optional(seq('=', $._expression))),
 
     import_statement: ($) =>
       seq(
@@ -230,12 +249,14 @@ module.exports = grammar({
       ),
 
     // A dotted path, with subscripts anywhere along it: `a.b`, `a.0`,
-    // `a['k'].b[0][1]`, `a[1:2]`.
+    // `a['k'].b[0][1]`, `a[1:2]`, and the null-safe `a?.b` (Twig 3.23).
     identifier: ($) =>
       prec.left(
         seq(
           $._name,
-          repeat(choice(seq('.', choice($._name, /[0-9]+/)), $._subscript))
+          repeat(
+            choice(seq(choice('.', '?.'), choice($._name, /[0-9]+/)), $._subscript)
+          )
         )
       ),
     _name: () => REGEX_NAME,
@@ -299,7 +320,8 @@ module.exports = grammar({
             '\\#',
             '\\\\',
             /\\[^"#\\]/,
-            REGEX_STRING_INTERPOLATED,
+            REGEX_STRING_TEXT,
+            REGEX_STRING_HASH,
             $._no_inline_comment,
             seq('#{', $._expression, '}')
           )
@@ -365,10 +387,15 @@ module.exports = grammar({
         ')'
       ),
 
+    // Above a parenthesized expression: `x is same as (y)` passes `y` in
+    // parentheses, as for any test.
     argument: ($) =>
-      seq(
-        optional($.argument_name),
-        choice($.arrow_function, alias($._expression, $.argument_value))
+      prec(
+        1,
+        seq(
+          optional($.argument_name),
+          choice($.arrow_function, alias($._expression, $.argument_value))
+        )
       ),
 
     // `name=value`, and (Twig 3.12+) `name: value`.
@@ -446,6 +473,20 @@ module.exports = grammar({
               alias(repeat1(REGEX_NAME), $.test),
               optional($.arguments),
               seq($.binary_operator, $._expression)
+            ),
+            // `x is same as ''`, `n is divisible by 3`: Twig's tests of one
+            // argument take it without parentheses, bound tighter than any
+            // binary operator (`a is same as b and c` tests `b`). In
+            // parentheses, the argument is parsed as for the other tests.
+            seq(
+              alias(/same\s+as|divisible\s+by/, $.test),
+              choice(
+                seq(
+                  $.arguments,
+                  optional(seq($.binary_operator, $._expression))
+                ),
+                prec.left(1, $._expression)
+              )
             )
           )
         )
@@ -454,6 +495,7 @@ module.exports = grammar({
     binary_operator: () =>
       choice(
         'or',
+        'xor',
         'and',
         'b-or',
         'b-xor',
@@ -467,11 +509,11 @@ module.exports = grammar({
         '>',
         '>=',
         '<=',
-        'not in',
+        words('not in'),
         'in',
         'matches',
-        'starts with',
-        'ends with',
+        words('starts with'),
+        words('ends with'),
         '..',
         '+',
         '-',
@@ -482,7 +524,8 @@ module.exports = grammar({
         '%',
         '**',
         '??',
-        '?:'
+        // `a ?: b`, also written `a ? : b`
+        alias(/\?\s*:/, '?:'),
       ),
 
     unary_expression: ($) =>
@@ -503,6 +546,6 @@ module.exports = grammar({
         )
       ),
 
-    test_operator: () => choice('is', 'is not'),
+    test_operator: () => choice('is', words('is not')),
   },
 });

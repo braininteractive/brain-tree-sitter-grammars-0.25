@@ -2,8 +2,9 @@
 // - the literal body of `{% verbatim %}...{% endverbatim %}` and `{% raw %}...{% endraw %}`;
 // - the `(` that opens the parameter list of an arrow function, `(a, b) => ...`,
 //   told apart from a parenthesized expression by looking ahead for `) =>`;
-// - inline comments, `# ...` up to the end of the line (or up to the `}}` / `%}`
-//   that closes the tag), inside `{{ }}` and `{% %}` only.
+// - inline comments, `# ...` up to the end of the line, inside `{{ }}` and
+//   `{% %}` only. As in Twig's lexer, a `}}` or `%}` on that line is part of the
+//   comment: `{{ a # note }}` is not closed on its line.
 // Stateless: nothing to serialize.
 
 #include "tree_sitter/parser.h"
@@ -104,27 +105,13 @@ static bool scan_arrow_parameters_start(TSLexer *lexer) {
   return true;
 }
 
-// At `#`: the comment runs to the end of the line, or up to a closing `}}`,
-// `%}`, `-}}`, `-%}`, `~}}`, `~%}` on the same line.
+// At `#`: the comment runs to the end of the line (Twig's `#[^\r\n]*`).
 static bool scan_inline_comment(TSLexer *lexer) {
   lexer->advance(lexer, false);  // `#`
-  for (;;) {
-    lexer->mark_end(lexer);
-    int32_t c = lexer->lookahead;
-    if (lexer->eof(lexer) || c == '\n' || c == '\r') break;
+  while (!lexer->eof(lexer) && lexer->lookahead != '\n' && lexer->lookahead != '\r') {
     lexer->advance(lexer, false);
-    if (c == '}' || c == '%') {
-      if (lexer->lookahead == '}') break;
-    } else if (c == '-' || c == '~') {
-      if (lexer->lookahead == '}') {
-        lexer->advance(lexer, false);
-        if (lexer->lookahead == '}') break;
-      } else if (lexer->lookahead == '%') {
-        lexer->advance(lexer, false);
-        if (lexer->lookahead == '}') break;
-      }
-    }
   }
+  lexer->mark_end(lexer);
   lexer->result_symbol = INLINE_COMMENT;
   return true;
 }

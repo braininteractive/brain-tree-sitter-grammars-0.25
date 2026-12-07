@@ -101,7 +101,8 @@ exports.rules = {
     prec(
       1,
       seq(
-        commaSep1($.identifier),
+        // `{% for k, (a, b) in items %}`: names and parenthesized tuples
+        commaSep1(choice($.identifier, $.tuple_literal)),
         alias('in', $.binary_operator),
         $.expression,
         // `{% for scope in "kube", "system" %}` (an implicit tuple)
@@ -130,7 +131,8 @@ exports.rules = {
     ),
   unary_expression: $ =>
     choice($.primary_expression, seq($.unary_operator, $.unary_expression)),
-  unary_operator: _ => choice('not', '!'),
+  // `-x`, `+x`; a sign before a number stays part of the number_literal
+  unary_operator: _ => choice('not', '!', prec(-1, '-'), prec(-1, '+')),
   primary_expression: $ =>
     choice(
       $.function_call,
@@ -156,5 +158,7 @@ exports.rules = {
       ),
       $.expression,
     ),
-  inline_trans: $ => seq('_', '(', $.expression, ')'),
+  // `_('Hello %(name)s', name=user.name)`: keyword arguments fill the placeholders
+  inline_trans: $ =>
+    seq('_', '(', $.expression, repeat(seq(',', $.arg)), optional(','), ')'),
 };

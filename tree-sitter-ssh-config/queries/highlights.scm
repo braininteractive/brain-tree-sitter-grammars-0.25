@@ -22,6 +22,7 @@
 [
   ; generic
   "yes" "no"
+  "true" "false"
   "ask" "auto"
   "none" "any"
   ; CanonicalizeHostname

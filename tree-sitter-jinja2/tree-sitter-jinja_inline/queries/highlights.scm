@@ -24,6 +24,8 @@
   (attribute_ignore)
   (attribute_context)
   "recursive"
+  "trimmed"
+  "notrimmed"
 ] @attribute.builtin
 
 [

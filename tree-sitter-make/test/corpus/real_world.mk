@@ -86,6 +86,8 @@ export PROJECT_HOME ?= $(patsubst %/,%, $(dir $(abspath $(lastword $(MAKEFILE_LI
       (text
         (function_call
           (arguments
+            (text)
+            (text)
             (text
               (function_call
                 (arguments
@@ -330,9 +332,12 @@ Pattern rule with order-only prerequisites and eval
               (text
                 (function_call
                   (arguments
+                    (text)
                     (text
                       (function_call
                         (arguments
+                          (text)
+                          (text)
                           (text
                             (automatic_variable))))))))))))
       (recipe_line
@@ -342,9 +347,12 @@ Pattern rule with order-only prerequisites and eval
               (text
                 (function_call
                   (arguments
+                    (text)
                     (text
                       (function_call
                         (arguments
+                          (text)
+                          (text)
                           (text
                             (automatic_variable))))))))))))
       (recipe_line
@@ -444,6 +452,7 @@ doctest:
             (word))
           (function_call
             (arguments
+              (text)
               (text
                 (automatic_variable)))))))))
 

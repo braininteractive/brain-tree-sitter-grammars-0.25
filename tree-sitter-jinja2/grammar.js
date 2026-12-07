@@ -95,10 +95,38 @@ module.exports = {
     set_block_statement: $ => seq('set', commaSep1($.expression)),
     endset_statement: $ => 'endset',
 
-    trans_statement: $ => seq('trans', optional(commaSep(choice($.identifier, $.assignment_expression)))),
+    trans_statement: $ =>
+      seq(
+        'trans',
+        // `{% trans "title" count=n %}`: a message context
+        optional($.string_literal),
+        // `trimmed` / `notrimmed` comes before the first variable, or after a comma
+        optional(choice('trimmed', 'notrimmed')),
+        optional(
+          seq(
+            choice($.identifier, $.assignment_expression),
+            repeat(
+              seq(
+                ',',
+                choice($.identifier, $.assignment_expression, 'trimmed', 'notrimmed'),
+              ),
+            ),
+          ),
+        ),
+      ),
     endtrans_statement: $ => 'endtrans',
 
-    autoescape_statement: $ => seq('autoescape', optional($.boolean_literal)),
+    autoescape_statement: $ =>
+      seq(
+        'autoescape',
+        optional(
+          choice(
+            prec(1, $.boolean_literal),
+            // `{% autoescape off %}`: any expression (here an undefined name)
+            $.expression,
+          ),
+        ),
+      ),
     endautoescape_statement: $ => 'endautoescape',
 
     pluralize_statement: $ => seq('pluralize', optional($.identifier)),
@@ -111,20 +139,32 @@ module.exports = {
         seq('if', $.expression, optional(seq('else', $.expression))),
       ),
     extends_statement: $ =>
-      prec.right(
-        seq(
-          'extends',
-          choice($.string_literal, $.identifier),
-          optional($.ternary_expression),
+      choice(
+        prec.right(
+          1,
+          seq(
+            'extends',
+            choice($.string_literal, $.identifier),
+            optional($.ternary_expression),
+          ),
         ),
+        // `{% extends theme("layout.html") %}`, `{% extends name ~ ".html" %}`
+        prec.right(-1, seq('extends', $.expression)),
       ),
     import_statement: $ =>
       seq(
         optional($.import_from),
         'import',
-        seq(choice(commaSep1($.identifier), $.string_literal)),
+        $._import_source,
         optional($.import_as),
         optional($.import_attribute),
+      ),
+    _import_source: $ =>
+      choice(
+        prec(1, commaSep1($.identifier)),
+        prec(1, $.string_literal),
+        // `{% import "partials/" ~ name ~ ".html" as lang %}`
+        prec(-1, $.expression),
       ),
     import_from: $ =>
       choice(

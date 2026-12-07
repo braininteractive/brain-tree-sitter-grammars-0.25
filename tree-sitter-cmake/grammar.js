@@ -28,6 +28,9 @@ export default grammar({
     $.bracket_comment_close,
 
     $.line_comment,
+
+    $._env_name,
+    $._cache_name,
   ],
   extras: (_) => [],
 
@@ -42,8 +45,10 @@ export default grammar({
     variable: ($) => prec.left(repeat1(choice(/[a-zA-Z0-9/_.+-]/, $.escape_sequence, $.variable_ref))),
     variable_ref: ($) => choice($.normal_var, $.env_var, $.cache_var),
     normal_var: ($) => seq("$", "{", $.variable, "}"),
-    env_var: ($) => seq("$", "ENV", "{", $.variable, "}"),
-    cache_var: ($) => seq("$", "CACHE", "{", $.variable, "}"),
+    // `ENV` and `CACHE` come from the scanner, only before `{`: `"$ENV\{X}"`,
+    // `"$CACHE_DIR"` are text
+    env_var: ($) => seq("$", alias($._env_name, "ENV"), "{", $.variable, "}"),
+    cache_var: ($) => seq("$", alias($._cache_name, "CACHE"), "{", $.variable, "}"),
 
     bracket_argument: ($) => seq($.bracket_argument_open, $.bracket_argument_content, $.bracket_argument_close),
     bracket_comment: ($) => seq($.bracket_comment_open, $.bracket_comment_content, $.bracket_comment_close),
@@ -56,24 +61,36 @@ export default grammar({
     quoted_element: ($) => repeat1(choice($.variable_ref, $._quoted_text, $.escape_sequence)),
     _quoted_text: (_) => prec.left(repeat1(choice("$", /[^\\"]/))),
 
-    unquoted_argument: ($) => prec.right(repeat1(choice($.variable_ref, $._unquoted_text, $.escape_sequence))),
+    // Legacy forms (cmake-language(7), Unquoted Argument): after its first
+    // character an unquoted argument may hold double-quoted strings
+    // (`-Da="b c"`, `a" "b"c"d`), and anywhere make-style references (`$(v)`)
+    unquoted_argument: ($) =>
+      prec.right(
+        seq(
+          choice($.variable_ref, $._unquoted_text, $.escape_sequence, $._make_variable),
+          repeat(choice($.variable_ref, $._unquoted_text, $.escape_sequence, $._make_variable, $._legacy_quoted)),
+        ),
+      ),
     _unquoted_text: (_) => prec.left(repeat1(choice("$", /[^()#"\\]/))),
+    _make_variable: (_) => /\$\([A-Za-z0-9_]*\)/,
+    _legacy_quoted: ($) => seq('"', repeat(choice($.variable_ref, $._quoted_text, $.escape_sequence)), '"'),
 
     body: ($) => prec.right(repeat1($._untrimmed_command_invocation)),
     argument_list: ($) => repeat1($._untrimmed_argument),
 
-    if_command: ($) => command($.if, $.argument_list),
-    elseif_command: ($) => command($.elseif, $.argument_list),
+    // `if()`, `elseif()`, `while()`: an empty condition is false
+    if_command: ($) => command($.if, optional($.argument_list)),
+    elseif_command: ($) => command($.elseif, optional($.argument_list)),
     else_command: ($) => command($.else, optional($.argument_list)),
     endif_command: ($) => command($.endif, optional($.argument_list)),
     if_condition: ($) => seq($.if_command, repeat(choice($.body, $.elseif_command, $.else_command)), $.endif_command),
 
     foreach_command: ($) => command($.foreach, $.argument_list),
-    endforeach_command: ($) => command($.endforeach, optional($.argument)),
+    endforeach_command: ($) => endCommand($.endforeach, $),
     foreach_loop: ($) => seq($.foreach_command, $.body, $.endforeach_command),
 
-    while_command: ($) => command($.while, $.argument_list),
-    endwhile_command: ($) => command($.endwhile, optional(seq(/\s*/, $.argument, /\s*/))),
+    while_command: ($) => command($.while, optional($.argument_list)),
+    endwhile_command: ($) => endCommand($.endwhile, $),
     while_loop: ($) => seq($.while_command, $.body, $.endwhile_command),
 
     function_command: ($) => command($.function, $.argument_list),
@@ -110,6 +127,14 @@ function commandName(name) {
 
 function commandNames(...names) {
   return Object.assign({}, ...names.map(commandName));
+}
+
+// `endforeach(x)` holds its argument; `endforeach( x )`, `endforeach(f ${files})`
+// and `endwhile(A AND B)` an argument list: CMake reads any arguments here
+// (foreach compares the first with its loop variable, while all of them with
+// its condition)
+function endCommand(name_rule, $) {
+  return prec(1, command(name_rule, optional(choice($.argument, $.argument_list))));
 }
 
 function command(name_rule, arg_rule) {

@@ -245,8 +245,10 @@ module.exports = function make_grammar(dialect) {
 
       ellipsis: ($) => token("..."),
 
+      // `a ? b : c ? d : e` is `a ? b : (c ? d : e)`: hclsyntax reads the
+      // predicate as operations only and each result as a whole expression
       conditional: ($) =>
-        prec.left(seq($.expression, "?", $.expression, ":", $.expression)),
+        prec.right(seq($.expression, "?", $.expression, ":", $.expression)),
 
       operation: ($) => choice($.unary_operation, $.binary_operation),
 

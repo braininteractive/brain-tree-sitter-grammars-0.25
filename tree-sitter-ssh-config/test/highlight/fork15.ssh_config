@@ -1,0 +1,7 @@
+Compression true
+#           ^^^^ @constant.builtin
+ForwardAgent No
+#            ^^ @constant.builtin
+Protocol 2
+# <- @keyword
+#        ^ @string

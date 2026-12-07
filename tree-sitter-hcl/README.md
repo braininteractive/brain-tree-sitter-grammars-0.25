@@ -33,6 +33,21 @@
 > packer-plugin-amazon + vault 4696/4728 → 4716/4728 (the 12 left are terragrunt's invalid test
 > fixtures).
 > **Licence:** Apache-2.0, unchanged (upstream licence is not MIT/BSD/ISC).
+> **fork.19 — checked against hclsyntax** (hashicorp/hcl v2.25.0 `ParseConfig`; one fact per attribute
+> and block: name, label count, value shape two levels deep: operators, conditionals, calls, collections,
+> templates, traversal steps). Local corpus: 3,791 of 3,830 clean before and after, 0 regressions, 2
+> changed trees (the fix below); of the 3,605 files hclsyntax accepts, 3,603 → 3,605 agree and none fail
+> here (the 225 it rejects are HCL 1 configurations and fixtures, Terraform ≤ 0.11 inputs and invalid
+> fixtures; 186 of them parse here, HCL 1 forms being accepted since fork.13). Two rounds of fresh repos (9
+> projects, 6,797 files) found nothing new. Parse table 691 states, unchanged; node-types unchanged;
+> speed unchanged (paired CPU time). Fix, in `make_grammar.js` (both `hcl_ng` and `dialects/terraform`
+> regenerated): `a ? b : c ? d : e` is `a ? b : (c ? d : e)`, as hclsyntax reads it
+> (`parseTernaryConditional`: the predicate holds operations only, each result is a whole expression; the
+> spec's `Conditional = Expression "?" Expression ":" Expression` leaves the grouping open). It was
+> `(a ? b : c) ? d : e`. Corrected expectation: upstream test "nested conditional expression expression
+> without parentheses" (`conditionals.txt`). Case: `test/corpus/fork15_xcheck.txt` (1). Known
+> differences: HCL 1 interpolation inside strings (`"${element(split(\",\", x))}"`); attributes need no
+> line break between them (`a = 1 b = 2` parses); nested splats (`x.*.*`) parse.
 
 tree-sitter grammar for the [HCL](https://github.com/hashicorp/hcl/blob/main/hclsyntax/spec.md) language
 

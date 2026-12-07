@@ -32,7 +32,9 @@ module.exports = grammar({
     ),
 
     output_directive: $ => seq(
-      choice('<%=', '<%==', '<%|=', '<%|==', '<%-', 'xyz'),
+      // (fork: upstream also listed `xyz` here, so text starting with `xyz`
+      // right after a tag, as in `%>xyz</p>`, opened an output directive)
+      choice('<%=', '<%==', '<%|=', '<%|==', '<%-'),
       optional($.code),
       choice('%>', '-%>', '=%>'),
     ),

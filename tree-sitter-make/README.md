@@ -29,6 +29,40 @@
 > kernel, drm, tools) + git + redis 409/559 → 559/559; buildroot + postgres + u-boot + glib
 > 1947/2318 → 2318/2318.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
+> **fork.19 — checked against GNU make 4.4.1** (manual, `src/read.c`, `src/function.c`; make reads a
+> makefile by running it, so its own test suite is the reference: of its 877 makefiles that make
+> accepts, 761 → 811 parse clean). Local corpus 9,237 → 9,242 of 9,245 clean, 0 regressions, 1,737
+> files with changed trees (the fixes below); seven rounds of fresh repos (34 projects, 11,209 files)
+> until two rounds found nothing new. Parse table 2,850 → 2,905 states, lexer 262 → 276 states;
+> real-code speed unchanged (instructions per corpus pass). node-types additive: `load_directive`;
+> `:::=`, `&::`, `load`, `-load`; nested directive modifiers; computed `undefine` names;
+> `substitution_reference.text` takes `|`. Fixes, as make reads them:
+> 1. Function arguments split where make splits them: at most the function's own count (`$(if a,b,c,d)`
+>    has the third argument `c,d`; `call`, `and`, `or` take any number), never at commas inside nested
+>    parentheses; `\` before a comma or a parenthesis is text (`$(subst \,/,$(P))`, `$(strip \)`); an
+>    empty argument is a zero-width `text`.
+> 2. A function name needs a blank after it: `$(dir)`, `$(info)` are variables.
+> 3. Automatic variables: `$|` is one, `$/` is not; `$$|`, `$$/` are an escaped dollar; only a single
+>    character (with `D` or `F`) is one inside `$(...)`: `$(%-objs)`, `$(@x)` are other variables.
+> 4. `$` before a line continuation joins the lines (`$\`, manual 3.1.1).
+> 5. Rule lines without targets (`: a.o`, `&:`, ignored by make); `a b &:: c`.
+> 6. `:::=`; computed `undefine` names; `export`, `unexport`, `override`, `private` in any order.
+> 7. `load` / `-load` directives (upstream's "Missing features" list below predates this).
+> 8. Names: negated glob brackets (`a.[!o]*`), a leading `!` (`$(!CONFIG_X)`), a backslash before any
+>    character (`$(TOPDIR)\Make.defs`).
+> 9. A recipe line holding only a prefix (tab + `@`): was an error, or took the next line as its command.
+> 10. A conditional argument of punctuation only (`ifeq ($(X),:)`); `VPATH = :src`.
+> Corrected expectations (arguments split as in 1 and 2): fork tests "Function names used as variable
+> names", "Empty variable, empty argument, colon in a variable name", "Brace-delimited function calls",
+> "Empty arguments after the first", "A line holding only a variable reference"; upstream tests "Export
+> with nested functions", "Pattern rule with order-only prerequisites and eval", "Doctest recipe with
+> continuation and $(call ...)". Cases: `test/corpus/fork15_xcheck.mk` (14). Known differences: custom
+> `.RECIPEPREFIX` (40 of the 66 test-suite files left); a comma, `|`, `<` or `(` in a name (`.PHONY: a,
+> b`, `, := ,`, `(%): %`): each pushes the lexer past 300 states, where `tree-sitter generate` turns
+> compiler optimization off (7% more instructions per parse); `$(@F:a=b)` (`substitution_reference.text`
+> would hold two nodes); braces in a replacement (`$(X:%=\in{%})`, +3% states); directive names as
+> variable names (`export = 1`); recipe lines after a line that expands to a rule header or to nothing
+> (`$(call rule,x)`); free text in a conditional branch make never reads (`ifneq (,)`).
 
 # tree-sitter-make
 Tree-sitter-make is a Make parser intended to be used for syntax highlighting.

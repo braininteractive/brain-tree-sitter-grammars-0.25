@@ -16,6 +16,25 @@
 > (29,957 files) against fork.13: 0 regressions, 0 changed trees. Corpus: existing `statements.txt`
 > cases. Test: `tests/node_types.rs` (every visible named kind has a node-types entry). Regenerate with `tree-sitter-python@0.23.5` in `node_modules`.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE (now packaged).
+> **fork.19 — checked against starlark-go** (`syntax.Parse` with every dialect option; one fact per
+> statement: its kind, callee, argument and assignment shapes two levels deep). Local corpus: 29,957 of
+> 29,957 clean before and after, 0 regressions, 0 changed trees; of the 29,941 files starlark-go reads,
+> all 29,929 it accepts agree (it rejects 12 more for unknown string escapes such as `"\."`, which this
+> grammar still accepts). Five rounds of fresh repos (25 projects, 23,632 files) until two rounds found
+> nothing new. Parse table 2,267 → 2,266 states, 106 → 104 tokens; real-code speed unchanged
+> (instructions per corpus pass); node-types unchanged. Fixes:
+> 1. `assert_eq(a, b)`, `assert_ne(...)`, `assert_contains(...)`, `assert_fails(...)`, `assert_(...)` are
+>    calls: of these names only `assert` is reserved (spec, Lexical elements). They were assertion
+>    statements whose expression was the argument tuple.
+> 2. After `assert.`, every function of starlark-go's test module (`starlarktest/assert.star`): `true`,
+>    `lt` and `fail` join `eq`, `ne`, `contains`, `fails` (an error before).
+> 3. A statement starting with `match` that is no match statement (`match(a, b)`, `match[0] = 1`,
+>    `match - x`): `match` is no Starlark keyword, so Python's conflict that tries both readings is kept
+>    (an error before).
+> Cases: `test/corpus/fork15_xcheck.txt` (3). Known differences, unchanged: `assert` stays reserved as
+> the spec says (`assert = module(...)` is an error; starlark-go accepts it for its own tests); type
+> annotations (Buck2) and `f"..."` prefixes parse, as in Python; `type X = ...` aliases, generator
+> arguments and implicit string concatenation stay errors (starlark-go rejects them too).
 
 # tree-sitter-starlark
 

@@ -1,0 +1,10 @@
+====================
+Text starting with xyz after a tag
+====================
+<p><%= name %>xyz</p>xyz
+---
+
+(template
+  (content)
+  (output_directive (code))
+  (content))

@@ -122,6 +122,7 @@ static bool scan_path_start(TSLexer *lexer) {
 
   bool have_sep = false;
   bool have_after_sep = false;
+  bool last_sep = false;
   int32_t c = lexer->lookahead;
 
   // unlike string_fragments which which are preceded by initial token (i.e.
@@ -139,11 +140,19 @@ static bool scan_path_start(TSLexer *lexer) {
     c = lexer->lookahead;
 
     if (c == '/') {
+      // no path holds `//`, the update operator: each `/` of a path is followed
+      // by a path character or an interpolation. `a//b` is `a // b`, `x //y`
+      // applies no path (Nix lexer: PATH, `(\/{PATH_CHAR}+)+`)
+      if (last_sep) {
+        return have_after_sep;
+      }
       have_sep = true;
+      last_sep = true;
     } else if (is_path_char(c)) {
       if (have_sep) {
         have_after_sep = true;
       }
+      last_sep = false;
     } else if (c == '$') {
       // starting a interpolation,
       // so we have a valid token as long as we've seen a separator.

@@ -1,0 +1,230 @@
+====================
+Noparse body is text up to the end tag (blanks before >, empty body)
+====================
+
+<#noparse>${a} <#if x></#noparse >${b}<#noparse ></#noparse>
+
+---
+
+(template
+  (content)
+  (directive
+    (angle_directive
+      (directive_name)))
+  (content)
+  (directive
+    (angle_directive
+      (directive_name)
+      (directive_content)))
+  (interpolation
+    (expression))
+  (directive
+    (angle_directive
+      (directive_name)
+      (directive_content)))
+  (directive
+    (angle_directive
+      (directive_name)))
+  (content))
+
+====================
+Noparse in camel case
+====================
+
+<#noParse>${x} <#-- y --></#noParse>
+
+---
+
+(template
+  (content)
+  (directive
+    (angle_directive
+      (directive_name)))
+  (content)
+  (directive
+    (angle_directive
+      (directive_name)))
+  (content))
+
+====================
+Noparse and legacy comment in square-bracket syntax
+====================
+
+[#noparse][#if]${y}[/#noparse][#comment]z[/#comment]
+
+---
+
+(template
+  (content)
+  (directive
+    (square_directive
+      (directive_name)))
+  (content)
+  (directive
+    (square_directive
+      (directive_name)))
+  (comment
+    (comment_content))
+  (content))
+
+====================
+Angle-bracket comment ends at -->, not at --]
+====================
+
+<#-- a --] b -->c
+
+---
+
+(template
+  (content)
+  (comment
+    (comment_content))
+  (content))
+
+====================
+Square-bracket comment ends at --], not at -->
+====================
+
+[#-- d --> e --]f
+
+---
+
+(template
+  (content)
+  (comment
+    (comment_content))
+  (content))
+
+====================
+Comment inside a directive or an interpolation
+====================
+
+<#if x <#-- > --> >y</#if>${a <#-- } --> }
+
+---
+
+(template
+  (content)
+  (directive
+    (angle_directive
+      (directive_name)
+      (directive_content)))
+  (content)
+  (directive
+    (angle_directive
+      (directive_name)))
+  (interpolation
+    (expression))
+  (content))
+
+====================
+Legacy comment directive
+====================
+
+<#comment>${x} <#if></#comment><#comment ></comment >
+
+---
+
+(template
+  (content)
+  (comment
+    (comment_content))
+  (comment)
+  (content))
+
+====================
+Tag openers before a non-name are text
+====================
+
+a <# b ${x} --> </# c <#1 [#-x [/#]
+
+---
+
+(template
+  (content)
+  (interpolation
+    (expression))
+  (content))
+
+====================
+String literal ends at its first unescaped quote
+====================
+
+<#assign s = "<a href=\"${u}\">" t = '${x!\'\'}'>${s}
+
+---
+
+(template
+  (content)
+  (directive
+    (angle_directive
+      (directive_name)
+      (directive_content)))
+  (interpolation
+    (expression))
+  (content))
+
+====================
+User directive called on an expression
+====================
+
+<@"<#t>"?interpret/><@m?with_args({}) a=1/>
+
+---
+
+(template
+  (content)
+  (directive
+    (angle_user_directive
+      (directive_content)))
+  (directive
+    (angle_user_directive
+      (directive_name)
+      (directive_content)))
+  (content))
+
+====================
+Escapes and @ in names
+====================
+
+<@my\-macro x=1/><@a\.b\:c/><#assign n@x = 1>
+
+---
+
+(template
+  (content)
+  (directive
+    (angle_user_directive
+      (directive_name)
+      (directive_content)))
+  (directive
+    (angle_user_directive
+      (directive_name)))
+  (directive
+    (angle_directive
+      (directive_name)
+      (directive_content)))
+  (content))
+
+====================
+Legacy numerical interpolation and # in text
+====================
+
+Total: #{n; m2M5} <a href="#{anchor}">#{x}</a> # #a ##{y}
+
+---
+
+(template
+  (content)
+  (interpolation
+    (expression))
+  (content)
+  (interpolation
+    (expression))
+  (content)
+  (interpolation
+    (expression))
+  (content)
+  (interpolation
+    (expression))
+  (content))

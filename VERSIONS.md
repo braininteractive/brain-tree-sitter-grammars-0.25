@@ -1,6 +1,50 @@
 # VERSIONS.md — Grammar Manifest
 
-**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.18`**, which the moving tag `latest` follows (fork.13 to fork.18: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.19`**, which the moving tag `latest` follows (fork.13 to fork.19: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+
+## fork.19 — build files and templates checked against their own parsers; Batch lone `)` (2026-12-07, tag `v0.25.0-fork.19`)
+
+**Follow the newest release:** the tag `latest` always points at the newest fork tag; pin the fork tag for a fixed version.
+
+Fourteen more grammars, each compared on real code with its language's own parser in rounds of fresh public projects,
+most until two rounds in a row found nothing new (each README's fork.19 block has the reference, the rounds, every fix
+and what is left). Every grammar was regenerated from its `grammar.js` and gives the committed sources byte for byte; each
+passes its corpus, `cargo test` and, where the scanner changed, `tree-sitter fuzz` on three seeds; AddressSanitizer
+finds nothing on the local corpus.
+
+| grammar | compared with | local corpus against fork.18 |
+|---|---|---|
+| make | GNU make 4.4.1 (its own test suite: 761 → 811 of 877 accepted files read alike) | 9,242 of 9,245 clean; 5 fixed, 0 worse; 1,737 trees changed |
+| cmake | cmakelang 0.6.13 (20 projects, 16,869 files) | 1,213 of 1,219 clean; 0 worse; 36 trees changed |
+| hcl (and its Terraform dialect) | hclsyntax (hashicorp/hcl v2.25) | 3,791 of 3,830 clean; 0 worse; 2 trees changed; node-types identical |
+| nginx | crossplane 0.5.8 | no local files |
+| starlark | starlark-go `syntax.Parse` | 20,000 of 20,000 clean; no tree changed |
+| nix | rnix-parser 0.15.1 (26 projects, 60,740 files) | 163 of 163 clean; no tree changed |
+| ssh-config | paramiko 5.1.0 `SSHConfig.parse` | no local files |
+| jinja2 | Jinja 3.1.6 `Environment.parse` | 2,330 of 2,330 clean; 585 trees changed |
+| twig | Twig 3.31.1 (tokenize and parse) | 760 of 760 clean; 660 trees changed (white space between tags is `content`) |
+| blade | Laravel 13's `BladeCompiler` | 374 of 375 clean; 0 worse; 39 trees changed; parse table 7,352 → 5,333 states |
+| embedded-template (ERB / EJS) | Ruby 4.0's ERB and EJS tag scans | 633 of 633 clean; no tree changed |
+| go-template | Go's `text/template/parse` (Go 1.27) | 2,451 of 2,459 clean; 1 fixed, 0 worse |
+| freemarker | FreeMarker 2.3.34 (parse only) | 3,850 of 3,854 clean; 0 worse; 8 trees changed |
+| jsp | Apache Jasper (Tomcat 9.0) | 4,703 of 4,711 clean; 2 fixed, 2 worse (below); 4,050 trees changed (directive structure) |
+
+- **Known limit (JSP):** two Tomcat test pages switch EL off (`isELIgnored`, `deferredSyntaxAllowedAsLiteral`), so their
+  `${…}` / `#{…}` text is literal; the grammar always reads it as EL, and these two pages now show errors.
+- **Trees that change on purpose** are listed in each README; node-types changes that are not purely additions are in
+  `tools/release-accepted-changes.txt`: Jinja's `inline` kind and the anonymous `##` / `end…` tokens are gone (a `##`
+  line is content unless a line-comment prefix is set), and Blade's `verbatim` holds one `text` node.
+- Liquid stays at fork.18: its new version fails incremental reparsing (`tree-sitter fuzz`) on comments and raw bodies.
+
+- **Batch: a `)` alone on its line, with no block open, is an `empty_paren_comment`.** cmd reads such a `)` like a REM
+  when the parser looks for a command and no parenthesis is open (the documented phase-2 rule that `paren_comment`
+  already follows for `) text`); fork.18 gave an ERROR. A `)` inside a block still closes it, and `) text` stays a
+  `paren_comment`.
+  - node-types: additions only (new kind `empty_paren_comment`, a child of `program` and `block`).
+  - The upstream recovery test "unmatched close does not change later block depth" is corrected in place.
+  - Real code: the 4 copies of WildFly's `standalone.bat` now parse clean; 1,580 of the 1,585 local `.bat` / `.cmd`
+    files parse with no ERROR or MISSING node (the other 5 are not batch: OS/400 CL and OS/2 REXX); no other tree
+    changes. Parse table 2,725 → 2,727 states; `tree-sitter fuzz` passes on six seeds.
 
 ## fork.18 — Sass and PowerShell checked against their own parsers (2026-12-07, tag `v0.25.0-fork.18`)
 

@@ -10,6 +10,7 @@ exports.rules = {
       $.list_literal,
       $.tuple_literal,
       $.string_literal,
+      $.concatenated_string,
       $.dict_literal,
     ),
   boolean_literal: _ => choice('true', 'false'),
@@ -50,6 +51,9 @@ exports.rules = {
     prec(1, seq('(', commaSep($.expression), optional(','), ')')),
   dict_literal: $ =>
     seq('{', commaSep(seq($.expression, ':', $.expression)), optional(','), '}'),
+
+  // `'a' "b"`: adjacent strings make one string
+  concatenated_string: $ => seq($.string_literal, repeat1($.string_literal)),
 
   // `/\\./`: any escape, so `"a \\"` ends at its second quote.
   string_literal: _ =>

@@ -166,6 +166,10 @@
     }
   },
   {
+    "type": "#{",
+    "named": false
+  },
+  {
     "type": "$",
     "named": false
   },
@@ -202,7 +206,15 @@
     "named": false
   },
   {
+    "type": "<#comment>",
+    "named": false
+  },
+  {
     "type": "</#",
+    "named": false
+  },
+  {
+    "type": "</#comment>",
     "named": false
   },
   {
@@ -230,7 +242,15 @@
     "named": false
   },
   {
+    "type": "[#comment]",
+    "named": false
+  },
+  {
     "type": "[/#",
+    "named": false
+  },
+  {
+    "type": "[/#comment]",
     "named": false
   },
   {

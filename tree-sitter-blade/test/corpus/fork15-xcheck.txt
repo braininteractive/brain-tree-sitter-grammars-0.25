@@ -1,0 +1,1052 @@
+=======================================================
+@verbatim body with an echo and an unclosed @if is text
+=======================================================
+
+@verbatim
+    {{ a }}
+    @if(x)
+@endverbatim
+---
+
+(document
+  (verbatim
+    (directive_start)
+    (text)
+    (directive_end)))
+
+========================================
+Echo and raw echo in a script
+========================================
+
+<script>
+  var a = {{ $a }};
+  var b = {!! $b !!};
+</script>
+---
+
+(document
+  (script_element
+    (start_tag
+      (tag_name))
+    (raw_text)
+    (php_statement
+      (php_only))
+    (raw_text)
+    (php_statement
+      (php_only))
+    (raw_text)
+    (end_tag
+      (tag_name))))
+
+=================================================================
+@json, a Blade comment and an echo inside a JS string in a script
+=================================================================
+
+<script>
+  var c = @json($c);
+  {{-- note --}}
+  var d = "{{ $d }}";
+</script>
+---
+
+(document
+  (script_element
+    (start_tag
+      (tag_name))
+    (raw_text)
+    (directive)
+    (parameter)
+    (raw_text)
+    (comment)
+    (raw_text)
+    (php_statement
+      (php_only))
+    (raw_text)
+    (end_tag
+      (tag_name))))
+
+============================================================
+Escaped echo, word@name and @@name in a script stay raw text
+============================================================
+
+<script>
+  var t = "@{{ x }}"; a@json(b); @@json(c);
+</script>
+---
+
+(document
+  (script_element
+    (start_tag
+      (tag_name))
+    (raw_text)
+    (end_tag
+      (tag_name))))
+
+=========================================================
+Echo in a style; an empty script keeps its empty raw_text
+=========================================================
+
+<style>
+  .a { color: {{ $color }}; }
+</style>
+<script></script>
+---
+
+(document
+  (style_element
+    (start_tag
+      (tag_name))
+    (raw_text)
+    (php_statement
+      (php_only))
+    (raw_text)
+    (end_tag
+      (tag_name)))
+  (script_element
+    (start_tag
+      (tag_name))
+    (raw_text)
+    (end_tag
+      (tag_name))))
+
+=========================================
+Script holding only an echo or only @json
+=========================================
+
+<script>{{ $a }}</script>
+<script>@json($a)</script>
+---
+
+(document
+  (script_element
+    (start_tag
+      (tag_name))
+    (php_statement
+      (php_only))
+    (end_tag
+      (tag_name)))
+  (script_element
+    (start_tag
+      (tag_name))
+    (directive)
+    (parameter)
+    (end_tag
+      (tag_name))))
+
+======================================================================================
+Whitespace before an echo or a directive in a quoted attribute value is attribute text
+======================================================================================
+
+<div class="a {{ $b }} @if($c) d @endif"></div>
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value)
+          (php_statement
+            (php_only))
+          (attribute_value)
+          (conditional
+            (directive_start)
+            (parameter)
+            (text)
+            (directive_end)))))
+    (end_tag
+      (tag_name))))
+
+========================================
+Tag name with an underscore
+========================================
+
+<my_tag></my_tag>
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name))
+    (end_tag
+      (tag_name))))
+
+============================================
+@continue and @break in an @if inside a loop
+============================================
+
+@foreach ($items as $item)
+    @if ($item->hidden)
+        @continue
+    @endif
+    @if ($item->last) @break @endif
+@endforeach
+---
+
+(document
+  (loop
+    (directive_start)
+    (parameter)
+    (conditional
+      (directive_start)
+      (parameter)
+      (directive)
+      (directive_end))
+    (conditional
+      (directive_start)
+      (parameter)
+      (directive)
+      (directive_end))
+    (directive_end)))
+
+========================================
+@isset and @can closed by @endif
+========================================
+
+@isset($a)
+    a
+@endif
+@can('edit')
+    b
+@endif
+---
+
+(document
+  (conditional
+    (directive_start)
+    (parameter)
+    (text)
+    (directive_end))
+  (conditional
+    (directive_start)
+    (parameter)
+    (text)
+    (directive_end)))
+
+===================================================
+PHP block with < and a quoted ?>, and a triple echo
+===================================================
+
+<?php if ($a < $b) { echo '?>'; } ?>
+<p>{{{ $c }}}</p>
+---
+
+(document
+  (php_statement
+    (php_tag)
+    (php_only)
+    (php_end_tag))
+  (element
+    (start_tag
+      (tag_name))
+    (php_statement
+      (php_only))
+    (end_tag
+      (tag_name))))
+
+========================================
+Custom directive among attributes
+========================================
+
+<button @action('save') @click="go">x</button>
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (directive)
+        (parameter))
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (text)
+    (end_tag
+      (tag_name))))
+
+================================================
+Loop among attributes with echo-named attributes
+================================================
+
+<div @foreach($attrs as $k => $v) {{ $k }}="{{ $v }}" @endforeach></div>
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (loop
+          (directive_start)
+          (parameter)
+          (attribute
+            (php_statement
+              (php_only))
+            (quoted_attribute_value
+              (php_statement
+                (php_only))))
+          (directive_end))))
+    (end_tag
+      (tag_name))))
+
+========================================
+Escaped echoes are text
+========================================
+
+@{{ $a }} @@{{ $b }}
+---
+
+(document
+  (text))
+
+========================================
+Conditional and loop inside @push
+========================================
+
+@push('scripts')
+    @if ($a)
+        <script src="a.js"></script>
+    @endif
+    @foreach ($b as $c)
+        {{ $c }}
+    @endforeach
+@endpush
+---
+
+(document
+  (stack
+    (directive_start)
+    (parameter)
+    (conditional
+      (directive_start)
+      (parameter)
+      (script_element
+        (start_tag
+          (tag_name)
+          (attribute
+            (attribute_name)
+            (quoted_attribute_value
+              (attribute_value))))
+        (raw_text)
+        (end_tag
+          (tag_name)))
+      (directive_end))
+    (loop
+      (directive_start)
+      (parameter)
+      (php_statement
+        (php_only))
+      (directive_end))
+    (directive_end)))
+
+========================================
+A < that does not start a tag is text
+========================================
+
+<p>a < b and <3</p>
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name))
+    (text)
+    (text)
+    (text)
+    (text)
+    (text)
+    (end_tag
+      (tag_name))))
+
+================================================
+Block directives in a script are flat directives
+================================================
+
+<script>
+  @foreach ($items as $item)
+    add({{ $item->id }});
+  @endforeach
+  @if ($a) x(); @else y(); @endif
+</script>
+---
+
+(document
+  (script_element
+    (start_tag
+      (tag_name))
+    (raw_text)
+    (directive)
+    (parameter)
+    (raw_text)
+    (php_statement
+      (php_only))
+    (raw_text)
+    (directive)
+    (raw_text)
+    (directive)
+    (parameter)
+    (raw_text)
+    (directive)
+    (raw_text)
+    (directive)
+    (raw_text)
+    (end_tag
+      (tag_name))))
+
+===========================================
+HTML comment holding an echo or a directive
+===========================================
+
+<!-- Error: {{ $error }} -->
+<!-- @include('partials.ad') -->
+<!-- plain -->
+---
+
+(document
+  (comment
+    (php_statement
+      (php_only)))
+  (comment
+    (directive)
+    (parameter))
+  (comment))
+
+========================================
+Blade comment ends at the first --}}
+========================================
+
+{{-- a - -}} b -}} c --}}
+---
+
+(document
+  (comment))
+
+========================================
+@once with an id inside @section
+========================================
+
+@section('content')
+    @once('chart')
+        <script src="chart.js"></script>
+    @endonce
+@endsection
+---
+
+(document
+  (section
+    (directive_start)
+    (parameter)
+    (once
+      (directive_start)
+      (parameter)
+      (script_element
+        (start_tag
+          (tag_name)
+          (attribute
+            (attribute_name)
+            (quoted_attribute_value
+              (attribute_value))))
+        (raw_text)
+        (end_tag
+          (tag_name)))
+      (directive_end))
+    (directive_end)))
+
+===========================================
+@break followed by text, and after @default
+===========================================
+
+@switch($type)
+    @case('a')
+        A
+        @break;
+    @default
+        D
+        @break
+@endswitch
+---
+
+(document
+  (switch
+    (directive_start)
+    (parameter)
+    (directive)
+    (parameter)
+    (text)
+    (directive)
+    (text)
+    (directive)
+    (text)
+    (directive)
+    (directive_end)))
+
+=====================================================
+@php block among attributes and in an attribute value
+=====================================================
+
+<span @if($a) @php $t = $b->title(); @endphp title="{{ $t }}" @endif data-x="@php echo $c->x(); @endphp">s</span>
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (conditional
+          (directive_start)
+          (parameter)
+          (attribute
+            (php_statement
+              (directive_start)
+              (php_only)
+              (directive_end)))
+          (attribute
+            (attribute_name)
+            (quoted_attribute_value
+              (php_statement
+                (php_only))))
+          (directive_end)))
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (php_statement
+            (directive_start)
+            (php_only)
+            (directive_end)))))
+    (text)
+    (end_tag
+      (tag_name))))
+
+=========================================
+Elements left open at the end of the file
+=========================================
+
+<div class="a">
+<div class="b">
+x
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (element
+      (start_tag
+        (tag_name)
+        (attribute
+          (attribute_name)
+          (quoted_attribute_value
+            (attribute_value))))
+      (text))))
+
+===================================================================
+Element whose tag name is an echo, left open at the end of the file
+===================================================================
+
+<{{ $tag }} class="a">
+x
+---
+
+(document
+  (element
+    (start_tag
+      (php_statement
+        (php_only))
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (text)))
+
+============================================================
+End tag whose tag name is an echo, with no such element open
+============================================================
+
+</{{ $tag }}>
+---
+
+(document
+  (erroneous_end_tag
+    (php_statement
+      (php_only))))
+
+=====================================================
+Element whose tag name is an echo, ended by its block
+=====================================================
+
+<div>@if($a)<{{ $t }}>x@endif</div>
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name))
+    (conditional
+      (directive_start)
+      (parameter)
+      (element
+        (start_tag
+          (php_statement
+            (php_only)))
+        (text))
+      (directive_end))
+    (end_tag
+      (tag_name))))
+
+================================================
+Package directive name without arguments is text
+================================================
+
+@import "tailwindcss";
+---
+
+(document
+  (text))
+
+============================================
+Bogus comments and a stray quote, as in HTML
+============================================
+
+<p></</p>
+<![CDATA[x]]>
+<b class="a"">c</b>
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name))
+    (comment)
+    (comment)
+    (element
+      (start_tag
+        (tag_name)
+        (attribute
+          (attribute_name)
+          (quoted_attribute_value
+            (attribute_value)))
+        (attribute
+          (attribute_name)))
+      (text)
+      (end_tag
+        (tag_name)))))
+
+===========================================
+Built-in directive names in any letter case
+===========================================
+
+@guest
+  <p>a</p>
+@endGuest
+@if($a)
+  <td>x
+@elseIf($b)
+  y
+@Else
+  z
+@endIf
+@foreach($xs as $x)
+  {{ $x }}
+@endForeach
+@section('s')
+  b
+@endSection
+<div @if($x) class="a" @endIf></div>
+<script>
+  @if($x) var a = 1; @endIf
+</script>
+---
+
+(document
+  (conditional
+    (directive_start)
+    (element
+      (start_tag
+        (tag_name))
+      (text)
+      (end_tag
+        (tag_name)))
+    (directive_end))
+  (conditional
+    (directive_start)
+    (parameter)
+    (element
+      (start_tag
+        (tag_name))
+      (text))
+    (conditional_keyword
+      (directive)
+      (parameter))
+    (text)
+    (conditional_keyword
+      (directive))
+    (text)
+    (directive_end))
+  (loop
+    (directive_start)
+    (parameter)
+    (php_statement
+      (php_only))
+    (directive_end))
+  (section
+    (directive_start)
+    (parameter)
+    (text)
+    (directive_end))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (conditional
+          (directive_start)
+          (parameter)
+          (attribute
+            (attribute_name)
+            (quoted_attribute_value
+              (attribute_value)))
+          (directive_end))))
+    (end_tag
+      (tag_name)))
+  (script_element
+    (start_tag
+      (tag_name))
+    (raw_text)
+    (directive)
+    (parameter)
+    (raw_text)
+    (directive)
+    (raw_text)
+    (end_tag
+      (tag_name))))
+
+==================================================
+CDATA sections holding Blade constructs run to ]]>
+==================================================
+
+<item>
+  <title><![CDATA[{{ $item->title }}]]></title>
+  <description><![CDATA[@if($item->image)<img src="{{ $item->image }}" />@endif{!! $item->summary !!}]]></description>
+  <guid><![CDATA[plain > text]]></guid>
+</item>
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name))
+    (element
+      (start_tag
+        (tag_name))
+      (comment
+        (php_statement
+          (php_only)))
+      (end_tag
+        (tag_name)))
+    (element
+      (start_tag
+        (tag_name))
+      (comment
+        (directive)
+        (parameter)
+        (php_statement
+          (php_only))
+        (directive)
+        (php_statement
+          (php_only)))
+      (end_tag
+        (tag_name)))
+    (element
+      (start_tag
+        (tag_name))
+      (comment)
+      (end_tag
+        (tag_name)))
+    (end_tag
+      (tag_name))))
+
+=================================================
+@guest and @auth without a guard among attributes
+=================================================
+
+<button class="btn" @guest disabled @endguest @auth(admin) data-admin @endauth @click="like">Like</button>
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value)))
+      (attribute
+        (conditional
+          (directive_start)
+          (attribute
+            (attribute_name))
+          (directive_end)))
+      (attribute
+        (conditional
+          (directive_start)
+          (parameter)
+          (attribute
+            (attribute_name))
+          (directive_end)))
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (text)
+    (end_tag
+      (tag_name))))
+
+======================================================
+Escaped echoes after a letter and after @@ in a script
+======================================================
+
+<script type="text/x-template">
+  v@{{ theme.version }} @@{{ raw }} {{ $real }}
+</script>
+---
+
+(document
+  (script_element
+    (start_tag
+      (tag_name)
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (raw_text)
+    (php_statement
+      (php_only))
+    (raw_text)
+    (end_tag
+      (tag_name))))
+
+========================================
+End tags with attributes
+========================================
+
+<x-modal>
+  <x-slot name="heading">Help</x-slot name="heading">
+</x-modal>
+<div class="panel"></div class="panel">
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name))
+    (element
+      (start_tag
+        (tag_name)
+        (attribute
+          (attribute_name)
+          (quoted_attribute_value
+            (attribute_value))))
+      (text)
+      (end_tag
+        (tag_name)
+        (attribute
+          (attribute_name)
+          (quoted_attribute_value
+            (attribute_value)))))
+    (end_tag
+      (tag_name)))
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (end_tag
+      (tag_name)
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))))
+
+======================================================
+@php block whose code starts with ( and an inline @php
+======================================================
+
+@php
+    (string) $term = setting('terms', 0);
+@endphp
+@php($inline = 1)
+<p>{{ $term }}</p>
+---
+
+(document
+  (php_statement
+    (directive_start)
+    (php_only)
+    (directive_end))
+  (php_statement
+    (directive)
+    (parameter))
+  (element
+    (start_tag
+      (tag_name))
+    (php_statement
+      (php_only))
+    (end_tag
+      (tag_name))))
+
+=======================================================================
+@guest without a guard in an attribute value, and an email that is text
+=======================================================================
+
+<div class="flex @guest pb-20 @endguest mt-4" title="guest@guest.com"></div>
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name)
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value)
+          (conditional
+            (directive_start)
+            (text)
+            (directive_end))
+          (attribute_value)))
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (end_tag
+      (tag_name))))
+
+==============================================================
+Custom block directives whose name starts with a built-in name
+==============================================================
+
+@canBeImpersonated($user)
+  <a href="#">Login as</a>
+@endCanBeImpersonated
+@envelope($x)
+<p>{{ $a }}</p>
+@endenvelope
+@role('admin')
+  x
+@endrole
+---
+
+(document
+  (conditional
+    (directive_start)
+    (parameter)
+    (element
+      (start_tag
+        (tag_name)
+        (attribute
+          (attribute_name)
+          (quoted_attribute_value
+            (attribute_value))))
+      (text)
+      (end_tag
+        (tag_name)))
+    (directive_end))
+  (conditional
+    (directive_start)
+    (parameter)
+    (element
+      (start_tag
+        (tag_name))
+      (php_statement
+        (php_only))
+      (end_tag
+        (tag_name)))
+    (directive_end))
+  (conditional
+    (directive_start)
+    (parameter)
+    (text)
+    (directive_end)))
+
+========================================
+@section whose name is a call
+========================================
+
+@section(Config::get('a.b'))
+  <p>x</p>
+@stop
+@section('title', 'A ' . (f() ? 'b' : ''))
+---
+
+(document
+  (section
+    (directive_start)
+    (parameter)
+    (parameter
+      (parameter))
+    (element
+      (start_tag
+        (tag_name))
+      (text)
+      (end_tag
+        (tag_name)))
+    (directive_end))
+  (section
+    (directive)
+    (parameter)
+    (parameter)
+    (parameter
+      (parameter)
+      (parameter)
+      (parameter))))
+
+==========================================================
+Any markup or Blade inside @persist, and an empty @persist
+==========================================================
+
+<div>
+@persist('sidebar')
+    @livewire(
+        'sidebar',
+        ['view' => \App\Sidebar::class]
+    )
+    @foreach($a as $b)
+        {{ $b }}
+    @endforeach
+@endpersist
+@persist('empty')
+@endpersist
+</div>
+---
+
+(document
+  (element
+    (start_tag
+      (tag_name))
+    (livewire
+      (directive_start)
+      (parameter)
+      (directive)
+      (parameter)
+      (loop
+        (directive_start)
+        (parameter)
+        (php_statement
+          (php_only))
+        (directive_end))
+      (directive_end))
+    (livewire
+      (directive_start)
+      (parameter)
+      (directive_end))
+    (end_tag
+      (tag_name))))

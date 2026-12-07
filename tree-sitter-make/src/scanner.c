@@ -9,9 +9,19 @@
 //   _empty_line     zero-width: the empty value of `VPATH :=`;
 //   _define_body    the body of a `define`, up to the line of its matching
 //                   `endef`; nested define/endef pairs are counted as GNU make
-//                   counts them (lines not starting with a tab, first word).
+//                   counts them (lines not starting with a tab, first word);
+//   _empty_argument zero-width: an empty function argument before a comma,
+//                   `$(if $(X),,y)`;
+//   _empty_target   zero-width: the missing target of a rule line starting
+//                   with `:` or `&:` (`: a.o`, which make ignores);
+//   _automatic_name zero-width: after `$(` or `${`, an automatic-variable
+//                   character that is the whole name, with an optional `D` or
+//                   `F` (`$(@D)`, `$(<:.c=.o)`); `$(%-objs)` names another
+//                   variable.
 
 #include "tree_sitter/parser.h"
+
+#include <string.h>
 
 enum TokenType {
   EOF_TOKEN,
@@ -20,6 +30,9 @@ enum TokenType {
   DOLLAR_EOL,
   EMPTY_LINE,
   DEFINE_BODY,
+  EMPTY_ARGUMENT,
+  EMPTY_TARGET,
+  AUTOMATIC_NAME,
 };
 
 static bool is_line_end(TSLexer *lexer) {
@@ -158,6 +171,25 @@ bool tree_sitter_make_external_scanner_scan(void *payload, TSLexer *lexer,
     lexer->result_symbol = EMPTY_VALUE;
     return true;
   }
+  if (valid_symbols[AUTOMATIC_NAME] && c != 0 && strchr("@%<?^+|*", c)) {
+    lexer->mark_end(lexer);
+    lexer->advance(lexer, false);
+    c = lexer->lookahead;
+    if (c == 'D' || c == 'F') {
+      lexer->advance(lexer, false);
+      c = lexer->lookahead;
+    }
+    if (c == ')' || c == '}' || c == ':') {
+      lexer->result_symbol = AUTOMATIC_NAME;
+      return true;
+    }
+    return false;
+  }
+  if (valid_symbols[EMPTY_ARGUMENT] && c == ',') {
+    lexer->mark_end(lexer);
+    lexer->result_symbol = EMPTY_ARGUMENT;
+    return true;
+  }
 
   if (valid_symbols[DOLLAR_EOL] && c == '$') {
     lexer->advance(lexer, false);
@@ -165,6 +197,25 @@ bool tree_sitter_make_external_scanner_scan(void *payload, TSLexer *lexer,
     if (c == '\n' || c == '\r' || lexer->eof(lexer)) {
       lexer->mark_end(lexer);
       lexer->result_symbol = DOLLAR_EOL;
+      return true;
+    }
+    return false;
+  }
+  if (valid_symbols[EMPTY_TARGET] &&
+      (c == ' ' || c == '\n' || c == '\r' || c == '&' || c == ':')) {
+    // a rule line, never a recipe line: line breaks and blanks before the
+    // colon, no tab
+    while (c == ' ' || c == '\n' || c == '\r') {
+      lexer->advance(lexer, true);
+      c = lexer->lookahead;
+    }
+    lexer->mark_end(lexer);
+    if (c == '&') {
+      lexer->advance(lexer, false);
+      c = lexer->lookahead;
+    }
+    if (c == ':') {
+      lexer->result_symbol = EMPTY_TARGET;
       return true;
     }
   }

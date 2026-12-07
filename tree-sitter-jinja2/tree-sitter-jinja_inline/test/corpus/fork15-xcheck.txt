@@ -1,0 +1,46 @@
+==================
+Tuple loop targets and trans options in line statements
+==================
+
+# for (fn, title), changes in items
+# trans "menu" trimmed count=n
+# endtrans
+# endfor
+
+---
+
+(source
+  (for_block
+    (for_statement
+      (in_expression
+        (tuple_literal
+          (expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (identifier)))))
+          (expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (identifier))))))
+        (identifier)
+        (binary_operator)
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (identifier)))))))
+    (trans_block
+      (trans_statement
+        (string_literal)
+        (assignment_expression
+          (identifier)
+          (binary_operator)
+          (expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (identifier)))))))
+      (endtrans_statement))
+    (endfor_statement)))

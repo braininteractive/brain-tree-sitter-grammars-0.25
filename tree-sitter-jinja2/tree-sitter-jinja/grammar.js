@@ -2,13 +2,25 @@ const gram = require('../grammar.js');
 const { defineBlocks } = require('../common/blocks.js');
 
 function directive($, rule) {
-  return seq(choice('{%', '{%-', '{%+'), rule, choice('-%}', '%}', '+%}'));
+  return seq(
+    choice('{%', '{%-', '{%+'),
+    rule,
+    choice(
+      '-%}',
+      '%}',
+      '+%}',
+      // `{% if x: %}`: Jinja skips a colon before the end, for Python compatibility
+      alias(/:\s*-%\}/, '-%}'),
+      alias(/:\s*%\}/, '%}'),
+      alias(/:\s*\+%\}/, '+%}'),
+    ),
+  );
 }
 
 module.exports = grammar({
   name: 'jinja',
   extras: _ => [/\s/],
-  externals: $ => [$.raw_start, $._raw_char, $.raw_end, $._inline_words],
+  externals: $ => [$.raw_start, $._raw_char, $.raw_end],
   conflicts: $ => [
     [$.if_block],
     [$.elif_block],
@@ -32,7 +44,6 @@ module.exports = grammar({
       $.render_expression,
       $.content,
       $.raw_block,
-      $.inline,
       $.comment,
       $.if_block,
       $.for_block,
@@ -49,6 +60,10 @@ module.exports = grammar({
     ),
     ...gram.rules,
     ...defineBlocks(directive, $ => $._node),
+
+    // The default Environment has no line comment or line statement prefix:
+    // `## …` and `# for …` lines are text (tree-sitter-jinja_inline parses them).
+    comment: _ => seq('{#', repeat(choice(/[^#]+/, '#')), '#}'),
 
     render_expression: $ =>
       seq(
@@ -70,43 +85,5 @@ module.exports = grammar({
     
     raw_block: $ =>
       seq($.raw_start, alias(repeat($._raw_char), $.raw_body), $.raw_end),
-    inline: $ =>
-      seq(
-        '# ',
-        choice(
-          'if',
-          'endfor',
-          'elif',
-          'else',
-          'endif',
-          'endblock',
-          'endwith',
-          'endfilter',
-          'endmacro',
-          'endcall',
-          'endset',
-          'endtrans',
-          'continue',
-          'break',
-          'debug',
-          'endautoescape',
-          'do',
-          'include',
-          'import',
-          'set',
-          'for',
-          'with',
-          'call',
-          'extends',
-          'macro',
-          'filter',
-          'block',
-          'pluralize',
-          'trans',
-          'autoescape',
-        ),
-        $._inline_words,
-        /\r?\n/,
-      ),
   },
 });

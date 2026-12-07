@@ -72,6 +72,17 @@
 > fingerprint `IF and CALL fields` (tests/cst_fingerprints.rs). Case: `test/corpus/fork17-additions.txt`.
 > Local corpus against fork.16: 0 regressions, 97 trees changed, exactly the 97 files that hold
 > `call :label` (555 calls).
+> **fork.19 (a lone `)`):** with no block open, a `)` alone on its line is an `empty_paren_comment`.
+> cmd's phase 2, as dbenham describes it ("How does the Windows Command Interpreter (CMD.EXE) parse
+> scripts?"): "If the parenthesis counter is 0 and the parser is looking for a command, then `)`
+> functions similar to a REM statement as long as it is immediately followed by a token delimiter,
+> special character, newline, or end-of-file". `paren_comment` (fork.14) already covers the `)` that
+> text follows. node-types: new kind `empty_paren_comment`, a child of `program` and `block`. Parse
+> table 2,725 → 2,727 states. Upstream test corrected in place: `unmatched close does not change later
+> block depth` (recovery.txt) expects `(empty_paren_comment)` where it expected an ERROR; the later
+> block depth is unchanged. Case: `test/corpus/fork19-additions.txt`. Local corpus against fork.17:
+> 0 regressions, 4 files fixed (the copies of WildFly's `standalone.bat`), no other tree changed;
+> 1,580 of 1,585 clean, the 5 others are not batch (OS/400 CL and OS/2 REXX `.cmd` files).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves.
 

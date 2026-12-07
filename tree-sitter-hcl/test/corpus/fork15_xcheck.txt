@@ -1,0 +1,45 @@
+================================================================================
+Conditionals chain to the right
+================================================================================
+
+a = x == "a" ? 1 : x == "b" ? 2 : 3
+
+--------------------------------------------------------------------------------
+
+(config_file
+  (body
+    (attribute
+      (identifier)
+      (expression
+        (conditional
+          (expression
+            (operation
+              (binary_operation
+                (variable_expr
+                  (identifier))
+                (literal_value
+                  (string_lit
+                    (quoted_template_start)
+                    (template_literal)
+                    (quoted_template_end))))))
+          (expression
+            (literal_value
+              (numeric_lit)))
+          (expression
+            (conditional
+              (expression
+                (operation
+                  (binary_operation
+                    (variable_expr
+                      (identifier))
+                    (literal_value
+                      (string_lit
+                        (quoted_template_start)
+                        (template_literal)
+                        (quoted_template_end))))))
+              (expression
+                (literal_value
+                  (numeric_lit)))
+              (expression
+                (literal_value
+                  (numeric_lit))))))))))

@@ -1,0 +1,524 @@
+==================
+Parenthesized and nested tuples as loop targets
+==================
+
+{% for (fn, title), changes in items %}{{ fn }}{% endfor %}
+{% for name, (links, subitems, _) in column %}{% endfor %}
+
+---
+
+(source
+  (content)
+  (for_block
+    (for_statement
+      (in_expression
+        (tuple_literal
+          (expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (identifier)))))
+          (expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (identifier))))))
+        (identifier)
+        (binary_operator)
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (identifier)))))))
+    (render_expression
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier))))))
+    (endfor_statement))
+  (content)
+  (for_block
+    (for_statement
+      (in_expression
+        (identifier)
+        (tuple_literal
+          (expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (identifier)))))
+          (expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (identifier)))))
+          (expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (identifier))))))
+        (binary_operator)
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (identifier)))))))
+    (endfor_statement))
+  (content))
+
+==================
+Trans with a context, trimmed and filtered bindings
+==================
+
+{% trans trimmed prefix=prefix, copyright=line|e %}{{ prefix }}{% endtrans %}
+{% trans "menu" count=n, notrimmed %}{{ count }} item{% pluralize %}{{ count }} items{% endtrans %}
+
+---
+
+(source
+  (content)
+  (trans_block
+    (trans_statement
+      (assignment_expression
+        (identifier)
+        (binary_operator)
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (identifier))))))
+      (assignment_expression
+        (identifier)
+        (binary_operator)
+        (expression
+          (binary_expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (identifier))))
+            (binary_operator)
+            (unary_expression
+              (primary_expression
+                (identifier)))))))
+    (render_expression
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier))))))
+    (endtrans_statement))
+  (content)
+  (trans_block
+    (trans_statement
+      (string_literal)
+      (assignment_expression
+        (identifier)
+        (binary_operator)
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (identifier)))))))
+    (render_expression
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier))))))
+    (content)
+    (pluralize_block
+      (pluralize_statement)
+      (render_expression
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (identifier))))))
+      (content))
+    (endtrans_statement))
+  (content))
+
+==================
+Double-hash lines are text
+==================
+
+## Build stage
+FROM python:3.12
+## {{ title }}
+RUN echo {{ x }} ## trailing
+
+---
+
+(source
+  (content)
+  (render_expression
+    (expression
+      (binary_expression
+        (unary_expression
+          (primary_expression
+            (identifier))))))
+  (content)
+  (render_expression
+    (expression
+      (binary_expression
+        (unary_expression
+          (primary_expression
+            (identifier))))))
+  (content))
+
+==================
+Hash lines that read like line statements are text
+==================
+
+# for production use:
+workers: {{ workers }}
+# set the user
+# raw
+USER {{ user }}
+
+---
+
+(source
+  (content)
+  (render_expression
+    (expression
+      (binary_expression
+        (unary_expression
+          (primary_expression
+            (identifier))))))
+  (content)
+  (render_expression
+    (expression
+      (binary_expression
+        (unary_expression
+          (primary_expression
+            (identifier))))))
+  (content))
+
+==================
+Gettext call with keyword arguments
+==================
+
+{{ _("Sign up with %(provider)s", provider=backend.name) }}
+
+---
+
+(source
+  (content)
+  (render_expression
+    (expression
+      (binary_expression
+        (unary_expression
+          (primary_expression
+            (inline_trans
+              (expression
+                (binary_expression
+                  (unary_expression
+                    (primary_expression
+                      (literal
+                        (string_literal))))))
+              (arg
+                (identifier)
+                (binary_operator)
+                (expression
+                  (expression
+                    (binary_expression
+                      (unary_expression
+                        (primary_expression
+                          (identifier)))))
+                  (expression
+                    (binary_expression
+                      (unary_expression
+                        (primary_expression
+                          (identifier)))))))))))))
+  (content))
+
+==================
+Autoescape with a name or a boolean
+==================
+
+{% autoescape off %}{{ html }}{% endautoescape %}
+{% autoescape true %}{{ html }}{% endautoescape %}
+
+---
+
+(source
+  (content)
+  (autoescape_block
+    (autoescape_statement
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier))))))
+    (render_expression
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier))))))
+    (endautoescape_statement))
+  (content)
+  (autoescape_block
+    (autoescape_statement
+      (boolean_literal))
+    (render_expression
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier))))))
+    (endautoescape_statement))
+  (content))
+
+==================
+Import of a computed template name
+==================
+
+{% import "partials/" ~ lang ~ ".html" as l %}
+{% from config.base ~ "/m.html" import icon %}
+
+---
+
+(source
+  (content)
+  (statement
+    (import_statement
+      (expression
+        (binary_expression
+          (binary_expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (literal
+                    (string_literal)))))
+            (binary_operator)
+            (unary_expression
+              (primary_expression
+                (identifier))))
+          (binary_operator)
+          (unary_expression
+            (primary_expression
+              (literal
+                (string_literal))))))
+      (import_as
+        (identifier))))
+  (content)
+  (statement
+    (import_statement
+      (import_from
+        (expression
+          (expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (identifier)))))
+          (expression
+            (binary_expression
+              (binary_expression
+                (unary_expression
+                  (primary_expression
+                    (identifier))))
+              (binary_operator)
+              (unary_expression
+                (primary_expression
+                  (literal
+                    (string_literal))))))))
+      (identifier)))
+  (content))
+
+==================
+Adjacent strings make one string
+==================
+
+{{ _('Navigate with hotkeys. '
+     "Press h for help.") }}
+
+---
+
+(source
+  (content)
+  (render_expression
+    (expression
+      (binary_expression
+        (unary_expression
+          (primary_expression
+            (inline_trans
+              (expression
+                (binary_expression
+                  (unary_expression
+                    (primary_expression
+                      (literal
+                        (concatenated_string
+                          (string_literal)
+                          (string_literal)))))))))))))
+  (content))
+
+==================
+Unary minus and plus before a name
+==================
+
+{% for i in range(-indent) %}{{ +i }}{% endfor %}{{ a - 1 }}{{ -1 }}
+
+---
+
+(source
+  (content)
+  (for_block
+    (for_statement
+      (in_expression
+        (identifier)
+        (binary_operator)
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (function_call
+                  (identifier)
+                  (arg
+                    (expression
+                      (binary_expression
+                        (unary_expression
+                          (unary_operator)
+                          (unary_expression
+                            (primary_expression
+                              (identifier))))))))))))))
+    (render_expression
+      (expression
+        (binary_expression
+          (unary_expression
+            (unary_operator)
+            (unary_expression
+              (primary_expression
+                (identifier)))))))
+    (endfor_statement))
+  (render_expression
+    (expression
+      (binary_expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier))))
+        (binary_operator)
+        (unary_expression
+          (primary_expression
+            (literal
+              (number_literal
+                (dec_literal))))))))
+  (render_expression
+    (expression
+      (binary_expression
+        (unary_expression
+          (primary_expression
+            (literal
+              (number_literal
+                (dec_literal))))))))
+  (content))
+
+==================
+Extends with a computed template name
+==================
+
+{% extends theme("layout.html") %}
+{% extends name ~ ".html" %}
+{% extends layout if layout is defined else "base.html" %}
+
+---
+
+(source
+  (content)
+  (statement
+    (extends_statement
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (function_call
+                (identifier)
+                (arg
+                  (expression
+                    (binary_expression
+                      (unary_expression
+                        (primary_expression
+                          (literal
+                            (string_literal))))))))))))))
+  (content)
+  (statement
+    (extends_statement
+      (expression
+        (binary_expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (identifier))))
+          (binary_operator)
+          (unary_expression
+            (primary_expression
+              (literal
+                (string_literal))))))))
+  (content)
+  (statement
+    (extends_statement
+      (identifier)
+      (ternary_expression
+        (expression
+          (binary_expression
+            (binary_expression
+              (unary_expression
+                (primary_expression
+                  (identifier))))
+            (binary_operator)
+            (builtin_test)))
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (literal
+                  (string_literal)))))))))
+  (content))
+
+==================
+Colon before the end of a statement
+==================
+
+{%- if execute: -%}a{% elif x: %}b{% else: %}c{% endif %}
+{% for x in y: %}{% endfor %}
+
+---
+
+(source
+  (content)
+  (if_block
+    (if_statement
+      (expression
+        (binary_expression
+          (unary_expression
+            (primary_expression
+              (identifier))))))
+    (content)
+    (elif_block
+      (elif_statement
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (identifier))))))
+      (content))
+    (else_block
+      (else_statement)
+      (content))
+    (endif_statement))
+  (content)
+  (for_block
+    (for_statement
+      (in_expression
+        (identifier)
+        (binary_operator)
+        (expression
+          (binary_expression
+            (unary_expression
+              (primary_expression
+                (identifier)))))))
+    (endfor_statement))
+  (content))

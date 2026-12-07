@@ -29,6 +29,39 @@
 > brackets and hash literals may hold `>`, `]`, `/`, `}`. Self-closing `<#x/>`, `[#x/]`; namespaced, `.`-prefixed
 > and non-ASCII directive names; `</@>` / `[/@]` (zero-width name); comments closed after a run of dashes.
 > `node-types.json` unchanged.
+> - **fork.19: trees checked against FreeMarker 2.3.34.** The check uses `new Template(...)`, parse only, with the
+>   default configuration (tag syntax auto-detected, legacy interpolation syntax). It compares every start and end
+>   tag (with its name), user-directive call, interpolation (`${}`, `#{}`) and comment, with positions, and the text
+>   around them. Local corpus (3,854 `.ftl`/`.ftlh` files): 3,842 → 3,850 identical (the 4 others are UTF-16).
+>   Four rounds of fresh projects, 2,273 files: FreeMarker's own tests, OFBiz, MyBatis-Plus, Spring Framework;
+>   Dokka, JBake, JeecgBoot, Alfresco; Keycloak, Struts, Hibernate Tools, XXL-JOB; GeoServer, eladmin, FreeMarker
+>   docgen, Ninja. Every disagreement was fixed or explained, and the last two rounds (729 files) were identical.
+>   The parse table grows from 40 to 57 states. Speed (paired CPU time) is unchanged on templates that use FreeMarker
+>   syntax. Over the whole corpus parsing is about 4% slower, because a `#` in text now ends a text token (for
+>   `#{`). Files of `#`-comment-heavy text, such as Fluent `.ftl` localization files, are about 20% slower.
+>   Corpus: `test/corpus/fork15-xcheck.txt` (12 cases). node-types: only the anonymous `#{`, `<#comment>`,
+>   `</#comment>`, `[#comment]` and `[/#comment]` are added.
+>   1. `<#noparse>` (also `<#noParse>` and `[#noparse]`): the body up to the end tag is text (`content`), so `${x}`
+>      and `<#if>` there are no longer interpolations and directives.
+>   2. The legacy interpolation `#{expr}` and `#{expr; m2M5}` (the default `interpolation_syntax` of FreeMarker 2.3)
+>      is an `interpolation`. A `#` anywhere else stays text.
+>   3. Comments: `<#-- ... -->` ends only at `-->`, and `[#-- ... --]` only at `--]`. A comment inside a directive or
+>      an interpolation (`<#if x <#-- > --> >`) no longer ends it. The deprecated `<#comment>...</#comment>` is a
+>      `comment`.
+>   4. A string literal in a directive or an interpolation ends at its first unescaped quote, as FreeMarker reads it
+>      (`"<a href=\"${u}\">"`). Before, a `${` inside a string was tracked, so a quote inside it ran the string on.
+>   5. `<#`, `</#`, `[#` and `[/#` before a character that cannot start a name (`<# x`, `<#1`) are text, as in
+>      FreeMarker.
+>   6. User directives: the called value may be an expression (`<@"..."?interpret/>`, `<@m?with_args({})/>`). Names
+>      may hold `@` and the escapes `\-`, `\.`, `\:` and `\#`.
+>   Known limits:
+>   - The tag syntax is not auto-detected. A template whose first tag uses angle brackets still reads `[#if]` as a
+>     directive, where FreeMarker reads text, and the other way round.
+>   - The end tag `</noparse>` (no `#`) ends the body but is read as text.
+>   - `<#` directly before `<`, `[`, `$`, `#`, `{` or the end of the file is still read as a tag.
+>   - Templates that turn strict syntax off (`<#ftl strict_syntax=false>`) use `<if>` tags, which are read here as
+>     text.
+>   - UTF-16 files are not read.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 [Apache FreeMarker](https://freemarker.apache.org/) template grammar for

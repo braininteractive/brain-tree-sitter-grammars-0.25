@@ -12,9 +12,6 @@ if
 ---
 
 (source
-  (inline)
-  (inline)
-  (inline)
   (content)
   (render_expression
     (expression

@@ -1,2 +1,5 @@
 /src/** linguist-vendored
 /src/scanner.cc linguist-vendored=false
+
+# A lone carriage return in a test input stays as it is
+test/corpus/fork15_cr.txt -text whitespace=cr-at-eol

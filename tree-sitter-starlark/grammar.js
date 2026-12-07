@@ -16,28 +16,16 @@ const Python = require('tree-sitter-python/grammar');
 module.exports = grammar(Python, {
   name: 'starlark',
 
-  conflicts: (_, original) => original.filter((e) =>
-    !(e.length == 2 && e[0].name == 'match_statement' && e[1].name == 'primary_expression'),
-  ),
-
   rules: {
+    // `assert_eq(a, b)` is a call: of these names only `assert` is reserved
+    // (spec, Lexical elements), as starlark-go reads them. After `assert.`, any
+    // function of starlark-go's test module (starlarktest/assert.star)
     assert_statement: $ => seq(
-      choice(
-        seq(
-          alias('assert', $.assert_keyword),
-          optional(seq('.', alias(choice('eq', 'ne', 'contains', 'fails'), $.assert_builtin))),
-        ),
-        alias(
-          choice(
-            'assert_',
-            'assert_eq',
-            'assert_ne',
-            'assert_contains',
-            'assert_fails',
-          ),
-          $.assert_keyword,
-        ),
-      ),
+      alias('assert', $.assert_keyword),
+      optional(seq('.', alias(
+        choice('eq', 'ne', 'true', 'lt', 'contains', 'fails', 'fail'),
+        $.assert_builtin,
+      ))),
       commaSep1($.expression),
     ),
 
@@ -172,6 +160,10 @@ module.exports = grammar(Python, {
     ),
 
     // Add struct to keyword identifiers
+    //
+    // `match` is no keyword in Starlark (spec, Lexical elements): a statement
+    // starting with it is tried both ways, as in Python (`match(a, b)`,
+    // `match[0] = 1`, `match - x` are expressions; `match x:` stays a match)
     keyword_identifier: $ => choice(
       prec(-3, alias(
         choice(
@@ -179,12 +171,11 @@ module.exports = grammar(Python, {
           'exec',
           'async',
           'await',
-          'match',
           'struct',
         ),
         $.identifier,
       )),
-      alias('type', $.identifier),
+      alias(choice('type', 'match'), $.identifier),
     ),
 
     // Fork change (fork.14): `as_pattern_target` is a rule of its own instead

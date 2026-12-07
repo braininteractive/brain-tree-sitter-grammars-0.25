@@ -1,0 +1,59 @@
+====================================
+Command whose first operand is not a function
+====================================
+{{ if or ((not .A) (and .B .C)) }}x{{ end }}{{ $f := .F }}{{ $f 1 }}{{ "x" "y" }}
+---
+(template
+    (if_action
+        (function_call
+            (identifier)
+            (argument_list
+                (parenthesized_pipeline
+                    (function_call
+                        (parenthesized_pipeline
+                            (function_call
+                                (identifier)
+                                (argument_list
+                                    (field
+                                        (identifier)))))
+                        (argument_list
+                            (parenthesized_pipeline
+                                (function_call
+                                    (identifier)
+                                    (argument_list
+                                        (field
+                                            (identifier))
+                                        (field
+                                            (identifier))))))))))
+        (text))
+    (variable_definition
+        (variable
+            (identifier))
+        (field
+            (identifier)))
+    (function_call
+        (variable
+            (identifier))
+        (argument_list
+            (int_literal)))
+    (function_call
+        (interpreted_string_literal)
+        (argument_list
+            (interpreted_string_literal))))
+
+====================================
+Range assigning two variables
+====================================
+{{ range $i, $e = .L }}{{ $e }}{{ end }}
+---
+(template
+    (range_action
+        (range_variable_definition
+            (variable
+                (identifier))
+            (variable
+                (identifier))
+            (field
+                (identifier)))
+        (variable
+            (identifier))))

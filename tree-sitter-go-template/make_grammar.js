@@ -196,7 +196,8 @@ module.exports = function make_grammar(dialect) {
                     field('index', $.variable),
                     ',',
                     field('element', $.variable),
-                    token(':='),
+                    // `:=` declares the variables, `=` assigns them
+                    choice(token(':='), '='),
                     field('range', $._pipeline)
                 ),
 
@@ -322,11 +323,28 @@ module.exports = function make_grammar(dialect) {
                 ),
 
             function_call: ($) =>
-                prec.right(
-                    PREC.primary,
+                choice(
+                    prec.right(
+                        PREC.primary,
+                        seq(
+                            field('function', $.identifier),
+                            optional(field('arguments', $.argument_list))
+                        )
+                    ),
+                    // text/template parses any operand followed by arguments as
+                    // a command (`(not .A) .B`, `$f 1`); executing it fails
+                    // unless the operand is a function or a method
                     seq(
-                        field('function', $.identifier),
-                        optional(field('arguments', $.argument_list))
+                        field(
+                            'function',
+                            choice(
+                                $.parenthesized_pipeline,
+                                $.variable,
+                                $._literal,
+                                $.nil
+                            )
+                        ),
+                        field('arguments', $.argument_list)
                     )
                 ),
 

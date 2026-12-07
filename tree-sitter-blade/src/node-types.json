@@ -24,6 +24,10 @@
           "named": true
         },
         {
+          "type": "loop",
+          "named": true
+        },
+        {
           "type": "parameter",
           "named": true
         },
@@ -42,6 +46,38 @@
     "type": "attribute_value",
     "named": true,
     "fields": {}
+  },
+  {
+    "type": "comment",
+    "named": true,
+    "extra": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "comment",
+          "named": true
+        },
+        {
+          "type": "directive",
+          "named": true
+        },
+        {
+          "type": "parameter",
+          "named": true
+        },
+        {
+          "type": "php_statement",
+          "named": true
+        },
+        {
+          "type": "verbatim",
+          "named": true
+        }
+      ]
+    }
   },
   {
     "type": "conditional",
@@ -398,9 +434,13 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "attribute",
+          "named": true
+        },
         {
           "type": "php_statement",
           "named": true
@@ -461,6 +501,10 @@
       "types": [
         {
           "type": "erroneous_end_tag_name",
+          "named": true
+        },
+        {
+          "type": "php_statement",
           "named": true
         }
       ]
@@ -647,6 +691,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "attribute",
+          "named": true
+        },
         {
           "type": "comment",
           "named": true
@@ -912,7 +960,23 @@
       "required": true,
       "types": [
         {
+          "type": "comment",
+          "named": true
+        },
+        {
+          "type": "directive",
+          "named": true
+        },
+        {
           "type": "end_tag",
+          "named": true
+        },
+        {
+          "type": "parameter",
+          "named": true
+        },
+        {
+          "type": "php_statement",
           "named": true
         },
         {
@@ -921,6 +985,10 @@
         },
         {
           "type": "start_tag",
+          "named": true
+        },
+        {
+          "type": "verbatim",
           "named": true
         }
       ]
@@ -976,6 +1044,10 @@
         },
         {
           "type": "loop",
+          "named": true
+        },
+        {
+          "type": "once",
           "named": true
         },
         {
@@ -1045,6 +1117,10 @@
           "named": true
         },
         {
+          "type": "conditional",
+          "named": true
+        },
+        {
           "type": "directive",
           "named": true
         },
@@ -1073,6 +1149,10 @@
           "named": true
         },
         {
+          "type": "loop",
+          "named": true
+        },
+        {
           "type": "parameter",
           "named": true
         },
@@ -1094,6 +1174,10 @@
         },
         {
           "type": "text",
+          "named": true
+        },
+        {
+          "type": "verbatim",
           "named": true
         }
       ]
@@ -1131,7 +1215,23 @@
       "required": true,
       "types": [
         {
+          "type": "comment",
+          "named": true
+        },
+        {
+          "type": "directive",
+          "named": true
+        },
+        {
           "type": "end_tag",
+          "named": true
+        },
+        {
+          "type": "parameter",
+          "named": true
+        },
+        {
+          "type": "php_statement",
           "named": true
         },
         {
@@ -1140,6 +1240,10 @@
         },
         {
           "type": "start_tag",
+          "named": true
+        },
+        {
+          "type": "verbatim",
           "named": true
         }
       ]
@@ -1234,18 +1338,6 @@
       "required": true,
       "types": [
         {
-          "type": "comment",
-          "named": true
-        },
-        {
-          "type": "conditional",
-          "named": true
-        },
-        {
-          "type": "directive",
-          "named": true
-        },
-        {
           "type": "directive_end",
           "named": true
         },
@@ -1254,67 +1346,7 @@
           "named": true
         },
         {
-          "type": "element",
-          "named": true
-        },
-        {
-          "type": "entity",
-          "named": true
-        },
-        {
-          "type": "erroneous_end_tag",
-          "named": true
-        },
-        {
-          "type": "fragment",
-          "named": true
-        },
-        {
-          "type": "keyword",
-          "named": true
-        },
-        {
-          "type": "loop",
-          "named": true
-        },
-        {
-          "type": "once",
-          "named": true
-        },
-        {
-          "type": "parameter",
-          "named": true
-        },
-        {
-          "type": "php_statement",
-          "named": true
-        },
-        {
-          "type": "script_element",
-          "named": true
-        },
-        {
-          "type": "section",
-          "named": true
-        },
-        {
-          "type": "stack",
-          "named": true
-        },
-        {
-          "type": "style_element",
-          "named": true
-        },
-        {
-          "type": "switch",
-          "named": true
-        },
-        {
           "type": "text",
-          "named": true
-        },
-        {
-          "type": "verbatim",
           "named": true
         }
       ]
@@ -1373,11 +1405,6 @@
     "named": true
   },
   {
-    "type": "comment",
-    "named": true,
-    "extra": true
-  },
-  {
     "type": "directive",
     "named": true
   },
@@ -1426,7 +1453,15 @@
     "named": false
   },
   {
+    "type": "{{{",
+    "named": false
+  },
+  {
     "type": "}}",
+    "named": false
+  },
+  {
+    "type": "}}}",
     "named": false
   }
 ]

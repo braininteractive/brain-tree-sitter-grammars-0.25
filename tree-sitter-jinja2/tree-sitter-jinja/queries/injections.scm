@@ -1,2 +1,2 @@
-((inline) @injection.content
-  (#set! injection.language "jinja_inline"))
+; Line statements (`# for ...`) are text in the block grammar, as in the default
+; Environment; tree-sitter-jinja_inline parses them.

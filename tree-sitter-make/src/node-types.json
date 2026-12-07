@@ -22,6 +22,10 @@
             "named": false
           },
           {
+            "type": ":::=",
+            "named": false
+          },
+          {
             "type": "::=",
             "named": false
           },
@@ -71,6 +75,10 @@
         "types": [
           {
             "type": "+=",
+            "named": false
+          },
+          {
+            "type": ":::=",
             "named": false
           },
           {
@@ -276,6 +284,10 @@
             "named": true
           },
           {
+            "type": "load_directive",
+            "named": true
+          },
+          {
             "type": "override_directive",
             "named": true
           },
@@ -388,6 +400,10 @@
             "named": false
           },
           {
+            "type": ":::=",
+            "named": false
+          },
+          {
             "type": "::=",
             "named": false
           },
@@ -459,6 +475,10 @@
           },
           {
             "type": "include_directive",
+            "named": true
+          },
+          {
+            "type": "load_directive",
             "named": true
           },
           {
@@ -580,6 +600,10 @@
             "named": true
           },
           {
+            "type": "load_directive",
+            "named": true
+          },
+          {
             "type": "override_directive",
             "named": true
           },
@@ -650,6 +674,22 @@
       "multiple": false,
       "required": false,
       "types": [
+        {
+          "type": "export_directive",
+          "named": true
+        },
+        {
+          "type": "override_directive",
+          "named": true
+        },
+        {
+          "type": "private_directive",
+          "named": true
+        },
+        {
+          "type": "unexport_directive",
+          "named": true
+        },
         {
           "type": "variable_assignment",
           "named": true
@@ -1171,6 +1211,22 @@
     }
   },
   {
+    "type": "load_directive",
+    "named": true,
+    "fields": {
+      "filenames": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "list",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "makefile",
     "named": true,
     "root": true,
@@ -1209,6 +1265,10 @@
         },
         {
           "type": "include_directive",
+          "named": true
+        },
+        {
+          "type": "load_directive",
           "named": true
         },
         {
@@ -1271,7 +1331,23 @@
           "named": true
         },
         {
+          "type": "export_directive",
+          "named": true
+        },
+        {
+          "type": "override_directive",
+          "named": true
+        },
+        {
+          "type": "private_directive",
+          "named": true
+        },
+        {
           "type": "undefine_directive",
+          "named": true
+        },
+        {
+          "type": "unexport_directive",
           "named": true
         },
         {
@@ -1430,6 +1506,22 @@
       "multiple": false,
       "required": true,
       "types": [
+        {
+          "type": "export_directive",
+          "named": true
+        },
+        {
+          "type": "override_directive",
+          "named": true
+        },
+        {
+          "type": "private_directive",
+          "named": true
+        },
+        {
+          "type": "unexport_directive",
+          "named": true
+        },
         {
           "type": "variable_assignment",
           "named": true
@@ -1862,6 +1954,10 @@
           {
             "type": "word",
             "named": true
+          },
+          {
+            "type": "|",
+            "named": false
           }
         ]
       }
@@ -1958,6 +2054,30 @@
         "required": true,
         "types": [
           {
+            "type": "automatic_variable",
+            "named": true
+          },
+          {
+            "type": "concatenation",
+            "named": true
+          },
+          {
+            "type": "function_call",
+            "named": true
+          },
+          {
+            "type": "shell_function",
+            "named": true
+          },
+          {
+            "type": "substitution_reference",
+            "named": true
+          },
+          {
+            "type": "variable_reference",
+            "named": true
+          },
+          {
             "type": "word",
             "named": true
           }
@@ -1979,6 +2099,32 @@
           }
         ]
       }
+    },
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "export_directive",
+          "named": true
+        },
+        {
+          "type": "override_directive",
+          "named": true
+        },
+        {
+          "type": "private_directive",
+          "named": true
+        },
+        {
+          "type": "unexport_directive",
+          "named": true
+        },
+        {
+          "type": "variable_assignment",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -2025,6 +2171,10 @@
         "types": [
           {
             "type": "+=",
+            "named": false
+          },
+          {
+            "type": ":::=",
             "named": false
           },
           {
@@ -2169,6 +2319,10 @@
     "named": false
   },
   {
+    "type": "&::",
+    "named": false
+  },
+  {
     "type": "'",
     "named": false
   },
@@ -2205,6 +2359,10 @@
     "named": false
   },
   {
+    "type": "-load",
+    "named": false
+  },
+  {
     "type": ".RECIPEPREFIX",
     "named": false
   },
@@ -2218,6 +2376,10 @@
   },
   {
     "type": "::",
+    "named": false
+  },
+  {
+    "type": ":::=",
     "named": false
   },
   {
@@ -2411,6 +2573,10 @@
   },
   {
     "type": "let",
+    "named": false
+  },
+  {
+    "type": "load",
     "named": false
   },
   {
