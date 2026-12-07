@@ -103,6 +103,8 @@
 //                  more text after it on the line. cmd ignores such a line.
 //   MACRO_BLOCK_OPEN - a `(` that ends the line after a leading variable, as
 //                  in `%IF_DEBUG% (`. It opens a block like BLOCK_OPEN.
+//   CALL_LABEL_COLON - the `:` of `call :label` when a label name follows it.
+//                  Otherwise the colon starts ordinary argument text.
 //   ERROR_SENTINEL - unused final token that detects Tree-sitter's all-symbol
 //                    error-recovery state. The scanner declines in that state so
 //                    zero-width CONCAT / STANDARD_CONCAT / REDIRECT_CONCAT /
@@ -169,6 +171,7 @@ enum TokenType {
     MACRO_NEWLINE,
     STRAY_RPAREN,
     MACRO_BLOCK_OPEN,
+    CALL_LABEL_COLON,
     ERROR_SENTINEL,
 };
 
@@ -644,6 +647,33 @@ static bool scan_argument_text(TSLexer *lexer, const bool *valid_symbols,
         return false;
     lexer->result_symbol = symbol;
     return true;
+}
+
+// The first character of a CALL label name: label text, an expansion or an
+// escape. A separator, an operator, a quote or another colon is no name.
+static bool is_call_label_start(int32_t c) {
+    switch (c) {
+    case 0:
+    case ' ':
+    case '\t':
+    case '\r':
+    case '\n':
+    case ':':
+    case '+':
+    case ';':
+    case ',':
+    case '=':
+    case '&':
+    case '|':
+    case '<':
+    case '>':
+    case '(':
+    case ')':
+    case '"':
+        return false;
+    default:
+        return true;
+    }
 }
 
 static bool is_label_name_start(int32_t c) {
@@ -1653,6 +1683,18 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
     if (want_delayed && c == '!') {
         return scan_delayed_variable(s, lexer, false, false,
                                      valid_symbols[DELAYED_QUOTE_TEXT]);
+    }
+
+    if (valid_symbols[CALL_LABEL_COLON] && c == ':') {
+        lexer->advance(lexer, false);
+        lexer->mark_end(lexer);
+        if (is_call_label_start(lexer->lookahead)) {
+            lexer->result_symbol = CALL_LABEL_COLON;
+            return true;
+        }
+        if (!want_text)
+            return false;
+        return scan_argument_text(lexer, valid_symbols, ARGUMENT_TEXT, true);
     }
 
     if (want_text && c != '^' && c != '(' && c != ')') {

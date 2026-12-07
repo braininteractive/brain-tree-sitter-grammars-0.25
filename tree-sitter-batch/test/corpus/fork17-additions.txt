@@ -1,0 +1,74 @@
+================================================================================
+CALL label targets are label references
+================================================================================
+
+call :sub
+call :sub a "b c" %1
+call :eof
+(
+  call :sub x
+)
+echo a && call :sub
+@if 1==1 call :%~1 y
+call sub.bat z
+
+--------------------------------------------------------------------------------
+
+(program
+  (call_statement
+    (keyword)
+    target: (label_reference
+      name: (label_name)))
+  (call_statement
+    (keyword)
+    target: (label_reference
+      name: (label_name))
+    argument: (argument
+      (text))
+    argument: (argument
+      (string))
+    argument: (argument
+      (parameter)))
+  (call_statement
+    (keyword)
+    target: (label_reference
+      name: (label_name)))
+  (block
+    (call_statement
+      (keyword)
+      target: (label_reference
+        name: (label_name))
+      argument: (argument
+        (text))))
+  (and_list
+    left: (command
+      name: (command_name)
+      argument: (argument
+        (text)))
+    right: (call_statement
+      (keyword)
+      target: (label_reference
+        name: (label_name))))
+  (quiet_statement
+    quiet: (quiet)
+    body: (if_statement
+      (keyword)
+      condition: (comparison
+        left: (argument
+          (text))
+        operator: (comparison_operator)
+        right: (argument
+          (text)))
+      consequence: (call_statement
+        (keyword)
+        target: (label_reference
+          name: (label_name
+            (parameter_tilde)))
+        argument: (argument
+          (text)))))
+  (call_statement
+    (keyword)
+    target: (argument
+      (text))
+    argument: (argument
+      (text))))

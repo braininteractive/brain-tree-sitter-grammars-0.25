@@ -236,6 +236,7 @@ module.exports = grammar({
     $._macro_newline,
     $._stray_rparen,
     $._macro_block_open,
+    $._call_label_colon,
     // Tree-sitter marks every external token valid during error recovery. Keep
     // this unused token last so the scanner can detect that state and decline
     // zero-width tokens that would otherwise prevent recovery from advancing.
@@ -940,14 +941,19 @@ module.exports = grammar({
 
     // CALL :label args  /  CALL file args  /  CALL command. Redirections may
     // precede the keyword or appear anywhere in the argument tail (e.g.
-    // `>log call "%~f0" <input %*`).
+    // `>log call "%~f0" <input %*`). Fork (fork.17): the target of `call
+    // :label` is a `label_reference`, as for GOTO, so a subroutine call
+    // resolves like a jump. Without the colon the target is a file or command.
     call_statement: ($) =>
       prec.right(
         seq(
           repeat(redirected($)),
           kw($, 'call'),
           repeat(redirected($)),
-          field('target', $.argument),
+          field(
+            'target',
+            choice($.argument, alias($._call_label_reference, $.label_reference)),
+          ),
           repeat(
             choice(
               field('argument', $.argument),
@@ -955,6 +961,21 @@ module.exports = grammar({
             ),
           ),
         ),
+      ),
+
+    // The label of `call :label`: the first word after the colon. The words
+    // after it are arguments of the subroutine.
+    _call_label_reference: ($) =>
+      seq(
+        alias($._call_label_colon, ':'),
+        field('name', alias($._call_label_name, $.label_name)),
+      ),
+    _call_label_name: ($) => wordOf($, $._call_label_fragment),
+    _call_label_fragment: ($) =>
+      choice(
+        $._label_reference_text,
+        $._expansion,
+        $._escape_fragment,
       ),
 
     // ---------------------------------------------------------------------

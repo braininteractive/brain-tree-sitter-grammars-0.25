@@ -254,7 +254,8 @@ fn selected_cst_contracts_have_exact_source_fingerprints() {
       operator: comparison_operator @7..9 "=="
       right: argument @11..14 "(b)"
     consequence: call_statement @15..27 "call:sub arg"
-      target: argument @19..23 ":sub"
+      target: label_reference @19..23 ":sub"
+        name: label_name @20..23 "sub"
       argument: argument @24..27 "arg"
 "#,
     );

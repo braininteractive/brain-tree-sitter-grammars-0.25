@@ -135,8 +135,8 @@ call :Init &:# inline comment
   (seq_list
     left: (call_statement
       (keyword)
-      target: (argument
-        (text)))
+      target: (label_reference
+        name: (label_name)))
     right: (colon_comment
       (comment_text))))
 

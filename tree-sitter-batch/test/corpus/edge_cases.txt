@@ -114,8 +114,8 @@ if (a)==(b) call :sub arg
         (text)))
     consequence: (call_statement
       (keyword)
-      target: (argument
-        (text))
+      target: (label_reference
+        name: (label_name))
       argument: (argument
         (text)))))
 
@@ -354,8 +354,8 @@ call :sub <"%TEMP%\in.txt"
 (program
   (call_statement
     (keyword)
-    target: (argument
-      (text))
+    target: (label_reference
+      name: (label_name))
     redirect: (redirect_file
       operator: (redirect_operator)
       target: (argument

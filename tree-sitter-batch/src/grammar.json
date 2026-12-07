@@ -3044,8 +3044,22 @@
             "type": "FIELD",
             "name": "target",
             "content": {
-              "type": "SYMBOL",
-              "name": "argument"
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "argument"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_call_label_reference"
+                  },
+                  "named": true,
+                  "value": "label_reference"
+                }
+              ]
             }
           },
           {
@@ -3091,6 +3105,75 @@
           }
         ]
       }
+    },
+    "_call_label_reference": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_call_label_colon"
+          },
+          "named": false,
+          "value": ":"
+        },
+        {
+          "type": "FIELD",
+          "name": "name",
+          "content": {
+            "type": "ALIAS",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_call_label_name"
+            },
+            "named": true,
+            "value": "label_name"
+          }
+        }
+      ]
+    },
+    "_call_label_name": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_call_label_fragment"
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "_concat"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_call_label_fragment"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "_call_label_fragment": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_label_reference_text"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "_expansion"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "_escape_fragment"
+        }
+      ]
     },
     "set_statement": {
       "type": "PREC_RIGHT",
@@ -6167,6 +6250,10 @@
     {
       "type": "SYMBOL",
       "name": "_macro_block_open"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_call_label_colon"
     },
     {
       "type": "SYMBOL",

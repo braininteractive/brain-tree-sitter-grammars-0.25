@@ -367,6 +367,10 @@
           {
             "type": "argument",
             "named": true
+          },
+          {
+            "type": "label_reference",
+            "named": true
           }
         ]
       }

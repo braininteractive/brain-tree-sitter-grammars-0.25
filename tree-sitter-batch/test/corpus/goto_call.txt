@@ -37,8 +37,8 @@ call :subroutine arg1 arg2
 (program
   (call_statement
     (keyword)
-    target: (argument
-      (text))
+    target: (label_reference
+      name: (label_name))
     argument: (argument
       (text))
     argument: (argument
@@ -85,8 +85,8 @@ call:sub arg1 arg2
 (program
   (call_statement
     (keyword)
-    target: (argument
-      (text))
+    target: (label_reference
+      name: (label_name))
     argument: (argument
       (text))
     argument: (argument
@@ -189,8 +189,8 @@ call preserves redirections in source order
       operator: (redirect_operator)
       target: (argument
         (text)))
-    target: (argument
-      (text))
+    target: (label_reference
+      name: (label_name))
     argument: (argument
       (text))
     redirect: (redirect_file

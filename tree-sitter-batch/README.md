@@ -60,6 +60,18 @@
 >   error (cmd's behavior there is not verified); a bare `call` line stays an error (upstream tests).
 >   `deep_tag_50k` (bar_check) takes 31 s at fork.14 and now alike, over the 60 s harness limit under
 >   runtime 0.25.10, and passes under 0.27.1.
+> **fork.17 (CALL targets):** the target of `call :label` is a `label_reference`, as for goto, so
+> subroutine calls resolve like gotos: `label_reference` holds the colon and `name: (label_name)`,
+> the first word after the colon (an expansion such as `call :%~1` included). The words after it stay
+> `argument` fields and redirections stay redirections. `call label`, without a colon, is a file or
+> command call and keeps an `argument` target. node-types: `call_statement.target` + `label_reference`.
+> Parse table 2,659 → 2,725 states. Expectations corrected in place, the target only: the corpus tests
+> `single-colon definitions and inline comment` (comments.txt), `compact parenthesized comparison before
+> CALL` and `call with input redirection` (edge_cases.txt), `call label with args`, `call with colon
+> glued to keyword` and `call preserves redirections in source order` (goto_call.txt), and the Rust
+> fingerprint `IF and CALL fields` (tests/cst_fingerprints.rs). Case: `test/corpus/fork17-additions.txt`.
+> Local corpus against fork.16: 0 regressions, 97 trees changed, exactly the 97 files that hold
+> `call :label` (555 calls).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves.
 
