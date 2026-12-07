@@ -37,6 +37,30 @@
 >
 > Tests: 20 synthetic cases in `test/corpus/fork_additions.txt`; upstream corpus 316/316; smoke
 > corpus 15 files (adds a hybrid script), 0 ERROR/MISSING.
+> **fork.15 (checked against cmd syntax):** no cmd.exe on the build machine, so every failure was
+> checked against the documented cmd syntax, its parsing phases and `GRAMMAR_DESIGN.md`. Six rounds of
+> fresh repos (29 projects, 787 files: batch utility and hybrid collections, the CPython, Ruby, Go and
+> Vim build scripts, vcpkg, .NET runtime CI, Windows activation, image and tweak tools, app and server
+> launchers such as Elasticsearch, Kafka, Hadoop and JMeter, the Kotlin compiler, ConEmu, cmder,
+> DirectXShaderCompiler, mpc-hc, Notepad++, PrusaSlicer). Rounds 5 and 6 found nothing new.
+> node-types unchanged, parse table unchanged (2,659 states), instructions unchanged.
+>   1. A caret after a literal percent is an escape, since cmd turns `%%` into `%` before it reads
+>      carets: `%%^)` and `%%^&` are a `percent_literal` and an `escape_sequence`. A FOR variable is
+>      never named `^`. fork.14 read `%%^&done` as a loop variable, an `&` operator and a command.
+>   Cases: `test/corpus/fork15-xcheck.txt` (1). Corpus tests 336 → 337/337. Local corpus: 1,576 of
+>   1,585 files clean before and after (99.75% of the 1,580 batch files), 0 regressions, no tree
+>   changed. The 9 others: 5 are not batch (an OS/400 CL `.cmd`, four OS/2 REXX `.cmd` files of Apache
+>   Ant), 4 copies of a WildFly `standalone.bat` with a lone `)` line, which cmd ignores but the upstream
+>   recovery test `unmatched close does not change later block depth` keeps an error.
+>   Known limits (fork.15): a delayed reference that starts in an IF operand string runs into the
+>   command after it (`if not exist "!1&@" mkdir "!1&@"`, while cmd expands IF operands apart); a label
+>   name followed by blanks and a `:` (`: name :`) is read as line text, the longer token; a hybrid tail
+>   after a conditional exit (`if errorlevel 1 (exit /b) else (rem.)`, then WSF XML) is read as batch;
+>   text after the `)` of a block that is no operator or redirection (`(robocopy ...) ^& IF ...`) is an
+>   error (cmd's behavior there is not verified); a bare `call` line stays an error (upstream tests).
+>   `deep_tag_50k` (bar_check) takes 31 s at fork.14 and now alike, over the 60 s harness limit under
+>   runtime 0.25.10, and passes under 0.27.1.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves.
 
 # tree-sitter-cmd

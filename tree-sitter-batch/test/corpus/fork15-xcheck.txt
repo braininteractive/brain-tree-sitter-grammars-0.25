@@ -1,0 +1,24 @@
+================================================================================
+Caret after a literal percent escapes the next character
+================================================================================
+
+echo 1 %%[%%^) "%%^" %%^&done
+
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (text))
+    argument: (argument
+      (loop_variable)
+      (percent_literal)
+      (escape_sequence))
+    argument: (argument
+      (string
+        (percent_literal)))
+    argument: (argument
+      (percent_literal)
+      (escape_sequence)
+      (text))))

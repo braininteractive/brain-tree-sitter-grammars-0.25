@@ -6270,8 +6270,8 @@ static const TSCharacterRange sym__text_escape_character_set_2[] = {
 };
 
 static const TSCharacterRange sym_loop_variable_character_set_1[] = {
-  {0, 0x08}, {0x0b, '\f'}, {0x0e, 0x1f}, {'!', '!'}, {'#', '$'}, {'\'', '\''}, {'*', ';'}, {'?', '{'},
-  {'}', 0x10ffff},
+  {0, 0x08}, {0x0b, '\f'}, {0x0e, 0x1f}, {'!', '!'}, {'#', '$'}, {'\'', '\''}, {'*', ';'}, {'?', ']'},
+  {'_', '{'}, {'}', 0x10ffff},
 };
 
 static const TSCharacterRange sym__label_name_character_set_1[] = {
@@ -6965,10 +6965,10 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
       if (('0' <= lookahead && lookahead <= '9')) ADVANCE(174);
       END_STATE();
     case 56:
-      if ((!eof && set_contains(sym_loop_variable_character_set_1, 9, lookahead))) ADVANCE(220);
+      if ((!eof && set_contains(sym_loop_variable_character_set_1, 10, lookahead))) ADVANCE(220);
       END_STATE();
     case 57:
-      if ((!eof && set_contains(sym_loop_variable_character_set_1, 9, lookahead))) ADVANCE(222);
+      if ((!eof && set_contains(sym_loop_variable_character_set_1, 10, lookahead))) ADVANCE(222);
       END_STATE();
     case 58:
       if (lookahead != 0 &&
@@ -8176,7 +8176,7 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
         'x', 223,
         'z', 223,
       );
-      if ((!eof && set_contains(sym_loop_variable_character_set_1, 9, lookahead))) ADVANCE(222);
+      if ((!eof && set_contains(sym_loop_variable_character_set_1, 10, lookahead))) ADVANCE(222);
       END_STATE();
     case 222:
       ACCEPT_TOKEN(sym__loop_variable_modified);
@@ -8204,7 +8204,7 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
         'x', 223,
         'z', 223,
       );
-      if ((!eof && set_contains(sym_loop_variable_character_set_1, 9, lookahead))) ADVANCE(222);
+      if ((!eof && set_contains(sym_loop_variable_character_set_1, 10, lookahead))) ADVANCE(222);
       END_STATE();
     case 224:
       ACCEPT_TOKEN(sym__loop_variable_modified);
@@ -8216,7 +8216,7 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
     case 225:
       ACCEPT_TOKEN(sym_percent_literal);
       if (lookahead == '~') ADVANCE(221);
-      if ((!eof && set_contains(sym_loop_variable_character_set_1, 9, lookahead))) ADVANCE(220);
+      if ((!eof && set_contains(sym_loop_variable_character_set_1, 10, lookahead))) ADVANCE(220);
       END_STATE();
     case 226:
       ACCEPT_TOKEN(aux_sym_label_token1);

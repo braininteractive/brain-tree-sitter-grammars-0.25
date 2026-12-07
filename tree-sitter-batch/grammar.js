@@ -49,7 +49,9 @@ const PATH_SEARCH = '(?:\\$[^:\\r\\n]+:)?';
 // A FOR loop variable name is a single character — cmd accepts almost anything,
 // not just letters (e.g. `%%#`, `%%1`/`%%2` from `tokens=1,2`, `%%@`). Exclude
 // only whitespace, `%`, operators, `=` and quotes. `*` and `~` are valid names.
-const FOR_VAR = '[^ \\t\\r\\n%&|<>()="]';
+// A caret is no name either: cmd reads `%%` as `%` before it handles escapes,
+// so in `%%^)` the caret escapes the `)` (a literal percent sign and a `)`).
+const FOR_VAR = '[^ \\t\\r\\n%&|<>()="^]';
 
 /** Build a case-insensitive regexp source for a literal word. */
 function ciSource(word) {
