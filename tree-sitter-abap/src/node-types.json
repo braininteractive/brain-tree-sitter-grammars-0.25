@@ -843,6 +843,10 @@
       "required": false,
       "types": [
         {
+          "type": "for_testing",
+          "named": true
+        },
+        {
           "type": "private_section",
           "named": true
         },
@@ -1685,6 +1689,11 @@
     }
   },
   {
+    "type": "for_testing",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "form_definition",
     "named": true,
     "fields": {
@@ -2295,6 +2304,32 @@
     }
   },
   {
+    "type": "interface_component",
+    "named": true,
+    "fields": {
+      "component": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "name",
+            "named": true
+          }
+        ]
+      },
+      "interface": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "name",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "interface_declaration",
     "named": true,
     "fields": {
@@ -2318,11 +2353,59 @@
           "named": true
         },
         {
+          "type": "interfaces_statement",
+          "named": true
+        },
+        {
           "type": "method_declaration",
           "named": true
         },
         {
           "type": "variable_declaration",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "interfaces_statement",
+    "named": true,
+    "fields": {
+      "method": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "name",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "name",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "character_literal",
+          "named": true
+        },
+        {
+          "type": "name",
+          "named": true
+        },
+        {
+          "type": "numeric_literal",
           "named": true
         }
       ]
@@ -2852,6 +2935,10 @@
         "required": true,
         "types": [
           {
+            "type": "interface_component",
+            "named": true
+          },
+          {
             "type": "name",
             "named": true
           }
@@ -2900,6 +2987,10 @@
       "multiple": false,
       "required": true,
       "types": [
+        {
+          "type": "interface_component",
+          "named": true
+        },
         {
           "type": "name",
           "named": true
@@ -3141,6 +3232,10 @@
           "named": true
         },
         {
+          "type": "interfaces_statement",
+          "named": true
+        },
+        {
           "type": "method_declaration",
           "named": true
         },
@@ -3344,6 +3439,10 @@
           "named": true
         },
         {
+          "type": "interfaces_statement",
+          "named": true
+        },
+        {
           "type": "method_declaration",
           "named": true
         },
@@ -3376,6 +3475,10 @@
         },
         {
           "type": "constructor_declaration",
+          "named": true
+        },
+        {
+          "type": "interfaces_statement",
           "named": true
         },
         {
@@ -4442,6 +4545,14 @@
     "named": false
   },
   {
+    "type": "critical",
+    "named": false
+  },
+  {
+    "type": "dangerous",
+    "named": false
+  },
+  {
     "type": "data",
     "named": false
   },
@@ -4459,6 +4570,10 @@
   },
   {
     "type": "definition",
+    "named": false
+  },
+  {
+    "type": "duration",
     "named": false
   },
   {
@@ -4594,6 +4709,10 @@
     "named": false
   },
   {
+    "type": "harmless",
+    "named": false
+  },
+  {
     "type": "hashed",
     "named": false
   },
@@ -4607,6 +4726,10 @@
   },
   {
     "type": "implementation",
+    "named": false
+  },
+  {
+    "type": "implemented",
     "named": false
   },
   {
@@ -4634,6 +4757,10 @@
     "named": false
   },
   {
+    "type": "interfaces",
+    "named": false
+  },
+  {
     "type": "into",
     "named": false
   },
@@ -4654,6 +4781,10 @@
     "named": false
   },
   {
+    "type": "level",
+    "named": false
+  },
+  {
     "type": "like",
     "named": false
   },
@@ -4666,11 +4797,19 @@
     "named": false
   },
   {
+    "type": "long",
+    "named": false
+  },
+  {
     "type": "loop",
     "named": false
   },
   {
     "type": "lt",
+    "named": false
+  },
+  {
+    "type": "medium",
     "named": false
   },
   {
@@ -4723,6 +4862,10 @@
   },
   {
     "type": "others",
+    "named": false
+  },
+  {
+    "type": "partially",
     "named": false
   },
   {
@@ -4798,6 +4941,10 @@
     "named": false
   },
   {
+    "type": "risk",
+    "named": false
+  },
+  {
     "type": "rows",
     "named": false
   },
@@ -4815,6 +4962,10 @@
   },
   {
     "type": "shared",
+    "named": false
+  },
+  {
+    "type": "short",
     "named": false
   },
   {
@@ -4850,6 +5001,10 @@
     "named": false
   },
   {
+    "type": "testing",
+    "named": false
+  },
+  {
     "type": "to",
     "named": false
   },
@@ -4882,6 +5037,10 @@
     "named": false
   },
   {
+    "type": "values",
+    "named": false
+  },
+  {
     "type": "when",
     "named": false
   },
@@ -4895,6 +5054,10 @@
   },
   {
     "type": "write",
+    "named": false
+  },
+  {
+    "type": "~",
     "named": false
   }
 ]

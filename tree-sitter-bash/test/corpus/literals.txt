@@ -1500,8 +1500,9 @@ loop=; variables=& here=;;
 (program
   (variable_assignment
     (variable_name))
-  (variable_assignment
-    (variable_name))
+  (asynchronous_command
+    (variable_assignment
+      (variable_name)))
   (variable_assignment
     (variable_name)))
 

@@ -13,6 +13,44 @@
 > it was a visible named symbol with no `node-types.json` entry. Only its name and visibility change
 > in `parser.c` (same symbol id, same tables); node-types.json unchanged. Local corpus (21 files)
 > against fork.13: 0 regressions, 0 changed trees. Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
+> **fork.20 — checked against just 1.59.0** (`just --dump --dump-format json`, which only parses and
+> checks: a canary showed that backticks, `shell()` and recipes are never run; each file read alone,
+> its imports and modules left out): the recipes with their parameters, dependencies, attributes,
+> body lines and interpolations, the assignments and the aliases. Local corpus: 21 of 21 clean before
+> and after, 0 regressions, 0 changed trees. Ten rounds of fresh repos (58 projects: Rust and Go
+> tools, OS images, home-lab GitOps, Nix and dotfiles, Python templates, editor syntax tests; 173
+> files) until two rounds found nothing new: files just accepts, clean 80.5% → 95.7%, same facts as
+> just 76% → 94%; the 216 examples of just's README: 191 → 204 of 212 valid. Parse table 405 → 474
+> states, lexer 111 → 139; speed unchanged (paired CPU time 0.99× on the files both versions parse,
+> 0.97× on all). node-types additive: `target`, `unexport`, `||`, `!~`, `::`, attributes on more
+> items, expressions as attribute arguments, conditions in call arguments. Fixes:
+>
+> 1. A recipe line of only `{` (shell groups, JSON in heredocs) was an error (`src/scanner.c`).
+> 2. `{{{{` is an escaped `{{`, text (just's lexer): `--format '{{{{.Names}}'` was an error, and
+>    `{{{{x}}` a `{{` then an interpolation.
+> 3. A blank line after a line ending with `\` ends the recipe header (`src/scanner.c`: spaces and
+>    escaped newlines in any order); the next recipe became dependencies.
+> 4. `#!` is a shebang only on the first line of a body; a script written by a heredoc further down
+>    was a comment.
+> 5. Recipes in submodules, `foo::bar`, as dependencies and alias targets (new `target`, only for a
+>    path: a name stays an `identifier`).
+> 6. Attributes before any item (just 1.56), and `[group]`/`[doc]` on `mod` (1.27, common in
+>    modular justfiles): children of the item, as for recipes and aliases.
+> 7. Expressions as attribute arguments (`[confirm('Apply ' + node + '?')]`, 1.49); a lone string or
+>    name stays a `string` or an `identifier`.
+> 8. `||` and `&&` in expressions (with `set lists`); interpolations continued over lines with `\`.
+> 9. `x'…'` and `f"…"` strings (the prefix is part of the opening quote), `\u{…}` escapes,
+>    `assert(cond, message)` and `!~`, a last comma in lists and calls, `unexport NAME`, recipes
+>    named `alias`, `export` and `set` (as `import` already was).
+> 10. Error recovery: the scanner no longer asks for the column there (it is counted from the start
+>     of the line): 1 MB of joined lines with errors took 37 s, now 12 ms; 100k `{` took 11.8 s, now
+>     1 ms; the scanner's state is reset whole at the start of a parse (a brace count was kept).
+>
+> Cases: `test/corpus/fork15_xcheck.txt` (12), `test/highlight/fork15.just`. Known differences:
+> unstable syntax (list literals, `!`, `*(…)` dependencies, user-defined functions, `[cache]`), an
+> interpolation in a shebang line (it stays in the shebang's text), a format string whose
+> interpolation holds its own quote, expressions in a setting's list, an interpolation continued
+> without `\`.
 
 # tree-sitter-just
 

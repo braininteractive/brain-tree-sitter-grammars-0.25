@@ -5,8 +5,11 @@
 //!
 //! ```
 //! let code = r#"
-//! machine hello;
-//! main := ( 'hello' | 'world' )+ . '\n';
+//! %%{
+//!   machine hello;
+//!   main := ( 'hello' | 'world' )+ . '\n';
+//! }%%
+//! %% write data;
 //! "#;
 //! let mut parser = tree_sitter::Parser::new();
 //! let language = tree_sitter_ragel::LANGUAGE;
@@ -15,6 +18,7 @@
 //!     .expect("Error loading ragel parser");
 //! let tree = parser.parse(code, None).unwrap();
 //! assert!(!tree.root_node().has_error());
+//! assert_eq!(tree.root_node().named_child(1).unwrap().kind(), "machine_inst");
 //! ```
 //!
 //! [Parser]: https://docs.rs/tree-sitter/*/tree_sitter/struct.Parser.html

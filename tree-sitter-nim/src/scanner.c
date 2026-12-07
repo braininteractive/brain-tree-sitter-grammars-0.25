@@ -67,7 +67,7 @@ static const bool debug_mode = false;
 #define MAX(left, right) ((left) < (right) ? (right) : (left))
 
 typedef uint8_t indent_value;
-const indent_value INVALID_INDENT_VALUE = (indent_value)~0U;
+static const indent_value INVALID_INDENT_VALUE = (indent_value)~0U;
 
 struct indent_vec {
   int32_t len;
@@ -237,6 +237,8 @@ enum token_type {
   UNARY_OP,
   WANT_EXPORT_MARKER,
   OF,
+  BINARY_MINUS,
+  PAREN_LAYOUT_START,
   TOKEN_TYPE_LEN
 };
 
@@ -259,6 +261,8 @@ const char* const TOKEN_TYPE_STR[TOKEN_TYPE_LEN] = {
     "UNARY_OP",
     "WANT_EXPORT_MARKER",
     "OF",
+    "BINARY_MINUS",
+    "PAREN_LAYOUT_START",
 };
 #endif
 
@@ -363,6 +367,11 @@ _nonnull_(1) static void state_deserialize(
 
   unsigned idx = 0;
   state_clear(self);
+  // fork: the runtime passes no buffer for an empty state; indent_vec_deserialize
+  // takes a non-null buffer.
+  if (buffer_len == 0) {
+    return;
+  }
   indent_vec_deserialize(&self->layout_stack, &buffer[idx], buffer_len - idx);
 }
 
@@ -731,7 +740,7 @@ LEX_FN(lex_case_of)
   }
 }
 
-const struct valid_tokens NO_LAYOUT_END_CTX =
+static const struct valid_tokens NO_LAYOUT_END_CTX =
     VALID_TOKENS(TO_VT_BIT(INHIBIT_LAYOUT_END) | TO_VT_BIT(LONG_STRING_QUOTE));
 
 // This function is big by design.
@@ -775,6 +784,16 @@ LEX_FN(lex_indent)
   if (valid_tokens_test(ctx->valid_tokens, LAYOUT_TERMINATOR)) {
     if (current_indent <= current_layout) {
       uint32_t last_count = ctx->advance_counter;
+      // fork: a line that starts with `.name` at the statement's indentation continues it
+      // (`primarySuffix` in compiler/parser.nim: a `.` with indent >= the base indent).
+      if (current_indent == current_layout && context_lookahead(ctx) == '.' &&
+          !valid_tokens_is_error(ctx->valid_tokens)) {
+        uint32_t next = context_advance(ctx, false);
+        if (is_keyword(next) || next == '`') {
+          return false;
+        }
+        return context_finish(ctx, LAYOUT_TERMINATOR);
+      }
       if (current_indent == current_layout) {
         if (valid_tokens_test(ctx->valid_tokens, INHIBIT_KEYWORD_TERMINATION) &&
             scan_continuing_keyword(ctx, true)) {
@@ -802,6 +821,23 @@ LEX_FN(lex_indent)
       if (ctx->state->layout_stack.len > 1) {
         indent_vec_pop(&ctx->state->layout_stack);
         return context_finish(ctx, LAYOUT_END);
+      }
+    }
+
+    // fork: a closing bracket that starts a line also ends the statements it closes when it sits
+    // at their indentation (`semiStmtList` in compiler/parser.nim stops at `)`):
+    // `(\n  if a: b else: c\n  )`.
+    if (current_indent == current_layout && ctx->state->layout_stack.len > 1 &&
+        valid_tokens_test(ctx->valid_tokens, LAYOUT_END) &&
+        !valid_tokens_is_error(ctx->valid_tokens)) {
+      switch (context_lookahead(ctx)) {
+      case ')':
+      case ']':
+      case '}':
+        indent_vec_pop(&ctx->state->layout_stack);
+        return context_finish(ctx, LAYOUT_END);
+      default:
+        break;
       }
     }
 
@@ -862,9 +898,9 @@ LEX_FN(lex_inline_layout)
   return false;
 }
 
-const struct valid_tokens UNARY_OPS =
+static const struct valid_tokens UNARY_OPS =
     VALID_TOKENS(TO_VT_BIT(UNARY_OP) | TO_VT_BIT(SIGIL_OP));
-const char OPERATOR_CHARS[] = {
+static const char OPERATOR_CHARS[] = {
     // OP10
     /* 0 */ '$', '^',
     // OP9
@@ -879,7 +915,7 @@ const char OPERATOR_CHARS[] = {
     /* 12 */ '=', '<', '>', '!',
     // OP2
     /* 16 */ ':', '?', '@'};
-const uint16_t UNICODE_OPERATOR_CHARS[] = {
+static const uint16_t UNICODE_OPERATOR_CHARS[] = {
     L'∙', L'∘', L'×', L'★', L'⊗', L'⊘', L'⊙', L'⊛', L'⊠', L'⊡', L'∩',
     L'∧', L'⊓', L'±', L'⊕', L'⊖', L'⊞', L'⊟', L'∪', L'∨', L'⊔',
 };
@@ -1052,6 +1088,71 @@ LEX_FN(lex_operators, bool immediate)
   return context_finish(ctx, result);
 }
 
+// fork: a statement list in parentheses (`semiStmtList` in compiler/parser.nim), its
+// statements separated by `;` or by lines: `(` then, on a deeper line, a statement keyword.
+static const char* const PAREN_STATEMENT_KEYWORDS[] = {
+    "block", "case", "const", "defer", "discard", "for", "if", "include",
+    "let", "mixin", "try", "var", "when", "while"};
+
+LEX_FN(lex_paren_layout_start)
+{
+  if (!valid_tokens_test(ctx->valid_tokens, PAREN_LAYOUT_START) ||
+      valid_tokens_is_error(ctx->valid_tokens) ||
+      !is_lower(context_lookahead(ctx))) {
+    return false;
+  }
+  indent_value current_indent = context_indent(ctx);
+  if (current_indent == INVALID_INDENT_VALUE ||
+      ctx->state->layout_stack.len == 0 ||
+      current_indent <= indent_vec_back(&ctx->state->layout_stack)) {
+    return false;
+  }
+  // Nim compares names ignoring case after the first letter and underscores.
+  char word[8];
+  size_t len = 0;
+  uint32_t chr = context_lookahead(ctx);
+  while (is_identifier(chr)) {
+    if (chr != '_') {
+      if (len == sizeof(word)) {
+        return false;
+      }
+      word[len] = (char)(len == 0 || !is_upper(chr) ? chr : chr + ('a' - 'A'));
+      len++;
+    }
+    chr = context_advance(ctx, false);
+  }
+  for (size_t i = 0;
+       i < sizeof(PAREN_STATEMENT_KEYWORDS) / sizeof(*PAREN_STATEMENT_KEYWORDS);
+       i++) {
+    const char* keyword = PAREN_STATEMENT_KEYWORDS[i];
+    if (strlen(keyword) == len && memcmp(keyword, word, len) == 0) {
+      if (indent_vec_push(&ctx->state->layout_stack, current_indent) < 0) {
+        return false;
+      }
+      return context_finish(ctx, PAREN_LAYOUT_START);
+    }
+  }
+  return false;
+}
+
+// fork: in `a-1`, `-` is the subtraction operator. Nim makes a `-` before a digit part of the
+// number only after whitespace or one of `,;([{` (UnaryMinusWhitelist in compiler/lexer.nim);
+// right after an operand, where an infix operator is valid, it is the binary operator.
+LEX_FN(lex_binary_minus, bool immediate)
+{
+  if (!immediate || context_lookahead(ctx) != '-' ||
+      !valid_tokens_test(ctx->valid_tokens, BINARY_MINUS) ||
+      valid_tokens_is_error(ctx->valid_tokens)) {
+    return false;
+  }
+  context_advance(ctx, false);
+  if (!is_digit(context_lookahead(ctx))) {
+    return false;
+  }
+  context_mark_end(ctx);
+  return context_finish(ctx, BINARY_MINUS);
+}
+
 LEX_FN(lex_main)
 {
   TRY_LEX(ctx, lex_init);
@@ -1061,7 +1162,9 @@ LEX_FN(lex_main)
 
   size_t spaces = scan_spaces(ctx, false);
 
+  TRY_LEX(ctx, lex_paren_layout_start);
   TRY_LEX(ctx, lex_indent);
+  TRY_LEX(ctx, lex_binary_minus, spaces == 0);
   TRY_LEX(ctx, lex_operators, spaces == 0);
   TRY_LEX(ctx, lex_inline_layout);
 

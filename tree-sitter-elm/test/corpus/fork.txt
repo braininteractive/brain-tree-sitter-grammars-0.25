@@ -1,0 +1,72 @@
+================================================================================
+Subtraction without spaces
+================================================================================
+
+a =
+    n-1
+
+b =
+    f (n-1) x-y
+
+c =
+    f x -1 -y
+
+--------------------------------------------------------------------------------
+
+(file
+  (value_declaration
+    (function_declaration_left
+      (lower_case_identifier))
+    (eq)
+    (bin_op_expr
+      (value_expr
+        (value_qid
+          (lower_case_identifier)))
+      (operator
+        (operator_identifier))
+      (number_constant_expr
+        (number_literal))))
+  (value_declaration
+    (function_declaration_left
+      (lower_case_identifier))
+    (eq)
+    (bin_op_expr
+      (function_call_expr
+        (value_expr
+          (value_qid
+            (lower_case_identifier)))
+        (parenthesized_expr
+          (bin_op_expr
+            (value_expr
+              (value_qid
+                (lower_case_identifier)))
+            (operator
+              (operator_identifier))
+            (number_constant_expr
+              (number_literal))))
+        (value_expr
+          (value_qid
+            (lower_case_identifier))))
+      (operator
+        (operator_identifier))
+      (value_expr
+        (value_qid
+          (lower_case_identifier)))))
+  (value_declaration
+    (function_declaration_left
+      (lower_case_identifier))
+    (eq)
+    (function_call_expr
+      (value_expr
+        (value_qid
+          (lower_case_identifier)))
+      (value_expr
+        (value_qid
+          (lower_case_identifier)))
+      (number_constant_expr
+        (number_literal))
+      (negate_expr
+        (operator_identifier)
+        (value_expr
+          (value_qid
+            (lower_case_identifier)))))))

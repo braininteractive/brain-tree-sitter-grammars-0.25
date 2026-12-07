@@ -1,6 +1,70 @@
 # VERSIONS.md — Grammar Manifest
 
-**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.19`**, which the moving tag `latest` follows (fork.13 to fork.19: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.20`**, which the moving tag `latest` follows (fork.13 to fork.20: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+
+## fork.20 — reported Bash and JavaScript faults fixed; Dockerfile, Liquid, Groovy and 17 more grammars (2026-12-07, tag `v0.25.0-fork.20`)
+
+**Follow the newest release:** the tag `latest` always points at the newest fork tag; pin the fork tag for a fixed version.
+
+**Faults reported against fork.19** (each reported text now parses with no ERROR or MISSING node, and each control stays
+clean):
+- **Bash, `$#` followed by a digit in arithmetic** (`(( n = $#1 - 1 ))`): an expansion followed by digits is one operand,
+  `(concatenation (simple_expansion) (number))`, in `(( ))`, `$(( ))`, `$[ ]`, C-style `for` heads and `${s:off:len}`.
+- **Bash, a zsh-only expansion that bash never runs** (`unset ${(M)x}`; `bash -n` accepts it): an expansion whose
+  inside starts no form the grammar knows holds an `opaque_expansion_body` (its content is not analysed), ending where
+  bash's reader ends it; no known form changes.
+- **Bash, statements sent to the background:** a statement ended by `&` is an `asynchronous_command` (field `body`), as
+  the bash manual calls it: a command, pipeline, whole `&&` / `||` list, compound command or subshell. On the local
+  corpus 3,660 statements change, each only by this wrapper; no file parses worse.
+- **JavaScript, `<!--` after an expression** (`var v = 1 <!-- one two`): a single-line comment, as ECMAScript Annex B
+  reads scripts (a module would read `<`, `!`, `--`; the grammar takes the script reading). 11 local files change,
+  each to its own text with `//` for `<!--`; no file parses worse on 241,611 files.
+
+- **Dockerfile (`tree-sitter-dockerfile`).** Checked against BuildKit's parser (`frontend/dockerfile/parser` and
+  `instructions`, v0.35) on each instruction's keyword, lines, flags, exec or shell form, heredocs and arguments; five
+  rounds of fresh projects until two rounds found nothing new. Local corpus: 3,921 → 3,948 of 3,958 files read alike
+  (the 10 left are BuildKit's own test file with flags on CMD).
+  - Fixes as BuildKit reads them, among others: the exec (JSON) form of `COPY` / `ADD`; blanks between `<<` and a
+    heredoc word (`cat << EOF`), while `<<<` and a bare `<<` start none (README fork.20 block).
+  - node-types: additions only (`copy_instruction` / `add_instruction` may hold a `json_string_array`). Parse table
+    459 → 415 states; speed unchanged.
+  - Real code against fork.19: 12 files that parsed clean now show an error, and BuildKit rejects every one of them (10
+    copies of its own negative test `shykes-nested-json`, 2 copies of a tutorial whose `RUN cat << EOT` heredoc never
+    ends). No other file parses worse; AddressSanitizer finds nothing.
+- **Liquid (`tree-sitter-liquid`).** Checked against the Liquid gem 5.14 (`Liquid::Template.parse`, strict mode, never
+  rendered) on real themes and sites (26 rounds, 10,219 files: Shopify themes, Jekyll sites, DotLiquid templates) until
+  the last rounds found nothing new.
+  - The bodies of `{% schema %}`, `{% javascript %}` and `{% stylesheet %}` are raw text, as Shopify treats them
+    (Liquid is not rendered there); a `case` may hold several `{% else %}`; a lookup may start with brackets
+    (`[name]`); custom tags with arguments, `render` / `include` arguments, Jekyll include paths with `{{ var }}`.
+  - Text never starts with white space (as in tree-sitter-html): white space between and after tags is no node, and a
+    tag no longer starts at the white space before it. This also fixes incremental reparsing (`tree-sitter fuzz`
+    passes on six seeds). A run of 100,000 `{` parses in 0.01 s (11 to 13 s before).
+  - node-types: additions, plus the changes listed in `tools/release-accepted-changes.txt` (the three raw bodies hold
+    one content node; `case_statement.alternative` is multiple; `access.receiver` is optional).
+  - Real code: 68 of 68 local files clean, as before; 37 trees change (white space, long text runs now one node). Parse
+    table 1,320 → 1,000 states; parsing 12% faster on the corpus and about three times faster on Shopify themes.
+
+- **Groovy (`tree-sitter-groovy`, also Gradle scripts and Jenkinsfiles).** Checked against Groovy's own parser
+  (GroovyParser) in 20 rounds of fresh projects (Gradle, Grails, Jenkins and its shared libraries, Spock, Micronaut and
+  others) until two rounds in a row found nothing new. Statements and commands are read as Groovy reads them (the
+  scanner supplies Groovy's statement and command rules: `String x` declares, `foo bar` calls, a leading operator
+  continues the line); lambda parameter defaults, `def final x`, `catch (final e)`, `var` on parameters.
+  - Trees identical to GroovyParser's on 6,397 of the 6,397 valid local files (1,576 in fork.19).
+  - node-types: additions only. Parse table 5,741 → 5,723 states; parsing about 19% faster.
+  - Real code against fork.19: no file parses worse; 4,837 trees change, each toward GroovyParser's tree;
+    AddressSanitizer finds nothing.
+
+- **Seventeen more grammars** whose fork.15 work was finished or near finished: D, Zig, Nim, Crystal, Elm, F#, ABAP,
+  COBOL, Fortran, MATLAB, Ragel, Elvish, Pug, Mustache, just, Ninja and Perl (and a licence header in Doxygen and JSDoc).
+  Each README's fork.20 block names the parser it was checked against, the fixes and what is left; not all of them
+  finished their rounds of fresh projects, and each ships because every release check passes: corpus tests, `cargo
+  test`, generation from `grammar.js` byte for byte, `tree-sitter fuzz` on three seeds where the scanner changed (Fortran
+  and Nim fail the same fuzz cases as in fork.19), and the local corpus against fork.19 under AddressSanitizer, where no
+  valid file parses worse (one Pug lexer error test, which Pug rejects, now shows its error). Files fixed: Ragel 56,
+  Elvish 6, Nim 4, Pug 2. node-types changes that are not additions are in `tools/release-accepted-changes.txt`: F#
+  (rebased onto upstream 2e040fe; the signature parser drops 13 implementation-only kinds), Pug (a bare `doctype`),
+  Elvish (an empty `{ }` body). Astro stays at fork.19 (its new version timed out under `tree-sitter fuzz`).
 
 ## fork.19 — build files and templates checked against their own parsers; Batch lone `)` (2026-12-07, tag `v0.25.0-fork.19`)
 

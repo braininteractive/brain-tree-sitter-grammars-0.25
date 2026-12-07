@@ -34,6 +34,48 @@
 > it was a visible named symbol with no `node-types.json` entry. Only its name and visibility change
 > in `parser.c` (same symbol id, same tables); node-types.json unchanged. Local corpus (68 files)
 > against fork.13: 0 regressions, 0 changed trees. Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
+> - **fork.20: trees checked against the Liquid gem 5.14** (`Liquid::Template.parse` in strict mode, never rendered; the
+>   tags of other platforms registered per file). The check compares every `{{ }}` / `{% %}` tag, every comment and every
+>   token inside the tags, with byte positions. Local corpus (68 files, 62 the gem accepts): 50 → 62 identical; the 6
+>   others (`||`, `assign x = a or b`: Ruby Liquid's lax mode, LiquidJS) parse clean. 26 rounds of fresh projects, 10,219
+>   files (Shopify themes from Timber to Horizon and the reference theme, third-party themes and starters, app extensions,
+>   email notifications; Jekyll themes and sites, Jekyll plugins; 11ty sites; LiquidJS, python-liquid, Liqp, liquid-rust,
+>   Go, PHP, Fluid, OrchardCore, Solid; NSwag and other code generators; FHIR-Converter, platformOS, TRMNL): the last
+>   three rounds found no new class. Parse table 1,320 → 1,000 states. Speed (paired CPU, new/old): local corpus 0.88,
+>   Dawn, Horizon and chirpy 0.31. Corpus: `test/corpus/fork20-xcheck.txt` (30 cases).
+>   1. Whitespace is never text that starts a token: a text run starts with a character that is not whitespace, and a
+>      `{` that opens no tag is a token of its own. Before, whitespace before a tag went into its `{%` / `{{` token
+>      (the tag started at the whitespace), and whitespace that could start a text token was also an extra, so an
+>      incremental reparse could keep as an extra what a fresh parse made `template_content` (`tree-sitter fuzz`).
+>      Whitespace between tags and at the end of the input is no `template_content` (as in tree-sitter-html); 25 upstream
+>      cases whose input ends in whitespace lose their last `(template_content)` (corrected in place, inputs unchanged).
+>      A text run is one `template_content` (`prec.right`; the upstream GLR conflict split long runs and took 11 s on
+>      100,000 `{`).
+>   2. The bodies of `{% schema %}`, `{% javascript %}` and `{% stylesheet %}` are raw `json_content`, `js_content`,
+>      `stylesheet_content`, read by the scanner up to `{% end<name> %}`: Shopify's docs say Liquid is not rendered in
+>      them, and the gem reads them raw. Liquid inside schema JSON strings (`visible_if`) is no longer parsed; an editor
+>      that wants it can inject Liquid into those strings. Upstream cases corrected in place for this: "Javascript",
+>      "Schema with Liquid Expression", "Schema with Liquid Statement", "Stylesheet with Liquid" (paired.txt) and
+>      "Large Combined Section" (liquid.txt).
+>   3. Names: a leading `_`; a `-` only before a name character (`{%- endif-%}`); a property after a dot may start with a
+>      digit (`PID.17`); a lookup may start with brackets (`[name]`, no receiver, as the gem reads it); assign and
+>      capture names may be lookups or quoted. Values: a range anywhere (`assign r = (1..n)`), `<>`, LiquidJS's `not`.
+>   4. Blocks as the gem reads them: `elsif` / `else` in any order and number, several `else` in a `case` (each is
+>      rendered when no earlier `when` matched), comments before the first `when`; Liquid ignores what follows `else`
+>      (`{% else if x %}`), an end tag's name (`{%- endfor- %}`) or `comment`. End tags are shared hidden rules.
+>   5. `{% liquid %}`: one line or the last statement on the `%}` line; comments and `comment` blocks inside its blocks;
+>      `for` / `tablerow` parameters end at the line.
+>   6. `render` / `include`: `with` / `for` / `as` with arguments, commas optional, a trailing comma; Jekyll's unquoted
+>      paths in pieces (`a/{{ b }}.html`), `key=value` with `\"`, `{% link %}` and `{% post_url %}` (`link_statement`);
+>      `{% layout settings.x %}`. Tags of other platforms: values and `key: value` / `key=value` arguments, dotted keys,
+>      lists (`items: ['a']`), `@` words; LiquidDoc's `@prompt`, `[name]` parameters, annotations only at a line start.
+>
+>   node-types: the three changes main approved (the raw bodies of item 2; `case_statement.alternative` multiple;
+>   `access.receiver` optional), the rest additive (`link_statement`, `unary_predicate`, `array`,
+>   `doc_prompt_annotation`). Known limits (test suites or one file each): `case` on a literal, `when` after `else`,
+>   string range bounds, text glued to a string in jekyll-assets (`'{{ x }}'.svg`), platformOS filters after a tag's
+>   arguments; front matter stays YAML (11ty `permalink: {{ … }}`); text the gem's regex-read tags skip (`when 'a':`,
+>   `render 'x' with { k: v }`) is an error.
 
 [![Build/test](https://github.com/hankthetank27/tree-sitter-liquid/actions/workflows/ci.yml/badge.svg)](https://github.com/hankthetank27/tree-sitter-liquid/actions/workflows/ci.yml)
 [![Lint](https://github.com/hankthetank27/tree-sitter-liquid/actions/workflows/lint.yml/badge.svg)](https://github.com/hankthetank27/tree-sitter-liquid/actions/workflows/lint.yml)

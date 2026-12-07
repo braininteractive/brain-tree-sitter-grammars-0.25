@@ -9,6 +9,23 @@ function nonempty(pattern1, pattern2) {
   )
 }
 
+// `COPY book [IN|OF library] [SUPPRESS] [REPLACING a BY b ...].`
+// fork.15: the REPLACING keyword was missing (`COPY B REPLACING X BY Y.` was an
+// ERROR at BY), and the operands may be pseudo-text (`==X==`), several pairs.
+function copyStatement($) {
+  return seq(
+    $._COPY,
+    field('book', optional(choice($.WORD, $.string))),
+    field('lib_name', optional(seq(
+      $._in_of,
+      choice($.WORD, $.string)))
+    ),
+    field('supress', optional($.SUPPRESS)),
+    optional(seq($._REPLACING, repeat1($.replacing_clause))),
+    '.'
+  );
+}
+
 module.exports = grammar({
   name: 'COBOL',
   word: $ => $._WORD,
@@ -19,6 +36,11 @@ module.exports = grammar({
     $._LINE_COMMENT,
     $.comment_entry,
     $._multiline_string,
+    $.exec_text,
+    $._point_decimal,
+    // fork.15: a compiler directive line, `>>` to the end of the line or
+    // column 72 (`>>SOURCE FORMAT IS FIXED`, ISO 1989:2002)
+    $.compiler_directive,
   ],
 
   extras: $ => [
@@ -28,7 +50,10 @@ module.exports = grammar({
     $._LINE_COMMENT,
     $._LINE_COMMENT_ALIAS,
     $.copy_statement,
+    $.replace_statement,
     $.comment,
+    // fork.15: a compiler directive line (`>>SOURCE FORMAT IS FIXED`, ISO 1989:2002)
+    $.compiler_directive,
   ],
 
   rules: {
@@ -44,6 +69,7 @@ module.exports = grammar({
     comment: $ => /\*>[^\n]*/,
 
     program_definition: $ => prec.right(seq(
+      repeat($.process_statement),
       $.identification_division,
       optional($.environment_division),
       optional($.data_division),
@@ -52,23 +78,48 @@ module.exports = grammar({
       //optional($.LINE_PREFIX_COMMENT),
     )),
 
-    identification_division: $ => seq(
-      $._IDENTIFICATION, $._DIVISION, '.',
-      optional(
-        seq($._PROGRAM_ID, '.',
-          $.program_name,
-          optional(choice(
-            $.as_literal,
-            $.is_initial,
-            $.is_common)),
-          '.')),
+    // `CBL options` or `PROCESS options` (IBM): compiler options before a
+    // program, words with an optional parenthesized value, separated by blanks
+    // or commas (`PROCESS SQL`, `CBL NODYNAM,OPT(2),SQL('DATABASE DB1')`; fork.15).
+    process_statement: $ => seq(
+      choice($._CBL, $._PROCESS),
+      repeat1($.compiler_option),
+    ),
+
+    compiler_option: $ => seq(
+      field('name', $.WORD),
+      optional(seq('(', repeat(choice($.WORD, $._LITERAL)), ')')),
+    ),
+
+    identification_division: $ => prec.right(seq(
+      choice(
+        seq($._IDENTIFICATION, $._DIVISION, '.', optional($._program_id_paragraph)),
+        // fork.15: the division header may be left out (ISO 1989:2002),
+        // the program then starting with its PROGRAM-ID paragraph.
+        $._program_id_paragraph,
+      ),
       repeat(choice(
         $.author_section,
         $.installation_section,
         $.date_written_section,
         $.date_compiled_section,
-        $.security_section)),
-    ),
+        $.security_section,
+        // A paragraph's comment entry is optional (`DATE-COMPILED.` alone, for
+        // the compiler to fill in): such a paragraph is its own kind (fork.15).
+        $.empty_author_section,
+        $.empty_installation_section,
+        $.empty_date_written_section,
+        $.empty_date_compiled_section,
+        $.empty_security_section)),
+    )),
+
+    _program_id_paragraph: $ => seq($._PROGRAM_ID, '.',
+      $.program_name,
+      optional(choice(
+        $.as_literal,
+        $.is_initial,
+        $.is_common)),
+      '.'),
 
     program_name: $ => choice(
       $._WORD,
@@ -114,6 +165,12 @@ module.exports = grammar({
       $._SECURITY, '.',
       field('comment', repeat1($.comment_entry)),
     ),
+
+    empty_author_section: $ => seq($._AUTHOR, '.'),
+    empty_installation_section: $ => seq($._INSTALLATION, '.'),
+    empty_date_written_section: $ => seq($._DATE_WRITTEN, '.'),
+    empty_date_compiled_section: $ => seq($._DATE_COMPILED, '.'),
+    empty_security_section: $ => seq($._SECURITY, '.'),
 
     function_definition: $ => seq(
       $.function_division,
@@ -636,6 +693,8 @@ module.exports = grammar({
       choice(
         $.INDEXED,
         seq($.RECORD, optional($._BINARY), $.SEQUENTIAL),
+        // a text file of variable-length lines (GnuCOBOL, IBM, Micro Focus)
+        seq($.LINE, $.SEQUENTIAL),
         $.SEQUENTIAL,
         $.RELATIVE,
       )
@@ -708,8 +767,10 @@ module.exports = grammar({
       $._DATA, $._DIVISION, '.',
       optional($.file_section),
       optional($.working_storage_section),
-      optional($.local_storage_section),
-      optional($.linkage_section),
+      // A section may hold no entries (`LINKAGE SECTION.` alone): such a
+      // section is its own kind (fork.15).
+      optional(choice($.local_storage_section, $.empty_local_storage_section)),
+      optional(choice($.linkage_section, $.empty_linkage_section)),
       optional($.report_section),
       optional($.screen_section),
     ),
@@ -869,13 +930,25 @@ module.exports = grammar({
       seq($._REPORTS, optional($._ARE), field('name', $.WORD)),
     ),
 
+    // The entries of a file, linkage or local-storage section; a COPY statement
+    // stands for the entries of its copybook (`FD F. COPY REC.`, a linkage
+    // section made of COPY statements). It is the `copy_statement` of the
+    // extras under another rule name: an extra cannot also be the child of a
+    // rule (the generator gives it, in every state, the goto of an extra).
     record_description_list: $ => seq(
-      repeat1(seq($.data_description, repeat1('.')))
+      repeat1(choice(
+        seq($.data_description, repeat1('.')),
+        alias($._copy_entry, $.copy_statement),
+        seq($.exec_statement, repeat('.')),
+      ))
     ),
 
     working_storage_section: $ => seq(
       $._WORKING_STORAGE, $._SECTION, '.',
-      repeat(seq($.data_description, repeat1('.')))
+      repeat(choice(
+        seq($.data_description, repeat1('.')),
+        seq($.exec_statement, repeat('.')),
+      ))
     ),
 
     data_description: $ => choice(
@@ -1107,6 +1180,9 @@ module.exports = grammar({
       $.PACKED_DECIMAL,
       $.POINTER,
       $.PROGRAM_POINTER,
+      // fork.15: IBM Enterprise COBOL pointers to procedures and functions
+      $.PROCEDURE_POINTER,
+      $.FUNCTION_POINTER,
       $.SIGNED_SHORT,
       $.SIGNED_INT,
       $.SIGNED_LONG,
@@ -1230,6 +1306,9 @@ module.exports = grammar({
       $.record_description_list
     ),
 
+    empty_local_storage_section: $ => seq($._LOCAL_STORAGE, $._SECTION, '.'),
+    empty_linkage_section: $ => seq($._LINKAGE, $._SECTION, '.'),
+
     report_section: $ => /report_section/,
     screen_section: $ => /screen_section/,
 
@@ -1241,6 +1320,14 @@ module.exports = grammar({
       '.',
       optional($.procedure_declaratives),
       optional($._procedure_division_contenet)
+    ),
+
+    // `ENTRY 'NAME' [USING a b ...]`: another entry point of the program, with
+    // its parameters (IBM and GnuCOBOL extension; fork.15).
+    entry_statement: $ => seq(
+      $._ENTRY,
+      field('name', $.string),
+      optional($.procedure_using_chaining),
     ),
 
     procedure_using_chaining: $ => seq(
@@ -1401,6 +1488,8 @@ module.exports = grammar({
       $.use_statement,
       $.write_statement,
       $.next_sentence_statement,
+      $.exec_statement,
+      $.entry_statement,
     ),
 
     _end_statement: $ => choice(
@@ -1452,24 +1541,42 @@ module.exports = grammar({
       $.else_header,
     ),
 
-    copy_statement: $ => seq(
-      $._COPY,
-      field('book', optional(choice($.WORD, $.string))),
-      field('lib_name', optional(seq(
-        $._in_of,
-        choice($.WORD, $.string)))
+    // An embedded block of another language: `EXEC SQL ... END-EXEC`, `EXEC CICS`,
+    // `EXEC DLI`. The text of each of its lines, up to END-EXEC, is an `exec_text`
+    // node (for injections: the block's syntax is that of the other language);
+    // the sequence and identification areas and comment lines around it are not.
+    exec_statement: $ => seq(
+      $._EXEC,
+      field('language', $.WORD),
+      repeat($.exec_text),
+      $._END_EXEC,
+    ),
+
+    copy_statement: $ => copyStatement($),
+
+    // `REPLACE ==a== BY ==b== ... .` and `REPLACE [LAST] OFF.` (fork.15): like
+    // COPY, a compiler-directing statement that may stand wherever a word may.
+    replace_statement: $ => seq(
+      $._REPLACE,
+      choice(
+        seq(optional($._ALSO), repeat1($.replacing_clause)),
+        seq(optional($._LAST), $.OFF),
       ),
-      field('supress', optional($.SUPPRESS)),
-      optional($.replacing_clause),
       '.'
     ),
 
+    _copy_entry: $ => copyStatement($),
+
+    // One `operand BY operand` pair of a COPY statement's REPLACING phrase.
     replacing_clause: $ => seq(
       field('leading_or_trailing', optional(choice($.LEADING, $.TRAILING))),
-      field('x', choice($.WORD, $.string)),
-      optional($._BY),
-      field('by', choice($.WORD, $.string)),
+      field('x', choice($.WORD, $._LITERAL, $.pseudo_text)),
+      $._BY,
+      field('by', choice($.WORD, $._LITERAL, $.pseudo_text)),
     ),
+
+    // `==text==`: text words, possibly none (`====`), between two `==`.
+    pseudo_text: _ => token(seq('==', repeat(choice(/[^=]/, /=[^=]/)), '==')),
 
     start_statement: $ => seq(
       $._START,
@@ -2753,7 +2860,10 @@ module.exports = grammar({
       seq($.TRIM_FUNCTION, '(', $._trim_args, ')', optional($.func_refmod)),
       seq($.NUMVALC_FUNC, '(', $._numvalc_args, ')'),
       seq($.LOCALE_DT_FUNC, '(', $._locale_dt_args, ')', optional($.func_refmod)),
-      seq($.WORD, optional($.func_args)),
+      // Any other function, its arguments, then a reference modifier
+      // (`FUNCTION CURRENT-DATE(1:8)`, `FUNCTION TRIM(A)(1:3)`), as for the
+      // functions above: the reference modifier of an alphanumeric function.
+      seq($.WORD, optional($.func_args), optional($.func_refmod)),
     ))),
 
     func_refmod: $ => choice(
@@ -2792,7 +2902,10 @@ module.exports = grammar({
     //todo
     number: $ => choice($.integer, $.decimal),
     integer: $ => /[+-]?[0-9,]+/,
-    decimal: $ => /[+-]?[0-9]*\.[0-9]+/,
+    // `.5` is lexed by the external scanner, which knows columns: a period in
+    // column 72 ends the sentence there, and the digits of the identification
+    // area after it are not a decimal (`VALUE ZERO.00012300`; fork.15).
+    decimal: $ => choice(/[+-]?[0-9]+\.[0-9]+/, $._point_decimal),
     _string: $ => choice(
       $.string,
       $.x_string,
@@ -2806,25 +2919,27 @@ module.exports = grammar({
       $._multiline_string,
     ),
 
+    // The prefix of a literal is a letter of any case, as the language is
+    // case-insensitive (`x'00'`; fork.15: only the upper case was read).
     x_string: $ => choice(
-      /X'[^'\n]*'/,
-      /X"[^"\n]*"/,
+      /[xX]'[^'\n]*'/,
+      /[xX]"[^"\n]*"/,
     ),
 
     h_string: $ => choice(
-      /H'[^'\n]*'/,
-      /H"[^"\n]*"/,
+      /[hH]'[^'\n]*'/,
+      /[hH]"[^"\n]*"/,
     ),
 
     n_string: $ => choice(
-      /N'[^'\n]*'/,
-      /N"[^"\n]*"/,
-      /NC'[^'\n]*'/,
-      /NC"[^"\n]*"/,
-      /ND'[^'\n]*'/,
-      /ND"[^"\n]*"/,
-      /NX'[^'\n]*'/,
-      /NX"[^"\n]*"/,
+      /[nN]'[^'\n]*'/,
+      /[nN]"[^"\n]*"/,
+      /[nN][cC]'[^'\n]*'/,
+      /[nN][cC]"[^"\n]*"/,
+      /[nN][dD]'[^'\n]*'/,
+      /[nN][dD]"[^"\n]*"/,
+      /[nN][xX]'[^'\n]*'/,
+      /[nN][xX]"[^"\n]*"/,
     ),
 
     _WRITE: $ => /[wW][rR][iI][tT][eE]/,
@@ -2843,6 +2958,7 @@ module.exports = grammar({
     _ALPHANUMERIC: $ => /[aA][lL][pP][hH][aA][nN][uU][mM][eE][rR][iI][cC]/,
     _ALPHANUMERIC_EDITED: $ => /[aA][lL][pP][hH][aA][nN][uU][mM][eE][rR][iI][cC]-[eE][dD][iI][tT][eE][dD]/,
     _ALSO: $ => /[aA][lL][sS][oO]/,
+    _CBL: $ => /[cC][bB][lL]/,
     _ALTER: $ => /[aA][lL][tT][eE][rR]/,
     _ALTERNATE: $ => /[aA][lL][tT][eE][rR][nN][aA][tT][eE]/,
     _AND: $ => /[aA][nN][dD]/,
@@ -2955,6 +3071,8 @@ module.exports = grammar({
     _ELSE: $ => /[eE][lL][sS][eE]/,
     _END: $ => /[eE][nN][dD]/,
     _END_ACCEPT: $ => /[eE][nN][dD]-[aA][cC][cC][eE][pP][tT]/,
+    _END_EXEC: $ => /[eE][nN][dD]-[eE][xX][eE][cC]/,
+    _EXEC: $ => /[eE][xX][eE][cC]/,
     _END_ADD: $ => /[eE][nN][dD]-[aA][dD][dD]/,
     _END_CALL: $ => /[eE][nN][dD]-[cC][aA][lL][lL]/,
     _END_COMPUTE: $ => /[eE][nN][dD]-[cC][oO][mM][pP][uU][tT][eE]/,
@@ -3031,7 +3149,8 @@ module.exports = grammar({
       'High-values', 'High-Values', 'High-VALUES',
       'HIGH-values', 'HIGH-Values', 'HIGH-VALUES',
     ),
-    _IDENTIFICATION: $ => /[iI][dD][eE][nN][tT][iI][fF][iI][cC][aA][tT][iI][oO][nN]/,
+    // `ID DIVISION` is the short form (IBM, GnuCOBOL, Micro Focus).
+    _IDENTIFICATION: $ => /[iI][dD]([eE][nN][tT][iI][fF][iI][cC][aA][tT][iI][oO][nN])?/,
     _IF: $ => /[iI][fF]/,
     _IGNORE: $ => /[iI][gG][nN][oO][rR][eE]/,
     _IGNORING: $ => /[iI][gG][nN][oO][rR][iI][nN][gG]/,
@@ -3174,6 +3293,8 @@ module.exports = grammar({
     _REMAINDER: $ => /[rR][eE][mM][aA][iI][nN][dD][eE][rR]/,
     _REMOVAL: $ => /[rR][eE][mM][oO][vV][aA][lL]/,
     _RENAMES: $ => /[rR][eE][nN][aA][mM][eE][sS]/,
+    _PROCESS: $ => /[pP][rR][oO][cC][eE][sS][sS]/,
+    _REPLACE: $ => /[rR][eE][pP][lL][aA][cC][eE]/,
     _REPLACING: $ => /[rR][eE][pP][lL][aA][cC][iI][nN][gG]/,
     _REPORT: $ => /[rR][eE][pP][oO][rR][tT]/,
     _REPORTING: $ => /[rR][eE][pP][oO][rR][tT][iI][nN][gG]/,
@@ -3287,7 +3408,8 @@ module.exports = grammar({
     _WHEN_COMPILED_FUNC: $ => /[wW][hH][eE][nN]-[cC][oO][mM][pP][iI][lL][eE][dD]-[fF][uU][nN][cC]/,
     _WHEN_OTHER: $ => /[wW][hH][eE][nN][ \t\n]+[oO][tT][hH][eE][rR]/,
     _WITH: $ => /[wW][iI][tT][hH]/,
-    _WORD: $ => /([0-9][a-zA-Z0-9-]*[a-zA-Z][a-zA-Z0-9-]*)|([a-zA-Z][a-zA-Z0-9-]*)/,
+    // fork.15: a user-defined word may contain underscores (ISO 1989:2002)
+    _WORD: $ => /([0-9][a-zA-Z0-9_-]*[a-zA-Z][a-zA-Z0-9_-]*)|([a-zA-Z][a-zA-Z0-9_-]*)/,
     _WORDS: $ => /[wW][oO][rR][dD][sS]/,
     _WORKING_STORAGE: $ => /[wW][oO][rR][kK][iI][nN][gG]-[sS][tT][oO][rR][aA][gG][eE]/,
     _YYYYDDD: $ => /[yY][yY][yY][yY][dD][dD][dD]/,
@@ -3609,12 +3731,15 @@ module.exports = grammar({
     //PROGRAM_ID: $ => $._PROGRAM_ID,
     //PROGRAM_NAME: $ => $._PROGRAM_NAME,
     PROGRAM_POINTER: $ => $._PROGRAM_POINTER,
+    PROCEDURE_POINTER: _ => /[pP][rR][oO][cC][eE][dD][uU][rR][eE]-[pP][oO][iI][nN][tT][eE][rR]/,
+    FUNCTION_POINTER: _ => /[fF][uU][nN][cC][tT][iI][oO][nN]-[pP][oO][iI][nN][tT][eE][rR]/,
     PROMPT: $ => $._PROMPT,
     QUOTE: $ => $._QUOTE,
     RANDOM: $ => $._RANDOM,
     //RD: $ => $._RD,
     READ: $ => $._READ,
     RECORD: $ => $._RECORD,
+    LINE: $ => $._LINE,
     //RECORDING: $ => $._RECORDING,
     //RECORDS: $ => $._RECORDS,
     //RECURSIVE: $ => $._RECURSIVE,
@@ -3754,7 +3879,9 @@ module.exports = grammar({
 
     COMPUTATIONAL: $ => $._COMPUTATIONAL,
     _COMPUTATIONAL: $ => /[cC][oO][mM][pP][uU][tT][aA][tT][iI][oO][nN][aA][lL]/,
-    _NOT_EQUAL: $ => /(!=)|([nN][oO][tT][ \t]+(([eE][qQ][uU][aA][lL])|=))/,
+    // `NOT =` may be written `NOT=`, as `=` is a separator-like character.
+    // fork.15: `<>` as well (GnuCOBOL, Micro Focus)
+    _NOT_EQUAL: $ => /(!=)|(<>)|([nN][oO][tT]([ \t]+[eE][qQ][uU][aA][lL]|[ \t]*=))/,
     _NOT_LESS: $ => /([nN][oO][tT][ \t]+(<|[lL][eE][sS][sS]))/,
     _NOT_GREATER: $ => /([nN][oO][tT][ \t]+(>|[gG][rR][eE][aA][tT][eE][rR]))/,
 
@@ -3772,12 +3899,13 @@ module.exports = grammar({
     AND_GT: $ => /[aA][nN][dD][ \t]+(>|[gG][rR][eE][aA][tT][eE][rR][ \t]+[tT][hH][aA][nN])/,
     AND_GE: $ => /[aA][nN][dD][ \t]+(>=|[nN][oO][tT][ \t]+(<|[lL][eE][sS][sS][ \t]+[tT][hH][aA][nN]))/,
     AND_EQ: $ => /[aA][nN][dD][ \t]+(=|[eE][qQ][uU][aA][lL]([ \t]+[tT][oO])?)/,
-    AND_NE: $ => /[aA][nN][dD][ \t]+(!=|[nN][oO][tT][ \t]+[eE][qQ][uU][aA][lL]([ \t]+[tT][oO])?)/,
+    // `AND NOT = b`, `AND NOT EQUAL TO b` (as `NOT =` and `NOT=` after a subject)
+    AND_NE: $ => /[aA][nN][dD][ \t]+(!=|[nN][oO][tT]([ \t]*=|[ \t]+[eE][qQ][uU][aA][lL]([ \t]+[tT][oO])?))/,
     OR_LT: $ => /[oO][rR][ \t]+(<|[lL][eE][sS][sS][ \t]+[tT][hH][aA][nN])/,
     OR_LE: $ => /[oO][rR][ \t]+(<=|[nN][oO][tT][ \t]+(>|[gG][rR][eE][aA][tT][eE][rR][ \t]+[tT][hH][aA][nN]))/,
     OR_GT: $ => /[oO][rR][ \t]+(>|[gG][rR][eE][aA][tT][eE][rR][ \t]+[tT][hH][aA][nN])/,
     OR_GE: $ => /[oO][rR][ \t]+(>=|[nN][oO][tT][ \t]+(<|[lL][eE][sS][sS][ \t]+[tT][hH][aA][nN]))/,
     OR_EQ: $ => /[oO][rR][ \t]+(=|[eE][qQ][uU][aA][lL]([ \t]+[tT][oO])?)/,
-    OR_NE: $ => /[oO][rR][ \t]+(!=|[nN][oO][tT][ \t]+[eE][qQ][uU][aA][lL]([ \t]+[tT][oO])?)/,
+    OR_NE: $ => /[oO][rR][ \t]+(!=|[nN][oO][tT]([ \t]*=|[ \t]+[eE][qQ][uU][aA][lL]([ \t]+[tT][oO])?))/,
   }
 });

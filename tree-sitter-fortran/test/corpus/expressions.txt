@@ -215,14 +215,14 @@ END PROGRAM
     (assignment_statement
       left: (identifier)
       right: (concatenation_expression
-        left: (string_literal
-          (string_content))
-        right: (concatenation_expression
-          left: (string_literal
-            (string_content))
-          right: (concatenation_expression
-            left: (identifier)
-            right: (identifier)))))
+        left: (concatenation_expression
+          left: (concatenation_expression
+            left: (string_literal
+              (string_content))
+            right: (string_literal
+              (string_content)))
+          right: (identifier))
+        right: (identifier)))
     (assignment_statement
       left: (identifier)
       right: (string_literal
@@ -1401,11 +1401,11 @@ end subroutine foo
             (number_literal)
             (number_literal))))
       (concatenation_expression
-        (identifier)
         (concatenation_expression
+          (identifier)
           (string_literal
-            (string_content))
-          (identifier))))
+            (string_content)))
+        (identifier)))
     (assignment_statement
       (call_expression
         (identifier)

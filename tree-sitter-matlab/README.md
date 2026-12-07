@@ -27,7 +27,7 @@
 >
 > No global C symbols other than `tree_sitter_matlab` and
 > `tree_sitter_matlab_external_scanner_*`.
-> **Upstream corpus:** 177/177. Fork corpus: 2/2.
+> **Upstream corpus:** 177/177. Fork corpus: 11/11 (fork.20).
 > **Smoke corpus:** MATLAB R2025 (scripts, function files, `classdef`), 19 files
 > (`test/corpus_smoke/`), 0 ERROR and 0 MISSING nodes. Octave-only syntax is out of scope.
 > **Known gaps:** every R2025 construct in the smoke set parses. A chain of more than two
@@ -42,6 +42,29 @@
 > it was a visible named symbol with no `node-types.json` entry. Only its name and visibility change
 > in `parser.c` (same symbol id, same tables); node-types.json unchanged. Local corpus (253 `.m` files)
 > against fork.13: 0 regressions, 0 changed trees. Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
+> **fork.20 (cross-checked against MISS_HIT's parser):** operator precedence follows MATLAB's
+> table ("Operator Precedence"): comparisons bind tighter than `&` and `|` (`x == 1 | y == 2`
+> was `(x == (1 | y)) == 2`); unary `-`, `+` and `~` bind looser than power and transpose
+> (`-x.^2` is `-(x.^2)`, `~x.^2` is `~(x.^2)`, also inside call arguments); power and transpose
+> are one left-associative level (`2^3^2` is `(2^3)^2`, `x.^2'` is `(x.^2)'`); a sign that
+> starts an exponent binds the exponent's operand only (`2^-3^2` is `(2^-3)^2`); `a:b:c` is
+> one range, binding looser than `+`. Every operator now takes any expression as its operand
+> (one operand rule per family), its precedence over `_expression` keeping an expression as
+> long as MATLAB reads it (`if a -b` tests `a - b`). `1./x`, `2.^x`, `1.*x`, `1.'` are `1` and
+> an element-wise operator or transpose: a number ends in its point (`1.`) only when the
+> scanner sees none of `* / \ ^ '` after it (it was `1.` then `/`, a matrix division). Scanner:
+> `name ;` is a command without arguments (it had an empty `command_argument`); a name, a
+> space and `:` followed by a space start an expression (`y : A*x == b` in CVX), as MATLAB and
+> MISS_HIT read it. node-types additive (operand fields accept more kinds); parse table
+> 2,870 → 2,320 states; parse speed +9% (paired CPU, 4,970 files). Upstream test corrected:
+> `Postfix Expressions: Composition` (`A^2'` is `(A^2)'`: one precedence level, left to
+> right). Cases: `test/corpus/fork-precedence.txt`, `test/highlight/number_point.m`.
+> `test/corpus/fork-realworld.txt` is committed byte for byte (`-text`) so that its CRLF case
+> keeps its CRLF. MISS_HIT agreement (definitions, assignments, commands, control flow and
+> the nesting of every operator) on 21 public projects: 2,787 → 3,039 of 3,039 files (10
+> projects, the rounds that found the causes), then 7,125 of 7,125 (11 more projects, two
+> rounds). The files MISS_HIT rejects and this grammar accepts are Octave, a `+import`
+> package, `events (...)`, `if c hold off` and MISS_HIT's own annotations.
 
 # MATLAB grammar for tree-sitter.
 

@@ -164,10 +164,9 @@ agent any
     argument: (named_argument
       key: (string_literal)
       value: (string_literal)))
-  (expression_statement
-    (identifier))
-  (expression_statement
-    (identifier)))
+  (command_chain
+    receiver: (identifier)
+    argument: (identifier)))
 
 ==================
 Command expressions as initializer and assignment values
@@ -402,10 +401,9 @@ for (final Map.Entry<String, Integer> e in map) { }
     variable: (identifier)
     value: (identifier)
     body: (block
-      (expression_statement
-        (identifier))
-      (expression_statement
-        (identifier))))
+      (command_chain
+        receiver: (identifier)
+        argument: (identifier))))
   (for_in_statement
     type: (generic_type
       base: (qualified_type
@@ -516,11 +514,10 @@ enum Size {
           name: (qualified_name
             (identifier)))
         name: (identifier))
-      (field_declaration
-        type: (type_identifier)
-        (variable_declarator
-          name: (identifier)))
-      (constructor_declaration
+      (enum_constant
+        name: (identifier))
+      (method_declaration
+        return_type: (type_identifier)
         name: (identifier)
         parameters: (formal_parameters)
         body: (block
@@ -588,10 +585,9 @@ def f() {
               (string_literal))
             field: (identifier))
           arguments: (closure
-            (expression_statement
-              (identifier))
-            (expression_statement
-              (identifier))))))))
+            (command_chain
+              receiver: (identifier)
+              argument: (identifier))))))))
 
 ==================
 Comment-like text in strings, operand slashy strings, lazy and command interpolation

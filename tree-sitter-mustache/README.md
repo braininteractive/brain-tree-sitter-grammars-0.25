@@ -17,6 +17,13 @@
 > delimiter; `{{= | | =}}` with spaces. Grammar: comments inside sections; inheritance blocks `{{$x}}` and
 > parents `{{<x}}` (as sections). `node-types.json` additive only. No licence file: upstream never published one
 > (only its metadata says MIT); left as is.
+> **fork.20 (scanner state):** the open sections that do not fit in the 1024-byte serialized state
+> are kept as a count above the serialized ones, instead of one placeholder each re-created on every
+> deserialization (quadratic in the nesting depth); each still behaves exactly as the placeholder did.
+> 50,000 nested sections: 40.6 s → 4.8 s CPU (paired runs). Trees unchanged: the local corpus (374
+> files) parses identically, and so do synthetic files nested past the state (sections, inverted
+> sections, long names, delimiter changes, mismatched ends). Serialization format unchanged. New
+> corpus case: `test/corpus/scanner_state.txt`.
 
 # tree-sitter-mustache
 

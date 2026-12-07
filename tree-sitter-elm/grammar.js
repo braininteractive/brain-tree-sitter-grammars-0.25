@@ -29,6 +29,7 @@ module.exports = grammar({
     $.glsl_content,
     $._block_comment_content,
     $._string_content_multiline,
+    $._minus_without_leading_whitespace,
   ],
 
   extras: ($) => [
@@ -342,7 +343,14 @@ module.exports = grammar({
         )
       ),
 
-    operator: ($) => $.operator_identifier,
+    operator: ($) =>
+      choice(
+        $.operator_identifier,
+        // `n-1`, `a-b`: a minus right after an operand, with no whitespace
+        // before it, is subtraction (the Elm compiler negates an argument
+        // only for a minus preceded by whitespace and followed by a term)
+        alias($._minus_without_leading_whitespace, $.operator_identifier)
+      ),
 
     operator_as_function_expr: ($) => $._operator_as_function_inner,
 

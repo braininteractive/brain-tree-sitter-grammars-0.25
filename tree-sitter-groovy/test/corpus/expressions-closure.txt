@@ -2,25 +2,30 @@
 Empty closure
 ==================
 
-{ }
-
----
-
-(source_file
-  (expression_statement (closure)))
-
-==================
-Closure with single statement body
-==================
-
-{ x }
+c = { }
 
 ---
 
 (source_file
   (expression_statement
-    (closure
-      (expression_statement (identifier)))))
+    (assignment_expression
+      left: (identifier)
+      right: (closure))))
+
+==================
+Closure with single statement body
+==================
+
+c = { x }
+
+---
+
+(source_file
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (closure
+        (expression_statement (identifier))))))
 
 ==================
 Closure with explicit empty parameter list
@@ -71,16 +76,19 @@ Closure with multiple parameters
 Closure with multiple statements in body
 ==================
 
-{ a b c }
+c = { a b c }
 
 ---
 
 (source_file
   (expression_statement
-    (closure
-      (expression_statement (identifier))
-      (expression_statement (identifier))
-      (expression_statement (identifier)))))
+    (assignment_expression
+      left: (identifier)
+      right: (closure
+        (expression_statement
+          (field_access
+            object: (command_chain receiver: (identifier) argument: (identifier))
+            field: (identifier)))))))
 
 ==================
 Closure as list element

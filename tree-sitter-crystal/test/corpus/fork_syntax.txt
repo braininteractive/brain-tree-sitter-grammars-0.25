@@ -1,0 +1,473 @@
+
+
+================================================================================
+Keyword as a named argument
+================================================================================
+
+db.query_one "select 1", as: Int32
+foo(sql, as: String, self: 1)
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (call
+    receiver: (identifier)
+    method: (identifier)
+    arguments: (argument_list
+      (string
+        (literal_content))
+      (named_expr
+        name: (identifier)
+        (constant))))
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (identifier)
+      (named_expr
+        name: (identifier)
+        (constant))
+      (named_expr
+        name: (identifier)
+        (integer)))))
+
+================================================================================
+Setter on the implicit object
+================================================================================
+
+items.each(&.enabled = true)
+args.tap(&.[i].value = arg)
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (call
+    receiver: (identifier)
+    method: (identifier)
+    arguments: (argument_list
+      (block_argument
+        (assign
+          lhs: (implicit_object_call
+            method: (identifier))
+          rhs: (true)))))
+  (call
+    receiver: (identifier)
+    method: (identifier)
+    arguments: (argument_list
+      (block_argument
+        (assign
+          lhs: (implicit_object_call
+            receiver: (implicit_object_call
+              (index_call
+                method: (operator)
+                arguments: (argument_list
+                  (identifier))))
+            method: (identifier))
+          rhs: (identifier))))))
+
+================================================================================
+Keyword as the variable of a type declaration in call arguments
+================================================================================
+
+struct Span(T)
+  getter begin : T
+  getter end : T
+  property else : String? = nil
+end
+
+record Interval, begin : Int32, end : Int32
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (struct_def
+    name: (generic_type
+      (constant)
+      params: (param_list
+        (constant)))
+    body: (expressions
+      (call
+        method: (identifier)
+        arguments: (argument_list
+          (type_declaration
+            var: (identifier)
+            type: (constant))))
+      (call
+        method: (identifier)
+        arguments: (argument_list
+          (type_declaration
+            var: (identifier)
+            type: (constant))))
+      (call
+        method: (identifier)
+        arguments: (argument_list
+          (type_declaration
+            var: (identifier)
+            type: (nilable_type
+              (constant))
+            value: (nil))))))
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (constant)
+      (type_declaration
+        var: (identifier)
+        type: (constant))
+      (type_declaration
+        var: (identifier)
+        type: (constant)))))
+
+================================================================================
+Index after a call on the implicit object
+================================================================================
+
+rows.map(&.cells[0]?)
+rows.map(&.[0][:name])
+rows.select(&.fetch(1)[:x].size)
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (call
+    receiver: (identifier)
+    method: (identifier)
+    arguments: (argument_list
+      (block_argument
+        (implicit_object_call
+          receiver: (implicit_object_call
+            method: (identifier))
+          (index_call
+            method: (operator)
+            arguments: (argument_list
+              (integer)))))))
+  (call
+    receiver: (identifier)
+    method: (identifier)
+    arguments: (argument_list
+      (block_argument
+        (implicit_object_call
+          receiver: (implicit_object_call
+            (index_call
+              method: (operator)
+              arguments: (argument_list
+                (integer))))
+          (index_call
+            method: (operator)
+            arguments: (argument_list
+              (symbol
+                (literal_content))))))))
+  (call
+    receiver: (identifier)
+    method: (identifier)
+    arguments: (argument_list
+      (block_argument
+        (implicit_object_call
+          receiver: (implicit_object_call
+            receiver: (implicit_object_call
+              method: (identifier)
+              arguments: (argument_list
+                (integer)))
+            (index_call
+              method: (operator)
+              arguments: (argument_list
+                (symbol
+                  (literal_content)))))
+          method: (identifier))))))
+
+================================================================================
+Regex containing a hash sign before a less-than sign
+================================================================================
+
+value.inspect.should match /\A#<Point:0x[0-9a-f]+>\z/
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (call
+    receiver: (call
+      receiver: (identifier)
+      method: (identifier))
+    method: (identifier)
+    arguments: (argument_list
+      (call
+        method: (identifier)
+        arguments: (argument_list
+          (regex
+            (literal_content)))))))
+
+================================================================================
+Comma ending arguments without parentheses before a closing bracket
+================================================================================
+
+routes = {
+  0 => Route.create "/a",
+}
+list = [build 1, 2,]
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (assign
+    lhs: (identifier)
+    rhs: (hash
+      (hash_entry
+        (integer)
+        (call
+          receiver: (constant)
+          method: (identifier)
+          arguments: (argument_list
+            (string
+              (literal_content)))))))
+  (assign
+    lhs: (identifier)
+    rhs: (array
+      (call
+        method: (identifier)
+        arguments: (argument_list
+          (integer)
+          (integer))))))
+
+================================================================================
+Splat in an array literal
+================================================================================
+
+all = [first, *rest]
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (assign
+    lhs: (identifier)
+    rhs: (array
+      (identifier)
+      (splat
+        (identifier)))))
+
+================================================================================
+Underscore as a call argument
+================================================================================
+
+each_entry(bytes, _) do |entry|
+end
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (identifier)
+      (underscore))
+    block: (block
+      params: (param_list
+        (param
+          name: (identifier))))))
+
+================================================================================
+Clause keywords naming arguments
+================================================================================
+
+before_save :normalize, if: :changed?
+after_save :notify, unless: :quiet?
+retry_on Timeout, while: :busy?
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (symbol
+        (literal_content))
+      (named_expr
+        name: (identifier)
+        (symbol
+          (literal_content)))))
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (symbol
+        (literal_content))
+      (named_expr
+        name: (identifier)
+        (symbol
+          (literal_content)))))
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (constant)
+      (named_expr
+        name: (identifier)
+        (symbol
+          (literal_content))))))
+
+================================================================================
+Index call continuing a call chain on its own line
+================================================================================
+
+name = path
+  .match!(/(\w+)$/)
+  .[1]
+  .downcase
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (assign
+    lhs: (identifier)
+    rhs: (call
+      receiver: (index_call
+        receiver: (call
+          receiver: (identifier)
+          method: (identifier)
+          arguments: (argument_list
+            (regex
+              (literal_content))))
+        method: (operator)
+        arguments: (argument_list
+          (integer)))
+      method: (identifier))))
+
+================================================================================
+Multiplication after a cast with parentheses
+================================================================================
+
+area = shape.as(Float64) * scale
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (assign
+    lhs: (identifier)
+    rhs: (call
+      receiver: (call
+        receiver: (identifier)
+        method: (identifier)
+        arguments: (argument_list
+          (constant)))
+      method: (operator)
+      arguments: (argument_list
+        (identifier)))))
+
+================================================================================
+Fun parameter with a colon right after its name
+================================================================================
+
+fun main(argc: Int32, argv : UInt8**) : Int32
+  0
+end
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (fun_def
+    name: (identifier)
+    params: (param_list
+      (fun_param
+        name: (identifier)
+        type: (constant))
+      (fun_param
+        name: (identifier)
+        type: (pointer_type
+          (pointer_type
+            (constant)))))
+    type: (constant)
+    body: (expressions
+      (integer))))
+
+================================================================================
+Macro calls taking a method definition, and def or abstract as declared names
+================================================================================
+
+class Cache
+  property abstract : Bool
+  getter def : Def
+  stub abstract def size : Int32
+  private memoize def total : Int32
+    0
+  end
+end
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (class_def
+    name: (constant)
+    body: (expressions
+      (call
+        method: (identifier)
+        arguments: (argument_list
+          (type_declaration
+            var: (identifier)
+            type: (constant))))
+      (call
+        method: (identifier)
+        arguments: (argument_list
+          (type_declaration
+            var: (identifier)
+            type: (constant))))
+      (call
+        method: (identifier)
+        arguments: (argument_list
+          (abstract_method_def
+            name: (identifier)
+            type: (constant))))
+      (visibility_modifier
+        visibility: (private)
+        (call
+          method: (identifier)
+          arguments: (argument_list
+            (method_def
+              name: (identifier)
+              type: (constant)
+              body: (expressions
+                (integer)))))))))
+
+================================================================================
+Annotation as the value of a named argument
+================================================================================
+
+get "/single", :single, annotations: @[Tagged(detail: "single")] do
+end
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (string
+        (literal_content))
+      (symbol
+        (literal_content))
+      (named_expr
+        name: (identifier)
+        (annotation
+          (constant)
+          arguments: (argument_list
+            (named_expr
+              name: (identifier)
+              (string
+                (literal_content)))))))
+    block: (block)))
+
+================================================================================
+Self as the name of a fun parameter
+================================================================================
+
+lib LibShape
+  fun shape_free(self : Void*)
+end
+
+--------------------------------------------------------------------------------
+
+(expressions
+  (lib_def
+    name: (constant)
+    body: (expressions
+      (fun_def
+        name: (identifier)
+        params: (param_list
+          (fun_param
+            name: (identifier)
+            type: (pointer_type
+              (constant))))))))

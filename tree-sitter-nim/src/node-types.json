@@ -6827,6 +6827,10 @@
             "named": true
           },
           {
+            "type": "func_expression",
+            "named": true
+          },
+          {
             "type": "generalized_string",
             "named": true
           },
@@ -6844,6 +6848,10 @@
           },
           {
             "type": "interpreted_string_literal",
+            "named": true
+          },
+          {
+            "type": "iterator_expression",
             "named": true
           },
           {
@@ -6880,6 +6888,10 @@
           },
           {
             "type": "prefix_expression",
+            "named": true
+          },
+          {
+            "type": "proc_expression",
             "named": true
           },
           {

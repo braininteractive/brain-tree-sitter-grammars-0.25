@@ -4049,3 +4049,370 @@ diff ${a:-<(sort f)} ${b:+x<(cat g)} ${c:+-o >(tee h)}
             (command_name
               (word))
             (word)))))))
+
+================================================================================
+Arithmetic operand of an expansion followed by digits (fork.20)
+================================================================================
+
+(( n = $#1 - 1 ))
+echo $(( $11 + ${x}0 ))
+for (( i = $#1; i > 0; i-- )); do :; done
+echo ${a:$#1:$#2}
+(( n = $# - 1 ))
+
+--------------------------------------------------------------------------------
+
+(program
+  (compound_statement
+    (binary_expression
+      (variable_name)
+      (binary_expression
+        (concatenation
+          (simple_expansion
+            (special_variable_name))
+          (number))
+        (number))))
+  (command
+    (command_name
+      (word))
+    (arithmetic_expansion
+      (binary_expression
+        (concatenation
+          (simple_expansion
+            (variable_name))
+          (number))
+        (concatenation
+          (expansion
+            (variable_name))
+          (number)))))
+  (c_style_for_statement
+    (variable_assignment
+      (variable_name)
+      (concatenation
+        (simple_expansion
+          (special_variable_name))
+        (number)))
+    (binary_expression
+      (word)
+      (number))
+    (postfix_expression
+      (word))
+    (do_group
+      (command
+        (command_name
+          (word)))))
+  (command
+    (command_name
+      (word))
+    (expansion
+      (variable_name)
+      (concatenation
+        (simple_expansion
+          (special_variable_name))
+        (number))
+      (concatenation
+        (simple_expansion
+          (special_variable_name))
+        (number))))
+  (compound_statement
+    (binary_expression
+      (variable_name)
+      (binary_expression
+        (simple_expansion
+          (special_variable_name))
+        (number)))))
+
+================================================================================
+Expansion whose inside starts like no parameter expansion (fork.20)
+================================================================================
+
+if [[ -n $Z ]]; then
+  unset ${(M)x}
+fi
+echo "${(j:,:)${(@)a}}" ${${x#a}%b} ${~x} ${(e)$(echo '}')}
+echo ${#} ${=x} ${$} ${!a}
+
+--------------------------------------------------------------------------------
+
+(program
+  (if_statement
+    (test_command
+      (unary_expression
+        (test_operator)
+        (simple_expansion
+          (variable_name))))
+    (unset_command
+      (expansion
+        (opaque_expansion_body))))
+  (command
+    (command_name
+      (word))
+    (string
+      (expansion
+        (opaque_expansion_body)))
+    (expansion
+      (opaque_expansion_body))
+    (expansion
+      (opaque_expansion_body))
+    (expansion
+      (opaque_expansion_body)))
+  (command
+    (command_name
+      (word))
+    (expansion)
+    (expansion
+      (variable_name))
+    (expansion
+      (special_variable_name))
+    (expansion
+      (variable_name))))
+
+================================================================================
+Asynchronous commands (fork.20)
+================================================================================
+
+sleep 1 &
+a | b &
+a && b || c &
+! a &
+x=1 &
+{ a; b; } &
+( a ) &
+if a; then b; fi &
+a 2>&1 &>/dev/null &
+a & b
+sleep 2 &
+
+--------------------------------------------------------------------------------
+
+(program
+  (asynchronous_command
+    (command
+      (command_name
+        (word))
+      (number)))
+  (asynchronous_command
+    (pipeline
+      (command
+        (command_name
+          (word)))
+      (command
+        (command_name
+          (word)))))
+  (asynchronous_command
+    (list
+      (list
+        (command
+          (command_name
+            (word)))
+        (command
+          (command_name
+            (word))))
+      (command
+        (command_name
+          (word)))))
+  (asynchronous_command
+    (negated_command
+      (command
+        (command_name
+          (word)))))
+  (asynchronous_command
+    (variable_assignment
+      (variable_name)
+      (number)))
+  (asynchronous_command
+    (compound_statement
+      (command
+        (command_name
+          (word)))
+      (command
+        (command_name
+          (word)))))
+  (asynchronous_command
+    (subshell
+      (command
+        (command_name
+          (word)))))
+  (asynchronous_command
+    (if_statement
+      (command
+        (command_name
+          (word)))
+      (command
+        (command_name
+          (word)))))
+  (asynchronous_command
+    (redirected_statement
+      (command
+        (command_name
+          (word)))
+      (file_redirect
+        (file_descriptor)
+        (number))
+      (file_redirect
+        (word))))
+  (asynchronous_command
+    (command
+      (command_name
+        (word))))
+  (command
+    (command_name
+      (word)))
+  (asynchronous_command
+    (command
+      (command_name
+        (word))
+      (number))))
+
+================================================================================
+Asynchronous commands in blocks and bodies (fork.20)
+================================================================================
+
+{ a & }
+( a & b & )
+for f in *; do a "$f" & done
+while a & do b & done
+if a & then b & else c & fi
+f() { a & }
+case $x in y) a & ;; esac
+echo "$(a & b &)"
+
+--------------------------------------------------------------------------------
+
+(program
+  (compound_statement
+    (asynchronous_command
+      (command
+        (command_name
+          (word)))))
+  (subshell
+    (asynchronous_command
+      (command
+        (command_name
+          (word))))
+    (asynchronous_command
+      (command
+        (command_name
+          (word)))))
+  (for_statement
+    (variable_name)
+    (word)
+    (do_group
+      (asynchronous_command
+        (command
+          (command_name
+            (word))
+          (string
+            (simple_expansion
+              (variable_name)))))))
+  (while_statement
+    (asynchronous_command
+      (command
+        (command_name
+          (word))))
+    (do_group
+      (asynchronous_command
+        (command
+          (command_name
+            (word))))))
+  (if_statement
+    (asynchronous_command
+      (command
+        (command_name
+          (word))))
+    (asynchronous_command
+      (command
+        (command_name
+          (word))))
+    (else_clause
+      (asynchronous_command
+        (command
+          (command_name
+            (word))))))
+  (function_definition
+    (word)
+    (compound_statement
+      (asynchronous_command
+        (command
+          (command_name
+            (word))))))
+  (case_statement
+    (simple_expansion
+      (variable_name))
+    (case_item
+      (word)
+      (asynchronous_command
+        (command
+          (command_name
+            (word))))))
+  (command
+    (command_name
+      (word))
+    (string
+      (command_substitution
+        (asynchronous_command
+          (command
+            (command_name
+              (word))))
+        (asynchronous_command
+          (command
+            (command_name
+              (word))))))))
+
+================================================================================
+Operators with an ampersand are not asynchronous commands (fork.20)
+================================================================================
+
+a && b
+a |& b
+a &> f
+a >& f
+a 2>&1
+a; b
+c
+
+--------------------------------------------------------------------------------
+
+(program
+  (list
+    (command
+      (command_name
+        (word)))
+    (command
+      (command_name
+        (word))))
+  (pipeline
+    (command
+      (command_name
+        (word)))
+    (command
+      (command_name
+        (word))))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (file_redirect
+      (word)))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (file_redirect
+      (word)))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (file_redirect
+      (file_descriptor)
+      (number)))
+  (command
+    (command_name
+      (word)))
+  (command
+    (command_name
+      (word)))
+  (command
+    (command_name
+      (word))))

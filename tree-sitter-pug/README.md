@@ -48,6 +48,12 @@
 > any statement and blank lines; empty `if`/filter/text blocks; `each ... of`, `$x`, `[k, v]`; comments in
 > `case`, `when` labels with `:` in strings/objects; `when x: | text`; `script.foo` is a tag. `node-types.json`
 > additive only. Not supported: `-` alone with no code block (empty code line).
+> **fork.20:** error recovery reads no indentation, so the scanner no longer asks for the column (which
+> the runtime counts from the start of the line) at every position of a recovery: 100,000 `[` then
+> 100,000 `]` on one line took 51 s, now 0.03 s (`tests/hostile.rs`). Trees of files without errors
+> unchanged (local corpus: 495/526 clean as before); in 4 files with errors the recovery differs
+> (33% fewer bytes inside `ERROR`, more and smaller `ERROR` nodes). Grammar, parse states and
+> node-types unchanged.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 This is a general tree-sitter parser grammar for the [pug](https://github.com/pugjs/pug) language with some extra features built in for Angular and Vue development.

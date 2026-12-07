@@ -14,15 +14,27 @@ const shellFragmentPart = ($) =>
     //
     seq($.heredoc_marker, /[ \t]*/),
     /[,=-]/,
-    /[^\\\[\n#\s,=-][^\\\n<`]*/,
+    // Text, where a quoted string closed on its line is one piece: BuildKit
+    // splits a command into words as a shell does, so a `<<` inside quotes
+    // starts no heredoc (and a `#` after a quote is still command text).
+    /([^\\\[\n#\s,="'-]|"([^"\\\n]|\\[^\n])*"|'[^'\n]*')([^\\\n<`"']|"([^"\\\n]|\\[^\n])*"|'[^'\n]*')*/,
+    // a quote that is not closed on its line
+    /["']/,
     /\\[^\n,=-]/,
     /\\[,=-]/,
-    /<[^<]/,
+    // a `<` that starts no heredoc; it never takes the line break
+    /<[^<\n]/,
+    // a here-string (`cat <<< "$x"`) starts no heredoc
+    /<<</,
   );
 
 // A token of a shell fragment after its first one: it may also start with
 // `[` (`grep -o "\K[0-9]+"`), which only the first token of a command may not.
-const shellFragmentTailPart = ($) => choice(shellFragmentPart($), /\[[^\\\n<`]*/);
+const shellFragmentTailPart = ($) =>
+  choice(
+    shellFragmentPart($),
+    /\[([^\\\n<`"']|"([^"\\\n]|\\[^\n])*"|'[^'\n]*')*/
+  );
 
 // An unquoted piece of the value of a legacy `ENV key value`.
 const spacedValuePart = ($) => choice(/[^\s"'\\\$]+/, "\\ ", /\\[^\s]/, $.expansion);
@@ -50,6 +62,17 @@ const argDeclaration = ($) => [
     )
   ),
 ];
+
+// Pairs of ENV / LABEL / ARG separated by blanks. The blanks are tokens, as
+// between COPY paths: they end a value even when a line continuation follows
+// them, so `A=1 \` + a line `B=2` at the start of the next line holds two pairs
+// (Docker joins the lines as `A=1 B=2`), while `A=1\` + `B=2` is one value.
+const blankSeparated = ($, rule) =>
+  seq(
+    rule,
+    repeat(seq($._non_newline_whitespace, rule)),
+    optional($._non_newline_whitespace)
+  );
 
 module.exports = grammar({
   name: "dockerfile",
@@ -143,7 +166,10 @@ module.exports = grammar({
     label_instruction: ($) =>
       seq(
         alias(/[lL][aA][bB][eE][lL]/, "LABEL"),
-        choice(repeat1($.label_pair), alias($._spaced_label_pair, $.label_pair))
+        choice(
+          blankSeparated($, $.label_pair),
+          alias($._spaced_label_pair, $.label_pair)
+        )
       ),
 
     expose_instruction: ($) =>
@@ -155,33 +181,45 @@ module.exports = grammar({
     env_instruction: ($) =>
       seq(
         alias(/[eE][nN][vV]/, "ENV"),
-        choice(repeat1($.env_pair), alias($._spaced_env_pair, $.env_pair))
+        choice(
+          blankSeparated($, $.env_pair),
+          alias($._spaced_env_pair, $.env_pair)
+        )
       ),
 
     add_instruction: ($) =>
       seq(
         alias(/[aA][dD][dD]/, "ADD"),
         repeat(choice($.param, $.flag_param)),
-        repeat1(
-          seq(alias($.path_with_heredoc, $.path), $._non_newline_whitespace)
-        ),
-        alias($.path_with_heredoc, $.path),
-        // trailing blanks
-        optional($._non_newline_whitespace),
-        repeat($.heredoc_block)
+        $._copy_arguments
       ),
 
     copy_instruction: ($) =>
       seq(
         alias(/[cC][oO][pP][yY]/, "COPY"),
         repeat(choice($.param, $.flag_param)),
-        repeat1(
-          seq(alias($.path_with_heredoc, $.path), $._non_newline_whitespace)
-        ),
-        alias($.path_with_heredoc, $.path),
-        // trailing blanks
-        optional($._non_newline_whitespace),
-        repeat($.heredoc_block)
+        $._copy_arguments
+      ),
+
+    // The sources and destination of COPY / ADD: a JSON array of strings
+    // (`COPY ["a b", "/dst/"]`), or whitespace-separated paths, as Docker reads
+    // them; the first path may start with `[` when the arguments are not a
+    // JSON array (the scanner tells the two apart).
+    _copy_arguments: ($) =>
+      choice(
+        $.json_string_array,
+        seq(
+          choice(
+            alias($.path_with_heredoc, $.path),
+            alias($._bracket_path, $.path)
+          ),
+          repeat1(
+            seq($._non_newline_whitespace, alias($.path_with_heredoc, $.path))
+          ),
+          // trailing blanks
+          optional($._non_newline_whitespace),
+          repeat($.heredoc_block)
+        )
       ),
 
     entrypoint_instruction: ($) =>
@@ -246,7 +284,8 @@ module.exports = grammar({
         ...argDeclaration($),
         // `ARG A B=2` declares several arguments: the first one is held in
         // the `name` / `default` fields above, each further one in an arg_pair.
-        repeat($.arg_pair)
+        repeat(seq($._non_newline_whitespace, $.arg_pair)),
+        optional($._non_newline_whitespace)
       ),
 
     arg_pair: ($) => seq(...argDeclaration($)),
@@ -309,15 +348,20 @@ module.exports = grammar({
           /<[^<]/, // cannot start with a '<<' to avoid conflicts with heredocs (a single < is fine, though)
           $.expansion
         ),
-        repeat(choice(token.immediate(/[^\s\$]+/), $._immediate_expansion))
+        repeat(choice(token.immediate(/[^\s\$]+/), $._glued_hash, $._immediate_expansion))
       ),
+
+    // A `#` glued to the text before it (`ADD ${REPO}#${REF} /src`) is part of
+    // that text: Docker reads a comment only at the start of a line. The
+    // contents of strings and values take the same precedence over `comment`.
+    _glued_hash: () => token.immediate(prec(1, /#[^\s\$\\]*/)),
 
     // A path starting with `[` where the arguments are not a JSON array
     // (`VOLUME [ /data ]`); the scanner tells the two apart.
     _bracket_path: ($) =>
       seq(
         $._shell_bracket,
-        repeat(choice(token.immediate(/[^\s\$]+/), $._immediate_expansion))
+        repeat(choice(token.immediate(/[^\s\$]+/), $._glued_hash, $._immediate_expansion))
       ),
 
     path_with_heredoc: ($) =>
@@ -329,7 +373,7 @@ module.exports = grammar({
             /<[^-\s\$<]/,
             $.expansion
           ),
-          repeat(choice(token.immediate(/[^\s\$]+/), $._immediate_expansion))
+          repeat(choice(token.immediate(/[^\s\$]+/), $._glued_hash, $._immediate_expansion))
         )
       ),
 
@@ -533,12 +577,15 @@ module.exports = grammar({
     _bracket_shell_fragment_start: ($) =>
       seq(
         $._shell_bracket,
-        optional(token.immediate(/[^\\\n<`]+/)),
+        optional(token.immediate(/([^\\\n<`"']|"([^"\\\n]|\\[^\n])*"|'[^'\n]*')+/)),
         repeat(shellFragmentTailPart($))
       ),
 
     _bracket_shell_fragment: ($) =>
-      seq(/\[[^\\\n<`]*/, repeat(shellFragmentTailPart($))),
+      seq(
+        /\[([^\\\n<`"']|"([^"\\\n]|\\[^\n])*"|'[^'\n]*')*/,
+        repeat(shellFragmentTailPart($))
+      ),
 
     shell_fragment: ($) =>
       seq(shellFragmentPart($), repeat(shellFragmentTailPart($))),
@@ -563,7 +610,7 @@ module.exports = grammar({
       '"',
       repeat(
         choice(
-          token.immediate(/[^"\\]+/),
+          token.immediate(prec(1, /[^"\\]+/)),
           alias($.json_escape_sequence, $.escape_sequence)
         )
       ),
@@ -579,7 +626,7 @@ module.exports = grammar({
         '"',
         repeat(
           choice(
-            token.immediate(/[^"\n\\\$]+/),
+            token.immediate(prec(1, /[^"\n\\\$]+/)),
             alias($.double_quoted_escape_sequence, $.escape_sequence),
             "\\",
             $._immediate_expansion,
@@ -596,7 +643,7 @@ module.exports = grammar({
         "'",
         repeat(
           choice(
-            token.immediate(/[^'\n\\]+/),
+            token.immediate(prec(1, /[^'\n\\]+/)),
             alias($.single_quoted_escape_sequence, $.escape_sequence),
             "\\",
             // a `\` before the closing quote, as Docker reads `'a\'b''`
@@ -626,7 +673,7 @@ module.exports = grammar({
 
     _unquoted_part: ($) =>
       choice(
-        token.immediate(/[^\s\n\"'\\\$]+/),
+        token.immediate(prec(1, /[^\s\n\"'\\\$]+/)),
         token.immediate("\\ "),
         // other escaped characters (`C:\\dir`, `a\\"b`)
         token.immediate(/\\[^\s]/),
@@ -646,7 +693,7 @@ module.exports = grammar({
         token.immediate('"'),
         repeat(
           choice(
-            token.immediate(/[^"\n\\\$]+/),
+            token.immediate(prec(1, /[^"\n\\\$]+/)),
             alias($.double_quoted_escape_sequence, $.escape_sequence),
             "\\",
             $._immediate_expansion,
@@ -662,7 +709,7 @@ module.exports = grammar({
         token.immediate("'"),
         repeat(
           choice(
-            token.immediate(/[^'\n\\]+/),
+            token.immediate(prec(1, /[^'\n\\]+/)),
             alias($.single_quoted_escape_sequence, $.escape_sequence),
             "\\",
             // a `\` before the closing quote, as Docker reads `'a\'b''`

@@ -1,5 +1,24 @@
 [
   {
+    "type": "bare_catch",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "chunk",
+          "named": true
+        },
+        {
+          "type": "empty_chunk",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "braced_list",
     "named": true,
     "fields": {},
@@ -13,6 +32,14 @@
         },
         {
           "type": "braced_list",
+          "named": true
+        },
+        {
+          "type": "compound_expression",
+          "named": true
+        },
+        {
+          "type": "empty_map",
           "named": true
         },
         {
@@ -79,6 +106,10 @@
       "types": [
         {
           "type": "chunk",
+          "named": true
+        },
+        {
+          "type": "empty_chunk",
           "named": true
         }
       ]
@@ -161,6 +192,14 @@
           },
           {
             "type": "braced_list",
+            "named": true
+          },
+          {
+            "type": "compound_expression",
+            "named": true
+          },
+          {
+            "type": "empty_map",
             "named": true
           },
           {
@@ -278,15 +317,39 @@
             "named": false
           },
           {
+            "type": ">>",
+            "named": false
+          },
+          {
             "type": ">s",
             "named": false
+          },
+          {
+            "type": "bareword",
+            "named": true
+          },
+          {
+            "type": "compound_expression",
+            "named": true
           },
           {
             "type": "identifier",
             "named": true
           },
           {
+            "type": "indexing",
+            "named": true
+          },
+          {
+            "type": "lambda",
+            "named": true
+          },
+          {
             "type": "output_capture",
+            "named": true
+          },
+          {
+            "type": "string",
             "named": true
           },
           {
@@ -297,11 +360,66 @@
       }
     },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
           "type": "redirection",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "compound_expression",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "bareword",
+          "named": true
+        },
+        {
+          "type": "braced_list",
+          "named": true
+        },
+        {
+          "type": "exception_capture",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "indexing",
+          "named": true
+        },
+        {
+          "type": "lambda",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "output_capture",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        },
+        {
+          "type": "variable",
+          "named": true
+        },
+        {
+          "type": "wildcard",
           "named": true
         }
       ]
@@ -321,6 +439,14 @@
           },
           {
             "type": "braced_list",
+            "named": true
+          },
+          {
+            "type": "compound_expression",
+            "named": true
+          },
+          {
+            "type": "empty_map",
             "named": true
           },
           {
@@ -373,6 +499,10 @@
         {
           "type": "chunk",
           "named": true
+        },
+        {
+          "type": "empty_chunk",
+          "named": true
         }
       ]
     }
@@ -388,9 +518,18 @@
         {
           "type": "chunk",
           "named": true
+        },
+        {
+          "type": "empty_chunk",
+          "named": true
         }
       ]
     }
+  },
+  {
+    "type": "empty_map",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "exception_capture",
@@ -418,6 +557,10 @@
         {
           "type": "chunk",
           "named": true
+        },
+        {
+          "type": "empty_chunk",
+          "named": true
         }
       ]
     }
@@ -436,6 +579,14 @@
           },
           {
             "type": "braced_list",
+            "named": true
+          },
+          {
+            "type": "compound_expression",
+            "named": true
+          },
+          {
+            "type": "empty_map",
             "named": true
           },
           {
@@ -502,6 +653,10 @@
         {
           "type": "else",
           "named": true
+        },
+        {
+          "type": "empty_chunk",
+          "named": true
         }
       ]
     }
@@ -521,6 +676,10 @@
         {
           "type": "lambda",
           "named": true
+        },
+        {
+          "type": "string",
+          "named": true
         }
       ]
     }
@@ -539,6 +698,14 @@
           },
           {
             "type": "braced_list",
+            "named": true
+          },
+          {
+            "type": "compound_expression",
+            "named": true
+          },
+          {
+            "type": "empty_map",
             "named": true
           },
           {
@@ -599,6 +766,10 @@
         {
           "type": "else",
           "named": true
+        },
+        {
+          "type": "empty_chunk",
+          "named": true
         }
       ]
     }
@@ -631,6 +802,10 @@
       "required": true,
       "types": [
         {
+          "type": "bareword",
+          "named": true
+        },
+        {
           "type": "indices",
           "named": true
         },
@@ -644,6 +819,10 @@
         },
         {
           "type": "output_capture",
+          "named": true
+        },
+        {
+          "type": "string",
           "named": true
         },
         {
@@ -667,6 +846,14 @@
         },
         {
           "type": "braced_list",
+          "named": true
+        },
+        {
+          "type": "compound_expression",
+          "named": true
+        },
+        {
+          "type": "empty_map",
           "named": true
         },
         {
@@ -718,10 +905,14 @@
     "fields": {},
     "children": {
       "multiple": true,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "chunk",
+          "named": true
+        },
+        {
+          "type": "empty_chunk",
           "named": true
         },
         {
@@ -746,6 +937,10 @@
         {
           "type": "indices",
           "named": true
+        },
+        {
+          "type": "string",
+          "named": true
         }
       ]
     }
@@ -764,6 +959,14 @@
         },
         {
           "type": "braced_list",
+          "named": true
+        },
+        {
+          "type": "compound_expression",
+          "named": true
+        },
+        {
+          "type": "empty_map",
           "named": true
         },
         {
@@ -818,6 +1021,10 @@
       "required": true,
       "types": [
         {
+          "type": "option",
+          "named": true
+        },
+        {
           "type": "pair",
           "named": true
         }
@@ -842,6 +1049,18 @@
         },
         {
           "type": "chunk",
+          "named": true
+        },
+        {
+          "type": "compound_expression",
+          "named": true
+        },
+        {
+          "type": "empty_chunk",
+          "named": true
+        },
+        {
+          "type": "empty_map",
           "named": true
         },
         {
@@ -878,6 +1097,10 @@
         },
         {
           "type": "number",
+          "named": true
+        },
+        {
+          "type": "option",
           "named": true
         },
         {
@@ -921,6 +1144,14 @@
         },
         {
           "type": "braced_list",
+          "named": true
+        },
+        {
+          "type": "compound_expression",
+          "named": true
+        },
+        {
+          "type": "empty_map",
           "named": true
         },
         {
@@ -994,7 +1225,39 @@
         "required": true,
         "types": [
           {
+            "type": "bareword",
+            "named": true
+          },
+          {
+            "type": "compound_expression",
+            "named": true
+          },
+          {
+            "type": "empty_map",
+            "named": true
+          },
+          {
             "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "list",
+            "named": true
+          },
+          {
+            "type": "map",
+            "named": true
+          },
+          {
+            "type": "output_capture",
+            "named": true
+          },
+          {
+            "type": "string",
+            "named": true
+          },
+          {
+            "type": "variable",
             "named": true
           }
         ]
@@ -1009,6 +1272,14 @@
           },
           {
             "type": "braced_list",
+            "named": true
+          },
+          {
+            "type": "compound_expression",
+            "named": true
+          },
+          {
+            "type": "empty_map",
             "named": true
           },
           {
@@ -1064,6 +1335,10 @@
         "required": true,
         "types": [
           {
+            "type": "?",
+            "named": false
+          },
+          {
             "type": "@",
             "named": false
           },
@@ -1090,6 +1365,46 @@
         {
           "type": "command",
           "named": true
+        },
+        {
+          "type": "for",
+          "named": true
+        },
+        {
+          "type": "function_definition",
+          "named": true
+        },
+        {
+          "type": "if",
+          "named": true
+        },
+        {
+          "type": "lambda",
+          "named": true
+        },
+        {
+          "type": "temporary_assignment",
+          "named": true
+        },
+        {
+          "type": "try",
+          "named": true
+        },
+        {
+          "type": "variable_assignment",
+          "named": true
+        },
+        {
+          "type": "variable_declaration",
+          "named": true
+        },
+        {
+          "type": "variable_deletion",
+          "named": true
+        },
+        {
+          "type": "while",
+          "named": true
         }
       ]
     }
@@ -1103,11 +1418,31 @@
       "required": true,
       "types": [
         {
+          "type": "compound_expression",
+          "named": true
+        },
+        {
           "type": "file",
           "named": true
         },
         {
+          "type": "indexing",
+          "named": true
+        },
+        {
           "type": "io_port",
+          "named": true
+        },
+        {
+          "type": "output_capture",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        },
+        {
+          "type": "variable",
           "named": true
         }
       ]
@@ -1127,6 +1462,14 @@
         },
         {
           "type": "braced_list",
+          "named": true
+        },
+        {
+          "type": "compound_expression",
+          "named": true
+        },
+        {
+          "type": "empty_map",
           "named": true
         },
         {
@@ -1264,6 +1607,10 @@
       "required": true,
       "types": [
         {
+          "type": "bare_catch",
+          "named": true
+        },
+        {
           "type": "catch",
           "named": true
         },
@@ -1273,6 +1620,10 @@
         },
         {
           "type": "else",
+          "named": true
+        },
+        {
+          "type": "empty_chunk",
           "named": true
         },
         {
@@ -1292,6 +1643,10 @@
       "types": [
         {
           "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "string",
           "named": true
         }
       ]
@@ -1346,6 +1701,10 @@
         {
           "type": "identifier",
           "named": true
+        },
+        {
+          "type": "indices",
+          "named": true
         }
       ]
     }
@@ -1364,6 +1723,14 @@
           },
           {
             "type": "braced_list",
+            "named": true
+          },
+          {
+            "type": "compound_expression",
+            "named": true
+          },
+          {
+            "type": "empty_map",
             "named": true
           },
           {
@@ -1419,6 +1786,10 @@
         },
         {
           "type": "else",
+          "named": true
+        },
+        {
+          "type": "empty_chunk",
           "named": true
         }
       ]
@@ -1593,6 +1964,14 @@
     "named": false
   },
   {
+    "type": "empty_chunk",
+    "named": true
+  },
+  {
+    "type": "except",
+    "named": false
+  },
+  {
     "type": "file",
     "named": true
   },
@@ -1658,6 +2037,10 @@
   },
   {
     "type": "|",
+    "named": false
+  },
+  {
+    "type": "||",
     "named": false
   },
   {

@@ -163,5 +163,4 @@ agent any
 ---
 
 (source_file
-  (expression_statement (identifier))
-  (expression_statement (identifier)))
+  (command_chain (identifier) (identifier)))

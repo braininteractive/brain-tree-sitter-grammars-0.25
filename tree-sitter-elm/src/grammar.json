@@ -1206,8 +1206,22 @@
       }
     },
     "operator": {
-      "type": "SYMBOL",
-      "name": "operator_identifier"
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "operator_identifier"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_minus_without_leading_whitespace"
+          },
+          "named": true,
+          "value": "operator_identifier"
+        }
+      ]
     },
     "operator_as_function_expr": {
       "type": "SYMBOL",
@@ -3107,6 +3121,10 @@
     {
       "type": "SYMBOL",
       "name": "_string_content_multiline"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_minus_without_leading_whitespace"
     }
   ],
   "inline": [],

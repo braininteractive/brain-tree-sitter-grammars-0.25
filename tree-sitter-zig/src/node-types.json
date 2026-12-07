@@ -383,7 +383,7 @@
       "required": false,
       "types": [
         {
-          "type": "anonymous_struct_initializer",
+          "type": "expression",
           "named": true
         },
         {
@@ -1174,6 +1174,10 @@
         {
           "type": "expression_statement",
           "named": true
+        },
+        {
+          "type": "variable_declaration",
+          "named": true
         }
       ]
     }
@@ -1280,6 +1284,10 @@
         },
         {
           "type": "payload",
+          "named": true
+        },
+        {
+          "type": "variable_declaration",
           "named": true
         }
       ]
@@ -1495,6 +1503,10 @@
             "named": true
           },
           {
+            "type": "error_union_type",
+            "named": true
+          },
+          {
             "type": "if_type_expression",
             "named": true
           },
@@ -1556,6 +1568,10 @@
         "types": [
           {
             "type": "comptime_type_expression",
+            "named": true
+          },
+          {
+            "type": "error_union_type",
             "named": true
           },
           {
@@ -1869,6 +1885,10 @@
         },
         {
           "type": "expression_statement",
+          "named": true
+        },
+        {
+          "type": "variable_declaration",
           "named": true
         }
       ]
@@ -2270,6 +2290,10 @@
         },
         {
           "type": "expression_statement",
+          "named": true
+        },
+        {
+          "type": "variable_declaration",
           "named": true
         }
       ]
@@ -2869,6 +2893,10 @@
   },
   {
     "type": "await",
+    "named": false
+  },
+  {
+    "type": "bitpack",
     "named": false
   },
   {

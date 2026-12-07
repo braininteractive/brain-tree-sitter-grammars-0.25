@@ -90,6 +90,14 @@ fn expected_top_level_node_kinds_are_present() {
         "char_class",
         "string",
         "comment",
+        "host_code",
+        "action_spec",
+        "action_embedding",
+        "action_block",
+        "call_statement",
+        "scanner",
+        "scanner_rule",
+        "write_statement",
     ];
     let mut seen = std::collections::HashSet::new();
 

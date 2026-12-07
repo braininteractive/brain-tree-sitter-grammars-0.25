@@ -1,0 +1,17 @@
+===============================================================================
+CRLF line endings
+===============================================================================
+%%{
+  m = 'a';
+}%%
+%% write data;
+int x;
+---
+
+(specification
+  (machine_def
+    name: (word)
+    expr: (string))
+  (write_statement
+    command: (word))
+  (host_code))

@@ -53,11 +53,52 @@ typedef struct {
   String start_delimiter;
   String end_delimiter;
   String old_end_delimiter;
+  // The open sections that did not fit in the serialization buffer: how many
+  // there are and where they sit in the stack (just above the serialized
+  // ones). Each behaves as `placeholder` (`tag_new()`), exactly as when every
+  // one of them was a stack entry, but deserializing no longer takes time
+  // proportional to the nesting depth.
+  unsigned unknown_index;
+  unsigned unknown_count;
+  Tag placeholder;
 } Scanner;
 
+// The number of open sections.
+static inline unsigned stack_size(const Scanner *scanner) {
+  return scanner->tags.size + scanner->unknown_count;
+}
+
+// The open section at `index`, 0 being the outermost.
+static inline Tag *stack_at(Scanner *scanner, unsigned index) {
+  if (index < scanner->unknown_index) {
+    return &scanner->tags.contents[index];
+  }
+  if (index < scanner->unknown_index + scanner->unknown_count) {
+    return &scanner->placeholder;
+  }
+  return &scanner->tags.contents[index - scanner->unknown_count];
+}
+
+// The innermost open section; the stack must not be empty.
+static inline Tag *stack_back(Scanner *scanner) {
+  return stack_at(scanner, stack_size(scanner) - 1);
+}
+
+static inline void push_tag(Scanner *scanner, Tag tag) {
+  array_push(&scanner->tags, tag);
+}
+
 static void pop_tag(Scanner *scanner) {
+  if (scanner->unknown_count > 0 &&
+      scanner->tags.size == scanner->unknown_index) {
+    scanner->unknown_count--;
+    return;
+  }
   Tag popped_tag = array_pop(&scanner->tags);
   tag_free(&popped_tag);
+  if (scanner->unknown_index > scanner->tags.size) {
+    scanner->unknown_index = scanner->tags.size;
+  }
 }
 
 static int get_delimiter(String delimiter, uint32_t i, char def) {
@@ -81,7 +122,7 @@ static String scan_tag_name(Scanner *scanner, TSLexer *lexer) {
 
 static unsigned serialize(Scanner *scanner, char *buffer) {
   uint16_t tag_count =
-      scanner->tags.size > UINT16_MAX ? UINT16_MAX : scanner->tags.size;
+      stack_size(scanner) > UINT16_MAX ? UINT16_MAX : stack_size(scanner);
   uint16_t serialized_tag_count = 0;
 
   unsigned size = sizeof(serialized_tag_count);
@@ -89,8 +130,8 @@ static unsigned serialize(Scanner *scanner, char *buffer) {
   size += sizeof(tag_count);
 
   for (; serialized_tag_count < tag_count; serialized_tag_count++) {
-    Tag tag = scanner->tags.contents[serialized_tag_count];
-    uint32_t name_length = tag.tag_name.size;
+    const Tag *tag = stack_at(scanner, serialized_tag_count);
+    uint32_t name_length = tag->tag_name.size;
     if (name_length > UINT8_MAX) {
       name_length = UINT8_MAX;
     }
@@ -98,7 +139,7 @@ static unsigned serialize(Scanner *scanner, char *buffer) {
       break;
     }
     buffer[size++] = (char)name_length;
-    strncpy(&buffer[size], tag.tag_name.contents, name_length);
+    strncpy(&buffer[size], tag->tag_name.contents, name_length);
     size += name_length;
   }
 
@@ -157,6 +198,8 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
     tag_free(&scanner->tags.contents[i]);
   }
   array_clear(&scanner->tags);
+  scanner->unknown_index = 0;
+  scanner->unknown_count = 0;
   array_clear(&scanner->start_delimiter);
   array_clear(&scanner->end_delimiter);
   array_clear(&scanner->old_end_delimiter);
@@ -175,7 +218,7 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
   memcpy(&tag_count, &buffer[size], sizeof(tag_count));
   size += sizeof(tag_count);
 
-  array_reserve(&scanner->tags, tag_count);
+  array_reserve(&scanner->tags, serialized_tag_count);
   if (tag_count > 0) {
     unsigned iter = 0;
     for (iter = 0; iter < serialized_tag_count; iter++) {
@@ -193,13 +236,12 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
       tag.tag_name.size = name_length;
       memcpy(tag.tag_name.contents, &buffer[size], name_length);
       size += name_length;
-      array_push(&scanner->tags, tag);
+      push_tag(scanner, tag);
     }
-    // add zero tags if we didn't read enough, this is because the
-    // buffer had no more room but we held more tags.
-    for (; iter < tag_count; iter++) {
-      array_push(&scanner->tags, tag_new());
-    }
+    // The buffer had no more room for the other tags: they are unknown,
+    // kept as a count above the ones read.
+    scanner->unknown_index = scanner->tags.size;
+    scanner->unknown_count = tag_count - iter;
   }
 
   // (serialize stops early when the buffer is full: read only what it wrote)
@@ -260,7 +302,7 @@ static bool scan_start_tag_name(Scanner *scanner, TSLexer *lexer) {
 
   Tag tag = tag_new();
   tag.tag_name = tag_name;
-  array_push(&scanner->tags, tag);
+  push_tag(scanner, tag);
   lexer->result_symbol = START_TAG_NAME;
   return true;
 }
@@ -275,7 +317,7 @@ static bool scan_end_tag_name(Scanner *scanner, TSLexer *lexer) {
 
   Tag tag = tag_new();
   tag.tag_name = tag_name;
-  if (scanner->tags.size > 0 && tag_eq(array_back(&scanner->tags), &tag)) {
+  if (stack_size(scanner) > 0 && tag_eq(stack_back(scanner), &tag)) {
     pop_tag(scanner);
     lexer->result_symbol = END_TAG_NAME;
   } else {
@@ -567,6 +609,7 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
 
 void *tree_sitter_mustache_external_scanner_create(void) {
   Scanner *scanner = (Scanner *)ts_calloc(1, sizeof(Scanner));
+  scanner->placeholder = tag_new();
   return scanner;
 }
 

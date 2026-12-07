@@ -926,7 +926,9 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
     // We're now either in a line continuation or between
     // statements, so we should eat all whitespace including
     // newlines, until we come to something more interesting
+    bool skipped_newline = false;
     while (iswspace(lexer->lookahead)) {
+        skipped_newline = skipped_newline || lexer->lookahead == '\n' || lexer->lookahead == '\r';
         skip(lexer);
     }
 
@@ -963,6 +965,31 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
         valid_symbols[DO_LABEL_CONTINUE]) {
         if (scan_label_number_boz(scanner, lexer, valid_symbols)) {
             return true;
+        }
+    }
+
+    // A preprocessor condition ends at the end of its line: a `!` on the
+    // next line starts a comment (`#if defined(A)` above a `!===` banner).
+    // fork.15: it was read as the `!=` operator, continuing the condition.
+    if (skipped_newline &&
+        (valid_symbols[PREPROC_NOT_EQUAL] || valid_symbols[PREPROC_UNARY_OPERATOR])) {
+        return false;
+    }
+
+    // A preprocessor condition continued on the next line (`#if A && \`):
+    // the line splice is blank, so a `!` after it is still an operator, not
+    // the start of a comment, e.g. `!defined(B)` on the next line.
+    while ((valid_symbols[PREPROC_NOT_EQUAL] || valid_symbols[PREPROC_UNARY_OPERATOR]) &&
+           lexer->lookahead == '\\') {
+        skip(lexer);
+        if (lexer->lookahead == '\r') {
+            skip(lexer);
+        }
+        if (lexer->lookahead != '\n') {
+            return false;
+        }
+        while (iswspace(lexer->lookahead)) {
+            skip(lexer);
         }
     }
 

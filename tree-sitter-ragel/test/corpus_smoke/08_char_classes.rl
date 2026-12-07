@@ -1,3 +1,4 @@
+%%{
 machine char_classes;
 
 lower_case = [a-z];
@@ -6,3 +7,4 @@ negated = [^"\n];
 punct = [.,;:!?];
 escapes = [\t\n\r ];
 main := lower_case . mixed . negated . punct . escapes;
+}%%

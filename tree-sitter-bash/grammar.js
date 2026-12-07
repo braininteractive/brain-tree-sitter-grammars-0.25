@@ -91,6 +91,7 @@ module.exports = grammar({
   inline: $ => [
     $._statement,
     $._terminator,
+    $._statement_terminator,
     $._literal,
     $._any_special_character,
     $._terminated_statement,
@@ -166,6 +167,9 @@ module.exports = grammar({
     $._backtick_quote,
     $.comment,
     $.word,
+    // Fork addition (fork.20): the inside of a `${...}` that starts like no
+    // parameter expansion (see `expansion`).
+    $.opaque_expansion_body,
   ],
 
   extras: $ => [
@@ -189,19 +193,33 @@ module.exports = grammar({
   rules: {
     program: $ => optional($._statements),
 
+    // Fork change (fork.20): a statement that `&` ends is an
+    // `asynchronous_command`; `;`, `;;` and a newline end the others.
     _statements: $ => prec(1, seq(
-      repeat(seq(
-        $._statement,
-        $._terminator,
+      repeat(choice(
+        seq($._statement, $._statement_terminator),
+        $.asynchronous_command,
       )),
-      $._statement,
-      optional($._terminator),
+      choice(
+        seq($._statement, optional($._statement_terminator)),
+        $.asynchronous_command,
+      ),
     )),
 
-    _terminated_statement: $ => repeat1(seq(
-      $._statement,
-      $._terminator,
+    _terminated_statement: $ => repeat1(choice(
+      seq($._statement, $._statement_terminator),
+      $.asynchronous_command,
     )),
+
+    // Fork addition (fork.20): bash runs a command that the control operator
+    // `&` ends asynchronously, in the background ("asynchronous commands",
+    // bash manual, Lists of Commands). The node holds what `&` ends: a simple
+    // command, a pipeline, a whole `&&` / `||` list (`a && b &`), a compound
+    // command or a subshell. Not a `_statement`: it ends a statement list.
+    asynchronous_command: $ => seq(
+      field('body', $._statement),
+      '&',
+    ),
 
     // Fork addition: like bash, a list may end without a terminator when its last
     // command is a compound command closed by a keyword or `)` / `}`, so that the
@@ -399,6 +417,8 @@ module.exports = grammar({
       alias($._c_subscript, $.subscript),
       $.simple_expansion,
       $.expansion,
+      // Fork addition (fork.20): `i = $#1`, as in arithmetic expansions.
+      alias($._arithmetic_concatenation, $.concatenation),
       $.number,
       // Fork addition (fork.15): a `0x` prefix followed by an expansion
       // (`i+=4*0x$h`), as in arithmetic expansions.
@@ -1197,6 +1217,8 @@ module.exports = grammar({
       alias($._arithmetic_subscript, $.subscript),
       $.simple_expansion,
       $.expansion,
+      // Fork addition (fork.20): an expansion glued to digits (`$#1`, `$11`).
+      alias($._arithmetic_concatenation, $.concatenation),
       // Fork addition (fork.15): a nested arithmetic expansion (`$(( $((a)) + 1 ))`);
       // upstream read `$((a))` there as a command substitution holding a subshell.
       $.arithmetic_expansion,
@@ -1220,6 +1242,15 @@ module.exports = grammar({
     _arithmetic_hex_expansion: $ => seq(
       /-?0x/,
       choice($.expansion, $.command_substitution, $.simple_expansion),
+    ),
+
+    // Fork addition (fork.20): bash expands the text of an arithmetic
+    // expression before it evaluates it, so an expansion followed by digits is
+    // one operand: `$#1` is `$#` then `1` (with no arguments, `01`), and `$11`
+    // is `$1` then `1` (a positional parameter after a bare `$` is one digit).
+    _arithmetic_concatenation: $ => seq(
+      choice($.simple_expansion, $.expansion),
+      alias(token.immediate(/[0-9]+/), $.number),
     ),
 
     _arithmetic_binary_expression: $ => {
@@ -1396,6 +1427,12 @@ module.exports = grammar({
       '}',
     ),
     _expansion_body: $ => choice(
+      // Fork addition (fork.20): a `${...}` whose first character starts no
+      // parameter expansion (`${(M)x}`, `${${x}%y}` and `${~x}` in zsh) is read
+      // whole and not analysed. bash accepts it while reading (`bash -n`) and
+      // fails only when it runs it ("bad substitution"); the body ends at the
+      // `}` that bash takes as the closing one (see the scanner).
+      $.opaque_expansion_body,
       // ${!##} ${!#}
       repeat1(field(
         'operator',
@@ -1529,6 +1566,8 @@ module.exports = grammar({
         $._simple_variable_name,
         // Fork addition: `${s:$i:1}`, `${@:$#}`.
         $.simple_expansion,
+        // Fork addition (fork.20): `${@:$#1}`, as in arithmetic expansions.
+        alias($._arithmetic_concatenation, $.concatenation),
         $.number,
         $.arithmetic_expansion,
         $.expansion,
@@ -1545,6 +1584,7 @@ module.exports = grammar({
         optional($.simple_expansion),
         optional(choice(
           $._simple_variable_name,
+          alias($._arithmetic_concatenation, $.concatenation),
           $.number,
           $.arithmetic_expansion,
           $.expansion,
@@ -1566,6 +1606,7 @@ module.exports = grammar({
       // Fork addition (fork.15): `$name`, array element and parenthesized
       // operands (`${s:$n + 1}`, `${s:3-$w}`, `${s:a[i]*2}`, `${s::(w-f)/2}`).
       $.simple_expansion,
+      alias($._arithmetic_concatenation, $.concatenation),
       alias($._expansion_max_length_subscript, $.subscript),
       $.parenthesized_expression,
       alias($._expansion_max_length_binary_expression, $.binary_expression),
@@ -1761,6 +1802,7 @@ module.exports = grammar({
 
     _c_terminator: _ => choice(';', NEWLINE, '&'),
     _terminator: _ => choice(';', ';;', NEWLINE, '&'),
+    _statement_terminator: _ => choice(';', ';;', NEWLINE),
   },
 });
 

@@ -58,6 +58,7 @@ enum TokenType {
     GLSL_CONTENT,
     BLOCK_COMMENT_CONTENT,
     STRING_CONTENT_MULTILINE,
+    MINUS_WITHOUT_LEADING_WHITESPACE,
 };
 
 typedef struct {
@@ -86,7 +87,20 @@ static bool in_error_recovery(const bool *valid_symbols) {
             valid_symbols[MINUS_WITHOUT_TRAILING_WHITESPACE] &&
             valid_symbols[GLSL_CONTENT] &&
             valid_symbols[BLOCK_COMMENT_CONTENT] &&
-            valid_symbols[STRING_CONTENT_MULTILINE]);
+            valid_symbols[STRING_CONTENT_MULTILINE] &&
+            valid_symbols[MINUS_WITHOUT_LEADING_WHITESPACE]);
+}
+
+// Characters of Elm operators (Parse.Symbol in the Elm compiler)
+static bool is_operator_char(int32_t c) {
+    switch (c) {
+        case '+': case '-': case '/': case '*': case '=': case '.':
+        case '<': case '>': case ':': case '&': case '|': case '^':
+        case '?': case '%': case '!':
+            return true;
+        default:
+            return false;
+    }
 }
 
 static bool is_elm_space(TSLexer *lexer) {
@@ -225,13 +239,16 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
     bool has_newline = false;
     bool found_in = false;
     bool can_call_mark_end = true;
+    bool has_leading_whitespace = false;
     lexer->mark_end(lexer);
     while (true) {
         if (lexer->lookahead == ' ' || lexer->lookahead == '\r') {
             skip(lexer);
+            has_leading_whitespace = true;
         } else if (lexer->lookahead == '\n') {
             skip(lexer);
             has_newline = true;
+            has_leading_whitespace = true;
             while (true) {
                 if (lexer->lookahead == ' ') {
                     skip(lexer);
@@ -244,6 +261,20 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
                    lexer->lookahead == '-') {
             advance(lexer);
             int32_t lookahead = lexer->lookahead;
+
+            // A minus that touches the operand before it is subtraction
+            // (`n-1`, `a-b`): the Elm compiler reads a minus as the negation
+            // of an argument only when whitespace precedes it. A minus
+            // followed by whitespace or by another operator character is
+            // left to the lexer (`a- b`, `--` comments, `->`).
+            if (valid_symbols[MINUS_WITHOUT_LEADING_WHITESPACE] &&
+                !has_leading_whitespace && can_call_mark_end &&
+                !is_elm_space(lexer) && !lexer->eof(lexer) &&
+                !is_operator_char(lookahead)) {
+                lexer->result_symbol = MINUS_WITHOUT_LEADING_WHITESPACE;
+                lexer->mark_end(lexer);
+                return true;
+            }
 
             // Handle minus without a whitespace for negate
             // Must check for Unicode characters (> 127) that could start an identifier

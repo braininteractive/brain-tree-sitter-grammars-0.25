@@ -1,0 +1,93 @@
+===============================================================================
+Alphabet type
+===============================================================================
+%%{
+  alphtype unsigned char;
+  alphtype int;
+}%%
+---
+
+(specification
+  (alphtype_spec
+    type: (word)
+    type: (word))
+  (alphtype_spec
+    type: (word)))
+
+===============================================================================
+Host interface statements
+===============================================================================
+%%{
+  getkey (unsigned char) *p;
+  access fsm->;
+  variable p fsm->cur;
+  variable eof fpc;
+}%%
+---
+
+(specification
+  (getkey_spec
+    value: (host_code))
+  (access_spec
+    value: (host_code))
+  (variable_spec
+    name: (word)
+    value: (host_code))
+  (variable_spec
+    name: (word)
+    value: (builtin_value)))
+
+===============================================================================
+Stack hooks
+===============================================================================
+%%{
+  prepush { grow(); }
+  postpop { shrink(); }
+}%%
+---
+
+(specification
+  (prepush_spec
+    body: (action_block
+      (host_code)))
+  (postpop_spec
+    body: (action_block
+      (host_code))))
+
+===============================================================================
+Export
+===============================================================================
+%%{
+  export { tab = 0x09; }
+  export newline = '\n';
+}%%
+---
+
+(specification
+  (export_block
+    (machine_def
+      name: (word)
+      expr: (hex)))
+  (machine_def
+    name: (word)
+    expr: (string)))
+
+===============================================================================
+Write statements
+===============================================================================
+%%{
+  write data noerror nofinal;
+  write init;
+  write exec;
+}%%
+---
+
+(specification
+  (write_statement
+    command: (word)
+    option: (word)
+    option: (word))
+  (write_statement
+    command: (word))
+  (write_statement
+    command: (word)))

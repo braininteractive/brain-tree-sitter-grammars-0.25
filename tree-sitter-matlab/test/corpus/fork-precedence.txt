@@ -1,0 +1,257 @@
+================================================================================
+Comparison binds tighter than element-wise and and or
+================================================================================
+
+y = x == 1 | z == 2;
+y = a & b == c;
+y = v(~a&~b);
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (assignment
+    (identifier)
+    (binary_operator
+      (comparison_operator
+        (identifier)
+        (number))
+      (comparison_operator
+        (identifier)
+        (number))))
+  (assignment
+    (identifier)
+    (binary_operator
+      (identifier)
+      (comparison_operator
+        (identifier)
+        (identifier))))
+  (assignment
+    (identifier)
+    (function_call
+      (identifier)
+      (arguments
+        (binary_operator
+          (not_operator
+            (_expression
+              (identifier)))
+          (not_operator
+            (_expression
+              (identifier))))))))
+
+================================================================================
+Unary minus and not bind looser than power
+================================================================================
+
+y = -x.^2;
+y = ~x.^2;
+y = exp(-t^2);
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (assignment
+    (identifier)
+    (unary_operator
+      (binary_operator
+        (identifier)
+        (number))))
+  (assignment
+    (identifier)
+    (not_operator
+      (binary_operator
+        (identifier)
+        (number))))
+  (assignment
+    (identifier)
+    (function_call
+      (identifier)
+      (arguments
+        (unary_operator
+          (binary_operator
+            (identifier)
+            (number)))))))
+
+================================================================================
+Power and transpose share one left-associative level
+================================================================================
+
+y = 2^3^2;
+y = x.^2';
+y = a'^2;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (assignment
+    (identifier)
+    (binary_operator
+      (binary_operator
+        (number)
+        (number))
+      (number)))
+  (assignment
+    (identifier)
+    (postfix_operator
+      (binary_operator
+        (identifier)
+        (number))))
+  (assignment
+    (identifier)
+    (binary_operator
+      (postfix_operator
+        (identifier))
+      (number))))
+
+================================================================================
+Sign at the start of an exponent binds the exponent operand
+================================================================================
+
+y = 2^-3^2;
+y = a.^-b';
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (assignment
+    (identifier)
+    (binary_operator
+      (binary_operator
+        (number)
+        (unary_operator
+          (number)))
+      (number)))
+  (assignment
+    (identifier)
+    (postfix_operator
+      (binary_operator
+        (identifier)
+        (unary_operator
+          (identifier))))))
+
+================================================================================
+Range with a step is one range and binds looser than addition
+================================================================================
+
+y = a:b:c;
+y = a + b:c - d;
+y = x(end-1:-1:1);
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (assignment
+    (identifier)
+    (range
+      (identifier)
+      (identifier)
+      (identifier)))
+  (assignment
+    (identifier)
+    (range
+      (binary_operator
+        (identifier)
+        (identifier))
+      (binary_operator
+        (identifier)
+        (identifier))))
+  (assignment
+    (identifier)
+    (function_call
+      (identifier)
+      (arguments
+        (range
+          (binary_operator
+            (end_keyword)
+            (number))
+          (unary_operator
+            (number))
+          (number))))))
+
+================================================================================
+Number ending in a point before an element-wise operator
+================================================================================
+
+y = 1./x + 2.^x - 3.*x;
+y = 1.';
+y = [1. 2.e3 3.i];
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (assignment
+    (identifier)
+    (binary_operator
+      (binary_operator
+        (binary_operator
+          (number)
+          (identifier))
+        (binary_operator
+          (number)
+          (identifier)))
+      (binary_operator
+        (number)
+        (identifier))))
+  (assignment
+    (identifier)
+    (postfix_operator
+      (number)))
+  (assignment
+    (identifier)
+    (matrix
+      (row
+        (number)
+        (number)
+        (number)))))
+
+================================================================================
+Command name followed by a space and a semicolon
+================================================================================
+
+uiwait ;
+x = 1;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    (command_name))
+  (assignment
+    (identifier)
+    (number)))
+
+================================================================================
+Colon followed by a space after a name is an expression
+================================================================================
+
+y : A*x == b;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (comparison_operator
+    (range
+      (identifier)
+      (binary_operator
+        (identifier)
+        (identifier)))
+    (identifier)))
+
+================================================================================
+Condition followed by a sign continues the condition
+================================================================================
+
+if a -b
+  c = 1;
+end
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (if_statement
+    (binary_operator
+      (identifier)
+      (identifier))
+    (block
+      (assignment
+        (identifier)
+        (number)))))

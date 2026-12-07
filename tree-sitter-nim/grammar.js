@@ -242,6 +242,11 @@ module.exports = grammar({
     $._prefix_operator,
     $._want_export_marker,
     $._case_of,
+    // `-` right after an operand and before a digit: `a-1` is a subtraction (src/scanner.c)
+    $._binary_minus,
+    // zero width, after `(` and before a statement keyword on a deeper line: a statement list
+    // whose statements need no `;` (src/scanner.c)
+    $._paren_layout_start,
   ],
 
   extras: $ => [
@@ -418,6 +423,10 @@ module.exports = grammar({
     //
     // Prefer former since it's more flexible
     [$._type_definition, "type_modifiers"],
+
+    // fork: `type T = distinct int` keeps its `distinct_type` directly under the declaration
+    // (operand of the declaration form), while `type T = ref A|B` is `(ref A)|B`.
+    ["typedef_operand", "type_modifiers"],
   ],
   // supertypes: $ => [$._statement, $._expression],
   word: $ => $.identifier,
@@ -469,6 +478,7 @@ module.exports = grammar({
         $.assignment,
         alias($._call_extended, $.call),
         alias($._infix_extended, $.infix_expression),
+        alias($._infix_routine, $.infix_expression),
         alias($._prefix_extended, $.prefix_expression)
       ),
 
@@ -578,7 +588,8 @@ module.exports = grammar({
     var_section: $ =>
       // Prefer the interpretation of var section over var_type
       prec.dynamic(1, seq(keyword("var"), $._variable_declaration_section)),
-    _variable_declaration_section: $ => section($, $.variable_declaration),
+    _variable_declaration_section: $ =>
+      section($, $.variable_declaration, true),
     variable_declaration: $ =>
       choice(
         seq(
@@ -586,13 +597,16 @@ module.exports = grammar({
           seq(":", field("type", $.type_expression)),
           optional(seq("=", field("value", $._expression_with_post_block)))
         ),
+        // fork: without a type the value is required (`identColonEquals` in compiler/parser.nim:
+        // "':' or '=' expected"), so `(var T, U)` is a tuple of a `var` type, not a section
         seq(
           $.symbol_declaration_list,
-          optional(seq("=", field("value", $._expression_with_post_block)))
+          seq("=", field("value", $._expression_with_post_block))
         )
       ),
 
-    type_section: $ => seq(keyword("type"), section($, $.type_declaration)),
+    type_section: $ =>
+      seq(keyword("type"), section($, $.type_declaration, true)),
     type_declaration: $ =>
       seq($.type_symbol_declaration, optional(seq("=", $._type_definition))),
     type_symbol_declaration: $ =>
@@ -614,9 +628,25 @@ module.exports = grammar({
         alias($._call_extended, $.call)
       ),
 
-    _distinct_declaration: $ => seq(keyword("distinct"), $._type_definition),
-    _ref_declaration: $ => seq(keyword("ref"), $._type_definition),
-    _pointer_declaration: $ => seq(keyword("ptr"), $._type_definition),
+    _distinct_declaration: $ =>
+      seq(keyword("distinct"), $._modified_type_definition),
+    _ref_declaration: $ => seq(keyword("ref"), $._modified_type_definition),
+    _pointer_declaration: $ =>
+      seq(keyword("ptr"), $._modified_type_definition),
+    // fork: `_type_definition` with its expression read as the operand of the modifier
+    // (see `_type_modifier_operand`): an operator after it belongs to the modified type.
+    _modified_type_definition: $ =>
+      choice(
+        alias(prec("typedef_operand", $._simple_expression), $.type_expression),
+        $.enum_declaration,
+        $.object_declaration,
+        $.concept_declaration,
+        alias($._distinct_declaration, $.distinct_type),
+        alias($._ref_declaration, $.ref_type),
+        alias($._pointer_declaration, $.pointer_type),
+        alias($._tuple_declaration, $.tuple_type),
+        alias($._call_extended, $.call)
+      ),
 
     enum_declaration: $ =>
       seq(
@@ -796,6 +826,7 @@ module.exports = grammar({
         alias($._command_block, $.call),
         alias($._dot_generic_call_block, $.dot_generic_call),
         alias($._infix_extended, $.infix_expression),
+        alias($._infix_routine, $.infix_expression),
         alias($._prefix_extended, $.prefix_expression)
       ),
     _expression_with_call_do: $ =>
@@ -1109,30 +1140,35 @@ module.exports = grammar({
           )
         )
       ),
+    // fork: `var`, `out`, `distinct`, `ref` and `ptr` take a primary, not a whole expression
+    // (`parseTypeDescKAux` in compiler/parser.nim reads its operand with `primary`):
+    // `ptr T|ptr U` is `(ptr T)|(ptr U)`, `T is ref object or U` is `(T is ref object) or U`.
+    _type_modifier_operand: $ =>
+      alias(prec("type_modifiers", $._simple_expression), $.type_expression),
     var_type: $ =>
       prec.right(
         "type_modifiers",
-        seq(keyword("var"), optional($.type_expression))
+        seq(keyword("var"), optional($._type_modifier_operand))
       ),
     out_type: $ =>
       prec.right(
         "type_modifiers",
-        seq(keyword("out"), optional($.type_expression))
+        seq(keyword("out"), optional($._type_modifier_operand))
       ),
     distinct_type: $ =>
       prec.right(
         "type_modifiers",
-        seq(keyword("distinct"), optional($.type_expression))
+        seq(keyword("distinct"), optional($._type_modifier_operand))
       ),
     ref_type: $ =>
       prec.right(
         "type_modifiers",
-        seq(keyword("ref"), optional($.type_expression))
+        seq(keyword("ref"), optional($._type_modifier_operand))
       ),
     pointer_type: $ =>
       prec.right(
         "type_modifiers",
-        seq(keyword("ptr"), optional($.type_expression))
+        seq(keyword("ptr"), optional($._type_modifier_operand))
       ),
     _tuple_field_declaration_list: $ =>
       seq(
@@ -1150,6 +1186,15 @@ module.exports = grammar({
       prec("post_expr", seq($._infix_expression, $._post_expression_block)),
     _infix_expression: $ =>
       Templates.infix_expression($, $._simple_expression, $._simple_expression),
+    // fork: a routine with its body may be the right operand of a binary operator
+    // (`x := proc(): T = body`, `a & proc() = body`): `primary` in compiler/parser.nim reads
+    // `proc` with its body there. The body ends the expression, as a post block does.
+    _infix_routine: $ =>
+      Templates.infix_expression(
+        $,
+        $._simple_expression,
+        choice($.proc_expression, $.func_expression, $.iterator_expression)
+      ),
     _infix_operator_0: $ => alias(InfixOperators.L0, $.operator),
     _infix_operator_1: $ => alias(InfixOperators.L1, $.operator),
     _infix_operator_10r: $ => alias(InfixOperators.R10, $.operator),
@@ -1163,7 +1208,8 @@ module.exports = grammar({
         ),
         $.operator
       ),
-    _infix_operator_8: $ => alias(InfixOperators.L8, $.operator),
+    _infix_operator_8: $ =>
+      alias(choice(InfixOperators.L8, $._binary_minus), $.operator),
     _infix_operator_7: $ => alias(InfixOperators.L7, $.operator),
     _infix_operator_6: $ => alias(InfixOperators.L6, $.operator),
     _infix_operator_5: $ =>
@@ -1261,7 +1307,17 @@ module.exports = grammar({
           optional(";"),
           $._paren_close
         ),
-        seq("(", ";", sep1($._statement, ";"), optional(";"), $._paren_close)
+        seq("(", ";", sep1($._statement, ";"), optional(";"), $._paren_close),
+        // fork: Nim 2 separates the statements of `(` + newline + `var x = f()` ... `)` by lines
+        // too (`semiStmtList = (ifExpr / whenExpr / complexOrSimpleStmt) (';'?
+        // complexOrSimpleStmt)* ';'?`)
+        seq(
+          "(",
+          $._paren_layout_start,
+          $._semi_statement_list,
+          $._layout_end,
+          $._paren_close
+        )
       ),
     dot_expression: $ =>
       prec(
@@ -1332,9 +1388,44 @@ module.exports = grammar({
     pragma_list: $ =>
       seq(
         "{.",
-        optional($._colon_equal_expression_list),
+        optional($._pragma_items),
         choice($._dot_curly_close, $._curly_close)
       ),
+    // fork: commas between pragma items are optional (`parsePragma` in compiler/parser.nim:
+    // `(exprColonEqExpr comma?)*`, and no command syntax inside a pragma): one item per line
+    // (`desc: "..."` then `name: "..."`), and `{.push raises: [].}` is `push` then `raises: []`.
+    _pragma_items: $ =>
+      seq(
+        $._pragma_item,
+        repeat(choice(seq(",", $._pragma_item), $._pragma_name_item)),
+        optional(",")
+      ),
+    _pragma_item: $ =>
+      choice($._expression_with_call_do, $.colon_expression, $.equal_expression),
+    // An item without a comma before it starts with a name: `name`, `name: value`,
+    // `warning[Name]: value`.
+    _pragma_name_item: $ =>
+      choice(
+        $.identifier,
+        alias($._pragma_name_colon, $.colon_expression)
+      ),
+    _pragma_name_colon: $ =>
+      seq(
+        field(
+          "left",
+          choice($.identifier, alias($._pragma_name_bracket, $.bracket_expression))
+        ),
+        ":",
+        field("right", $._expression)
+      ),
+    _pragma_name_bracket: $ =>
+      seq(
+        field("left", $.identifier),
+        token.immediate("["),
+        field("right", alias($._pragma_name_argument, $.argument_list)),
+        $._bracket_close
+      ),
+    _pragma_name_argument: $ => $.identifier,
     expression_list: $ => prec.right(sep1(choice($._expression), ",")),
     _equal_expression_list: $ =>
       prec.right(
@@ -1591,10 +1682,18 @@ function sep1(rule, sep) {
  * Produce a rule that matches either in a section or inline.
  *
  * @param {RuleOrLiteral} rule - The rule to be matched.
+ * @param {boolean} [lastSemicolon] - Whether the last item may end with `;`.
  */
-function section($, rule) {
+function section($, rule, lastSemicolon = false) {
   return choice(
     rule,
-    seq($._layout_start, repeat(seq(rule, $._layout_terminator)), $._layout_end)
+    seq(
+      $._layout_start,
+      repeat(seq(rule, $._layout_terminator)),
+      // fork: in a declaration section the last item may end with `;` (`section` in
+      // compiler/parser.nim stops there, and the `;` separates the statements around it).
+      ...(lastSemicolon ? [optional(seq(rule, ";", $._layout_terminator))] : []),
+      $._layout_end
+    )
   );
 }

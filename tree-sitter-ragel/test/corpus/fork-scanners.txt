@@ -1,0 +1,102 @@
+===============================================================================
+Scanner
+===============================================================================
+%%{
+  main := |*
+    digit+ => { emit(NUMBER); };
+    alpha alnum* => ident;
+    '"' [^"]* '"' { emit(STRING); };
+    space;
+  *|;
+}%%
+---
+
+(specification
+  (machine_inst
+    name: (word)
+    expr: (scanner
+      (scanner_rule
+        pattern: (repeat
+          (word))
+        action: (action_block
+          (host_code)))
+      (scanner_rule
+        pattern: (concatenate
+          (word)
+          (repeat
+            (word)))
+        action: (word))
+      (scanner_rule
+        pattern: (concatenate
+          (string)
+          (repeat
+            (char_class
+              (negate
+                (literal))))
+          (string))
+        action: (action_block
+          (host_code)))
+      (scanner_rule
+        pattern: (word)))))
+
+===============================================================================
+Scanner with actions and definitions
+===============================================================================
+%%{
+  main := |*
+    action other { emit(OTHER); }
+    sign = [+\-];
+    sign digit => other;
+  *|;
+}%%
+---
+
+(specification
+  (machine_inst
+    name: (word)
+    expr: (scanner
+      (action_spec
+        name: (word)
+        body: (action_block
+          (host_code)))
+      (machine_def
+        name: (word)
+        expr: (char_class
+          (literal)
+          (quote)))
+      (scanner_rule
+        pattern: (concatenate
+          (word)
+          (word))
+        action: (word)))))
+
+===============================================================================
+Scanner pattern with a repetition count
+===============================================================================
+%%{
+  main := |*
+    digit{2} => two;
+    digit {3};
+    alpha {};
+  *|;
+}%%
+---
+
+(specification
+  (machine_inst
+    name: (word)
+    expr: (scanner
+      (scanner_rule
+        pattern: (repeat
+          (word)
+          (limits
+            exactly: (uint)))
+        action: (word))
+      (scanner_rule
+        pattern: (repeat
+          (word)
+          (limits
+            exactly: (uint))))
+      (scanner_rule
+        pattern: (word)
+        action: (action_block)))))

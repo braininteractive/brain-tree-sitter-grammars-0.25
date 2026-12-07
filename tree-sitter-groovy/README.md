@@ -5,7 +5,8 @@
 > name is kept. Covers `.groovy`, `.gradle`, `.gvy`, `.gy` and `Jenkinsfile`.
 > **Changes vs upstream:** crate version `0.25.0` (fork line); fork.3: named arguments in
 > parenthesis-free commands (`sh script: 'ls', returnStdout: true`, see CHANGELOG
-> `[Unreleased]`); fork.13: the real-code fixes below.
+> `[Unreleased]`); fork.13: the real-code fixes below; fork.20: Groovy's statement and command
+> rules (below).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE. (Upstream is
 > dual-licensed Apache-2.0 OR MIT; this fork takes it under the MIT option. `LICENSE-APACHE` and
 > `LICENSE-MIT` are upstream's files, kept as shipped.)
@@ -39,6 +40,51 @@
 > (unseen) repos: spock + jenkins-infra/pipeline-library + Gradle docs snippets, 88.1% → 99.7%;
 > nextflow + grails-core + job-dsl-plugin, 57.8% → 99.4% (99.9% of valid). 0 regressions.
 > Synthetic cases: `test/corpus/fork-realworld.txt` (24), `test/stress/real_code_shapes.groovy`.
+> **fork.20 (statements and commands, as Groovy parses them):** the scanner now supplies Groovy's
+> statement rules. A zero-width separator ends a statement at a newline unless the next line
+> continues it (`.`, `?.`, `?:`, `&&`, `in`, `else`, `catch`, `finally`, `throws`, a closure, ...;
+> GroovyParser.g4 `sep` / `nls`, the SPECIFICATION.md §6.4 token that was never wired), and a
+> zero-width command marker applies Groovy's `isInvalidLocalVariableDeclaration` (`Type name`
+> declares, `foo bar` calls). Now parsed as Groovy does: `println it`, `agent any`,
+> `implementation project(':a')`, `log.info msg`, `id 'x' version 'y'` and odd chains (`a b c` is
+> `a(b).c`), `expect(x).andReturn y`, `object.get(k) is NULL`, `new File(f).withWriter 'UTF-8', { }`,
+> `check"/a"`, string-named commands (`'a.b' 'x'`, `"$name" v`), `foo default: x`; `String s = v`
+> after a comment is one declaration (fork.14 split it in two), `Type name` and `int a, b = 0`
+> without initializer; `}` NEWLINE `else` / `catch` / `finally` / `while`; typeless declarations
+> with modifiers are methods unless capitalised (`protected initAnt()`, `static make(a)`);
+> `(int) (a / b)` is a cast. node-types additive only (`command_chain.receiver` may be a
+> `string_literal`, `field_access.object` a `command_chain`, `labeled_statement.statement` a
+> `block`). Expectations corrected in place (they contradicted the Groovy grammar and Groovy's own
+> parser): "Plain two-identifier line is not a command (regression: agent any)" (a command),
+> "Closure with multiple statements in body" (`{ a b c }` is `a(b).c`), "Classic switch with
+> default" (`foo default: bar` is a command with a named argument), and fork.13's "Commands with
+> several arguments and dotted receivers", "for-each with a colon and typed for-in", "Trait
+> implements, enum modifiers and annotated constants", "A list on a new line is not a subscript".
+> Also as Groovy parses them: `{ … }` opening a statement is a code block (`c = { … }` and
+> `{ … }.call()` stay closures); `foo(a b)` and `or(b(e) or(c(e)))` (a command in call
+> parentheses); `x.tasks['a'] dependsOn('b')`; `def final x`, `def static f()`; `var` as a
+> parameter modifier and in `for (var x in xs)`; lambda parameter defaults
+> (`(T a, B b = null) -> …`); record component defaults; `try (r)` with an existing variable;
+> `catch (final e)`; `Net net() default @Net`; type annotations (`new @A T<@B U>()`,
+> `implements @A I`, `<T extends @A B>`, `String @A []`); annotated `package`; after a `,`,
+> `B(x, y) { … }` in an enum is a constant (Groovy's greedy `enumConstants`); a primitive type as a
+> command argument (`testNum int, 100`). node-types additive only (new optional field
+> `record_component.default`; `method_declaration.default` may be an `annotation`; `annotation`
+> children in `package_declaration`, `object_creation_expression`, `array_type`, `superclass`,
+> `super_interfaces`, `extends_interfaces`, `type_parameter`, `wildcard` and `catch_clause`;
+> `identifier` in `resource_specification`; `block` as a statement). Expectations corrected in
+> place: three closure cases whose input was a bare `{ … }` statement (a block in Groovy) now
+> assign the closure (`c = { … }`).
+> Cross-check against Groovy 4.0.33 (parse and conversion only; declarations, calls, statements
+> and owners per line) on 6,397 valid local files: 1,576 → 6,397 identical (24.6% → 100%).
+> Unseen public projects, 20 rounds (95 projects: Spock suites, Jenkins shared libraries and
+> pipelines, Gradle builds and plugins, Grails / Micronaut / Ratpack apps, Job DSL, IoT drivers,
+> game-mod scripts, ERP scripts): 49,285 files, 48,929 → 49,118 clean (99.3% → 99.7%; the rest are
+> templates, or rejected by Groovy too). Real code: 6,397 clean, 0 regressions. Parser states
+> 5,741 → 5,723; parse CPU −19% (paired). Hostile inputs: the scanner's look-aheads stop past 32
+> nesting levels (`((((…` and `a(a(a(…` stay linear); `deep_tag_50k` is slow on runtime 0.25.10
+> only (its error recovery, as in fork.14; 0.3 s on 0.27.1). Known limits below. Cases:
+> `test/corpus/fork-statements.txt` (63).
 
 # tree-sitter-groovy
 
@@ -201,19 +247,23 @@ These are documented in detail in
 - **Groovy 5 contextual keywords** (`val`, `async`, `await`, `defer`)
   are not yet exposed as keyword tokens. They parse as plain
   identifiers, matching Groovy 2.x--4.x compiler behavior.
-- **Typed local declarations require an initializer** -- `String x`
-  is ambiguous with `String(x)` (method call). Use `String x = ...`
-  or `def x` instead.
-- **Leading-operator line continuation** -- `a\n+ b` greedily joins
-  as `a + b` rather than splitting into two statements. Idiomatic
-  Groovy places continuation operators at the end of the previous
-  line.
+- ~~Typed local declarations require an initializer~~ **Supported in
+  fork.20**: `String x` declares, `foo bar` calls (Groovy's rule).
+- ~~Leading-operator line continuation~~ **Fixed in fork.20**: `a`
+  NEWLINE `+ b` is two statements, as in Groovy; `.`, `?:`, `&&` and
+  the other binary operators may still start a continuation line.
+- **fork.20 limits** (valid Groovy that still parses with an error):
+  statements inside a GString interpolation (`"${if (a) return b}"`),
+  `outer.new Inner()`, an empty interpolation `"${}"`, and a lambda
+  right after a callee (`configurations.all (Configuration it) -> { }`,
+  `foo(a) -> a`: the GLR form costs +36% parser states).
 - ~~Named arguments in parenthesis-free command calls~~ **Supported
   since 2026-07-17**: `sh script: 'ls', returnStdout: true` parses as
   a `command_chain` with `named_argument` children (GLR fork with
   dynamic precedence on the named-argument rule; the fork dies without
   a `:`, so plain `agent any` / `print numbers` are unaffected —
-  both pinned by corpus regression tests).
+  both pinned by corpus regression tests). fork.20: `agent any` and
+  `print numbers` are commands, as in Groovy.
 
 ## Contributing
 

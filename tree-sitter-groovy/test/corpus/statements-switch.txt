@@ -30,9 +30,11 @@ switch (x) { case 1: foo default: bar }
       body: (switch_block
         (switch_case
           value: (number_literal)
-          (expression_statement (identifier)))
-        (switch_default
-          (expression_statement (identifier)))))))
+          (command_chain
+            receiver: (identifier)
+            argument: (named_argument
+              key: (identifier)
+              value: (identifier))))))))
 
 ==================
 Arrow switch single case

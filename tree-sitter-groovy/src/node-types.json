@@ -102,6 +102,10 @@
           "named": true
         },
         {
+          "type": "command_chain",
+          "named": true
+        },
+        {
           "type": "direct_field_access_expression",
           "named": true
         },
@@ -496,9 +500,13 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "annotation",
+          "named": true
+        },
         {
           "type": "array_type",
           "named": true
@@ -1777,6 +1785,10 @@
           "named": true
         },
         {
+          "type": "block",
+          "named": true
+        },
+        {
           "type": "break_statement",
           "named": true
         },
@@ -2138,6 +2150,16 @@
           }
         ]
       }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "annotation",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -2319,6 +2341,10 @@
         },
         {
           "type": "assert_statement",
+          "named": true
+        },
+        {
+          "type": "block",
           "named": true
         },
         {
@@ -2830,6 +2856,10 @@
             "named": true
           },
           {
+            "type": "spread_arguments",
+            "named": true
+          },
+          {
             "type": "spread_dot_expression",
             "named": true
           },
@@ -2868,6 +2898,10 @@
         "required": true,
         "types": [
           {
+            "type": "direct_field_access_expression",
+            "named": true
+          },
+          {
             "type": "field_access",
             "named": true
           },
@@ -2876,11 +2910,31 @@
             "named": true
           },
           {
+            "type": "number_literal",
+            "named": true
+          },
+          {
+            "type": "object_creation_expression",
+            "named": true
+          },
+          {
+            "type": "parenthesized_expression",
+            "named": true
+          },
+          {
             "type": "safe_navigation_expression",
             "named": true
           },
           {
             "type": "spread_dot_expression",
+            "named": true
+          },
+          {
+            "type": "string_literal",
+            "named": true
+          },
+          {
+            "type": "subscript_expression",
             "named": true
           }
         ]
@@ -3146,6 +3200,10 @@
         "types": [
           {
             "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "parenthesized_expression",
             "named": true
           },
           {
@@ -4075,6 +4133,16 @@
           }
         ]
       },
+      "body": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "class_body",
+            "named": true
+          }
+        ]
+      },
       "name": {
         "multiple": false,
         "required": true,
@@ -4329,6 +4397,10 @@
       "required": true,
       "types": [
         {
+          "type": "annotation",
+          "named": true
+        },
+        {
           "type": "array_type",
           "named": true
         },
@@ -4357,6 +4429,10 @@
         "types": [
           {
             "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "parenthesized_expression",
             "named": true
           },
           {
@@ -4395,6 +4471,10 @@
           },
           {
             "type": "closure",
+            "named": true
+          },
+          {
+            "type": "command_chain",
             "named": true
           },
           {
@@ -4621,6 +4701,10 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": ";",
+            "named": false
+          },
           {
             "type": "annotation_type_declaration",
             "named": true
@@ -4969,6 +5053,10 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": ";",
+            "named": false
+          },
           {
             "type": "annotation_type_declaration",
             "named": true
@@ -6645,6 +6733,10 @@
             "named": true
           },
           {
+            "type": "command_chain",
+            "named": true
+          },
+          {
             "type": "direct_field_access_expression",
             "named": true
           },
@@ -7254,6 +7346,10 @@
           },
           {
             "type": "assert_statement",
+            "named": true
+          },
+          {
+            "type": "block",
             "named": true
           },
           {
@@ -9125,6 +9221,10 @@
         "required": false,
         "types": [
           {
+            "type": "annotation",
+            "named": true
+          },
+          {
             "type": "array_creation_expression",
             "named": true
           },
@@ -9568,7 +9668,7 @@
       }
     },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
@@ -9588,6 +9688,10 @@
         "types": [
           {
             "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "parenthesized_expression",
             "named": true
           },
           {
@@ -10030,6 +10134,10 @@
             "named": true
           },
           {
+            "type": "command_chain",
+            "named": true
+          },
+          {
             "type": "direct_field_access_expression",
             "named": true
           },
@@ -10180,6 +10288,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "annotation",
+          "named": true
+        },
         {
           "type": "variable_declarator",
           "named": true
@@ -10622,6 +10734,16 @@
           }
         ]
       }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "annotation",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -10638,6 +10760,16 @@
           }
         ]
       }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "annotation",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -10674,6 +10806,10 @@
         },
         {
           "type": "closure",
+          "named": true
+        },
+        {
+          "type": "command_chain",
           "named": true
         },
         {
@@ -11875,6 +12011,184 @@
     "type": "record_component",
     "named": true,
     "fields": {
+      "default": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "array_creation_expression",
+            "named": true
+          },
+          {
+            "type": "array_type",
+            "named": true
+          },
+          {
+            "type": "assignment_expression",
+            "named": true
+          },
+          {
+            "type": "binary_expression",
+            "named": true
+          },
+          {
+            "type": "boolean_literal",
+            "named": true
+          },
+          {
+            "type": "cast_expression",
+            "named": true
+          },
+          {
+            "type": "closure",
+            "named": true
+          },
+          {
+            "type": "direct_field_access_expression",
+            "named": true
+          },
+          {
+            "type": "elvis_expression",
+            "named": true
+          },
+          {
+            "type": "field_access",
+            "named": true
+          },
+          {
+            "type": "generic_type",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "identity_expression",
+            "named": true
+          },
+          {
+            "type": "instanceof_expression",
+            "named": true
+          },
+          {
+            "type": "lambda_expression",
+            "named": true
+          },
+          {
+            "type": "list_literal",
+            "named": true
+          },
+          {
+            "type": "logical_implication_expression",
+            "named": true
+          },
+          {
+            "type": "map_literal",
+            "named": true
+          },
+          {
+            "type": "membership_expression",
+            "named": true
+          },
+          {
+            "type": "method_invocation",
+            "named": true
+          },
+          {
+            "type": "method_pointer_expression",
+            "named": true
+          },
+          {
+            "type": "method_reference_expression",
+            "named": true
+          },
+          {
+            "type": "null_literal",
+            "named": true
+          },
+          {
+            "type": "number_literal",
+            "named": true
+          },
+          {
+            "type": "object_creation_expression",
+            "named": true
+          },
+          {
+            "type": "parenthesized_expression",
+            "named": true
+          },
+          {
+            "type": "parenthesized_type_cast",
+            "named": true
+          },
+          {
+            "type": "power_expression",
+            "named": true
+          },
+          {
+            "type": "range_expression",
+            "named": true
+          },
+          {
+            "type": "regex_find_expression",
+            "named": true
+          },
+          {
+            "type": "regex_match_expression",
+            "named": true
+          },
+          {
+            "type": "safe_chain_dot_expression",
+            "named": true
+          },
+          {
+            "type": "safe_navigation_expression",
+            "named": true
+          },
+          {
+            "type": "safe_subscript_expression",
+            "named": true
+          },
+          {
+            "type": "spaceship_expression",
+            "named": true
+          },
+          {
+            "type": "spread_dot_expression",
+            "named": true
+          },
+          {
+            "type": "string_literal",
+            "named": true
+          },
+          {
+            "type": "subscript_expression",
+            "named": true
+          },
+          {
+            "type": "switch_expression",
+            "named": true
+          },
+          {
+            "type": "ternary_expression",
+            "named": true
+          },
+          {
+            "type": "unary_expression",
+            "named": true
+          },
+          {
+            "type": "unary_update_expression",
+            "named": true
+          },
+          {
+            "type": "update_expression",
+            "named": true
+          }
+        ]
+      },
       "name": {
         "multiple": false,
         "required": true,
@@ -11907,6 +12221,16 @@
           }
         ]
       }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "annotation",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -11965,6 +12289,10 @@
       "types": [
         {
           "type": "annotation",
+          "named": true
+        },
+        {
+          "type": "super_interfaces",
           "named": true
         }
       ]
@@ -12929,6 +13257,10 @@
       "required": true,
       "types": [
         {
+          "type": "identifier",
+          "named": true
+        },
+        {
           "type": "resource",
           "named": true
         }
@@ -13309,6 +13641,10 @@
             "named": true
           },
           {
+            "type": "parenthesized_expression",
+            "named": true
+          },
+          {
             "type": "quoted_identifier",
             "named": true
           }
@@ -13504,6 +13840,10 @@
         "types": [
           {
             "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "parenthesized_expression",
             "named": true
           },
           {
@@ -13891,6 +14231,10 @@
         },
         {
           "type": "assert_statement",
+          "named": true
+        },
+        {
+          "type": "block",
           "named": true
         },
         {
@@ -14741,6 +15085,10 @@
             "named": true
           },
           {
+            "type": "parenthesized_expression",
+            "named": true
+          },
+          {
             "type": "quoted_identifier",
             "named": true
           }
@@ -15520,6 +15868,10 @@
       "required": true,
       "types": [
         {
+          "type": "annotation",
+          "named": true
+        },
+        {
           "type": "array_type",
           "named": true
         },
@@ -15543,9 +15895,13 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "annotation",
+          "named": true
+        },
         {
           "type": "array_type",
           "named": true
@@ -16284,6 +16640,10 @@
           "named": true
         },
         {
+          "type": "block",
+          "named": true
+        },
+        {
           "type": "boolean_literal",
           "named": true
         },
@@ -16683,6 +17043,10 @@
         },
         {
           "type": "assert_statement",
+          "named": true
+        },
+        {
+          "type": "block",
           "named": true
         },
         {
@@ -18052,6 +18416,10 @@
       "required": true,
       "types": [
         {
+          "type": "annotation",
+          "named": true
+        },
+        {
           "type": "array_type",
           "named": true
         },
@@ -18093,6 +18461,10 @@
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "annotation",
+          "named": true
+        },
         {
           "type": "array_type",
           "named": true
@@ -18985,6 +19357,10 @@
         "required": true,
         "types": [
           {
+            "type": ";",
+            "named": false
+          },
+          {
             "type": "annotation_type_declaration",
             "named": true
           },
@@ -19132,6 +19508,10 @@
           },
           {
             "type": "closure",
+            "named": true
+          },
+          {
+            "type": "command_chain",
             "named": true
           },
           {
@@ -19287,9 +19667,13 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "annotation",
+          "named": true
+        },
         {
           "type": "array_type",
           "named": true

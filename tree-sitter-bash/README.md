@@ -211,8 +211,8 @@
 >   its doc example now parses Bash 5.3 code; `bindings/rust/build.rs` unchanged (C11, `parser.c`
 >   + `scanner.c`). Only `tree_sitter_bash` and `tree_sitter_bash_external_scanner_*` are exported.
 > - Added a synthetic smoke set (`test/corpus_smoke/`) and `tests/smoke.rs`.
-> **Upstream corpus:** 100/100, eight expectations corrected in fork.15 (212/212 with the fork
-> cases).
+> **Upstream corpus:** 100/100, eight expectations corrected in fork.15 and two in fork.20
+> (217/217 with the fork cases).
 > **Real code (fork.13):** a local corpus of 29,171 `.sh`/`.bash` files: 28,404 → 28,983 clean
 > (97.37 % → 99.36 % of all files), 0 regressions and 608 fixed against crates.io 0.25.1; clean
 > trees that changed are fixes (`-$$`, backticks in operands, escaped characters, `$$`). Of the
@@ -258,6 +258,41 @@
 > 14,363 → 13,011 parse states (the here-document pipeline takes 1,252 of them), 1,858 → 1,408
 > large states, `src/parser.c` 23.7 → 19.0 MB, corpus parse time 5.71 → 5.61 s.
 > `tree-sitter fuzz` with seeds 1, 2 and 3: 0 failures.
+> **fork.20 (reported cases; `bash -n` accepts each input):**
+> 1. Arithmetic: an expansion followed by digits is one operand, a `concatenation` of the
+>    expansion and a `number` (`(( n = $#1 - 1 ))`, `$(( $11 ))`, `${n}0`, also in C-style `for`
+>    heads and `${s:offset:length}`): bash expands the text of an arithmetic expression before it
+>    evaluates it, so `$#1` is `$#` then `1`. fork.19 gave an ERROR.
+> 2. New `opaque_expansion_body`: a `${…}` whose first character starts no parameter expansion
+>    (zsh `${(M)x}`, `${${x}%y}`, `${~x}`; `${:-x}`) is an `expansion` holding one
+>    `opaque_expansion_body` token, **whose text is not analysed**. bash reads such a body without
+>    complaint and fails only when it expands it ("bad substitution"), which a script may avoid
+>    (a zsh-only branch). The scanner ends the body where bash's reader does: at the first `}`
+>    outside quotes and nested `${…}`, `$(…)`, `$[…]` (a bare `{` does not nest; a backslash escapes);
+>    a body with no such `}` stays an ERROR. Every known form keeps its tree (the decision is taken
+>    on the first character, `$` only before `{`); `${a.b}` or `${v:%.*}`, which start like a
+>    parameter expansion, stay ERRORs.
+> 3. New `asynchronous_command` (field `body`): a statement that the control operator `&` ends is
+>    run in the background (bash manual, Lists of Commands: "asynchronous commands"); the node holds
+>    what `&` ends — a simple command, pipeline, whole `&&`/`||` list (`a && b &`), negation,
+>    compound command or subshell — at top level, in bodies, `{ … }`, `( … )`, substitutions and
+>    conditions (`while a & do`), before another statement (`a & b`) and at the end of the input.
+>    `;`, `;;` and newline terminators, and `&&`, `|&`, `&>`, `>&`, `2>&1`, are unchanged. Not a
+>    `_statement`: it ends a statement list, so `a && b &` cannot nest it. Gap: a here-document's
+>    line ending in `&` (`cat <<EOF &`) keeps the `&` inside `heredoc_redirect` (none in the corpus).
+>    Upstream tests corrected: "Variable assignments immediately followed by a terminator"
+>    (`variables=&`) and "Subshells" (`( … ) &`).
+> node-types: kinds `asynchronous_command` and `opaque_expansion_body`; parents gain them, arithmetic
+> nodes gain `concatenation`. Not additive: the anonymous `&` leaves the `condition` field of
+> `if_statement` / `while_statement` (it is inside the `asynchronous_command` the field now takes).
+> Cases: `test/corpus/fork_additions.txt` (5). Real code, the same 29,017 files against fork.19:
+> 28,889 → 28,890 clean, 0 regressions, 1 fixed (a zsh-only `${(M)…}` branch); 1,423 clean trees
+> changed, every one only by `asynchronous_command` nodes (3,660 statements that end in `&`: each
+> tree equals fork.19's once the node is replaced by its body); 9 PHP files named `.sh` (rejected by
+> `bash -n`) have 2 more error nodes. AddressSanitizer: 0 findings.
+> Parse states 13,011 → 13,052 (+0.3 %), large states 1,408 → 1,419; parse CPU on the 29,017 files
+> against fork.19, six alternating runs: +0.8 % (median; runs from −1.1 % to +1.8 %).
+> `tree-sitter fuzz` with seeds 1, 2 and 3: 0 failures.
 > **Smoke set:** Bash 5.3, 17 synthetic files — indexed/associative arrays, `[[ ]]` with `=~`,
 > `(( ))`/`$(( ))`/`let`, process substitution, heredocs (`<<EOF`, `<<-EOF`, `<<'EOF'`,
 > `<<"EOF"`, piped, inside `$( )`), here-strings, parameter expansions (`${v:-d}`, `${v//a/b}`,
@@ -273,7 +308,8 @@
 > cannot be reached. Reading here-document bodies as extras, as tree-sitter-ruby does, would fix
 > it but changes the tree of every here-document; none of the 29,017 files has it. Also an ERROR:
 > `${a: -$n}` (a blank, then an expansion as the offset), and constructs seen only in ble.sh:
-> names glued to more text in arithmetic, nested subscripts outside arithmetic (`${a[b[1]]}`),
+> names glued to more text in arithmetic (digits glued to an expansion are read since fork.20),
+> nested subscripts outside arithmetic (`${a[b[1]]}`),
 > `${v:$'1'}`, some function names with braces, and `{ time ( a ) }`, which fork.14 parsed
 > (covering it again costs 47 % more parse states). An unquoted `\$` in a backtick substitution
 > is still read as an escaped `$` (bash removes the backslash, then expands). Clean although bash

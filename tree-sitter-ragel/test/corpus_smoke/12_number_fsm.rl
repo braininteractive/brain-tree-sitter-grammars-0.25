@@ -1,3 +1,4 @@
+%%{
 # A small numeric scanner, spec only (no actions).
 machine number;
 
@@ -8,3 +9,4 @@ exponent = ('e' | 'E') . sign? . digit+;
 float = integer . fraction? . exponent?;
 
 main := float . '\n';
+}%%

@@ -1,3 +1,4 @@
+%%{
 machine strings;
 
 single = 'hello';
@@ -6,3 +7,4 @@ caseless = 'Hello'i;
 escaped = 'line\n\ttab';
 quoted = "she said \"hi\"";
 main := single . double . caseless . escaped . quoted;
+}%%

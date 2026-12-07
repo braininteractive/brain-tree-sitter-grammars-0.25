@@ -58,5 +58,5 @@ try { x }
 switch (x) { case 1 -> y }
 // <- keyword.control
 
-yield 42
-// <- keyword.control
+switch (x) { case 1 -> yield 42 }
+//                     ^ keyword.control

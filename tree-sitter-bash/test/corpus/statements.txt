@@ -1446,11 +1446,12 @@ time ( cd tests && sh run-tests.sh )
 --------------------------------------------------------------------------------
 
 (program
-  (subshell
-    (command
-      (command_name
-        (word))
-      (word)))
+  (asynchronous_command
+    (subshell
+      (command
+        (command_name
+          (word))
+        (word))))
   (command
     (command_name
       (word))

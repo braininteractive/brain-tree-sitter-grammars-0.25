@@ -1,0 +1,291 @@
+================================================================================
+Compound expressions: parts written together
+================================================================================
+
+echo $name.txt "* "$x (f)/sub Ctrl-'[' *.go ~/dir/* a{b,c}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    head: (identifier)
+    argument: (compound_expression
+      (variable
+        (identifier))
+      (bareword))
+    argument: (compound_expression
+      (string)
+      (variable
+        (identifier)))
+    argument: (compound_expression
+      (output_capture
+        (chunk
+          (command
+            head: (identifier))))
+      (bareword))
+    argument: (compound_expression
+      (bareword)
+      (string))
+    argument: (compound_expression
+      (wildcard)
+      (bareword))
+    argument: (compound_expression
+      (bareword)
+      (wildcard))
+    argument: (compound_expression
+      (bareword)
+      (braced_list
+        (bareword)))))
+
+================================================================================
+Empty bodies, catch without a variable, except
+================================================================================
+
+fn f { }
+if a { } elif b { } else { }
+try { } catch e { } finally { }
+try { } catch { }
+try { } except e { }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_definition
+    (identifier)
+    (lambda
+      (empty_chunk)))
+  (if
+    condition: (bareword)
+    (empty_chunk)
+    (elif
+      condition: (bareword)
+      (empty_chunk))
+    (else
+      (empty_chunk)))
+  (try
+    (empty_chunk)
+    (catch
+      exception: (identifier)
+      (empty_chunk))
+    (finally
+      (empty_chunk)))
+  (try
+    (empty_chunk)
+    (bare_catch
+      (empty_chunk)))
+  (try
+    (empty_chunk)
+    (catch
+      exception: (identifier)
+      (empty_chunk))))
+
+================================================================================
+Empty map, map keys of any kind, flag options
+================================================================================
+
+var m = [&]
+put [&$true=a &'$'=b &"x.y"=c &Alt-,=d &(num 1)=e &[&k=v]=f &flag]
+cmd &flag &o=1 &e=
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (variable_declaration
+    (lhs
+      (identifier))
+    (rhs
+      (empty_map)))
+  (command
+    head: (identifier)
+    argument: (map
+      (pair
+        key: (variable
+          (identifier))
+        value: (bareword))
+      (pair
+        key: (string)
+        value: (bareword))
+      (pair
+        key: (string)
+        value: (bareword))
+      (pair
+        key: (bareword)
+        value: (bareword))
+      (pair
+        key: (output_capture
+          (chunk
+            (command
+              head: (identifier)
+              argument: (number))))
+        value: (bareword))
+      (pair
+        key: (map
+          (pair
+            key: (identifier)
+            value: (bareword)))
+        value: (bareword))
+      (option
+        (identifier))))
+  (command
+    head: (identifier)
+    argument: (option
+      (identifier))
+    argument: (option
+      (identifier)
+      (number))
+    argument: (option
+      (identifier))))
+
+================================================================================
+Lambda signatures and a lambda called with arguments
+================================================================================
+
+put { |@a| } {|a? b| } {|| echo } {|&mode=fast x| }
+{|a| put $a } 1
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    head: (identifier)
+    argument: (lambda
+      (parameter_list
+        parameter: (identifier)))
+    argument: (lambda
+      (parameter_list
+        parameter: (identifier)
+        parameter: (identifier)))
+    argument: (lambda
+      (chunk
+        (command
+          head: (identifier))))
+    argument: (lambda
+      (parameter_list
+        parameter: (option
+          (identifier)
+          (bareword))
+        parameter: (identifier))))
+  (command
+    head: (lambda
+      (parameter_list
+        parameter: (identifier))
+      (chunk
+        (command
+          head: (identifier)
+          argument: (variable
+            (identifier)))))
+    argument: (number)))
+
+================================================================================
+Any form in a pipeline, redirections to expressions
+================================================================================
+
+var body = ({ echo } | slurp)
+set _ = ?(cmd) | drop 1 | if $true { }
+cmd > $out 2> $err < $f.json
+cmd </dev/tty >/dev/tty
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (variable_declaration
+    (lhs
+      (identifier))
+    (rhs
+      (output_capture
+        (chunk
+          (pipeline
+            (lambda
+              (chunk
+                (command
+                  head: (identifier))))
+            (command
+              head: (identifier)))))))
+  (pipeline
+    (variable_assignment
+      (lhs
+        (identifier))
+      (rhs
+        (exception_capture
+          (chunk
+            (command
+              head: (identifier))))))
+    (command
+      head: (identifier)
+      argument: (number))
+    (if
+      condition: (variable
+        (identifier))
+      (empty_chunk)))
+  (command
+    head: (identifier)
+    (redirection
+      (variable
+        (identifier)))
+    (redirection
+      (io_port)
+      (variable
+        (identifier)))
+    (redirection
+      (compound_expression
+        (variable
+          (identifier))
+        (bareword))))
+  (command
+    head: (identifier)
+    (redirection
+      (file))
+    (redirection
+      (file))))
+
+================================================================================
+Line continuation, deletion of an element, quoted names, path heads
+================================================================================
+
+echo a ^
+  b
+del m[k]
+fn '<' {|@n| }
+var '>>~' = x
+echo $'a b'
+>> x { }
+./script.sh a
+$e:HOME/bin/x
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (command
+    head: (identifier)
+    argument: (bareword)
+    argument: (bareword))
+  (variable_deletion
+    (identifier)
+    (indices
+      (bareword)))
+  (function_definition
+    (string)
+    (lambda
+      (parameter_list
+        parameter: (identifier))))
+  (variable_declaration
+    (lhs
+      (string))
+    (rhs
+      (bareword)))
+  (command
+    head: (identifier)
+    argument: (variable
+      (string)))
+  (command
+    argument: (bareword)
+    argument: (lambda
+      (empty_chunk)))
+  (command
+    head: (bareword)
+    argument: (bareword))
+  (command
+    head: (compound_expression
+      (variable
+        (identifier))
+      (bareword))))

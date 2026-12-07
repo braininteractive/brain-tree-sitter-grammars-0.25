@@ -69,6 +69,8 @@ module.exports = grammar({
         optional(kw("final")),
         optional($._create_addition),
         optional(seq(kw("shared"), kw("memory"), kw("enabled"))),
+        // fork.15: a test class, `FOR TESTING [RISK LEVEL ...] [DURATION ...]`
+        optional($.for_testing),
         optional(
           seq(
             optional(kw("global")),
@@ -99,6 +101,7 @@ module.exports = grammar({
     _class_components: $ =>
       choice(
         $.variable_declaration,
+        $.interfaces_statement,
         alias($.method_declaration_class, $.method_declaration),
         $.constructor_declaration,
         $.method_redefinition,
@@ -122,6 +125,8 @@ module.exports = grammar({
         kw("methods"),
         field("name", $.name),
         optional(choice(kw("abstract"), kw("final"))),
+        // fork.15: a test method, `METHODS m FOR TESTING [RAISING ...]`
+        optional(seq(kw("for"), kw("testing"))),
         field(
           "importing_parameters",
           optional($._method_declaration_importing)
@@ -188,7 +193,8 @@ module.exports = grammar({
     method_redefinition: $ =>
       seq(
         kw("methods"),
-        $.name,
+        // fork.15: or an interface method, `intf~meth`
+        choice($.name, $.interface_component),
         optional(kw("final")),
         kw("redefinition"),
         "."
@@ -236,7 +242,8 @@ module.exports = grammar({
     method_implementation: $ =>
       seq(
         kw("method"),
-        field("name", $.name),
+        // fork.15: or an interface method, `METHOD intf~meth.`
+        field("name", choice($.name, $.interface_component)),
         ".",
         optional($.method_body),
         kw("endmethod"),
@@ -244,6 +251,40 @@ module.exports = grammar({
       ),
 
     method_body: $ => repeat1($._implementation_statement),
+
+    // `intf~comp`: a component of an implemented interface (fork.15)
+    interface_component: $ =>
+      seq(field("interface", $.name), "~", field("component", $.name)),
+
+    // `INTERFACES intf [ABSTRACT|FINAL METHODS m ...] [ALL METHODS ABSTRACT|FINAL]
+    // [DATA VALUES a = 1 ...] [PARTIALLY IMPLEMENTED].` (fork.15)
+    interfaces_statement: $ =>
+      seq(
+        kw("interfaces"),
+        field("name", $.name),
+        repeat(
+          choice(
+            seq(choice(kw("abstract"), kw("final")), kw("methods"), repeat1(field("method", $.name))),
+            seq(kw("all"), kw("methods"), choice(kw("abstract"), kw("final"))),
+            seq(
+              kw("data"),
+              kw("values"),
+              repeat1(seq($.name, "=", choice($.numeric_literal, $.character_literal, $.name)))
+            ),
+            seq(kw("partially"), kw("implemented"))
+          )
+        ),
+        "."
+      ),
+
+    // `FOR TESTING [RISK LEVEL CRITICAL|DANGEROUS|HARMLESS] [DURATION SHORT|MEDIUM|LONG]` (fork.15)
+    for_testing: $ =>
+      seq(
+        kw("for"),
+        kw("testing"),
+        optional(seq(kw("risk"), kw("level"), choice(kw("critical"), kw("dangerous"), kw("harmless")))),
+        optional(seq(kw("duration"), choice(kw("short"), kw("medium"), kw("long"))))
+      ),
 
     class_publication: $ =>
       seq(
@@ -280,6 +321,7 @@ module.exports = grammar({
     _interface_components: $ =>
       choice(
         $.variable_declaration,
+        $.interfaces_statement,
         alias($.method_declaration_interface, $.method_declaration),
         alias($.class_method_declaration_interface, $.class_method_declaration)
       ),

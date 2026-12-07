@@ -1,0 +1,1152 @@
+================================================================================
+tuple type in a function type binds tighter than the arrow
+================================================================================
+
+let f (g: int * int -> int) = g
+
+--------------------------------------------------------------------------------
+
+(file
+  (declaration_expression
+    (function_or_value_defn
+      (function_declaration_left
+        (identifier)
+        (argument_patterns
+          (typed_pattern
+            (identifier_pattern
+              (long_identifier_or_op
+                (identifier)))
+            (function_type
+              (compound_type
+                (simple_type
+                  (long_identifier
+                    (identifier)))
+                (simple_type
+                  (long_identifier
+                    (identifier))))
+              (simple_type
+                (long_identifier
+                  (identifier)))))))
+      (long_identifier_or_op
+        (long_identifier
+          (identifier))))))
+
+================================================================================
+typecast annotates with the whole type
+================================================================================
+
+let a = (x : int list)
+let b = (f : 'T option -> 'T option)
+
+--------------------------------------------------------------------------------
+
+(file
+  (declaration_expression
+    (function_or_value_defn
+      (value_declaration_left
+        (identifier_pattern
+          (long_identifier_or_op
+            (identifier))))
+      (paren_expression
+        (typecast_expression
+          (long_identifier_or_op
+            (identifier))
+          (postfix_type
+            (simple_type
+              (long_identifier
+                (identifier)))
+            (long_identifier
+              (identifier)))))))
+  (declaration_expression
+    (function_or_value_defn
+      (value_declaration_left
+        (identifier_pattern
+          (long_identifier_or_op
+            (identifier))))
+      (paren_expression
+        (typecast_expression
+          (long_identifier_or_op
+            (identifier))
+          (function_type
+            (postfix_type
+              (type_argument
+                (identifier))
+              (long_identifier
+                (identifier)))
+            (postfix_type
+              (type_argument
+                (identifier))
+              (long_identifier
+                (identifier)))))))))
+
+================================================================================
+float with a trailing dot before a unit of measure
+================================================================================
+
+let a = 1.<Gb>
+let b = memory / 1.<Gb>
+let c = 1.*x
+let d = [ 1..10 ]
+
+--------------------------------------------------------------------------------
+
+(file
+  (declaration_expression
+    (function_or_value_defn
+      (value_declaration_left
+        (identifier_pattern
+          (long_identifier_or_op
+            (identifier))))
+      (typed_expression
+        (const
+          (float))
+        (types
+          (simple_type
+            (long_identifier
+              (identifier)))))))
+  (declaration_expression
+    (function_or_value_defn
+      (value_declaration_left
+        (identifier_pattern
+          (long_identifier_or_op
+            (identifier))))
+      (infix_expression
+        (long_identifier_or_op
+          (identifier))
+        (infix_op)
+        (typed_expression
+          (const
+            (float))
+          (types
+            (simple_type
+              (long_identifier
+                (identifier))))))))
+  (declaration_expression
+    (function_or_value_defn
+      (value_declaration_left
+        (identifier_pattern
+          (long_identifier_or_op
+            (identifier))))
+      (infix_expression
+        (const
+          (float))
+        (infix_op)
+        (long_identifier_or_op
+          (identifier)))))
+  (declaration_expression
+    (function_or_value_defn
+      (value_declaration_left
+        (identifier_pattern
+          (long_identifier_or_op
+            (identifier))))
+      (list_expression
+        (slice_ranges
+          (slice_range
+            (const
+              (int))
+            (const
+              (int))))))))
+
+================================================================================
+float exponent without a sign
+================================================================================
+
+let a = 1e6
+let b = 2.5e3
+let c = 1.e3
+
+--------------------------------------------------------------------------------
+
+(file
+  (declaration_expression
+    (function_or_value_defn
+      (value_declaration_left
+        (identifier_pattern
+          (long_identifier_or_op
+            (identifier))))
+      (const
+        (float))))
+  (declaration_expression
+    (function_or_value_defn
+      (value_declaration_left
+        (identifier_pattern
+          (long_identifier_or_op
+            (identifier))))
+      (const
+        (float))))
+  (declaration_expression
+    (function_or_value_defn
+      (value_declaration_left
+        (identifier_pattern
+          (long_identifier_or_op
+            (identifier))))
+      (const
+        (float)))))
+
+================================================================================
+anonymous record type with several fields in a type application
+================================================================================
+
+let a = ofJson<{| Name: string; Id: int |} array> s
+
+--------------------------------------------------------------------------------
+
+(file
+  (declaration_expression
+    (function_or_value_defn
+      (value_declaration_left
+        (identifier_pattern
+          (long_identifier_or_op
+            (identifier))))
+      (application_expression
+        (typed_expression
+          (long_identifier_or_op
+            (identifier))
+          (types
+            (postfix_type
+              (anon_record_type
+                (record_fields
+                  (record_field
+                    (identifier)
+                    (simple_type
+                      (long_identifier
+                        (identifier))))
+                  (record_field
+                    (identifier)
+                    (simple_type
+                      (long_identifier
+                        (identifier))))))
+              (long_identifier
+                (identifier)))))
+        (long_identifier_or_op
+          (long_identifier
+            (identifier)))))))
+
+================================================================================
+record field value on its own lines is an offside block
+================================================================================
+
+let r = {
+    Name =
+        if n = 0 then
+            failwith "x"
+        n
+    Other = 1
+}
+
+--------------------------------------------------------------------------------
+
+(file
+  (declaration_expression
+    (function_or_value_defn
+      (value_declaration_left
+        (identifier_pattern
+          (long_identifier_or_op
+            (identifier))))
+      (brace_expression
+        (field_initializers
+          (field_initializer
+            (long_identifier
+              (identifier))
+            (sequential_expression
+              (if_expression
+                (infix_expression
+                  (long_identifier_or_op
+                    (identifier))
+                  (infix_op)
+                  (const
+                    (int)))
+                (application_expression
+                  (long_identifier_or_op
+                    (identifier))
+                  (const
+                    (string))))
+              (long_identifier_or_op
+                (identifier))))
+          (field_initializer
+            (long_identifier
+              (identifier))
+            (const
+              (int))))))))
+
+================================================================================
+active pattern with more than two arguments
+================================================================================
+
+match x with
+| CustomOp com ctx "get_Zero" [] e -> e
+| _ -> x
+
+--------------------------------------------------------------------------------
+
+(file
+  (match_expression
+    (long_identifier_or_op
+      (identifier))
+    (rules
+      (rule
+        (identifier_pattern
+          (long_identifier_or_op
+            (identifier))
+          (identifier_pattern
+            (long_identifier_or_op
+              (identifier)))
+          (identifier_pattern
+            (long_identifier_or_op
+              (identifier)))
+          (const
+            (string))
+          (list_pattern)
+          (identifier_pattern
+            (long_identifier_or_op
+              (identifier))))
+        (long_identifier_or_op
+          (identifier)))
+      (rule
+        (wildcard_pattern)
+        (long_identifier_or_op
+          (long_identifier
+            (identifier)))))))
+
+================================================================================
+generic type with a suffix in a type abbreviation
+================================================================================
+
+type Cmd<'msg> = Effect<'msg> list
+type A = E<int>[]
+type F = E<int> option -> unit
+
+--------------------------------------------------------------------------------
+
+(file
+  (type_definition
+    (type_abbrev_defn
+      (type_name
+        (long_identifier
+          (identifier))
+        (type_arguments
+          (type_argument_defn
+            (type_argument
+              (identifier)))))
+      (postfix_type
+        (generic_type
+          (long_identifier
+            (identifier))
+          (type_attributes
+            (type_attribute
+              (type_argument
+                (identifier)))))
+        (long_identifier
+          (identifier)))))
+  (type_definition
+    (type_abbrev_defn
+      (type_name
+        (identifier))
+      (list_type
+        (generic_type
+          (long_identifier
+            (identifier))
+          (type_attributes
+            (type_attribute
+              (simple_type
+                (long_identifier
+                  (identifier)))))))))
+  (type_definition
+    (type_abbrev_defn
+      (type_name
+        (identifier))
+      (function_type
+        (postfix_type
+          (generic_type
+            (long_identifier
+              (identifier))
+            (type_attributes
+              (type_attribute
+                (simple_type
+                  (long_identifier
+                    (identifier))))))
+          (long_identifier
+            (identifier)))
+        (simple_type
+          (long_identifier
+            (identifier)))))))
+
+================================================================================
+quotation at the start of a line after a binding
+================================================================================
+
+let f e =
+    let c = 1
+    <@@ create e c @@>
+
+--------------------------------------------------------------------------------
+
+(file
+  (declaration_expression
+    (function_or_value_defn
+      (function_declaration_left
+        (identifier)
+        (argument_patterns
+          (long_identifier
+            (identifier))))
+      (declaration_expression
+        (function_or_value_defn
+          (value_declaration_left
+            (identifier_pattern
+              (long_identifier_or_op
+                (identifier))))
+          (const
+            (int)))
+        (literal_expression
+          (application_expression
+            (application_expression
+              (long_identifier_or_op
+                (identifier))
+              (long_identifier_or_op
+                (identifier)))
+            (long_identifier_or_op
+              (identifier))))))))
+
+================================================================================
+rules indented under the with of a try
+================================================================================
+
+let f () =
+    try
+        g ()
+    with
+        | :? A -> 1
+        | :? B
+        | :? C -> 2
+        | _ -> 3
+
+--------------------------------------------------------------------------------
+
+(file
+  (declaration_expression
+    (function_or_value_defn
+      (function_declaration_left
+        (identifier)
+        (argument_patterns
+          (const
+            (unit))))
+      (try_expression
+        (application_expression
+          (long_identifier_or_op
+            (identifier))
+          (unit))
+        (rules
+          (rule
+            (type_check_pattern
+              (atomic_type
+                (long_identifier
+                  (identifier))))
+            (const
+              (int)))
+          (rule
+            (disjunct_pattern
+              (type_check_pattern
+                (atomic_type
+                  (long_identifier
+                    (identifier))))
+              (type_check_pattern
+                (atomic_type
+                  (long_identifier
+                    (identifier)))))
+            (const
+              (int)))
+          (rule
+            (wildcard_pattern)
+            (const
+              (int))))))))
+
+================================================================================
+type extension with an empty with ... end
+================================================================================
+
+type CheckBox with end
+
+type ComboBoxItem with
+    end
+
+--------------------------------------------------------------------------------
+
+(file
+  (type_definition
+    (type_extension
+      (type_name
+        (identifier))
+      (type_extension_elements)))
+  (type_definition
+    (type_extension
+      (type_name
+        (identifier))
+      (type_extension_elements))))
+
+================================================================================
+module abbreviation inside a module
+================================================================================
+
+module M
+
+module Models = A.B.Models
+
+module L =
+    List
+
+--------------------------------------------------------------------------------
+
+(file
+  (named_module
+    (long_identifier
+      (identifier))
+    (module_abbrev
+      (identifier)
+      (long_identifier
+        (identifier)
+        (identifier)
+        (identifier)))
+    (module_abbrev
+      (identifier)
+      (long_identifier
+        (identifier)))))
+
+================================================================================
+doc comment between a type name and its primary constructor
+================================================================================
+
+type S
+    /// doc
+    (syntax: string, [<P>] args: obj) =
+    inherit Attribute()
+
+--------------------------------------------------------------------------------
+
+(file
+  (type_definition
+    (anon_type_defn
+      (type_name
+        (identifier))
+      (xml_doc)
+      (primary_constr_args
+        (repeat_pattern
+          (typed_pattern
+            (identifier_pattern
+              (long_identifier_or_op
+                (identifier)))
+            (simple_type
+              (long_identifier
+                (identifier))))
+          (attribute_pattern
+            (attributes
+              (attribute
+                (simple_type
+                  (long_identifier
+                    (identifier)))))
+            (typed_pattern
+              (identifier_pattern
+                (long_identifier_or_op
+                  (identifier)))
+              (simple_type
+                (long_identifier
+                  (identifier)))))))
+      (class_inherits_decl
+        (simple_type
+          (long_identifier
+            (identifier)))
+        (const
+          (unit))))))
+
+================================================================================
+semicolon that ends the input
+================================================================================
+
+let f () =
+    g x;
+--------------------------------------------------------------------------------
+
+(file
+  (declaration_expression
+    (function_or_value_defn
+      (function_declaration_left
+        (identifier)
+        (argument_patterns
+          (const
+            (unit))))
+      (application_expression
+        (long_identifier_or_op
+          (identifier))
+        (long_identifier_or_op
+          (identifier))))))
+
+================================================================================
+namespace inside a top-level preprocessor if
+================================================================================
+
+#if !NET7_0_OR_GREATER
+namespace N
+
+open System
+
+type S() =
+    inherit Attribute()
+#endif
+
+--------------------------------------------------------------------------------
+
+(file
+  (preproc_if
+    (preproc_if_not_expression
+      (identifier))
+    (namespace
+      (long_identifier
+        (identifier))
+      (import_decl
+        (long_identifier
+          (identifier)))
+      (type_definition
+        (anon_type_defn
+          (type_name
+            (identifier))
+          (primary_constr_args)
+          (class_inherits_decl
+            (simple_type
+              (long_identifier
+                (identifier)))
+            (const
+              (unit))))))))
+
+================================================================================
+try ... finally on one line
+================================================================================
+
+let tryFinally m handler = Gen (fun n r -> try m n r finally handler ())
+
+--------------------------------------------------------------------------------
+
+(file
+  (declaration_expression
+    (function_or_value_defn
+      (function_declaration_left
+        (identifier)
+        (argument_patterns
+          (long_identifier
+            (identifier))
+          (long_identifier
+            (identifier))))
+      (application_expression
+        (long_identifier_or_op
+          (identifier))
+        (paren_expression
+          (fun_expression
+            (argument_patterns
+              (long_identifier
+                (identifier))
+              (long_identifier
+                (identifier)))
+            (try_expression
+              (application_expression
+                (application_expression
+                  (long_identifier_or_op
+                    (identifier))
+                  (long_identifier_or_op
+                    (identifier)))
+                (long_identifier_or_op
+                  (identifier)))
+              (application_expression
+                (long_identifier_or_op
+                  (identifier))
+                (unit)))))))))
+
+================================================================================
+quotation as an active pattern argument
+================================================================================
+
+let rec subst e =
+    match e with
+    | SpecificCall <@@ add @@> (_, _, args) -> args
+    | _ -> []
+
+--------------------------------------------------------------------------------
+
+(file
+  (declaration_expression
+    (function_or_value_defn
+      (function_declaration_left
+        (identifier)
+        (argument_patterns
+          (long_identifier
+            (identifier))))
+      (match_expression
+        (long_identifier_or_op
+          (identifier))
+        (rules
+          (rule
+            (identifier_pattern
+              (long_identifier_or_op
+                (identifier))
+              (literal_expression
+                (long_identifier_or_op
+                  (identifier)))
+              (paren_pattern
+                (repeat_pattern
+                  (wildcard_pattern)
+                  (wildcard_pattern)
+                  (identifier_pattern
+                    (long_identifier_or_op
+                      (identifier))))))
+            (long_identifier_or_op
+              (identifier)))
+          (rule
+            (wildcard_pattern)
+            (list_expression)))))))
+
+================================================================================
+line that starts with a prefix minus after a let
+================================================================================
+
+let toPlane dc d =
+    let distance = dc + d
+    -distance
+
+--------------------------------------------------------------------------------
+
+(file
+  (declaration_expression
+    (function_or_value_defn
+      (function_declaration_left
+        (identifier)
+        (argument_patterns
+          (long_identifier
+            (identifier))
+          (long_identifier
+            (identifier))))
+      (declaration_expression
+        (function_or_value_defn
+          (value_declaration_left
+            (identifier_pattern
+              (long_identifier_or_op
+                (identifier))))
+          (infix_expression
+            (long_identifier_or_op
+              (identifier))
+            (infix_op)
+            (long_identifier_or_op
+              (identifier))))
+        (prefixed_expression
+          (prefix_op)
+          (long_identifier_or_op
+            (long_identifier
+              (identifier))))))))
+
+================================================================================
+range in braces without a builder
+================================================================================
+
+let s = { 1 .. 10 }
+let t = seq { 1 .. 10 }
+
+--------------------------------------------------------------------------------
+
+(file
+  (declaration_expression
+    (function_or_value_defn
+      (value_declaration_left
+        (identifier_pattern
+          (long_identifier_or_op
+            (identifier))))
+      (brace_expression
+        (range_expression
+          (const
+            (int))
+          (const
+            (int))))))
+  (declaration_expression
+    (function_or_value_defn
+      (value_declaration_left
+        (identifier_pattern
+          (long_identifier_or_op
+            (identifier))))
+      (ce_expression
+        (long_identifier_or_op
+          (identifier))
+        (range_expression
+          (const
+            (int))
+          (const
+            (int)))))))
+
+================================================================================
+operator := defined by a let
+================================================================================
+
+let (:=) (r: int ref) (v: int) = r.Value <- v
+
+--------------------------------------------------------------------------------
+
+(file
+  (declaration_expression
+    (function_or_value_defn
+      (function_declaration_left
+        (op_identifier)
+        (argument_patterns
+          (typed_pattern
+            (identifier_pattern
+              (long_identifier_or_op
+                (identifier)))
+            (postfix_type
+              (simple_type
+                (long_identifier
+                  (identifier)))
+              (long_identifier
+                (identifier))))
+          (typed_pattern
+            (identifier_pattern
+              (long_identifier_or_op
+                (identifier)))
+            (simple_type
+              (long_identifier
+                (identifier))))))
+      (mutate_expression
+        (long_identifier_or_op
+          (long_identifier
+            (identifier)
+            (identifier)))
+        (long_identifier_or_op
+          (long_identifier
+            (identifier)))))))
+
+================================================================================
+property accessor with its own accessibility
+================================================================================
+
+type T() =
+    member this.P with get () = 1 and private set (v: int) = ()
+
+--------------------------------------------------------------------------------
+
+(file
+  (type_definition
+    (anon_type_defn
+      (type_name
+        (identifier))
+      (primary_constr_args)
+      (type_extension_elements
+        (member_defn
+          (method_or_prop_defn
+            (property_or_ident
+              (identifier)
+              (identifier))
+            (property_accessor
+              (argument_patterns
+                (const
+                  (unit)))
+              (const
+                (int)))
+            (property_accessor
+              (access_modifier)
+              (argument_patterns
+                (typed_pattern
+                  (identifier_pattern
+                    (long_identifier_or_op
+                      (identifier)))
+                  (simple_type
+                    (long_identifier
+                      (identifier)))))
+              (const
+                (unit)))))))))
+
+================================================================================
+auto-property value followed by more members in a record type
+================================================================================
+
+type M =
+    { A : int }
+    static member val Empty = { A = 0 }
+    member this.X = 2
+
+    interface IEquatable<M> with
+        member this.Equals that = true
+
+--------------------------------------------------------------------------------
+
+(file
+  (type_definition
+    (record_type_defn
+      (type_name
+        (identifier))
+      (record_fields
+        (record_field
+          (identifier)
+          (simple_type
+            (long_identifier
+              (identifier)))))
+      (type_extension_elements
+        (member_defn
+          (property_or_ident
+            (identifier))
+          (brace_expression
+            (field_initializers
+              (field_initializer
+                (long_identifier
+                  (identifier))
+                (const
+                  (int))))))
+        (member_defn
+          (method_or_prop_defn
+            (property_or_ident
+              (identifier)
+              (identifier))
+            (const
+              (int))))
+        (interface_implementation
+          (generic_type
+            (long_identifier
+              (identifier))
+            (type_attributes
+              (type_attribute
+                (simple_type
+                  (long_identifier
+                    (identifier))))))
+          (member_defn
+            (method_or_prop_defn
+              (property_or_ident
+                (identifier)
+                (identifier))
+              (identifier_pattern
+                (long_identifier_or_op
+                  (identifier)))
+              (const
+                (bool)))))))))
+
+================================================================================
+match rules that share a line
+================================================================================
+
+let f x = match x with Some v -> v | None -> 0
+
+let g x y = match x with A -> (match y with C -> 1 | D -> 2) | B -> 3
+
+--------------------------------------------------------------------------------
+
+(file
+  (declaration_expression
+    (function_or_value_defn
+      (function_declaration_left
+        (identifier)
+        (argument_patterns
+          (long_identifier
+            (identifier))))
+      (match_expression
+        (long_identifier_or_op
+          (identifier))
+        (rules
+          (rule
+            (identifier_pattern
+              (long_identifier_or_op
+                (identifier))
+              (identifier_pattern
+                (long_identifier_or_op
+                  (identifier))))
+            (long_identifier_or_op
+              (identifier)))
+          (rule
+            (identifier_pattern
+              (long_identifier_or_op
+                (identifier)))
+            (const
+              (int)))))))
+  (declaration_expression
+    (function_or_value_defn
+      (function_declaration_left
+        (identifier)
+        (argument_patterns
+          (long_identifier
+            (identifier))
+          (long_identifier
+            (identifier))))
+      (match_expression
+        (long_identifier_or_op
+          (identifier))
+        (rules
+          (rule
+            (identifier_pattern
+              (long_identifier_or_op
+                (identifier)))
+            (paren_expression
+              (match_expression
+                (long_identifier_or_op
+                  (identifier))
+                (rules
+                  (rule
+                    (identifier_pattern
+                      (long_identifier_or_op
+                        (identifier)))
+                    (const
+                      (int)))
+                  (rule
+                    (identifier_pattern
+                      (long_identifier_or_op
+                        (identifier)))
+                    (const
+                      (int)))))))
+          (rule
+            (identifier_pattern
+              (long_identifier_or_op
+                (identifier)))
+            (const
+              (int))))))))
+
+================================================================================
+assignment to an F# 6 index
+================================================================================
+
+let f () =
+    res[0] <- 1
+    for i in 0 .. 1 do
+        res[i] <-
+            let x = g i
+            x + 1
+
+--------------------------------------------------------------------------------
+
+(file
+  (declaration_expression
+    (function_or_value_defn
+      (function_declaration_left
+        (identifier)
+        (argument_patterns
+          (const
+            (unit))))
+      (sequential_expression
+        (mutate_expression
+          (application_expression
+            (long_identifier_or_op
+              (identifier))
+            (list_expression
+              (const
+                (int))))
+          (const
+            (int)))
+        (for_expression
+          (identifier_pattern
+            (long_identifier_or_op
+              (identifier)))
+          (range_expression
+            (const
+              (int))
+            (const
+              (int)))
+          (mutate_expression
+            (application_expression
+              (long_identifier_or_op
+                (identifier))
+              (list_expression
+                (long_identifier_or_op
+                  (identifier))))
+            (declaration_expression
+              (function_or_value_defn
+                (value_declaration_left
+                  (identifier_pattern
+                    (long_identifier_or_op
+                      (identifier))))
+                (application_expression
+                  (long_identifier_or_op
+                    (identifier))
+                  (long_identifier_or_op
+                    (identifier))))
+              (infix_expression
+                (long_identifier_or_op
+                  (identifier))
+                (infix_op)
+                (const
+                  (int))))))))))
+
+================================================================================
+union field with a postfix type at the end of a case after a comment
+================================================================================
+
+type B = | B of body: S array
+// c
+type C = | C of test: E option * loc: L option
+
+--------------------------------------------------------------------------------
+
+(file
+  (type_definition
+    (union_type_defn
+      (type_name
+        (identifier))
+      (union_type_cases
+        (union_type_case
+          (identifier)
+          (union_type_fields
+            (union_type_field
+              (identifier)
+              (postfix_type
+                (simple_type
+                  (long_identifier
+                    (identifier)))
+                (long_identifier
+                  (identifier)))))))))
+  (line_comment)
+  (type_definition
+    (union_type_defn
+      (type_name
+        (identifier))
+      (union_type_cases
+        (union_type_case
+          (identifier)
+          (union_type_fields
+            (union_type_field
+              (identifier)
+              (postfix_type
+                (simple_type
+                  (long_identifier
+                    (identifier)))
+                (long_identifier
+                  (identifier))))
+            (union_type_field
+              (identifier)
+              (postfix_type
+                (simple_type
+                  (long_identifier
+                    (identifier)))
+                (long_identifier
+                  (identifier))))))))))
+
+================================================================================
+unit of measure with a non-ASCII name
+================================================================================
+
+[<Measure>]
+type µs
+
+let t = 1L<µs>
+
+--------------------------------------------------------------------------------
+
+(file
+  (type_definition
+    (attributes
+      (attribute
+        (simple_type
+          (long_identifier
+            (identifier)))))
+    (type_declaration
+      (type_name
+        (identifier))))
+  (declaration_expression
+    (function_or_value_defn
+      (value_declaration_left
+        (identifier_pattern
+          (long_identifier_or_op
+            (identifier))))
+      (typed_expression
+        (const
+          (int64
+            (int)))
+        (types
+          (simple_type
+            (long_identifier
+              (identifier))))))))

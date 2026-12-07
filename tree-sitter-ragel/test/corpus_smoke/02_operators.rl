@@ -1,3 +1,4 @@
+%%{
 machine ops;
 
 # union, intersection, subtraction, strong subtraction
@@ -6,3 +7,4 @@ consonants = letters & !vowels;
 not_quote = any - '"';
 no_comment = any -- '#';
 main := letters | consonants;
+}%%

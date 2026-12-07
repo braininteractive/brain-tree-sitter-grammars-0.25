@@ -63,8 +63,10 @@
   "increment"
   "javascript"
   "layout"
+  "link"
   "liquid"
   "paginate"
+  "post_url"
   "raw"
   "render"
   "schema"
@@ -83,6 +85,7 @@
   "and"
   "contains"
   "in"
+  "not"
   "or"
   ] @keyword.operator
  (#set! priority 101))
@@ -111,6 +114,7 @@
 ((doc) @comment.documentation (#set! priority 102))
 ((doc_content) @comment.documentation (#set! priority 102))
 ((doc_description_annotation) @keyword (#set! priority 103))
+((doc_prompt_annotation) @keyword (#set! priority 103))
 ((doc_example_annotation) @comment.documentation (#set! priority 102))
 ((doc_example_content) @none (#set! priority 103))
 ((doc_param_name) @variable (#set! priority 103))

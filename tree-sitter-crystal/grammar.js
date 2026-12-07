@@ -39,6 +39,34 @@ const operator_tokens = [
   '&**',
 ]
 
+// fork: keywords that may name an argument (`as: Int32`, `query(sql, begin: 2)`): those that may also
+// start an expression or a method name there (any other keyword is already read as a name there),
+// except those that may also start a clause after a call (`foo if x`, `foo do`), which the scanner
+// tells apart by the colon (`_keyword_argument_name`); the literals `true`, `false`, `nil` and
+// `self` too (see namedExpr)
+const NAMED_ARGUMENT_KEYWORDS = [
+  'alignof',
+  'as',
+  'as?',
+  'asm',
+  'begin',
+  'case',
+  'def',
+  'instance_alignof',
+  'instance_sizeof',
+  'is_a?',
+  'nil?',
+  'offsetof',
+  'out',
+  'pointerof',
+  'responds_to?',
+  'select',
+  'sizeof',
+  'typeof',
+  'with',
+  'yield',
+]
+
 module.exports = grammar({
   name: 'crystal',
 
@@ -144,6 +172,14 @@ module.exports = grammar({
 
     $.macro_content,
     $.macro_content_nesting,
+
+    // fork: a keyword that names the variable of a type declaration among call arguments
+    $._type_declaration_keyword,
+    // fork: zero width, after a comma that ends the arguments of a call without parentheses, before
+    // a closing bracket
+    $._trailing_comma_end,
+    // fork: a keyword that names an argument where it could also start a clause, `if: :valid?`
+    $._keyword_argument_name,
 
     // These symbols are never actually returned. They signal the current scope
     // to the scanner.
@@ -495,6 +531,7 @@ module.exports = grammar({
       $.alias,
       $.method_def,
       $.abstract_method_def,
+      alias($._definition_macro_call, $.call),
       $.macro_def,
       alias($.top_level_fun_def, $.fun_def),
       $.visibility_modifier,
@@ -780,8 +817,9 @@ module.exports = grammar({
       )))
     },
 
+    // (precedence 2: see regex_literal_content)
     interpolation: $ => seq(
-      token(prec(1, '#{')), choice($._expression, $._inline_statement), '}',
+      token(prec(2, '#{')), choice($._expression, $._inline_statement), '}',
     ),
 
     string_percent_literal: $ => seq(
@@ -906,9 +944,11 @@ module.exports = grammar({
       alias($.regex_literal_content, $.literal_content),
     )),
 
+    // fork: precedence 2, above the `#<loc:...>` pragmas: with an equal one, `#<` in a regex,
+    // `/\A#<Foo:0x\h+>\z/`, was read toward a pragma and ended as a comment
     regex_literal_content: $ => prec.right(repeat1(
       choice(
-        token.immediate(prec(1, /[^\\/]/)),
+        token.immediate(prec(2, /[^\\/]/)),
         token.immediate(/\\./),
         $._line_continuation,
       ),
@@ -929,11 +969,14 @@ module.exports = grammar({
     array: $ => {
       const of_type = field('of', seq('of', $._bare_type))
 
+      // fork: an element may be a splat, `[*a, b]` (Crystal's parser)
+      const element = choice($._expression, $.splat)
+
       return choice(
         seq(
           '[',
-          $._expression,
-          repeat(seq(',', $._expression)),
+          element,
+          repeat(seq(',', element)),
           optional(','),
           ']',
           optional(of_type),
@@ -973,10 +1016,11 @@ module.exports = grammar({
 
     hash_entry: $ => seq($._expression, '=>', $._expression),
 
+    // fork: an element may be a splat, `{*a, b}` (Crystal's parser)
     tuple: $ => seq(
       alias($._start_of_hash_or_tuple, '{'),
-      $._expression,
-      repeat(seq(',', $._expression)),
+      choice($._expression, $.splat),
+      repeat(seq(',', choice($._expression, $.splat))),
       optional(','),
       '}',
     ),
@@ -1229,22 +1273,35 @@ module.exports = grammar({
     },
 
     fun_type_param_list: $ => {
+      const param = choice($.fun_param, $._type, alias($._parenthesized_proc_param, $.proc_type))
+
       return seq(
-        choice($.fun_param, $._type),
-        repeat(seq(',', choice($.fun_param, $._type))),
+        param,
+        repeat(seq(',', param)),
         optional(seq(
           ',', optional('...'),
         )),
       )
     },
 
+    // fork: an unnamed parameter of a proc type whose input is in parentheses, `fun f(Bio*, (Bio*) -> Int)`,
+    // `fun key_create(Key*, (Void*) ->)` (Crystal's parser); with more inputs it is a `_type` already
+    _parenthesized_proc_param: $ => prec('proc_type', seq(
+      $._parenthesized_type,
+      '->',
+      optional(prec.dynamic(10, field('return', $._type))),
+    )),
+
     fun_param: $ => {
       const name = field('name', choice(
         $.identifier,
         alias($.identifier_method_call, $.identifier),
         $.constant,
+        // fork: `fun free(self : Void*)` (where a type may stand, `self` is that keyword's token)
+        alias($.self, $.identifier),
       ))
-      const type = field('type', seq($._type_field_separator, $._bare_type))
+      // fork: the colon of a fun parameter needs no spaces, `fun main(argc: Int32)` (Crystal's parser)
+      const type = field('type', seq(choice($._type_field_separator, ':'), $._bare_type))
 
       return seq(
         name,
@@ -1397,6 +1454,16 @@ module.exports = grammar({
       $._base_method_def,
       optional($._terminator),
     )),
+
+    // fork: a macro call whose argument is a method definition, `memoize def name : String … end`,
+    // `stub abstract def name : Nil`: Crystal's parser reads `def` as an expression there. A
+    // statement, so the definition ends as one (as an argument anywhere: +1,800 parse states)
+    _definition_macro_call: $ => seq(
+      field('method', $.identifier),
+      field('arguments', alias($._definition_argument, $.argument_list)),
+    ),
+
+    _definition_argument: $ => choice($.method_def, $.abstract_method_def),
 
     _macro_signature: $ => {
       const name = field('name', choice(
@@ -2125,6 +2192,7 @@ module.exports = grammar({
       field('visibility', choice($.private, $.protected)),
       choice(
         $.call,
+        alias($._definition_macro_call, $.call),
         $.module_def,
         $.class_def,
         $.struct_def,
@@ -2309,26 +2377,37 @@ module.exports = grammar({
 
       const do_end_block = field('block', alias($.do_end_block, $.block))
 
-      return seq(
-        optional(chained_receiver),
-        choice(
-          prec.right(seq(method_name, optional(
-            field('arguments', alias($.argument_list_with_parens, $.argument_list)),
-          ))),
-          seq(method_name, optional(argument_list), brace_block),
-          seq(method_name, optional(argument_list), do_end_block),
-          seq(method_name, argument_list_with_block),
-          alias($.implicit_object_ivar, $.instance_var),
-          alias($.implicit_object_index_operator, $.index_call),
+      return choice(
+        seq(
+          optional(chained_receiver),
+          choice(
+            prec.right(seq(method_name, optional(
+              field('arguments', alias($.argument_list_with_parens, $.argument_list)),
+            ))),
+            seq(method_name, optional(argument_list), brace_block),
+            seq(method_name, optional(argument_list), do_end_block),
+            seq(method_name, argument_list_with_block),
+            alias($.implicit_object_ivar, $.instance_var),
+            alias($.implicit_object_index_operator, $.index_call),
+          ),
         ),
+        // fork: an index after a call on the implicit object, `&.cache[k]?`, `&.[0][:name]`,
+        // `&.annotation(A)[:x]`: Crystal's parser reads the whole call chain after `&.`
+        seq(chained_receiver, alias($._implicit_object_index, $.index_call)),
       )
     },
+
+    _implicit_object_index: $ => seq(
+      field('method', alias($._start_of_index_operator, $.operator)),
+      optional(field('arguments', alias($.bracket_argument_list, $.argument_list))),
+      choice(']', ']?'),
+    ),
 
     implicit_object_tuple: $ => seq(
       alias($._start_of_hash_or_tuple, '{'),
       optional(seq(
-        $._expression,
-        repeat(seq(',', $._expression)),
+        choice($._expression, $.splat),
+        repeat(seq(',', choice($._expression, $.splat))),
         ',',
       )),
       choice($._implicit_object_call, $.underscore),
@@ -2558,34 +2637,25 @@ module.exports = grammar({
       $._expression,
     )),
 
-    named_expr: $ => {
-      const name = field('name', choice(
-        $.identifier,
-        alias($._constant_segment, $.identifier),
-        alias($.identifier_method_call, $.identifier),
-        $.string,
-        alias($.string_percent_literal, $.string),
-      ))
-
-      return seq(
-        name,
-        token.immediate(':'),
-        choice($._expression, $.out),
-      )
-    },
+    named_expr: $ => namedExpr($),
 
     argument_list_no_parens: $ => {
-      const args = choice($._expression, $.splat, $.double_splat, $.named_expr, $.out)
+      const args = choice($._expression, $.splat, $.double_splat, $.named_expr, $.out,
+        alias($._keyword_type_declaration, $.type_declaration))
 
       return prec.right(seq(
         optional($._start_of_parenless_args),
         args,
         repeat(prec('comma', seq(',', args))),
+        // fork: a comma may end them before a closing bracket, `{0 => f "a",\n}`: Crystal's parser
+        // takes every argument up to the bracket; the scanner checks the bracket (src/scanner.c)
+        optional(seq(',', $._trailing_comma_end)),
       ))
     },
 
     argument_list_no_parens_with_block: $ => {
-      const args = choice($._expression, $.splat, $.double_splat, $.named_expr, $.out)
+      const args = choice($._expression, $.splat, $.double_splat, $.named_expr, $.out,
+        alias($._keyword_type_declaration, $.type_declaration))
 
       return prec.right(seq(
         optional($._start_of_parenless_args),
@@ -2599,7 +2669,8 @@ module.exports = grammar({
     },
 
     argument_list_with_parens: $ => {
-      const args = choice($._expression, $.splat, $.double_splat, $.named_expr, $.out)
+      // fork: `_` too, `each_abbrev(bytes, _) do |a|` (an expression for Crystal's parser, read by macros)
+      const args = choice($._expression, $.splat, $.double_splat, $.named_expr, $.out, $.underscore)
 
       return prec.right(seq(
         token.immediate('('),
@@ -2613,7 +2684,8 @@ module.exports = grammar({
     },
 
     argument_list_with_parens_and_block: $ => {
-      const args = choice($._expression, $.splat, $.double_splat, $.named_expr, $.out)
+      // fork: `_` too, `each_abbrev(bytes, _) do |a|` (an expression for Crystal's parser, read by macros)
+      const args = choice($._expression, $.splat, $.double_splat, $.named_expr, $.out, $.underscore)
 
       return prec.right(seq(
         token.immediate('('),
@@ -2788,6 +2860,18 @@ module.exports = grammar({
       ))
     },
 
+    // fork: a keyword followed by a colon and a space names the variable of a type declaration among
+    // the arguments of a call without parentheses, `getter begin : B`, `property end : Position`:
+    // Crystal's parser reads it so (next_comes_colon_space?); the scanner checks the colon
+    // (src/scanner.c). Not taken in parentheses, `getter(end : E)` (+541 parse states for rare code).
+    _keyword_type_declaration: $ => prec('assignment_operator', seq(
+      field('var', alias($._type_declaration_keyword, $.identifier)),
+      ':',
+      token.immediate(/\s/),
+      field('type', $._bare_type),
+      optional(seq('=', field('value', $._expression))),
+    )),
+
     alias: $ => seq(
       'alias',
       field('name', $.constant),
@@ -2861,9 +2945,18 @@ module.exports = grammar({
         choice(
           $._expression,
           $._implicit_object_call,
+          alias($._implicit_object_assign, $.assign),
         ),
       ))
     },
+
+    // fork: a setter on the implicit object, `&.enabled = true`, `&.label=(node)`,
+    // `&.[i].value = x`: Crystal's parser reads any call after `&.`, an assignment included
+    _implicit_object_assign: $ => prec.right('assignment_operator', seq(
+      field('lhs', alias($.implicit_object_call_chainable, $.implicit_object_call)),
+      '=',
+      field('rhs', $._expression),
+    )),
 
     begin: $ => seq(
       'begin',
@@ -3149,3 +3242,32 @@ module.exports = grammar({
     ))),
   },
 })
+
+/**
+ * A named argument or named tuple entry, `name: value`; a keyword names one too
+ * (`query_one(sql, as: Int32)`, `div(class: "x")`, `series(begin: 2, end: 2)`), as in Crystal's parser.
+ *
+ * @param {GrammarSymbols<string>} $
+ */
+function namedExpr($) {
+  const name = field('name', choice(
+    $.identifier,
+    alias($._constant_segment, $.identifier),
+    alias($.identifier_method_call, $.identifier),
+    // each keyword token is the name itself; the literals keep their own token, so that `(true)`
+    // stays a leaf everywhere
+    alias(choice(...NAMED_ARGUMENT_KEYWORDS, $.true, $.false, $.nil, $.self), $.identifier),
+    // `if:`, `unless:`, `while:`, `until:`, `do:`, `rescue:`, … : the scanner checks the colon
+    alias($._keyword_argument_name, $.identifier),
+    $.string,
+    alias($.string_percent_literal, $.string),
+  ))
+
+  return seq(
+    name,
+    token.immediate(':'),
+    // fork: an annotation too, `get "/a", annotations: @[Tag(x: 1)] do` (macros take one; Crystal's
+    // parser reads `@[...]` as an expression)
+    choice($._expression, $.out, $.annotation),
+  )
+}

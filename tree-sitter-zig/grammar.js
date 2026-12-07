@@ -9,6 +9,7 @@
 
 const PREC = {
   PAREN_DECLARATOR: -10,
+  RANGE: -2,
   CONDITIONAL: -1,
   DEFAULT: 0,
   LOGICAL_OR: 1,
@@ -64,8 +65,8 @@ module.exports = grammar({
     [$.comptime_type_expression, $.expression],
     [$.comptime_type_expression, $.parameter],
 
-    [$.async_expression, $._former_keyword],
-    [$.await_expression, $._former_keyword],
+    [$.async_expression, $._contextual_keyword],
+    [$.await_expression, $._contextual_keyword],
   ],
 
   extras: $ => [
@@ -129,7 +130,7 @@ module.exports = grammar({
             $.identifier,
             $._reserved_identifier,
             alias($.builtin_type, $.identifier),
-            $._former_keyword,
+            $._contextual_keyword,
           )),
           ':',
           field('type', choice(
@@ -222,7 +223,12 @@ module.exports = grammar({
       optional($.address_space),
       optional($.link_section),
       optional($.calling_convention),
-      field('type', choice($.type_expression, $.if_type_expression, $.comptime_type_expression)),
+      field('type', choice(
+        $.type_expression,
+        $.if_type_expression,
+        $.comptime_type_expression,
+        alias($._inferred_error_union_type, $.error_union_type),
+      )),
     ),
 
     parameters: $ => seq('(', optionalCommaSep($.parameter), ')'),
@@ -231,7 +237,7 @@ module.exports = grammar({
       seq(
         optional(choice('noalias', 'comptime')),
         optional(seq(
-          field('name', choice($.identifier, alias($.builtin_type, $.identifier), $._former_keyword)),
+          field('name', choice($.identifier, alias($.builtin_type, $.identifier), $._contextual_keyword)),
           ':',
         )),
         field('type', choice($.type_expression, $.if_type_expression, $.comptime_type_expression)),
@@ -253,7 +259,7 @@ module.exports = grammar({
     ),
 
     struct_declaration: $ => seq(
-      optional(choice('extern', 'packed')),
+      optional(choice('extern', 'packed', 'bitpack')),
       'struct',
       optional(seq('(', $.expression, ')')),
       '{',
@@ -262,7 +268,7 @@ module.exports = grammar({
     ),
 
     opaque_declaration: $ => seq(
-      optional(choice('extern', 'packed')),
+      optional(choice('extern', 'packed', 'bitpack')),
       'opaque',
       '{',
       optional($._container_members),
@@ -270,7 +276,7 @@ module.exports = grammar({
     ),
 
     enum_declaration: $ => seq(
-      optional(choice('extern', 'packed')),
+      optional(choice('extern', 'packed', 'bitpack')),
       'enum',
       optional(seq('(', $.expression, ')')),
       '{',
@@ -279,7 +285,7 @@ module.exports = grammar({
     ),
 
     union_declaration: $ => seq(
-      optional(choice('extern', 'packed')),
+      optional(choice('extern', 'packed', 'bitpack')),
       'union',
       optional(seq(
         '(',
@@ -324,13 +330,29 @@ module.exports = grammar({
       ),
     ),
 
-    nosuspend_statement: $ => seq('nosuspend', $._block_expr_statement),
+    nosuspend_statement: $ => seq('nosuspend', $._assign_statement),
 
-    suspend_statement: $ => seq('suspend', $._block_expr_statement),
+    suspend_statement: $ => seq('suspend', $._assign_statement),
 
-    defer_statement: $ => seq('defer', $._block_expr_statement),
+    defer_statement: $ => seq('defer', $._assign_statement),
 
-    errdefer_statement: $ => seq('errdefer', optional($.payload), $._block_expr_statement),
+    errdefer_statement: $ => seq('errdefer', optional($.payload), $._assign_statement),
+
+    // fork: the statement after `defer` may destructure, as one on its own line (`BlockExprStatement <-
+    // BlockExpr / AssignExpr SEMICOLON`, `AssignExpr <- Expr (AssignOp Expr / (COMMA Expr)+ EQUAL Expr)?`):
+    // `defer a, b = saved;`
+    _assign_statement: $ => choice(
+      $._block_expr_statement,
+      alias($._destructuring_assignment, $.variable_declaration),
+    ),
+
+    _destructuring_assignment: $ => seq(
+      $.expression,
+      repeat1(prec(1, seq(',', $.expression))),
+      '=',
+      $.expression,
+      ';',
+    ),
 
     _block_expr_statement: $ => prec(1, choice(
       seq(optional($.block_label), $.block),
@@ -371,13 +393,12 @@ module.exports = grammar({
       $._conditional_body,
     ),
 
+    // fork: a `0..n` item is a range_expression (it always was: the separate `expression '..'
+    // expression` form never won); listing it twice made the two readings tie.
     _for_prefix: $ => seq(
       'for',
       '(',
-      optionalCommaSep(seq(
-        $.expression,
-        optional(seq('..', $.expression)),
-      )),
+      optionalCommaSep($.expression),
       ')',
       $.payload,
     ),
@@ -469,9 +490,11 @@ module.exports = grammar({
       ')',
     ),
     // Zig 0.15 names clobbers with a struct literal: `::: .{ .memory = true }`.
+    // fork: any expression that gives one (`AsmClobbers <- COLON Expr`): `: switch (arch) { ... }`;
+    // strings are still read as the former list.
     asm_clobbers: $ => seq(':', choice(
-      optionalCommaSep(choice($.string, $.multiline_string)),
-      $.anonymous_struct_initializer,
+      prec(1, optionalCommaSep(choice($.string, $.multiline_string))),
+      $.expression,
     )),
 
     if_expression: $ => prec.right(seq(
@@ -578,9 +601,13 @@ module.exports = grammar({
       optional($.expression),
     )),
 
-    try_expression: $ => prec.right(PREC.BITWISE, seq('try', $.expression)),
+    // fork: `try` is a prefix operator like `!` (`PrefixOp <- ... / KEYWORD_try`): `try f() orelse x`
+    // is `(try f()) orelse x`. `catch` sits with `orelse` and `|` and is left-associative
+    // (`BitwiseOp <- ... / KEYWORD_orelse / KEYWORD_catch Payload?`): `a catch |e| b orelse c` is
+    // `(a catch |e| b) orelse c`.
+    try_expression: $ => prec.right(PREC.UNARY, seq('try', $.expression)),
 
-    catch_expression: $ => prec.right(PREC.BITWISE, seq(
+    catch_expression: $ => prec.left(PREC.BITWISE, seq(
       $.expression,
       'catch',
       optional($.payload),
@@ -637,7 +664,7 @@ module.exports = grammar({
       $.identifier,
       // Zig 0.15+: `.async = async,`; old code's `async f()` still parses as
       // an async_expression (GLR keeps both readings until one fails).
-      prec.dynamic(1, $._former_keyword),
+      prec.dynamic(1, $._contextual_keyword),
       $.float,
       $.integer,
       $.boolean,
@@ -719,37 +746,52 @@ module.exports = grammar({
     )),
 
     error_union_type: $ => prec.right(2, seq(
-      optional(field('error', $.type_expression)),
+      field('error', $.type_expression),
       '!',
       field('ok', $.type_expression),
     )),
 
+    // `fn f() !T`: the error set is inferred. Only a function's return type may omit it
+    // (`FnProto <- ... EXCLAMATIONMARK? TypeExpr`); elsewhere `!x` is the logical not.
+    _inferred_error_union_type: $ => prec.right(2, seq(
+      '!',
+      field('ok', $.type_expression),
+    )),
+
+    // fork: a suffix (`.name`, `(args)`, `[i]`, `.*`, `.?`) binds tighter than a prefix type
+    // operator: `?std.mem.Allocator` is `?(std.mem.Allocator)`, `*Self(T)` is `*(Self(T))`, `E!T.U`
+    // is `E!(T.U)` (`TypeExpr <- PrefixTypeOp* ErrorUnionExpr`, `SuffixExpr <- PrimaryTypeExpr
+    // SuffixOp*`). Taking the type operand as it is lets the suffix win over ending the prefix type.
     field_expression: $ => prec(PREC.MEMBER, seq(
-      optional(field('object', $.expression)),
+      optional(field('object', choice($.expression, $.type_expression))),
       '.',
       field('member', $.identifier),
     )),
 
     index_expression: $ => prec(PREC.MEMBER, seq(
-      field('object', $.expression),
+      field('object', choice($.expression, $.type_expression)),
       '[',
       field('index', $.expression),
       optional(seq(':', field('sentinel', $.expression))),
       ']',
     )),
 
-    dereference_expression: $ => prec(PREC.MEMBER, seq($.expression, '.*')),
+    dereference_expression: $ => prec(PREC.MEMBER, seq(choice($.expression, $.type_expression), '.*')),
 
-    null_coercion_expression: $ => prec(PREC.MEMBER, seq($.expression, '.?')),
+    null_coercion_expression: $ => prec(PREC.MEMBER, seq(choice($.expression, $.type_expression), '.?')),
 
-    range_expression: $ => prec.right(PREC.MEMBER, seq(
+    // fork: both ends of a range are whole expressions (`SuffixOp <- LBRACKET Expr (DOT2 (Expr?
+    // (COLON Expr)?)?)? RBRACKET`, `ForItem <- Expr (DOT2 Expr?)?`), so `..` binds loosest:
+    // `s[n + 1 ..]` starts at `n + 1`, `s[0 .. f() catch 0]` ends at the catch, `s[if (c) 1 else 0 ..]`
+    // starts at the `if`, `s[0..(n)]` ends at the parenthesis.
+    range_expression: $ => prec.right(PREC.RANGE, seq(
       field('left', $.expression),
       '..',
       optional(field('right', $.expression)),
     )),
 
     call_expression: $ => prec(PREC.MEMBER, seq(
-      field('function', $.expression),
+      field('function', choice($.expression, $.type_expression)),
       field('arguments', $.arguments),
     )),
 
@@ -882,7 +924,13 @@ module.exports = grammar({
     _identifier: _ => /[A-Za-z_][A-Za-z0-9_]*/,
     // `async` and `await` are plain names since Zig 0.15 (`async: bool`), and
     // still keywords where an async / await expression may start.
-    _former_keyword: $ => choice(alias('async', $.identifier), alias('await', $.identifier)),
+    // fork: `bitpack` is the other way round: a container layout since Zig 0.18
+    // (`bitpack struct(u32)`), a plain name before it (`bitpack(x)`, `bitpack: u8`).
+    _contextual_keyword: $ => choice(
+      alias('async', $.identifier),
+      alias('await', $.identifier),
+      alias('bitpack', $.identifier),
+    ),
 
     _reserved_identifier: _ => choice(
       'undefined',

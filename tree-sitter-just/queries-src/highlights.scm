@@ -3,6 +3,7 @@
 [
   "export"
   "import"
+  "unexport"
 ] @keyword.control.import
 
 "mod" @keyword.module
@@ -29,6 +30,9 @@
 (assignment
   left: (identifier) @variable)
 
+(unexport
+  name: (identifier) @variable)
+
 ; Functions
 
 (recipe_header
@@ -39,6 +43,10 @@
 
 (dependency_expression
   name: (identifier) @function.call)
+
+; the recipe of `module::recipe`
+(target
+  (identifier) @function.call .)
 
 (function_call
   name: (identifier) @function.call)
@@ -52,6 +60,11 @@
 
 (module
   name: (identifier) @namespace)
+
+(target
+  (identifier) @namespace
+  .
+  (identifier))
 
 ; Operators
 
@@ -67,6 +80,7 @@
   "*"
   "+"
   "&&"
+  "||"
   "@-"
   "-@"
   "-"
@@ -76,7 +90,10 @@
 
 ; Punctuation
 
-"," @punctuation.delimiter
+[
+  ","
+  "::"
+] @punctuation.delimiter
 
 [
   "{"

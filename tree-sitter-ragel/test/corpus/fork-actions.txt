@@ -1,0 +1,249 @@
+===============================================================================
+Action definitions
+===============================================================================
+%%{
+  action mark { start = p; }
+  action emit {
+    if (p > start) {
+      emit(start, p);
+    }
+  }
+  action noop {}
+}%%
+---
+
+(specification
+  (action_spec
+    name: (word)
+    body: (action_block
+      (host_code)))
+  (action_spec
+    name: (word)
+    body: (action_block
+      (host_code)))
+  (action_spec
+    name: (word)
+    body: (action_block)))
+
+===============================================================================
+Action blocks keep strings, comments and nested braces as code
+===============================================================================
+%%{
+  action a { puts("}"); /* } */ x = '{'; # }
+  }
+}%%
+---
+
+(specification
+  (action_spec
+    name: (word)
+    body: (action_block
+      (host_code))))
+
+===============================================================================
+Action embeddings
+===============================================================================
+%%{
+  main := ( alpha+ >mark %emit ) . ( digit $count @{ total++; } ) . 'x' >(mark);
+}%%
+---
+
+(specification
+  (machine_inst
+    name: (word)
+    expr: (concatenate
+      (group
+        (action_embedding
+          operand: (action_embedding
+            operand: (repeat
+              (word))
+            action: (word))
+          action: (word)))
+      (group
+        (action_embedding
+          operand: (action_embedding
+            operand: (word)
+            action: (word))
+          action: (action_block
+            (host_code))))
+      (action_embedding
+        operand: (string)
+        action: (word)))))
+
+===============================================================================
+Action statements
+===============================================================================
+%%{
+  action a { fcall inner; fret; }
+  action b { if (depth == 0) { fgoto main; } fbreak; }
+  action c { fgoto *next_state(fc); fnext *target; fcall *ret; }
+  action d { fhold; fexec fpc + 1; fnext outer::inner; }
+}%%
+---
+
+(specification
+  (action_spec
+    name: (word)
+    body: (action_block
+      (call_statement
+        target: (state_ref
+          (word)))
+      (ret_statement)))
+  (action_spec
+    name: (word)
+    body: (action_block
+      (host_code)
+      (goto_statement
+        target: (state_ref
+          (word)))
+      (host_code)
+      (break_statement)))
+  (action_spec
+    name: (word)
+    body: (action_block
+      (goto_statement
+        expression: (host_code)
+        expression: (builtin_value)
+        expression: (host_code))
+      (next_statement
+        expression: (host_code))
+      (call_statement
+        expression: (host_code))))
+  (action_spec
+    name: (word)
+    body: (action_block
+      (hold_statement)
+      (exec_statement
+        expression: (builtin_value)
+        expression: (host_code))
+      (next_statement
+        target: (state_ref
+          (word)
+          (word))))))
+
+===============================================================================
+Action values
+===============================================================================
+%%{
+  action a { printf("%d %d\n", fcurs, ftargs); entry = fentry(inner); last = fpc; }
+}%%
+---
+
+(specification
+  (action_spec
+    name: (word)
+    body: (action_block
+      (host_code)
+      (builtin_value)
+      (host_code)
+      (builtin_value)
+      (host_code)
+      (entry_expression
+        target: (state_ref
+          (word)))
+      (host_code)
+      (builtin_value)
+      (host_code))))
+
+===============================================================================
+State, EOF and error actions
+===============================================================================
+%%{
+  m = 'a' >~to_act >*from_act >/eof_act >!err_act >^lerr_act <>~mid;
+  k = 'b' <>to to_act $from from_act %eof eof_act @err err_act <lerr lerr_act;
+  n = 'c' >^(name, handler);
+}%%
+---
+
+(specification
+  (machine_def
+    name: (word)
+    expr: (action_embedding
+      operand: (action_embedding
+        operand: (action_embedding
+          operand: (action_embedding
+            operand: (action_embedding
+              operand: (action_embedding
+                operand: (string)
+                action: (word))
+              action: (word))
+            action: (word))
+          action: (word))
+        action: (word))
+      action: (word)))
+  (machine_def
+    name: (word)
+    expr: (action_embedding
+      operand: (action_embedding
+        operand: (action_embedding
+          operand: (action_embedding
+            operand: (action_embedding
+              operand: (string)
+              action: (word))
+            action: (word))
+          action: (word))
+        action: (word))
+      action: (word)))
+  (machine_def
+    name: (word)
+    expr: (action_embedding
+      operand: (string)
+      name: (word)
+      action: (word))))
+
+===============================================================================
+Priorities
+===============================================================================
+%%{
+  m = 'a' >1 $-1 %(prio, 2) @+3;
+}%%
+---
+
+(specification
+  (machine_def
+    name: (word)
+    expr: (priority_embedding
+      operand: (priority_embedding
+        operand: (priority_embedding
+          operand: (priority_embedding
+            operand: (string)
+            priority: (uint))
+          priority: (signed
+            (uint)))
+        name: (word)
+        priority: (uint))
+      priority: (signed
+        (uint)))))
+
+===============================================================================
+Conditions
+===============================================================================
+%%{
+  m = ( 'a' when ok ) | ( 'b' >?check ) | ( 'c' $when !bad ) | ( 'd' inwhen ok outwhen done );
+}%%
+---
+
+(specification
+  (machine_def
+    name: (word)
+    expr: (combine
+      lhs: (combine
+        lhs: (combine
+          lhs: (group
+            (condition_embedding
+              operand: (string)
+              action: (word)))
+          rhs: (group
+            (condition_embedding
+              operand: (string)
+              action: (word))))
+        rhs: (group
+          (condition_embedding
+            operand: (string)
+            action: (word))))
+      rhs: (group
+        (condition_embedding
+          operand: (condition_embedding
+            operand: (string)
+            action: (word))
+          action: (word))))))

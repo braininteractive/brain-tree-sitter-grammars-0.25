@@ -1,0 +1,836 @@
+====================================
+ID DIVISION as the identification division header
+====================================
+       ID DIVISION.
+       PROGRAM-ID. SHORTID.
+       PROCEDURE DIVISION.
+           STOP RUN.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (procedure_division
+      (stop_statement)
+      (period))))
+
+====================================
+NOT= relational operator
+====================================
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. NOTEQ.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  A                   PIC 9.
+       01  B                   PIC 9.
+       PROCEDURE DIVISION.
+           IF A NOT= B
+               DISPLAY "DIFFERENT"
+           END-IF.
+           IF A NOT = B
+               DISPLAY "DIFFERENT"
+           END-IF.
+           STOP RUN.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (data_division
+      (working_storage_section
+        (data_description
+          (level_number)
+          (entry_name)
+          (picture_clause
+            (picture_9)))
+        (data_description
+          (level_number)
+          (entry_name)
+          (picture_clause
+            (picture_9)))))
+    (procedure_division
+      (if_header
+        condition: (expr
+          (qualified_word
+            (WORD))
+          (ne)
+          (qualified_word
+            (WORD))))
+      (display_statement
+        (string))
+      (END_IF)
+      (period)
+      (if_header
+        condition: (expr
+          (qualified_word
+            (WORD))
+          (ne)
+          (qualified_word
+            (WORD))))
+      (display_statement
+        (string))
+      (END_IF)
+      (period)
+      (stop_statement)
+      (period))))
+
+====================================
+Line sequential organization
+====================================
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. LINESEQ.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT REPORT-FILE ASSIGN TO "REPORT.TXT"
+               ORGANIZATION IS LINE SEQUENTIAL.
+       DATA DIVISION.
+       FILE SECTION.
+       FD  REPORT-FILE.
+       01  REPORT-LINE         PIC X(80).
+       PROCEDURE DIVISION.
+           STOP RUN.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (environment_division
+      (input_output_section
+        (select_statement
+          file_name: (WORD)
+          (assign_clause
+            to: (string))
+          (organization_clause
+            (LINE)
+            (SEQUENTIAL)))))
+    (data_division
+      (file_section
+        (file_description
+          (file_type
+            (FD))
+          (file_description_entry
+            (WORD))
+          (record_description_list
+            (data_description
+              (level_number)
+              (entry_name)
+              (picture_clause
+                (picture_x)))))))
+    (procedure_division
+      (stop_statement)
+      (period))))
+
+====================================
+Record descriptions given by COPY statements
+====================================
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. COPYREC.
+       ENVIRONMENT DIVISION.
+       INPUT-OUTPUT SECTION.
+       FILE-CONTROL.
+           SELECT CUSTOMER-FILE ASSIGN TO CUSTFILE.
+       DATA DIVISION.
+       FILE SECTION.
+       FD  CUSTOMER-FILE.
+           COPY CUSTREC.
+       LINKAGE SECTION.
+           COPY COMMAREA.
+       PROCEDURE DIVISION.
+           GOBACK.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (environment_division
+      (input_output_section
+        (select_statement
+          file_name: (WORD)
+          (assign_clause
+            to: (qualified_word
+              (WORD))))))
+    (data_division
+      (file_section
+        (file_description
+          (file_type
+            (FD))
+          (file_description_entry
+            (WORD))
+          (record_description_list
+            (copy_statement
+              book: (WORD)))))
+      (linkage_section
+        (record_description_list
+          (copy_statement
+            book: (WORD)))))
+    (procedure_division
+      (goback_statement)
+      (period))))
+
+====================================
+Alphanumeric literal in apostrophes continued on the next line
+====================================
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. APOSCONT.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  GREETING            PIC X(80) VALUE 'A GREETING THAT DOES NOT FIT
+      -    'ON ONE LINE'.
+       PROCEDURE DIVISION.
+           DISPLAY GREETING.
+           STOP RUN.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (data_division
+      (working_storage_section
+        (data_description
+          (level_number)
+          (entry_name)
+          (picture_clause
+            (picture_x))
+          (value_clause
+            (value_item
+              (string))))))
+    (procedure_division
+      (display_statement
+        (qualified_word
+          (WORD)))
+      (period)
+      (stop_statement)
+      (period))))
+
+====================================
+EXEC SQL and EXEC CICS blocks
+====================================
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. ORDERS.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+           EXEC SQL INCLUDE SQLCA END-EXEC.
+       01  WS-ID               PIC 9(9).
+           EXEC SQL DECLARE C1 CURSOR FOR
+                SELECT ID, NAME
+                  FROM ORDERS
+                 WHERE STATUS = 'END-EXEC'
+           END-EXEC.
+       PROCEDURE DIVISION.
+           EXEC CICS RETURN TRANSID('ORD1')
+                     COMMAREA(WS-ID)
+      * the length is computed by the translator
+           END-EXEC
+           EXEC SQL
+                SELECT COUNT(*) INTO :WS-ID FROM ORDERS
+           END-EXEC.
+           GOBACK.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (data_division
+      (working_storage_section
+        (exec_statement
+          language: (WORD)
+          (exec_text))
+        (data_description
+          (level_number)
+          (entry_name)
+          (picture_clause
+            (picture_9)))
+        (exec_statement
+          language: (WORD)
+          (exec_text)
+          (exec_text)
+          (exec_text)
+          (exec_text))))
+    (procedure_division
+      (exec_statement
+        language: (WORD)
+        (exec_text)
+        (exec_text)
+        (comment))
+      (exec_statement
+        language: (WORD)
+        (exec_text))
+      (period)
+      (goback_statement)
+      (period))))
+
+====================================
+COPY with a REPLACING phrase
+====================================
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. COPYREPL.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+           COPY CUSTREC REPLACING 'X' BY CUST.
+           COPY ORDREC OF ORDLIB REPLACING ==:PFX:== BY ==ORD==
+                                           LEADING ==A-== BY ==B-==.
+       PROCEDURE DIVISION.
+           STOP RUN.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (data_division
+      (working_storage_section))
+    (copy_statement
+      book: (WORD)
+      (replacing_clause
+        x: (string)
+        by: (WORD)))
+    (copy_statement
+      book: (WORD)
+      lib_name: (WORD)
+      (replacing_clause
+        x: (pseudo_text)
+        by: (pseudo_text))
+      (replacing_clause
+        leading_or_trailing: (LEADING)
+        x: (pseudo_text)
+        by: (pseudo_text)))
+    (procedure_division
+      (stop_statement)
+      (period))))
+
+====================================
+REPLACE statements
+====================================
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. REPL.
+       REPLACE ==PICTURE== BY ==PIC==.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  A                   PIC X.
+       REPLACE OFF.
+       PROCEDURE DIVISION.
+           STOP RUN.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (replace_statement
+      (replacing_clause
+        x: (pseudo_text)
+        by: (pseudo_text)))
+    (data_division
+      (working_storage_section
+        (data_description
+          (level_number)
+          (entry_name)
+          (picture_clause
+            (picture_x)))))
+    (replace_statement
+      (OFF))
+    (procedure_division
+      (stop_statement)
+      (period))))
+
+====================================
+Abbreviated combined relation with NOT =
+====================================
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. ABBREV.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  A                   PIC XX.
+       PROCEDURE DIVISION.
+           IF A NOT = SPACE AND NOT = 'GE'
+               DISPLAY A
+           END-IF.
+           STOP RUN.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (data_division
+      (working_storage_section
+        (data_description
+          (level_number)
+          (entry_name)
+          (picture_clause
+            (picture_x)))))
+    (procedure_division
+      (if_header
+        condition: (expr
+          (qualified_word
+            (WORD))
+          (ne)
+          (SPACE)
+          (AND_NE)
+          (string)))
+      (display_statement
+        (qualified_word
+          (WORD)))
+      (END_IF)
+      (period)
+      (stop_statement)
+      (period))))
+
+====================================
+Reference modifier of an intrinsic function
+====================================
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. FREFMOD.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  TODAY               PIC X(8).
+       PROCEDURE DIVISION.
+           MOVE FUNCTION CURRENT-DATE(1:8) TO TODAY.
+           MOVE FUNCTION TRIM(TODAY)(1:4) TO TODAY.
+           STOP RUN.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (data_division
+      (working_storage_section
+        (data_description
+          (level_number)
+          (entry_name)
+          (picture_clause
+            (picture_x)))))
+    (procedure_division
+      (move_statement
+        src: (function_
+          (WORD)
+          (func_refmod
+            (number
+              (integer))
+            (number
+              (integer))))
+        dst: (qualified_word
+          (WORD)))
+      (period)
+      (move_statement
+        src: (function_
+          (WORD)
+          (func_args
+            (qualified_word
+              (WORD)))
+          (func_refmod
+            (number
+              (integer))
+            (number
+              (integer))))
+        dst: (qualified_word
+          (WORD)))
+      (period)
+      (stop_statement)
+      (period))))
+
+====================================
+Identification paragraphs and a linkage section without entries
+====================================
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. EMPTYPAR IS INITIAL.
+       AUTHOR. A PROGRAMMER.
+       DATE-WRITTEN.
+       DATE-COMPILED.
+       ENVIRONMENT DIVISION.
+       DATA DIVISION.
+       LINKAGE SECTION.
+       PROCEDURE DIVISION.
+           GOBACK.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name)
+      (is_initial)
+      (author_section
+        comment: (comment_entry))
+      (empty_date_written_section)
+      (empty_date_compiled_section))
+    (environment_division)
+    (data_division
+      (empty_linkage_section))
+    (procedure_division
+      (goback_statement)
+      (period))))
+
+====================================
+ENTRY statement
+====================================
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. DLIPGM.
+       DATA DIVISION.
+       LINKAGE SECTION.
+       01  IO-PCB              PIC X(32).
+       01  DB-PCB              PIC X(32).
+       PROCEDURE DIVISION.
+       MAIN-PARA.
+           ENTRY 'DLITCBL' USING IO-PCB DB-PCB.
+           GOBACK.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (data_division
+      (linkage_section
+        (record_description_list
+          (data_description
+            (level_number)
+            (entry_name)
+            (picture_clause
+              (picture_x)))
+          (data_description
+            (level_number)
+            (entry_name)
+            (picture_clause
+              (picture_x))))))
+    (procedure_division
+      (paragraph_header)
+      (entry_statement
+        name: (string)
+        (procedure_using_chaining
+          (USING)
+          (procedure_param)
+          (procedure_param)))
+      (period)
+      (goback_statement)
+      (period))))
+
+====================================
+Decimals starting with the point and a period in column 72
+====================================
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. DECIMALS.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  RATE                PIC V99 VALUE .25.
+       01  DELTA               PIC SV99 VALUE -.5.
+       01  COUNTER             PIC 9(4)                      VALUE ZERO.00012400
+       PROCEDURE DIVISION.
+           COMPUTE RATE = RATE * .5.
+           STOP RUN.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (data_division
+      (working_storage_section
+        (data_description
+          (level_number)
+          (entry_name)
+          (picture_clause
+            (picture_9))
+          (value_clause
+            (value_item
+              (number
+                (decimal)))))
+        (data_description
+          (level_number)
+          (entry_name)
+          (picture_clause
+            (picture_9))
+          (value_clause
+            (value_item
+              (number
+                (decimal)))))
+        (data_description
+          (level_number)
+          (entry_name)
+          (picture_clause
+            (picture_9))
+          (value_clause
+            (value_item
+              (ZERO))))))
+    (procedure_division
+      (compute_statement
+        left: (arithmetic_x
+          (qualified_word
+            (WORD)))
+        right: (expr
+          (qualified_word
+            (WORD))
+          (number
+            (decimal))))
+      (period)
+      (stop_statement)
+      (period))))
+
+====================================
+CBL and PROCESS statements
+====================================
+       PROCESS SQL
+       CBL NODYNAM,OPT(2),SQL('DATABASE DB1')
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. PROCPGM.
+       PROCEDURE DIVISION.
+           GOBACK.
+
+---
+
+(start
+  (program_definition
+    (process_statement
+      (compiler_option
+        name: (WORD)))
+    (process_statement
+      (compiler_option
+        name: (WORD))
+      (compiler_option
+        name: (WORD)
+        (number
+          (integer)))
+      (compiler_option
+        name: (WORD)
+        (string)))
+    (identification_division
+      (program_name))
+    (procedure_division
+      (goback_statement)
+      (period))))
+
+====================================
+Literal prefixes in lower case
+====================================
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. XLOWER.
+       DATA DIVISION.
+       WORKING-STORAGE SECTION.
+       01  BUF                 PIC X(4) VALUE x'00000000'.
+       PROCEDURE DIVISION.
+           INSPECT BUF REPLACING ALL x'00' BY X'40'.
+           GOBACK.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (data_division
+      (working_storage_section
+        (data_description
+          (level_number)
+          (entry_name)
+          (picture_clause
+            (picture_x))
+          (value_clause
+            (value_item
+              (x_string))))))
+    (procedure_division
+      (inspect_statement
+        send: (qualified_word
+          (WORD))
+        (inspect_replacing
+          (replacing_item
+            region: (ALL)
+            region: (replacing_region
+              x: (x_string)
+              by: (x_string)))))
+      (period)
+      (goback_statement)
+      (period))))
+
+==================
+Debugging lines
+==================
+
+000100 IDENTIFICATION DIVISION.
+000200 PROGRAM-ID. DBG.
+000300 PROCEDURE DIVISION.
+000400     MOVE 1 TO X.
+000500D    DISPLAY "DEBUG " X.
+000600d    DISPLAY "DEBUG".
+000700     STOP RUN.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (procedure_division
+      (move_statement
+        src: (number
+          (integer))
+        dst: (qualified_word
+          (WORD)))
+      (period)
+      (comment)
+      (comment)
+      (stop_statement)
+      (period))))
+
+==================
+User-defined words with underscores
+==================
+
+000100 IDENTIFICATION DIVISION.
+000200 PROGRAM-ID. UNDERSCORE.
+000300 DATA DIVISION.
+000400 WORKING-STORAGE SECTION.
+000500 01  M_NUMBER PIC 9(3).
+000600     88  IS_ZERO VALUE 0.
+000700 PROCEDURE DIVISION.
+000800     MOVE 1 TO M_NUMBER.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (data_division
+      (working_storage_section
+        (data_description
+          (level_number)
+          (entry_name)
+          (picture_clause
+            (picture_9)))
+        (data_description
+          (level_number)
+          (entry_name)
+          (value_clause
+            (value_item
+              (number
+                (integer)))))))
+    (procedure_division
+      (move_statement
+        src: (number
+          (integer))
+        dst: (qualified_word
+          (WORD)))
+      (period))))
+
+==================
+Procedure and function pointers
+==================
+
+000100 IDENTIFICATION DIVISION.
+000200 PROGRAM-ID. POINTERS.
+000300 DATA DIVISION.
+000400 WORKING-STORAGE SECTION.
+000500 01  P1 USAGE PROCEDURE-POINTER.
+000600 01  P2 USAGE FUNCTION-POINTER.
+000700 PROCEDURE DIVISION.
+000800     GOBACK.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (data_division
+      (working_storage_section
+        (data_description
+          (level_number)
+          (entry_name)
+          (usage_clause
+            (PROCEDURE_POINTER)))
+        (data_description
+          (level_number)
+          (entry_name)
+          (usage_clause
+            (FUNCTION_POINTER)))))
+    (procedure_division
+      (goback_statement)
+      (period))))
+
+==================
+Not equal written <>
+==================
+
+000100 IDENTIFICATION DIVISION.
+000200 PROGRAM-ID. NOTEQ.
+000300 PROCEDURE DIVISION.
+000400     IF A <> 0 DISPLAY A END-IF.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (procedure_division
+      (if_header
+        condition: (expr
+          (qualified_word
+            (WORD))
+          (ne)
+          (number
+            (integer))))
+      (display_statement
+        (qualified_word
+          (WORD)))
+      (END_IF)
+      (period))))
+
+==================
+Compiler directive lines
+==================
+
+       >>SOURCE FORMAT IS FIXED
+000100 IDENTIFICATION DIVISION.
+000200 PROGRAM-ID. DIRECTIVE.
+000300 PROCEDURE DIVISION.
+000400     GOBACK.
+
+---
+
+(start
+  (compiler_directive)
+  (program_definition
+    (identification_division
+      (program_name))
+    (procedure_division
+      (goback_statement)
+      (period))))
+
+==================
+Program without an IDENTIFICATION DIVISION header
+==================
+
+000100 PROGRAM-ID. NOHEADER.
+000200 PROCEDURE DIVISION.
+000300     GOBACK.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name))
+    (procedure_division
+      (goback_statement)
+      (period))))

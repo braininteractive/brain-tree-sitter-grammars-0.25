@@ -105,6 +105,10 @@ enum Token {
     MACRO_CONTENT,
     MACRO_CONTENT_NESTING,
 
+    TYPE_DECLARATION_KEYWORD,
+    TRAILING_COMMA_END,
+    KEYWORD_ARGUMENT_NAME,
+
     // Never returned
     START_OF_PARENLESS_ARGS,
     END_OF_RANGE,
@@ -408,6 +412,11 @@ static bool scan_whitespace(State *state, TSLexer *lexer, const bool *valid_symb
                         lex_advance(lexer);
                         if (lexer->lookahead == '.') {
                             lexer->result_symbol = LINE_BREAK;
+                        } else {
+                            // fork: a method call continues the expression. The `.` was read
+                            // here, so no token of this scanner may start at the next character:
+                            // `.[1]` on its own line was taken for an index operator
+                            return false;
                         }
                     } else if (lexer->lookahead == '#') {
                         // Comments don't interrupt line continuations
@@ -937,13 +946,12 @@ static ScanResult scan_macro_contents(State *state, TSLexer *lexer, const bool *
                 lexer->mark_end(lexer);
                 lex_advance(lexer);
 
-                // This might be the end of a block, hash/tuple, or macro expression. In any case,
-                // if/unless is a modifier after this point.
+                // This might be the end of a block or hash/tuple. In any case, if/unless is a
+                // modifier after this point.
                 state->macro_state.non_modifier_keyword_can_begin = false;
 
-                if (lexer->lookahead == '}') {
-                    RETURN_CONTENT;
-                }
+                // fork: `}}` too, `{% if x %} f({a: {b: 1}}) {% end %}`: the grammar reads a macro
+                // expression, `{{ … }}`, so content never ends one (it ended the content here)
 
                 // This is the end for a tuple, brace block, etc. Non-modifier keywords are valid.
                 found_content = true;
@@ -1436,12 +1444,22 @@ static void advance_space(TSLexer *lexer) {
 }
 
 // Advance while the next character is a space, tab, or newline
+// fork: and comments, to the end of their line: Crystal's parser skips them as it skips newlines,
+// so `{\n  # note\n  key: 1\n}` is a named tuple
 static void advance_space_and_newline(TSLexer *lexer) {
-    while (lexer->lookahead == ' '
-        || lexer->lookahead == '\t'
-        || lexer->lookahead == '\r'
-        || lexer->lookahead == '\n') {
-        lex_advance(lexer);
+    for (;;) {
+        if (lexer->lookahead == ' '
+            || lexer->lookahead == '\t'
+            || lexer->lookahead == '\r'
+            || lexer->lookahead == '\n') {
+            lex_advance(lexer);
+        } else if (lexer->lookahead == '#') {
+            while (lexer->lookahead != '\n' && !lexer->eof(lexer)) {
+                lex_advance(lexer);
+            }
+        } else {
+            break;
+        }
     }
 }
 
@@ -1805,6 +1823,114 @@ static LookaheadResult lookahead_start_of_type(State *state, TSLexer *lexer) {
     return LOOKAHEAD_UNKNOWN;
 }
 
+// fork: the keywords that may name the variable of a type declaration among call arguments,
+// `getter begin : B`, `property end : Position` (the others are read as names there already, and
+// `as`, `as?`, `is_a?`, `nil?`, `out`, `responds_to?` are not accepted by Crystal's parser)
+static const char *const TYPE_DECLARATION_KEYWORDS[] = {
+    "abstract", "alignof", "asm", "begin", "case", "def", "do", "else", "elsif", "end", "ensure", "false", "if", "in",
+    "instance_alignof", "instance_sizeof", "nil", "offsetof", "pointerof", "rescue", "select", "self",
+    "sizeof", "true", "typeof", "unless", "until", "when", "while", "with", "yield",
+};
+
+// fork: the keywords that may name an argument but may also start a clause after a call, `foo if x`,
+// `foo do … end`: a colon right after the word makes it the name, `before_save :check, if: :new?`
+static const char *const ARGUMENT_NAME_KEYWORDS[] = {
+    "abstract", "do", "ensure", "if", "rescue", "unless", "until", "while",
+};
+
+static bool in_keyword_list(const char *word, const char *const *list, size_t count) {
+    for (size_t i = 0; i < count; i++) {
+        if (strcmp(word, list[i]) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The token of a keyword this scanner tells from its modifier form: the modifier when both are
+// valid (as in inner_scan).
+static bool keyword_or_modifier(TSLexer *lexer, const bool *valid_symbols, Token regular, Token modifier) {
+    if (valid_symbols[modifier]) {
+        lexer->result_symbol = modifier;
+        return true;
+    }
+    if (valid_symbols[regular]) {
+        lexer->result_symbol = regular;
+        return true;
+    }
+    return false;
+}
+
+// A keyword as a name among call arguments (Crystal's parser: next_comes_colon_space?): followed by
+// blanks, a colon and whitespace it is the variable of a type declaration, `getter begin : B`;
+// followed right by a colon and whitespace it names an argument, `if: :new?`. The word is read
+// here, so the keywords that inner_scan's switch decides (`if`, `unless`, `rescue`, `ensure`) are
+// decided here too.
+static bool scan_keyword_name(TSLexer *lexer, const bool *valid_symbols) {
+    char word[20];
+    size_t length = 0;
+    while ((lexer->lookahead >= 'a' && lexer->lookahead <= 'z') || lexer->lookahead == '_') {
+        if (length + 1 >= sizeof(word)) {
+            return false;
+        }
+        word[length++] = (char)lexer->lookahead;
+        lex_advance(lexer);
+    }
+    word[length] = '\0';
+    if (next_char_is_identifier(lexer)) {
+        return false;
+    }
+
+    bool clause_keyword = strcmp(word, "if") == 0 || strcmp(word, "unless") == 0
+        || strcmp(word, "rescue") == 0 || strcmp(word, "ensure") == 0;
+    bool declaration = valid_symbols[TYPE_DECLARATION_KEYWORD]
+        && in_keyword_list(word, TYPE_DECLARATION_KEYWORDS,
+                           sizeof(TYPE_DECLARATION_KEYWORDS) / sizeof(TYPE_DECLARATION_KEYWORDS[0]));
+    bool argument = valid_symbols[KEYWORD_ARGUMENT_NAME]
+        && in_keyword_list(word, ARGUMENT_NAME_KEYWORDS,
+                           sizeof(ARGUMENT_NAME_KEYWORDS) / sizeof(ARGUMENT_NAME_KEYWORDS[0]));
+    if (!declaration && !argument && !clause_keyword) {
+        return false;
+    }
+
+    lexer->mark_end(lexer);
+    if (argument && lexer->lookahead == ':') {
+        lex_advance(lexer);
+        if (lexer->lookahead == ' ' || lexer->lookahead == '\t' || lexer->lookahead == '\n'
+            || lexer->lookahead == '\r') {
+            lexer->result_symbol = KEYWORD_ARGUMENT_NAME;
+            return true;
+        }
+    } else if (declaration && (lexer->lookahead == ' ' || lexer->lookahead == '\t')) {
+        // blanks before the colon (`begin: x` is a named argument), whitespace after it
+        while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+            lex_advance(lexer);
+        }
+        if (lexer->lookahead == ':') {
+            lex_advance(lexer);
+            if (lexer->lookahead == ' ' || lexer->lookahead == '\t' || lexer->lookahead == '\n'
+                || lexer->lookahead == '\r') {
+                lexer->result_symbol = TYPE_DECLARATION_KEYWORD;
+                return true;
+            }
+        }
+    }
+
+    if (strcmp(word, "if") == 0) {
+        return keyword_or_modifier(lexer, valid_symbols, REGULAR_IF_KEYWORD, MODIFIER_IF_KEYWORD);
+    }
+    if (strcmp(word, "unless") == 0) {
+        return keyword_or_modifier(lexer, valid_symbols, REGULAR_UNLESS_KEYWORD, MODIFIER_UNLESS_KEYWORD);
+    }
+    if (strcmp(word, "rescue") == 0) {
+        return keyword_or_modifier(lexer, valid_symbols, REGULAR_RESCUE_KEYWORD, MODIFIER_RESCUE_KEYWORD);
+    }
+    if (strcmp(word, "ensure") == 0) {
+        return keyword_or_modifier(lexer, valid_symbols, REGULAR_ENSURE_KEYWORD, MODIFIER_ENSURE_KEYWORD);
+    }
+    return false;
+}
+
 static bool inner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
     State *state = (State *)payload;
     state->has_leading_whitespace = false;
@@ -1906,6 +2032,23 @@ static bool inner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols)
 
     if (valid_symbols[REGEX_MODIFIER] && scan_regex_modifier(state, lexer)) {
         return true;
+    }
+
+    // fork: zero width, after a comma that may end the arguments of a call without parentheses: they
+    // end there before a closing bracket, `{0 => f "a",\n}` (Crystal's parser takes every argument
+    // up to the bracket); anything else is the next argument
+    if (valid_symbols[TRAILING_COMMA_END] && !valid_symbols[ERROR_RECOVERY]
+        && (lexer->lookahead == '}' || lexer->lookahead == ']' || lexer->lookahead == ')')) {
+        lexer->result_symbol = TRAILING_COMMA_END;
+        return true;
+    }
+
+    // fork: `getter begin : B`, `validate :x, if: :new?` (`yield` after `with x` is left to the
+    // switch below)
+    if ((valid_symbols[TYPE_DECLARATION_KEYWORD] || valid_symbols[KEYWORD_ARGUMENT_NAME])
+        && !valid_symbols[ERROR_RECOVERY] && !valid_symbols[END_OF_WITH_EXPRESSSION]
+        && lexer->lookahead >= 'a' && lexer->lookahead <= 'z') {
+        return scan_keyword_name(lexer, valid_symbols);
     }
 
     switch (lexer->lookahead) {
@@ -2287,6 +2430,22 @@ static bool inner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols)
                 lex_advance(lexer);
 
                 if (valid_symbols[POINTER_STAR] && !valid_symbols[ERROR_RECOVERY]) {
+                    // fork: where a binary `*` is valid too (`x.as(Float64) * y`: the parentheses
+                    // after `as` read both as its argument and as a type), an operand after the
+                    // `*` makes it binary, as in Crystal's parser (a `(` after `as` is always its
+                    // argument list)
+                    if (valid_symbols[BINARY_STAR] && lexer->lookahead != '*' && lexer->lookahead != '=') {
+                        lexer->mark_end(lexer);
+                        while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+                            lex_advance(lexer);
+                        }
+                        int32_t c = lexer->lookahead;
+                        if (('a' <= c && c <= 'z') || ('A' <= c && c <= 'Z') || ('0' <= c && c <= '9')
+                            || c == '_' || c == '@' || c == '(' || c == '"') {
+                            lexer->result_symbol = BINARY_STAR;
+                            return true;
+                        }
+                    }
                     lexer->result_symbol = POINTER_STAR;
                     return true;
                 }
@@ -3066,6 +3225,9 @@ bool tree_sitter_crystal_external_scanner_scan(void *payload, TSLexer *lexer, co
     LOG_SYMBOL(MACRO_DELIMITER_ELSIF);
     LOG_SYMBOL(MACRO_CONTENT);
     LOG_SYMBOL(MACRO_CONTENT_NESTING);
+    LOG_SYMBOL(TYPE_DECLARATION_KEYWORD);
+    LOG_SYMBOL(TRAILING_COMMA_END);
+    LOG_SYMBOL(KEYWORD_ARGUMENT_NAME);
     LOG_SYMBOL(START_OF_PARENLESS_ARGS);
     LOG_SYMBOL(END_OF_RANGE);
     LOG_SYMBOL(START_OF_MACRO_VAR_EXPS);

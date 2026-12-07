@@ -1201,8 +1201,10 @@ bool tree_sitter_perl_external_scanner_scan(void *payload, TSLexer *lexer,
   bool in_string_body = !is_ERROR && (valid_symbols[TOKEN_Q_STRING_CONTENT] ||
                                       valid_symbols[TOKEN_QQ_STRING_CONTENT]);
   if (valid_symbols[TOKEN_POD] && !in_string_body) {
-    int column = lexer->get_column(lexer);
-    if (column == 0 && c == '=') {
+    /* `=` first: get_column counts from the start of the line, so calling it
+     * at every token makes a long line quadratic (in error recovery POD is
+     * valid everywhere). */
+    if (c == '=' && lexer->get_column(lexer) == 0) {
       DEBUG("POD started...\n", 0);
 
       /* Keep going until the linefeed after a line beginning `=cut` */
@@ -1559,8 +1561,9 @@ bool tree_sitter_perl_external_scanner_scan(void *payload, TSLexer *lexer,
       // now we need to skip comments - we get in a funny way if we have a quotelike
       // operator followed by a comment as the quote char
       if (c == '#') {
-        ADVANCE_C;
-        while (lexer->get_column(lexer) && !lexer->eof(lexer)) ADVANCE_C;
+        /* to the end of the line, its newline included (column 0 again) */
+        while (c != '\n' && !lexer->eof(lexer)) ADVANCE_C;
+        if (!lexer->eof(lexer)) ADVANCE_C;
       }
       if (lexer->eof(lexer)) return false;
       // TODO - in theory there could be POD here that we needa skip over (EYES ROLL)

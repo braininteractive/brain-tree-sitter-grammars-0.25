@@ -75,9 +75,8 @@ function gstringPart($, textRule) {
 
 /**
  * A non-empty declaration prefix: annotations and/or modifiers.
- * Declarations that start with one may use the `_sameline_ident`
- * marker between the type and the name; prefix-less ones never do, so
- * a bare `foo bar` at statement start keeps its expression parse.
+ * A declaration's type and name are on one line (the `_sameline_ident`
+ * marker), except a method's (`returnType nls methodName`).
  *
  * @param {GrammarSymbols<string>} $ Grammar reference symbols.
  * @returns {ChoiceRule} The prefix.
@@ -86,12 +85,148 @@ function declarationPrefix($) {
   return $._modifiers;
 }
 
+/**
+ * A statement in a body slot (`while`, `for`, a label): a block or
+ * compound statement, or a simple statement with its terminator (`;`
+ * or a statement-ending newline).
+ *
+ * @param {GrammarSymbols<string>} $ Grammar reference symbols.
+ * @param {string} name Field name of the statement.
+ * @returns {ChoiceRule} The body.
+ */
+function statementBody($, name) {
+  return choice(
+    field(name, choice($.block, $._compound_statement)),
+    seq(field(name, $._simple_statement), $._terminator),
+  );
+}
+
+/**
+ * A loop body. A block or compound statement ends the loop; after a
+ * simple statement the loop ends like one, so the statement around it
+ * supplies the terminator, or the `else` of an `if`:
+ * `if (a) for (x in xs) f(x)` NEWLINE `else g()` (GroovyParser.g4
+ * `ifElseStatement: … statement (nls | sep) ELSE …`). The two forms are
+ * two rules: `while_statement` and `_simple_while_statement`, …
+ *
+ * @param {GrammarSymbols<string>} $ Grammar reference symbols.
+ * @param {boolean} simple Whether the body is a simple statement.
+ * @returns {FieldRule} The body.
+ */
+function loopBody($, simple) {
+  return simple ?
+    // `for (n = this; n.next != null; n = n.next);`: an empty statement.
+    field('body', choice($._simple_statement, ';')) :
+    field('body', choice($.block, $._compound_statement));
+}
+
+/**
+ * The arguments of a call that continues a command, `a(x) b(y) { … }`:
+ * an argument list, closures, or both, as in method_invocation
+ * (GroovyParser.g4 `commandArgument: commandPrimary pathElement+`).
+ *
+ * @param {GrammarSymbols<string>} $ Grammar reference symbols.
+ * @returns {ChoiceRule} The arguments.
+ */
+function commandCallArguments($) {
+  return choice(
+    field('arguments', $.argument_list),
+    seq(field('arguments', $.argument_list), $._trailing_closures),
+    seq(field('arguments', $.closure), optional($._trailing_closures)),
+  );
+}
+
+/**
+ * `while (cond)`.
+ *
+ * @param {GrammarSymbols<string>} $ Grammar reference symbols.
+ * @returns {Rule[]} The loop header.
+ */
+function whileHeader($) {
+  return ['while', '(', field('condition', choice($._expression, $._command_value)), ')'];
+}
+
+/**
+ * §4 — C-style for. init / condition / update slots all optional; bare
+ * `for (;;)` is the infinite-loop idiom. The init slot accepts a single
+ * expression (`i = 0`) or a variable declaration (`int i = 0`,
+ * `def i = 0`, incl. multiple declarators). Apache `GroovyParser.g4`
+ * `forInit: localVariableDeclaration | expressionList` also allows a
+ * comma-separated expression list (`i = 0, j = 1`); that form is not yet
+ * supported.
+ *
+ * @param {GrammarSymbols<string>} $ Grammar reference symbols.
+ * @returns {Rule[]} The loop header.
+ */
+function forHeader($) {
+  return [
+    'for',
+    '(',
+    optional(field('init', choice($._expression, $.local_variable_declaration))),
+    ';',
+    optional(field('condition', $._expression)),
+    ';',
+    optional(field('update', $._expression)),
+    ')',
+  ];
+}
+
+/**
+ * §4 — `for (x in xs)`, `for (String s in xs)`, `for (def x : xs)`,
+ * `for (final Map.Entry<K, V> e : map)`. The `in` keyword here is a
+ * structural delimiter, not the membership_expression operator — context
+ * disambiguates because the for-header is not an expression position.
+ *
+ * @param {GrammarSymbols<string>} $ Grammar reference symbols.
+ * @returns {Rule[]} The loop header.
+ */
+function forInHeader($) {
+  return [
+    'for',
+    '(',
+    optional(choice(
+      seq(
+        declarationPrefix($),
+        optional(choice('def', 'var')),
+        optional(seq(field('type', $._type), optional($._sameline_ident))),
+      ),
+      // `for (var x in xs)`: `var`, like `def`, is a variable modifier
+      // (GroovyParser.g4 `enhancedForControl`).
+      choice('def', 'var'),
+      seq(field('type', $._type), optional($._sameline_ident)),
+      seq(choice('def', 'var'), field('type', $._type), optional($._sameline_ident)),
+    )),
+    field('variable', $._variable_name),
+    choice('in', ':'),
+    field('value', $._expression),
+    ')',
+  ];
+}
+
 module.exports = grammar({
   name: 'groovy',
 
   // Placeholder for the real implementation. SPECIFICATION.md §3-§7
   // is the contract this rule set will fulfil.
   word: $ => $.identifier,
+
+  // Reserved words: none in general, so that keywords keep naming
+  // properties where the grammar allows it; after a command, `as`, `in`
+  // and `instanceof` are the operators, never the name of a chained call
+  // (`macro { … } as Statement` is a cast, as in Groovy).
+  reserved: {
+    global: _ => [],
+    command_name: _ => ['as', 'in', 'instanceof'],
+    // A declared method is never named by a statement or value keyword
+    // (GroovyParser.g4 `methodName`), so `a.b` NEWLINE `while (x) { }` is
+    // never a method `while` returning `a.b`.
+    method_name: _ => [
+      'assert', 'break', 'case', 'catch', 'class', 'continue', 'default', 'do', 'else', 'enum',
+      'false', 'finally', 'for', 'if', 'import', 'instanceof', 'interface', 'new', 'null',
+      'package', 'return', 'super', 'switch', 'synchronized', 'throw', 'true', 'try',
+      'while',
+    ],
+  },
 
   extras: $ => [
     /\s/,
@@ -107,10 +242,9 @@ module.exports = grammar({
   // Tokens the spec §6 proposes as external scanner branches but
   // that this grammar implements in-grammar (GString interpolation
   // via regex tokens, slashy body via in-grammar `_slashy_text`,
-  // label colon via grammar precedence, and statement boundaries
-  // via `repeat(choice($._statement, ';'))` — newline is `extras`
-  // whitespace and `;` is an anonymous list element, see §5.10)
-  // are intentionally NOT listed: listing an unwired external token
+  // and label colon via grammar precedence) are intentionally NOT
+  // listed (statement boundaries are the `_automatic_separator` below,
+  // §6.4): listing an unwired external token
   // would let dormant scanner branches mis-fire in error-recovery
   // states.
   externals: $ => [
@@ -141,9 +275,37 @@ module.exports = grammar({
     // `<…>` follows, so `i<n && …` and `val<min ? a : b` stay
     // comparisons.
     $._type_arguments_open,
+    // Zero-width statement separator: a newline that ends the statement
+    // (GroovyParser.g4 `sep`), emitted only where a statement may end and
+    // the next line does not continue it (`.`, `?:`, `&&`, a closure, ...).
+    // Also emitted before `}` and at end of input. SPECIFICATION.md §6.4.
+    $._automatic_separator,
+    // Zero-width: a command expression starts here (`println it`,
+    // `implementation project(':a')`); the second form when its receiver
+    // is a path (`log.info msg`). See src/scanner.c.
+    $._command_start,
+    $._command_path_start,
+    // Zero-width: a declaration with modifiers and no return type is a
+    // method, not a constructor (`protected initAnt() { … }`).
+    $._typeless_method_start,
+    // Zero-width: a command's first argument starts here (not `(`/`[`).
+    $._command_argument_start,
+    // Zero-width: in a script, a declaration with modifiers, no return
+    // type and a capitalised name is a method (`private BOUND(x) { … }`);
+    // only a class has constructors.
+    $._script_method_start,
+    // Never matched, like `_string_sentinel`: valid right after a
+    // declarator without initializer, where a `{` on the next line opens
+    // the next statement or member (see `continues_statement`).
+    $._declarator_sentinel,
+    // Zero-width: before the `.name` of a command receiver that follows
+    // a call spanning lines (`}` NEWLINE `.collect toList()`).
+    $._late_path_start,
   ],
 
   conflicts: $ => [
+    // `def Point(x)`: a constructor in a class body, a method elsewhere.
+    [$.constructor_declaration, $._method_name],
     // See SPECIFICATION.md §7. Populated as rules accumulate.
     // (list_literal vs map_literal — tree-sitter resolves without
     //  an explicit conflict because `:` after the first element
@@ -162,16 +324,9 @@ module.exports = grammar({
     // declaration.
     [$._expression, $.qualified_type],
 
-    // §5.5 / divergence #5 — after a command receiver, a lookahead
-    // identifier may be a named-argument key (`sh script: 'ls'`) or
-    // the start of the next statement (`agent any`). GLR explores
-    // both; the named-argument fork survives only if a `:` follows,
-    // and command_chain's prec.dynamic then outranks the
-    // two-expression-statements parse. `_type` joins because a bare
-    // identifier is also a candidate type at statement start.
-    [$.command_chain, $._expression, $._type],
+    // §5.5 — `times { x }` is a command with a closure argument or a
+    // call with a trailing closure; GLR keeps both.
     [$.command_chain, $._expression],
-    [$.command_chain, $._type],
 
     // §3.2.2 — `_cast_type` overlaps `_type` on identifier / array /
     // generic alternatives; only the dotted path diverges. The
@@ -195,40 +350,25 @@ module.exports = grammar({
     // then.
     [$.command_named_argument, $._expression],
     [$.command_chain],
-    [$._command_receiver_path, $.qualified_type],
-    [$._command_receiver_path, $._expression],
-    [$._variable_name, $._type],
-    [$._variable_name, $._property_name],
-    [$._command_receiver_path, $._expression, $.qualified_type],
     [$.object_creation_expression],
     [$._lambda_parameter, $._expression, $._type],
-    [$.local_variable_declaration, $._type],
-    [$.command_chain, $.command_named_argument],
+    // `(x = 1)` is an assignment unless `->` follows (`(x = 1) -> x`).
+    [$._lambda_parameter, $._expression],
     [$._single_argument_command],
-    [$.command_chain, $._command_receiver_call, $._expression],
-    [$._command_argument, $._expression],
-    [$._argument, $.parenthesized_expression],
-    [$._command_argument, $.command_named_argument],
     [$._expression, $._array_class_literal, $._type],
     [$._expression, $._array_class_literal],
     [$.enum_constant, $._type],
     [$.formal_parameters, $.argument_list],
     [$._variable_name, $._expression],
     [$._lambda_parameter, $.tuple_expression],
-    [$._expression, $._lambda_parameter, $.tuple_expression],
     [$._cast_type, $._dotted_array_type],
-    [$.constructor_declaration, $._property_name],
     [$._expression, $.closure_parameter],
     [$._variable_name, $.closure_parameter],
+    [$._declarator, $.closure_parameter],
     [$._expression, $.lambda_expression],
     [$.qualified_name],
     [$.annotation],
-    [$._command_receiver_safe_path, $._expression],
-    [$._command_receiver_spread_path, $._expression],
     [$.enum_constant, $._variable_name],
-    [$.constructor_declaration, $.enum_constant, $._property_name],
-    [$.enum_constant, $._variable_name, $._type],
-    [$.local_variable_declaration, $._expression, $._type],
   ],
 
   rules: {
@@ -236,7 +376,7 @@ module.exports = grammar({
     // SPECIFICATION.md §4 (statement and declaration coverage).
     source_file: $ => seq(
       optional($.shebang),
-      repeat(choice($._statement, ';')),
+      repeat($._statement_item),
     ),
 
     // §4 — `#!/usr/bin/env groovy` line at file start. Single
@@ -249,19 +389,49 @@ module.exports = grammar({
     // continues to parse as an expression_statement-wrapped closure
     // (the historically intended form for Groovy scripts). Blocks
     // appear explicitly in the body slot of `if` / `while` / etc.
-    _statement: $ => choice(
+    // GroovyParser.g4 `sep`: statements are separated by `;` or a
+    // newline. A simple statement takes its terminator; a compound one
+    // ends with its own `}` (or `)`).
+    // A compound statement accepts the separator too, so that the
+    // separator never decides between a block and a closure (`{ … }`
+    // ending a statement could be either until the `}`).
+    _statement_item: $ => choice(
+      ';',
+      seq($._compound_statement, optional($._automatic_separator)),
+      // `{ … }` opening a statement is a code block (GroovyParser
+      // `statement` tries `block` first); `{ x -> … }`, `{ … }.call()`
+      // and `{ … }()` stay closures.
+      seq($.block, optional($._automatic_separator)),
+      seq($._simple_statement, $._terminator),
+    ),
+
+    _terminator: $ => choice(';', $._automatic_separator),
+
+    _simple_statement: $ => choice(
       $.expression_statement,
-      $.if_statement,
-      $.while_statement,
-      $.do_while_statement,
-      $.for_statement,
-      $.for_in_statement,
+      alias($._simple_while_statement, $.while_statement),
+      alias($._simple_for_statement, $.for_statement),
+      alias($._simple_for_in_statement, $.for_in_statement),
       $.return_statement,
       $.break_statement,
       $.continue_statement,
       $.throw_statement,
       $.assert_statement,
       $.yield_statement,
+      alias($._yield_command, $.command_chain),
+      $.package_declaration,
+      $.import_declaration,
+      $.local_variable_declaration,
+      $.multi_assignment_declaration,
+      $.command_chain,
+    ),
+
+    _compound_statement: $ => choice(
+      $.if_statement,
+      $.while_statement,
+      $.do_while_statement,
+      $.for_statement,
+      $.for_in_statement,
       $.try_statement,
       $.class_declaration,
       $.trait_declaration,
@@ -269,14 +439,10 @@ module.exports = grammar({
       $.annotation_type_declaration,
       $.enum_declaration,
       $.record_declaration,
-      $.package_declaration,
-      $.import_declaration,
-      $.local_variable_declaration,
-      $.multi_assignment_declaration,
       $.pipeline_statement,
       $.method_declaration,
+      alias($._script_method_declaration, $.method_declaration),
       $.labeled_statement,
-      $.command_chain,
       $.synchronized_statement,
     ),
 
@@ -290,102 +456,219 @@ module.exports = grammar({
     ),
 
     // §5.5 — command_chain is the parenthesis-free method-call
-    // form (`println 'hello'`, `events 'a', 'b', 'c'`). v1 is
-    // intentionally conservative: receiver is a bare identifier
-    // and arguments are restricted to literal-shaped expressions
-    // and closures (no risk of mis-parsing `foo bar` as a command
-    // call on a bare identifier). Multi-argument lists are supported
-    // (comma-separated literal arguments per Gradle / Jenkins DSL
-    // idioms). Chained `foo bar baz` and complex argument shapes
-    // land later. Closes a subset of murtaza64 #5.
+    // form (`println 'hello'`, `events 'a', 'b', 'c'`,
+    // `implementation project(':a')`, `log.info msg`), GroovyParser.g4
+    // `commandExpression`. The scanner decides where one starts, with
+    // Groovy's rule for `Type name` declarations versus `foo bar`
+    // commands. Closes murtaza64 #5.
     command_chain: $ => choice(
+      // A receiver (a name or a path) and its arguments without
+      // parentheses, after the scanner's `_command_start` marker.
       seq(
-        field('receiver', $.identifier),
-        field('argument', $._command_argument),
-        // prec.dynamic: in `def r = getService 'Fred', Runnable` the
-        // comma continues the command, not the declarator list.
-        repeat(prec.dynamic(1, seq(',', field('argument', $._command_tail_argument)))),
-      ),
-      // `jar.manifest.attributes 'Main-Class': 'x'`, `orderer.add 'a', b`,
-      // `compile.exclude group: 'g', module: 'm'`. (`xs.each { }` stays a
-      // method call with a trailing closure.)
-      seq(
-        field('receiver', choice(
-          alias($._command_receiver_path, $.field_access),
-          alias($._command_receiver_safe_path, $.safe_navigation_expression),
-          alias($._command_receiver_spread_path, $.spread_dot_expression),
-        )),
-        field('argument', choice(
-          $.string_literal,
-          $.number_literal,
-          $.boolean_literal,
-          $.null_literal,
-          alias($.command_named_argument, $.named_argument),
-        )),
+        choice(
+          // `'project.build.sourceEncoding' 'UTF-8'`: a string may name
+          // the method.
+          // `new A(x) b` is `new A(x).call(b)` (AstBuilder
+          // visitCommandExpression).
+          // `42 equalTo(x)` is `42.call(equalTo(x))`.
+          seq($._command_start, field('receiver', choice(
+            $.identifier,
+            $.string_literal,
+            $.object_creation_expression,
+            $.number_literal,
+            $.parenthesized_expression,
+          ))),
+          seq($._command_path_start, field('receiver', choice(
+            alias($._command_receiver_path, $.field_access),
+            alias($._command_receiver_after_call, $.field_access),
+            alias($._command_receiver_safe_path, $.safe_navigation_expression),
+            alias($._command_receiver_spread_path, $.spread_dot_expression),
+            alias($._command_receiver_field_path, $.direct_field_access_expression),
+            // `project.tasks['check'] dependsOn('test')` is
+            // `project.tasks['check'].call(dependsOn('test'))`.
+            alias($._command_receiver_subscript, $.subscript_expression),
+          ))),
+          field('receiver', alias($._command_receiver_after_invocation, $.field_access)),
+        ),
+        $._command_argument_start,
+        field('argument', $._command_tail_argument),
         repeat(seq(',', field('argument', $._command_tail_argument))),
       ),
-      // `assertEquals expected, actual`, `System.setProperty k, v`: with
-      // two or more arguments any expression may be an argument and the
-      // receiver may be a dotted path. A lone `agent any` stays two
-      // statements (pinned by the corpus). A declaration
-      // (`int x = 1, y = 2`) wins over the command reading.
-      prec.dynamic(-1, seq(
-        field('receiver', choice(
-          $.identifier,
-          alias($._command_receiver_path, $.field_access),
-          alias($._command_receiver_safe_path, $.safe_navigation_expression),
-          alias($._command_receiver_spread_path, $.spread_dot_expression),
-        )),
-        field('argument', $._command_head_argument),
-        repeat1(seq(',', field('argument', $._command_tail_argument))),
+      // A command chain, `id 'x' version 'y'`, is `id('x').version('y')`:
+      // the receiver of the next call is the name applied to the result.
+      prec.left(seq(
+        field('receiver', alias($._command_chain_call, $.field_access)),
+        $._command_argument_start,
+        field('argument', $._command_tail_argument),
+        repeat(seq(',', field('argument', $._command_tail_argument))),
       )),
+      // `times { x }`, `dependencies { … }`: a name and a closure.
+      seq(
+        field('receiver', $.identifier),
+        field('argument', $.closure),
+        repeat(seq(',', field('argument', $._command_tail_argument))),
+      ),
     ),
 
-    _command_head_argument: $ => prec(-1, $._expression),
+    // `prec`: a name after a command continues the innermost chain.
+    _command_chain_call: $ => prec(1, seq(
+      // `a b c() d e` is `a(b).c().d(e)`.
+      field('object', choice($.command_chain, alias($._command_chain_invocation, $.method_invocation))),
+      field('field', $._command_chain_name),
+    )),
+
+    // A rule of its own so that the reserved words also apply where the
+    // name is the look-ahead that ends the previous command.
+    _command_chain_name: $ => reserved('command_name', $.identifier),
 
     // `System.setProperty k, v`: a dotted receiver, built apart from
     // the expression-level field_access so that it never competes with
     // `x as java.util.Map` and friends.
     _command_receiver_path: $ => seq(
-      field('object', choice(
-        $.identifier,
-        alias($._command_receiver_path, $.field_access),
-        // `a.getB().c x, y`, `new File(f).withWriter 'UTF-8', { … }`
-        alias($._command_receiver_call, $.method_invocation),
-        $.object_creation_expression,
-        // `((Validator) v).validate target, errors`
-        $.parenthesized_expression,
-      )),
+      field('object', $._command_receiver_object),
       '.',
-      field('field', $.identifier),
+      field('field', $._command_path_name),
+    ),
+
+    // `log."$type" text`: a string names the method too
+    // (GroovyParser.g4 `namePart`).
+    _command_path_name: $ => choice(
+      $.identifier,
+      alias($.string_literal, $.quoted_identifier),
+    ),
+
+    _command_receiver_object: $ => choice(
+      $.identifier,
+      alias($._command_receiver_path, $.field_access),
+      alias($._command_receiver_safe_path, $.safe_navigation_expression),
+      alias($._command_receiver_spread_path, $.spread_dot_expression),
+      alias($._command_receiver_field_path, $.direct_field_access_expression),
+      // `a.getB().c x, y`, `new File(f).withWriter 'UTF-8', { … }`
+      alias($._command_receiver_call, $.method_invocation),
+      // `result[name].addAll xs`
+      alias($._command_receiver_subscript, $.subscript_expression),
+      $.object_creation_expression,
+      // `((Validator) v).validate target, errors`
+      $.parenthesized_expression,
+      // `[a, b].collect { it.v } every { it }`, `1.upto 9, { }`,
+      // `"abc".contains x`
+      $.list_literal,
+      $.map_literal,
+      $.number_literal,
+      $.string_literal,
     ),
 
     // `session?.setAttribute k, v`, `configurations.all*.exclude group: 'g'`
     _command_receiver_safe_path: $ => seq(
-      field('object', choice($.identifier, alias($._command_receiver_path, $.field_access))),
+      field('object', $._command_receiver_object),
       '?.',
-      field('property', $.identifier),
+      field('property', $._command_path_name),
     ),
 
     _command_receiver_spread_path: $ => seq(
-      field('object', choice($.identifier, alias($._command_receiver_path, $.field_access))),
+      field('object', $._command_receiver_object),
       '*.',
-      field('property', $.identifier),
+      field('property', $._command_path_name),
     ),
 
+    // `result.@aces.addAll xs`: a field read past its getter.
+    _command_receiver_field_path: $ => seq(
+      field('object', $._command_receiver_object),
+      choice('.@', '?.@', '*.@'),
+      field('field', $._command_path_name),
+    ),
+
+    _command_receiver_subscript: $ => seq(
+      field('object', choice(
+        $.identifier,
+        alias($._command_receiver_path, $.field_access),
+        // `match[0][1].replace '/', '.'`
+        alias($._command_receiver_subscript, $.subscript_expression),
+      )),
+      $._sameline_bracket,
+      '[',
+      field('index', $._expression),
+      repeat(seq(',', $._expression)),
+      ']',
+    ),
+
+    // `object.get(k) is NULL`: a name after a call applies to its
+    // result, `object.get(k).is(NULL)`.
+    _command_receiver_after_call: $ => seq(
+      field('object', alias($._command_receiver_call, $.method_invocation)),
+      field('field', $.identifier),
+    ),
+
+    // `wopr(1, 2) withIngress([a, b])` is `wopr(1, 2).withIngress([a, b])`
+    // (GroovyParser.g4 `commandArgument: commandPrimary pathElement+`).
+    _command_call_after_call: $ => prec.right(seq(
+      $._command_path_start,
+      field('function', alias($._command_receiver_after_call, $.field_access)),
+      commandCallArguments($),
+    )),
+
+    // `Blocking.get {` NEWLINE `…` NEWLINE `} then { … }`: a name after
+    // a call, on the line where the call ends, is called on its result,
+    // `Blocking.get({ … }).then({ … })` (GroovyParser.g4
+    // `commandArgument`). The scanner sees a call on one line ahead
+    // (`_command_receiver_after_call`); this continues one that spans
+    // lines, after the parser has read it. `prec`: as in
+    // `_command_chain_call`, the name continues the innermost call.
+    _command_receiver_after_invocation: $ => prec(1, seq(
+      field('object', choice(
+        $.method_invocation,
+        alias($._command_call_after_call, $.method_invocation),
+        alias($._command_call_after_invocation, $.method_invocation),
+      )),
+      // `xs.stream()` … `.filter {` NEWLINE `}` NEWLINE `.collect toList()`:
+      // or a path, then a command argument (GroovyParser.g4
+      // `commandExpression`), which the scanner checks before the dot as
+      // it does at statement start.
+      optional(seq($._late_path_start, '.')),
+      field('field', $._command_chain_name),
+    )),
+
+    // `flux(a,` NEWLINE `b) map(f) subscribe{ … }`, `} onError(E) { … }`:
+    // arguments and closures as in method_invocation.
+    _command_call_after_invocation: $ => prec.right(seq(
+      field('function', alias($._command_receiver_after_invocation, $.field_access)),
+      commandCallArguments($),
+    )),
+
+    // `queue.chainWith {it * 2} chainWith {it + 1}`: closures as in
+    // method_invocation.
     _command_receiver_call: $ => seq(
       field('function', choice(
         $.identifier,
         alias($._command_receiver_path, $.field_access),
+        alias($._command_receiver_safe_path, $.safe_navigation_expression),
+        alias($._command_receiver_spread_path, $.spread_dot_expression),
       )),
-      field('arguments', $.argument_list),
+      choice(
+        field('arguments', $.argument_list),
+        seq(field('arguments', $.argument_list), $.closure),
+        field('arguments', $.closure),
+      ),
     ),
+
+    // `select all build()`, `from n in xs select (n + 1)`: a name with
+    // arguments after a command is called on its result
+    // (GroovyParser.g4 `commandArgument: commandPrimary pathElement+`).
+    _command_chain_invocation: $ => prec.right(1, seq(
+      field('function', alias($._command_chain_call, $.field_access)),
+      commandCallArguments($),
+    )),
 
     // Command expression as a value: `def r = getService "Fred", Runnable`,
     // `env.X = sh script: 'ls', returnStdout: true`, `def m = Mock Foo`.
     _command_value: $ => choice(
       $.command_chain,
       alias($._single_argument_command, $.command_chain),
+      // `def d = drink more milk`
+      alias($._command_chain_call, $.field_access),
+      alias($._command_chain_invocation, $.method_invocation),
+      alias($._command_call_after_call, $.method_invocation),
+      alias($._command_call_after_invocation, $.method_invocation),
     ),
 
     _single_argument_command: $ => seq(
@@ -398,29 +681,12 @@ module.exports = grammar({
     _command_tail_argument: $ => choice(
       $._expression,
       alias($.command_named_argument, $.named_argument),
-    ),
-
-    // A literal argument may also start a longer expression
-    // (`assertEquals "a" + b, c`): declared conflict, so GLR keeps both.
-    _command_argument: $ => choice(
-      $.string_literal,
-      $.number_literal,
-      $.boolean_literal,
-      $.null_literal,
-      $.closure,
-      // §5.5 / divergence #5 — named arguments in command position
-      // (`sh script: 'ls', returnStdout: true`, `archiveArtifacts
-      // artifacts: 'x'`): the dominant Jenkins/Gradle idiom. Aliased
-      // to named_argument so consumers see one kind. The key is a
-      // bare identifier; prec.dynamic lets the GLR fork beat the
-      // expression_statement + labeled_statement mis-parse only when
-      // a `:` actually follows the key — plain `foo bar` commands
-      // never reach this rule because the fork dies without a colon.
-      alias($.command_named_argument, $.named_argument),
+      // `bridgedClasses *supportClasses, x`
+      $.spread_arguments,
     ),
 
     command_named_argument: $ => prec.dynamic(1, seq(
-      field('key', choice($.identifier, $.string_literal)),
+      field('key', choice($.identifier, $.string_literal, $._keyword_map_key)),
       ':',
       field('value', $._expression),
     )),
@@ -436,7 +702,7 @@ module.exports = grammar({
     labeled_statement: $ => prec(1, seq(
       field('label', $.identifier),
       ':',
-      field('statement', $._statement),
+      statementBody($, 'statement'),
     )),
 
     // §4 — block of statements, used in control-flow bodies and
@@ -446,7 +712,7 @@ module.exports = grammar({
     // are valid alternatives (e.g. the body slot of `if` / `while`).
     block: $ => prec(1, seq(
       '{',
-      repeat(choice($._statement, ';')),
+      repeat($._statement_item),
       '}',
     )),
 
@@ -462,53 +728,43 @@ module.exports = grammar({
     if_statement: $ => prec.right(seq(
       'if',
       '(',
-      field('condition', $._expression),
+      // `if (msg.contains "x")`: GroovyParser.g4 `expressionInPar` holds
+      // a statement expression, a command included.
+      field('condition', choice($._expression, $._command_value)),
       ')',
-      field('consequence', choice($.block, $._statement)),
-      optional(';'),
-      optional(seq(
-        'else',
-        field('alternative', choice($.block, $._statement)),
-      )),
+      choice(
+        seq(
+          field('consequence', choice($.block, $._compound_statement)),
+          optional(';'),
+          optional($._else_clause),
+        ),
+        seq(field('consequence', $._simple_statement), $._terminator, optional($._else_clause)),
+        // `if (x) a() else b()`: `else` may follow on the same line.
+        seq(field('consequence', $._simple_statement), $._else_clause),
+      ),
     )),
 
-    // §4 — while loop. do-while lands separately.
-    while_statement: $ => seq(
-      'while',
-      '(',
-      field('condition', $._expression),
-      ')',
-      field('body', choice($.block, $._statement)),
-    ),
+    _else_clause: $ => seq('else', statementBody($, 'alternative')),
 
-    // §4 — C-style for. init / condition / update slots all
-    // optional; bare `for (;;)` is the infinite-loop idiom. The init
-    // slot accepts a single expression (`i = 0`) or a variable
-    // declaration (`int i = 0`, `def i = 0`, incl. multiple
-    // declarators). Apache `GroovyParser.g4` `forInit:
-    // localVariableDeclaration | expressionList` also allows a
-    // comma-separated expression list (`i = 0, j = 1`); that form is
-    // not yet supported.
-    for_statement: $ => seq(
-      'for',
-      '(',
-      optional(field('init', choice($._expression, $.local_variable_declaration))),
-      ';',
-      optional(field('condition', $._expression)),
-      ';',
-      optional(field('update', $._expression)),
-      ')',
-      field('body', choice($.block, $._statement)),
-    ),
+    // §4 — while loop. do-while lands separately. The loops come in two
+    // rules each, by the kind of body (see loopBody).
+    while_statement: $ => seq(...whileHeader($), loopBody($, false)),
+    _simple_while_statement: $ => seq(...whileHeader($), loopBody($, true)),
+
+    for_statement: $ => seq(...forHeader($), loopBody($, false)),
+    _simple_for_statement: $ => seq(...forHeader($), loopBody($, true)),
 
     // §4 — do-while. Body is required; condition follows the body.
-    // `optional(';')` lets a braceless body be terminated before
-    // `while` (`do a(); while (c)`, the Java/Groovy `do S while (e);`
-    // form); without it the `;` errors since `while` is required next.
+    // The optional terminator lets a body be ended before `while`
+    // (`do a(); while (c)`, the Java/Groovy `do S while (e);` form,
+    // and `while` on the next line: `DO nls statement nls WHILE`).
     do_while_statement: $ => seq(
       'do',
-      field('body', choice($.block, $._statement)),
-      optional(';'),
+      choice(
+        seq(field('body', choice($.block, $._compound_statement)), optional($._terminator)),
+        // `do a() while (c)`: `while` may follow on the same line.
+        seq(field('body', $._simple_statement), optional($._terminator)),
+      ),
       'while',
       '(',
       field('condition', $._expression),
@@ -544,9 +800,39 @@ module.exports = grammar({
     // body. `yield` is a contextual keyword (§5.2) so it remains
     // a usable identifier elsewhere — tree-sitter's word:
     // directive resolves the ambiguity.
-    yield_statement: $ => prec.right(seq(
+    // GroovyParser.g4 `{ inSwitchExpressionLevel > 0 }? yieldStatement`:
+    // `yield` starts a statement in a case body (`_case_yield`) only;
+    // elsewhere it names a method, `yield 'text'` in a markup template is
+    // `yield('text')` (`_yield_command`). The precedences rank the three
+    // readings of `yield x`: `_case_yield`, then `_yield_command`, then
+    // this rule, which no input reaches any more.
+    yield_statement: $ => prec.right(-2, seq(
       'yield',
       $._expression,
+    )),
+
+    _case_yield: $ => prec.right(0, seq(
+      'yield',
+      $._expression,
+    )),
+
+    _yield_command: $ => prec.right(-1, seq(
+      field('receiver', alias('yield', $.identifier)),
+      field('argument', $._expression),
+    )),
+
+    // A statement of a case body, where `yield` is a statement. `prec`:
+    // as for `block`, `case 1 -> { … }` is a block, not a closure.
+    _case_statement_item: $ => prec(1, choice(
+      $._statement_item,
+      seq(alias($._case_yield, $.yield_statement), $._terminator),
+    )),
+
+    // `case 1 -> { log(); yield 2 }`
+    _case_block: $ => prec(1, seq(
+      '{',
+      repeat($._case_statement_item),
+      '}',
     )),
 
     // §4 — power-assert: `assert e` or `assert e : msg`. The colon
@@ -576,10 +862,14 @@ module.exports = grammar({
     // are typed or `def`-style declarators with required `=`
     // initializer (per Java-style try-with-resources). Multiple
     // resources separated by `;`.
+    // Resources are separated by `;` or a newline (GroovyParser.g4
+    // `resourceList: resource (sep resource)*`).
+    // `try (reader) { … }`: a resource may be an existing variable
+    // (GroovyParser.g4 `resource: … | expression`, a variable access).
     resource_specification: $ => seq(
       '(',
-      $.resource,
-      repeat(seq(';', $.resource)),
+      choice($.resource, $.identifier),
+      repeat(seq(choice(';', $._automatic_separator), choice($.resource, $.identifier))),
       optional(';'),
       ')',
     ),
@@ -596,8 +886,13 @@ module.exports = grammar({
     catch_clause: $ => seq(
       'catch',
       '(',
-      // `catch (e)` — an untyped catch parameter is the bare name.
-      field('parameter', choice($.catch_formal_parameter, $.identifier)),
+      // `catch (e)` — an untyped catch parameter is the bare name, which
+      // may carry modifiers (`catch (final e)`, GroovyParser.g4
+      // `catchClause: CATCH LPAREN variableModifiersOpt catchType? identifier`).
+      choice(
+        field('parameter', $.catch_formal_parameter),
+        seq(optional($._modifiers), field('parameter', $.identifier)),
+      ),
       ')',
       field('body', $.block),
     ),
@@ -679,29 +974,36 @@ module.exports = grammar({
     ),
 
     type_parameter: $ => seq(
+      repeat($.annotation),
       field('name', alias($.identifier, $.type_identifier)),
+      // `<T extends @Ann Book>`: where only a type can follow, it may be
+      // annotated (GroovyParser.g4 `type: annotationsOpt …`), as in
+      // supertypes and wildcard bounds.
       optional(seq(
         'extends',
+        repeat($.annotation),
         $._type,
-        repeat(seq('&', $._type)),
+        repeat(seq('&', repeat($.annotation), $._type)),
       )),
     ),
 
     // §4 — class has a single super and zero-or-more interfaces.
-    superclass: $ => seq('extends', $._type),
+    superclass: $ => seq('extends', repeat($.annotation), $._type),
 
     super_interfaces: $ => seq(
       'implements',
+      repeat($.annotation),
       $._type,
-      repeat(seq(',', $._type)),
+      repeat(seq(',', repeat($.annotation), $._type)),
     ),
 
     // §4 — trait / interface extend multiple interfaces (no
     // `implements` keyword in that position).
     extends_interfaces: $ => seq(
       'extends',
+      repeat($.annotation),
       $._type,
-      repeat(seq(',', $._type)),
+      repeat(seq(',', repeat($.annotation), $._type)),
     ),
 
     // §4 — Java-style modifiers. Each one is a hard reserved
@@ -749,26 +1051,25 @@ module.exports = grammar({
     _annotation_type_body: $ => seq(
       '{',
       repeat(choice(
-        $._class_member,
+        $._class_member_item,
         alias($._annotation_element, $.method_declaration),
-        ';',
       )),
       '}',
     ),
 
     // prec(3): after `value()`, `default` belongs to this element (a
     // method_declaration, prec 2, would otherwise end there). As in
-    // method_declaration, the same-line marker is only accepted after a
-    // non-empty prefix.
+    // method_declaration, the same-line marker may precede the name.
     _annotation_element: $ => {
       const tail = [
-        field('name', $._property_name),
+        field('name', $._method_name),
         field('parameters', $.formal_parameters),
         'default',
-        field('default', $._expression),
+        // `Net net() default @Net` (GroovyParser.g4 `elementValue`)
+        field('default', choice($._expression, $.annotation)),
       ];
       return prec(3, choice(
-        seq(choice('def', field('return_type', $._type)), ...tail),
+        seq(choice('def', seq(field('return_type', $._type), optional($._sameline_ident))), ...tail),
         seq(
           $._modifiers,
           choice('def', seq(field('return_type', $._type), optional($._sameline_ident))),
@@ -785,13 +1086,20 @@ module.exports = grammar({
     // a no-op member. `;` is anonymous, so it never appears in the AST.
     class_body: $ => seq(
       '{',
-      repeat(choice($._class_member, ';')),
+      repeat($._class_member_item),
       '}',
+    ),
+
+    // A field declaration ends at `;` or a newline, like a statement
+    // (`def x` NEWLINE `node() { }` is a field and a method).
+    _class_member_item: $ => choice(
+      ';',
+      seq($.field_declaration, $._terminator),
+      seq($._class_member, optional($._automatic_separator)),
     ),
 
     _class_member: $ => choice(
       $.method_declaration,
-      $.field_declaration,
       $.constructor_declaration,
       $.static_initializer,
       // Instance initializer (`new HashMap() {{ put(k, v) }}`).
@@ -819,6 +1127,10 @@ module.exports = grammar({
     // readings until the body (or its absence) decides.
     constructor_declaration: $ => prec.dynamic(1, prec.right(seq(
       optional($._modifiers),
+      // `def Point(x, y) { … }`: `def` is a modifier (GroovyParser.g4
+      // `modifier`); a capitalised name is the constructor, a lowercase
+      // one a method (see the scanner's TYPELESS_METHOD_START).
+      optional('def'),
       field('name', $.identifier),
       field('parameters', $.formal_parameters),
       optional($.throws_clause),
@@ -842,7 +1154,7 @@ module.exports = grammar({
       seq(
         choice(
           'def',
-          field('type', $._type),
+          seq(field('type', $._type), $._sameline_ident),
           seq('def', field('type', $._type), $._sameline_ident),
         ),
         $.variable_declarator,
@@ -850,9 +1162,10 @@ module.exports = grammar({
       ),
       // `static final ANSWER = 42`, `private def x`, `@Inject Foo foo`:
       // after annotations or modifiers, `def` and the type are optional.
+      // Groovy counts `def` among the modifiers (GroovyParser.g4
+      // `modifier`), so it may also come first: `def public String name`.
       seq(
-        declarationPrefix($),
-        optional('def'),
+        choice(seq('def', declarationPrefix($)), seq(declarationPrefix($), optional('def'))),
         optional(seq(field('type', $._type), $._sameline_ident)),
         $.variable_declarator,
         repeat(seq(',', $.variable_declarator)),
@@ -867,7 +1180,7 @@ module.exports = grammar({
     // method rather than a `def f` variable followed by `(…) { … }`.
     method_declaration: $ => {
       const tail = [
-        field('name', $._property_name),
+        field('name', $._method_name),
         field('parameters', $.formal_parameters),
         optional($.throws_clause),
         optional(field('body', $.block)),
@@ -877,8 +1190,18 @@ module.exports = grammar({
           optional(field('type_parameters', $.method_type_parameters)),
           choice(
             'def',
-            field('return_type', $._type),
+            seq('def', $._typeless_method_start),
+            seq(field('return_type', $._type), $._sameline_ident),
+            // `String` NEWLINE `name() { }` (`returnType nls methodName`)
+            // declares only outside a block, where Groovy allows no
+            // method: `then: a.b` NEWLINE `c()` is two statements.
+            prec.dynamic(-1, field('return_type', $._type)),
             seq('def', field('return_type', $._type), optional($._sameline_ident)),
+            // `def static next()`: `def` is a modifier too (see field_declaration).
+            seq('def', $._modifiers, choice(
+              seq(field('return_type', $._type), optional($._sameline_ident)),
+              $._typeless_method_start,
+            )),
           ),
           ...tail,
         ),
@@ -892,11 +1215,15 @@ module.exports = grammar({
         seq(
           declarationPrefix($),
           optional(field('type_parameters', $.method_type_parameters)),
-          optional(choice(
+          choice(
             'def',
+            seq('def', $._typeless_method_start),
             seq(field('return_type', $._type), optional($._sameline_ident)),
             seq('def', field('return_type', $._type), optional($._sameline_ident)),
-          )),
+            // `protected initAnt() { … }`: no return type. A capitalised
+            // name is a constructor (see the scanner).
+            $._typeless_method_start,
+          ),
           ...tail,
         ),
         seq(
@@ -909,13 +1236,33 @@ module.exports = grammar({
       ));
     },
 
+    // `private BOUND(x) { … }` outside a class: AstBuilder
+    // visitMethodDeclaration makes a declaration a constructor only in a
+    // class whose name it has, so in a script a capitalised name with
+    // modifiers and no return type is a method too.
+    _script_method_declaration: $ => prec.right(2, seq(
+      declarationPrefix($),
+      optional(field('type_parameters', $.method_type_parameters)),
+      $._script_method_start,
+      field('name', $.identifier),
+      field('parameters', $.formal_parameters),
+      optional($.throws_clause),
+      optional(field('body', $.block)),
+    )),
+
     _default_method_declaration: $ => prec.right(seq(
       optional($._modifiers),
       'default',
       optional($._modifiers),
       optional(field('type_parameters', $.method_type_parameters)),
-      field('return_type', $._type),
-      field('name', $._property_name),
+      choice(
+        field('return_type', $._type),
+        // `default configurationFor(String s) { … }`: `default` is a
+        // modifier (GroovyParser.g4 `classOrInterfaceModifier`), so the
+        // return type may be left out.
+        $._typeless_method_start,
+      ),
+      field('name', $._method_name),
       field('parameters', $.formal_parameters),
       optional($.throws_clause),
       optional(field('body', $.block)),
@@ -954,8 +1301,10 @@ module.exports = grammar({
     // (`name = expr`).
     formal_parameter: $ => seq(
       optional($._modifiers),
-      optional('def'),
-      optional(field('type', choice($._type, $.varargs_type))),
+      // `def` and `var` are variable modifiers (GroovyParser.g4 `variableModifier`).
+      optional(choice('def', 'var')),
+      // `newParser(... args)`: varargs need no type.
+      optional(choice(field('type', choice($._type, $.varargs_type)), '...')),
       field('name', $._variable_name),
       optional(seq('=', field('default', $._expression))),
     ),
@@ -980,20 +1329,29 @@ module.exports = grammar({
       optional(seq(
         $.enum_constant,
         repeat(seq(',', $.enum_constant)),
-        optional(','),
+        // A newline may end the constants, like a field declaration
+        // (never right after a `,`: the list goes on).
+        optional(choice(',', $._automatic_separator)),
       )),
       // Groovy allows the `;` after the constants to be left out.
-      repeat(choice($._class_member, ';')),
+      repeat($._class_member_item),
       '}',
     ),
 
-    enum_constant: $ => seq(
+    // `prec.dynamic`: the constants come first in an enum body, so
+    // `@Deprecated OLD, NEW` there is constants, not an annotated field,
+    // and after a `,` `B(x, y) { … }` is a constant, not a constructor
+    // (GroovyParser.g4 `enumConstants` is greedy).
+    enum_constant: $ => prec.dynamic(2, prec.right(seq(
       // `@Deprecated OLD,` (modifiers are accepted, as in a member
       // prefix, to keep one parse path for the two)
       optional($._modifiers),
       field('name', $.identifier),
       optional(field('arguments', $.argument_list)),
-    ),
+      // `RED { String toString() { 'r' } }`: a constant's own class body
+      // (`prec.right`: the `{` opens it, not an initializer block).
+      optional(field('body', $.class_body)),
+    ))),
 
     // §4 — record (Groovy 4+). `record Name(Type a, Type b) [{ body }]`.
     // `record` is a contextual keyword — tree-sitter's word: directive
@@ -1002,7 +1360,10 @@ module.exports = grammar({
       optional($._modifiers),
       'record',
       field('name', $.identifier),
+      // `record Point(double x) implements Serializable { }`
+      // (GroovyParser.g4 `classDeclaration`).
       field('components', $.record_components),
+      optional($.super_interfaces),
       optional(field('body', $.class_body)),
     )),
 
@@ -1015,14 +1376,21 @@ module.exports = grammar({
       ')',
     ),
 
+    // `@Nullable String href`, `String name = 'x'`: annotations,
+    // modifiers and a default, as on a parameter (GroovyParser.g4
+    // `formalParameter`).
     record_component: $ => seq(
+      optional($._modifiers),
       field('type', $._type),
       field('name', $.identifier),
+      optional(seq('=', field('default', $._expression))),
     ),
 
     // §4 — package and import. Trailing `;` is optional in Groovy;
     // we accept both forms by not requiring it.
     package_declaration: $ => seq(
+      // `@Configuration package a.b` (package-info.groovy), as on an import
+      optional($._modifiers),
       'package',
       field('name', $.qualified_name),
     ),
@@ -1062,29 +1430,41 @@ module.exports = grammar({
         $.variable_declarator,
         repeat(seq(',', $.variable_declarator)),
       ),
+      // `String s = x`, `int start, end = 0`, `List<String> names`:
+      // the scanner has already told `Type name` from a `foo bar`
+      // command (Groovy's isInvalidLocalVariableDeclaration). As in
+      // the forms above, the name is on the type's line: `a.b` NEWLINE
+      // `c = 1` is two statements.
       seq(
         field('type', $._type),
-        $._initialized_declarator,
-        repeat(seq(',', $._initialized_declarator)),
+        $._sameline_ident,
+        $._declarator,
+        repeat(seq(',', $._declarator)),
       ),
       // `final x = 1`, `final String s`, `@Field def x`,
       // `@Library('lib') _`: modifiers and annotations make the
       // declaration explicit, so the type and initializer are optional.
+      // `def final x = 1`: `def` and `var` are modifiers too, so they may
+      // come first (as in field_declaration).
       seq(
-        declarationPrefix($),
-        optional(choice('def', 'var')),
+        choice(
+          seq(choice('def', 'var'), declarationPrefix($)),
+          seq(declarationPrefix($), optional(choice('def', 'var'))),
+        ),
         optional(seq(field('type', $._type), $._sameline_ident)),
         $.variable_declarator,
         repeat(seq(',', $.variable_declarator)),
       ),
-      // `int[] buf`, `List<String> names`: an array or generic type
-      // cannot end an expression statement, so no initializer is needed.
-      seq(
-        field('type', choice($.array_type, $.generic_type)),
-        field('name', $.identifier),
-        repeat(seq(',', field('name', $.identifier))),
-      ),
     )),
+
+    _declarator: $ => choice(
+      $._initialized_declarator,
+      // A typed closure parameter's precedence: `{ int w, h` stays
+      // open until `->` or the end of the statement decides.
+      prec(PREC.ASSIGN + 1, field('name', $.identifier)),
+      // `Record record`: contextual keywords as names, as in `_variable_name`.
+      prec.dynamic(1, prec(-1, field('name', alias(choice('record', 'pipeline', 'var', 'trait'), $.identifier)))),
+    ),
 
     _initialized_declarator: $ => seq(
       field('name', $._variable_name),
@@ -1094,7 +1474,10 @@ module.exports = grammar({
 
     variable_declarator: $ => seq(
       field('name', $._variable_name),
-      optional(seq('=', field('value', choice($._expression, $._command_value)))),
+      optional(choice(
+        seq('=', field('value', choice($._expression, $._command_value))),
+        $._declarator_sentinel,
+      )),
     ),
 
     // `def (String a, int b) = list`: a multiple-assignment target may
@@ -1119,13 +1502,15 @@ module.exports = grammar({
     // later (it shares a prefix with parenthesized_expression and
     // needs a conflict declaration).
     multi_assignment_declaration: $ => seq(
+      // `final def (Utils u, Map m) = make()`
+      optional($._modifiers),
       'def',
       '(',
       choice($.variable_declarator, alias($._typed_variable_declarator, $.variable_declarator)),
       repeat(seq(',', choice($.variable_declarator, alias($._typed_variable_declarator, $.variable_declarator)))),
       ')',
       '=',
-      field('value', $._expression),
+      field('value', choice($._expression, $._command_value)),
     ),
 
     // §4 / §10 row #37 — Jenkins-style `pipeline { … }` block.
@@ -1148,34 +1533,18 @@ module.exports = grammar({
       optional(field('arguments', $.argument_list)),
     ),
 
-    // §4 — `for (x in xs)`. Untyped variable for v1. Typed
-    // (`for (Type x in xs)`) lands later. The `in` keyword here
-    // is a structural delimiter, not the membership_expression
-    // operator — context disambiguates because the for-header is
-    // not an expression position.
-    for_in_statement: $ => seq(
-      'for',
-      '(',
-      // `for (x in xs)`, `for (String s in xs)`, `for (def x : xs)`,
-      // `for (final Map.Entry<K, V> e : map)`.
-      optional(choice(
-        seq(
-          declarationPrefix($),
-          optional('def'),
-          optional(seq(field('type', $._type), optional($._sameline_ident))),
-        ),
-        'def',
-        field('type', $._type),
-        seq('def', field('type', $._type)),
-      )),
-      field('variable', $._variable_name),
-      choice('in', ':'),
-      field('value', $._expression),
-      ')',
-      field('body', choice($.block, $._statement)),
-    ),
+    for_in_statement: $ => seq(...forInHeader($), loopBody($, false)),
+    _simple_for_in_statement: $ => seq(...forInHeader($), loopBody($, true)),
 
-    expression_statement: $ => $._expression,
+    // `take 2 pills`: an odd-length command chain ends with a property
+    // read, `take(2).pills`.
+    expression_statement: $ => choice(
+      $._expression,
+      alias($._command_chain_call, $.field_access),
+      alias($._command_chain_invocation, $.method_invocation),
+      alias($._command_call_after_call, $.method_invocation),
+      alias($._command_call_after_invocation, $.method_invocation),
+    ),
 
     // §3.2 PRIMARY — minimal alternative set for now. Every primary
     // expression form from §3.2 / §5 will land in this choice over
@@ -1263,7 +1632,7 @@ module.exports = grammar({
       // `case 'a', 'b':` (Groovy 4)
       repeat(seq(',', $._expression)),
       ':',
-      repeat(choice($._statement, ';')),
+      repeat($._case_statement_item),
     ),
 
     // The arrow body may be terminated by `;` (`case 1 -> foo();`),
@@ -1275,15 +1644,21 @@ module.exports = grammar({
       field('value', $._expression),
       repeat(seq(',', $._expression)),
       '->',
-      field('body', choice($.block, $._statement)),
-      optional(';'),
+      $._arrow_case_body,
+    ),
+
+    // `case 1 -> a default -> b`: the next label may follow on the same
+    // line (GroovyParser.g4 `switchBlockStatementExpressionGroup`).
+    _arrow_case_body: $ => choice(
+      seq(field('body', choice(alias($._case_block, $.block), $._compound_statement)), optional($._terminator)),
+      seq(field('body', choice($._simple_statement, alias($._case_yield, $.yield_statement))), optional($._terminator)),
     ),
 
     switch_default: $ => seq(
       'default',
       choice(
-        seq(':', repeat(choice($._statement, ';'))),
-        seq('->', field('body', choice($.block, $._statement)), optional(';')),
+        seq(':', repeat($._case_statement_item)),
+        seq('->', $._arrow_case_body),
       ),
     ),
 
@@ -1392,6 +1767,8 @@ module.exports = grammar({
     // and the class body wins (prec.dynamic) whenever it parses.
     object_creation_expression: $ => prec(PREC.PRIMARY, seq(
       'new',
+      // `new @Ann Foo<@Ann T>()`: type annotations (GroovyParser.g4 `createdName`)
+      repeat($.annotation),
       field('type', $._type),
       field('arguments', $.argument_list),
       // Anonymous inner class: `new Runnable() { void run() { … } }`.
@@ -1431,7 +1808,9 @@ module.exports = grammar({
 
     dimensions_expr: $ => seq(optional($._sameline_bracket), '[', $._expression, ']'),
 
-    array_initializer: $ => prec(1, seq(
+    // prec(2): nested `{ }` in an initializer is an initializer, not a
+    // block or closure statement.
+    array_initializer: $ => prec(2, seq(
       '{',
       optional(seq(
         choice($._expression, $.array_initializer),
@@ -1446,12 +1825,18 @@ module.exports = grammar({
     // by tree-sitter's GLR; declared as a conflict if needed).
     // PREC.UNARY right-associative so `(Foo) -x` parses as
     // `(Foo)(-x)` and the type binds to the rightward expression.
-    parenthesized_type_cast: $ => prec.right(PREC.UNARY, seq(
+    // prec.dynamic: as in Groovy (GroovyParser.g4 `castExprAlt` comes
+    // before `postfixExprAlt`), `(int) (a / b)` is a cast, not a call
+    // on a parenthesised expression.
+    // The value is on the line of the `)` (GroovyParser.g4 `castExprAlt`
+    // has no `nls`): `xs << (closure)` NEWLINE `xs << y` is no cast.
+    parenthesized_type_cast: $ => prec.dynamic(1, prec.right(PREC.UNARY, seq(
       '(',
       field('type', $._type),
       ')',
+      $._sameline_any,
       field('value', $._expression),
-    )),
+    ))),
 
     // §4 — `_type`. Supports unqualified type identifiers,
     // qualified types (`java.util.List`), array types
@@ -1480,7 +1865,8 @@ module.exports = grammar({
 
     array_type: $ => prec(PREC.ARRAY_TYPE, seq(
       $._type,
-      optional($._sameline_bracket),
+      // `String @NonNull []`: an annotated dimension (GroovyParser.g4 `emptyDims`)
+      optional(choice($._sameline_bracket, repeat1($.annotation))),
       '[',
       ']',
     )),
@@ -1509,15 +1895,18 @@ module.exports = grammar({
       '>',
     ),
 
-    _type_argument: $ => choice(
-      $._type,
-      $.wildcard,
+    // `Map<String, @Nullable String>` (GroovyParser.g4 `typeArgument:
+    // annotationsOpt type`).
+    _type_argument: $ => seq(
+      repeat($.annotation),
+      choice($._type, $.wildcard),
     ),
 
     wildcard: $ => seq(
       '?',
       optional(seq(
         choice('extends', 'super'),
+        repeat($.annotation),
         $._type,
       )),
     ),
@@ -1577,9 +1966,19 @@ module.exports = grammar({
     // *quoted identifier*: a string literal that escapes spaces,
     // keywords, or special chars. `map."key with spaces"` and
     // `def "abstract"() { … }` both rely on this.
+    _method_name: $ => choice(
+      reserved('method_name', $.identifier),
+      alias($.string_literal, $.quoted_identifier),
+      // `def record(String s)`.
+      prec(-1, alias(choice('record', 'pipeline', 'var', 'trait'), $.identifier)),
+    ),
+
     _property_name: $ => choice(
       $.identifier,
       alias($.string_literal, $.quoted_identifier),
+      // `map.(key) = v`, `p?.(name)`: a computed name (GroovyParser.g4
+      // `dynamicMemberName: parExpression | gstring`).
+      $.parenthesized_expression,
       // `Foo.class` (class literal).
       alias('class', $.identifier),
       // `def record(String s)`, `x.pipeline`.
@@ -1627,16 +2026,29 @@ module.exports = grammar({
       // Trailing closure: `stage('x') { … }`, `xs.each { … }`,
       // `list.collect { it * 2 }.sum()`. A bare `name { … }` at
       // statement start stays a command_chain (pinned by the corpus).
-      prec.left(PREC.POSTFIX + 1, seq(
+      // Every closure that follows is an argument of the same call,
+      // `and { a } { b }` is `and({ a }, { b })` (AstBuilder
+      // visitPathElement), hence `prec.right`.
+      prec.right(PREC.POSTFIX + 1, seq(
         field('function', $._expression),
         field('arguments', $.argument_list),
-        $.closure,
+        $._trailing_closures,
       )),
-      prec.dynamic(-1, prec.left(PREC.POSTFIX + 1, seq(
+      prec.dynamic(-1, prec.right(PREC.POSTFIX + 1, seq(
         field('function', $._expression),
         field('arguments', $.closure),
+        optional($._trailing_closures),
       ))),
     ),
+
+    // The closures that follow a call, `and { a } { b } { c }`. Right
+    // recursion rather than `repeat`, so that `prec.right` keeps every
+    // closure in the same call (the left-recursive repeat rule has no
+    // precedence of its own, and `{ c }` started a call on the result).
+    _trailing_closures: $ => prec.right(PREC.POSTFIX + 1, seq(
+      $.closure,
+      optional($._trailing_closures),
+    )),
 
     // Java-style lambda (Groovy 3+): `x -> x * 2`, `(a, b) -> a + b`,
     // `() -> { … }`.
@@ -1665,8 +2077,11 @@ module.exports = grammar({
 
     _lambda_parameter: $ => seq(
       optional($._modifiers),
+      optional(choice('def', 'var')),
       optional(field('type', $._type)),
       field('name', $.identifier),
+      // `(Foo a, Bar b = null) -> …` (GroovyParser.g4 `formalParameter`)
+      optional(seq('=', field('default', $._expression))),
     ),
 
     // §3.2 / §5.11 — argument list. Positional args are `_expression`;
@@ -1675,12 +2090,23 @@ module.exports = grammar({
     // apart from positional values. Spread (`*expr`) lands later.
     argument_list: $ => seq(
       '(',
-      optional(seq(
-        $._argument,
-        repeat(seq(',', $._argument)),
-        optional(','),
+      optional(choice(
+        seq(
+          $._argument,
+          repeat(seq(',', $._argument)),
+          optional(','),
+        ),
+        // `or(b(e) or(c(e)))`: one command expression is a parenthesised
+        // argument (GroovyParser.g4 `argumentList` -> `parExpression`).
+        $._parenthesized_command,
       )),
       ')',
+    ),
+
+    _parenthesized_command: $ => choice(
+      $.command_chain,
+      alias($._command_call_after_call, $.method_invocation),
+      alias($._command_call_after_invocation, $.method_invocation),
     ),
 
     _argument: $ => choice(
@@ -1707,15 +2133,27 @@ module.exports = grammar({
     // `(a[b])[c]`.
     // The `[` must be on the object's line: `f()` NEWLINE `[1, 2].each
     // { … }` is a call followed by a list, as in Groovy.
-    subscript_expression: $ => prec.left(PREC.POSTFIX, seq(
-      field('object', $._expression),
-      $._sameline_bracket,
-      '[',
-      field('index', $._expression),
-      // `bean.properties['a', 'b']`: further indices.
-      repeat(seq(',', $._expression)),
-      ']',
-    )),
+    subscript_expression: $ => choice(
+      prec.left(PREC.POSTFIX, seq(
+        field('object', $._expression),
+        $._sameline_bracket,
+        '[',
+        field('index', $._expression),
+        // `bean.properties['a', 'b']`: further indices.
+        repeat(seq(',', $._expression)),
+        ']',
+      )),
+      // `[][]`: an empty index is a `getAt([])` call (GroovyParser.g4
+      // `indexPropertyArgs`), the index an empty list; after a type name,
+      // `Foo[]` is an array type.
+      prec.dynamic(-1, prec.left(PREC.POSTFIX, seq(
+        field('object', $._expression),
+        $._sameline_bracket,
+        field('index', alias($._empty_index, $.list_literal)),
+      ))),
+    ),
+
+    _empty_index: _ => seq('[', ']'),
 
     // `?[` is one token. `a ? [b] : c` (with space) still parses
     // as ternary plus list because tree-sitter's lexer never
@@ -1929,7 +2367,7 @@ module.exports = grammar({
     closure: $ => seq(
       '{',
       optional($.closure_parameters),
-      repeat(choice($._statement, ';')),
+      repeat($._statement_item),
       '}',
     ),
 
@@ -1942,30 +2380,33 @@ module.exports = grammar({
     ),
 
     // prec(PREC.ASSIGN + 1): `{ x -> … }` opens with a closure
-    // parameter, not with a lambda expression statement.
+    // parameter, not with a lambda expression statement. `{ ... values -> }`:
+    // varargs need no type.
     closure_parameter: $ => {
       const type = field('type', choice($._type, $.varargs_type));
-      // After annotations / modifiers / `def`, a local declaration may
-      // have produced the same-line marker before the name; accept it.
-      const head = name => [
-        choice(
-          seq(optional($._modifiers), optional('def')),
-          seq($._modifiers, optional('def'), type, optional($._sameline_ident)),
-          seq('def', type, optional($._sameline_ident)),
-          type,
-        ),
-        field('name', name),
-      ];
+      const name = choice(
+        $.identifier,
+        prec(-1, alias(choice('record', 'pipeline', 'var', 'trait'), $.identifier)),
+      );
+      // A local declaration may have produced the same-line marker
+      // before the name; accept it.
+      const typed = seq(type, optional($._sameline_ident));
+      const declared = choice(
+        seq($._modifiers, optional(choice('def', 'var'))),
+        choice('def', 'var'),
+        seq($._modifiers, optional(choice('def', 'var')), typed),
+        seq(choice('def', 'var'), typed),
+      );
       return choice(
         // Inlined name (not `_variable_name`) so that this rule's
         // precedence decides `{ x -> …}` at the name itself.
-        prec(PREC.ASSIGN + 1, seq(...head(choice(
-          $.identifier,
-          prec(-1, alias(choice('record', 'pipeline', 'var', 'trait'), $.identifier)),
-        )))),
+        prec(PREC.ASSIGN + 1, seq(optional(choice(typed, '...')), field('name', name))),
+        // `{ def a, b -> … }` reads as the declaration `def a, b` until
+        // `->` or the end of the line: no static precedence, GLR decides.
+        seq(declared, field('name', name)),
         // `{ String a, String b = 'x' -> … }`: no static precedence, so
         // GLR keeps `{ x = 1 }` (an assignment) alive next to it.
-        seq(...head($.identifier), '=', field('default', $._expression)),
+        seq(optional(choice(typed, '...', declared)), field('name', $.identifier), '=', field('default', $._expression)),
       );
     },
 
@@ -2007,17 +2448,24 @@ module.exports = grammar({
     },
 
     map_entry: $ => seq(
-      field('key', $._expression),
+      field('key', choice($._expression, $._keyword_map_key)),
       ':',
       field('value', $._expression),
     ),
+
+    // `[switch: 'on']`, `f(new: x)`: a keyword names the key
+    // (GroovyParser.g4 `mapEntryLabel: keywords | primary`). The other
+    // keywords cannot start an expression, so they are lexed as names
+    // there already.
+    _keyword_map_key: $ => alias(choice('switch', 'new'), $.identifier),
 
     // §5.11 — `*: expr` only inside a map literal. `*:` is a single
     // anonymous token (longest-match keeps it intact); a bare `*`
     // followed by a `:` colon outside this context would have to be
     // syntactically impossible by the surrounding rules.
     spread_map_entry: $ => seq(
-      '*:',
+      // `[*  : m]`: two tokens in Groovy (`MUL COLON`), spaces allowed.
+      choice('*:', seq('*', ':')),
       field('value', $._expression),
     ),
 
@@ -2031,7 +2479,11 @@ module.exports = grammar({
     // §3.2 PRIMARY — `( expr )`. Distinct from `parenthesized_type_cast`
     // (§5.15), which lands once we have `_type`. The parser disambiguates
     // by what's inside the parens.
-    parenthesized_expression: $ => seq('(', $._expression, ')'),
+    // `return (run service: 'x', with: m)`: a command too (GroovyParser.g4
+    // `parExpression: LPAREN enhancedStatementExpression rparen`), as the
+    // scanner tells it at statement start; never a bare `Type name`, which
+    // is a lambda parameter here (`(String s) -> s`).
+    parenthesized_expression: $ => seq('(', choice($._expression, $._parenthesized_command), ')'),
 
     // §3.2 — single `unary_expression` node kind but two precedence
     // alternatives, matching Apache §3.1:

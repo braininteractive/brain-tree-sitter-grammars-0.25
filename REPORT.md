@@ -1,7 +1,7 @@
 # Tree-sitter Grammar Collection — Delivery Report
 
 **Repository:** `github.com/braininteractive/brain-tree-sitter-grammars-0.25`
-**Authoritative tag:** `v0.25.0-fork.19` (the moving tag `latest` follows the newest release; VERSIONS.md has each release's notes)
+**Authoritative tag:** `v0.25.0-fork.20` (the moving tag `latest` follows the newest release; VERSIONS.md has each release's notes)
 **Report date:** 2026-08-01
 **Toolchain:** tree-sitter-cli 0.25.10 · Rust stable · clang
 
@@ -33,7 +33,7 @@ A single monorepo of **96 grammar directories / 99 crates** (several are dual-gr
 Every grammar is one Cargo line:
 
 ```toml
-<crate-name> = { git = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25", tag = "v0.25.0-fork.19" }
+<crate-name> = { git = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25", tag = "v0.25.0-fork.20" }
 ```
 
 Cargo locates each crate inside the monorepo by package name. One tag pins the
@@ -178,7 +178,8 @@ regression tests:
 | `v0.25.0-fork.16` | Batch checked on real scripts |
 | `v0.25.0-fork.17` | Batch: `call :label` targets are label references |
 | `v0.25.0-fork.18` | Sass and PowerShell checked against their own parsers |
-| **`v0.25.0-fork.19`** | **Build files and templates checked against their own parsers; Batch lone `)` (current)** |
+| `v0.25.0-fork.19` | Build files and templates checked against their own parsers; Batch lone `)` |
+| **`v0.25.0-fork.20`** | **Reported Bash and JavaScript faults fixed; Dockerfile, Liquid, Groovy and 17 more grammars (current)** |
 
 Published tags are never moved; each fix ships as a new tag.
 

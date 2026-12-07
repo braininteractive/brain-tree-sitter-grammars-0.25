@@ -9,6 +9,20 @@
 > **Rebase policy:** conform/tests-only diff, rebased onto upstream when it moves; retired
 > if upstream ships an equivalent 0.25-line release.
 > **Upstream PR:** pending where noted; n/a for pure pins.
+> **fork.20 — trees checked against elm-format's parser** (`elm-format --json`, 0.8.8): declarations,
+> imports, calls with their arity, negation, field access, lambdas, `let`, `case`, `if` chains,
+> records, lists, tuples, references, literals, patterns and types, with their positions. Local
+> corpus: 660 of 660 Elm files identical (the 8 others are e-mail messages named `.elm`); three
+> rounds of fresh repos (2,277 files) until two rounds found nothing new. Parse table 1,060 → 1,087
+> states; speed unchanged. node-types unchanged. Fix, as the Elm compiler reads it:
+> 1. A minus that touches the operand before it is subtraction: `n-1`, `a-b`, `f (n-1)` are binary
+>    expressions, not a call with a negated argument; a minus is a negation only after whitespace or
+>    at the start of an expression (`f -1`, `f -x`, `(-x)`, `[ -1 ]`). New external token, aliased to
+>    `operator_identifier`. Test: `fork.txt` "Subtraction without spaces".
+> Known limits (fork.20): Elm 0.18 syntax that 0.19 removed (custom operators such as `%`, `=>`,
+> `|:`; tuple constructors `(,)`; `infixl`/`infixr` declarations) is an ERROR, as in the Elm 0.19
+> compiler; binary operator chains stay flat (`bin_op_expr`), as upstream.
+> **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.md.
 
 [![Build Status](https://github.com/elm-tooling/tree-sitter-elm/actions/workflows/test.yml/badge.svg)](https://github.com/elm-tooling/tree-sitter-elm/actions/workflows/test.yml)
 

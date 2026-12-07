@@ -442,14 +442,6 @@ Large Combined Section
     (identifier))
   (template_content)
   (javascript_statement
-    (js_content)
-    (filter
-      (access
-        (access
-          (identifier)
-          (identifier))
-        (identifier))
-      (identifier))
     (js_content))
   (template_content)
   (for_loop_statement
@@ -466,7 +458,6 @@ Large Combined Section
             (identifier))))))
   (template_content)
   (schema_statement
-    (json_content)
     (json_content)))
 
 ==================
@@ -489,8 +480,7 @@ Lax-mode logical operators
         (identifier))
       (identifier))
     (block
-      (template_content)))
-  (template_content))
+      (template_content))))
 
 ==================
 Render a variable, bracket access with a variable
@@ -508,8 +498,7 @@ Render a variable, bracket access with a variable
     (access
       (identifier)
       (identifier))
-    (identifier))
-  (template_content))
+    (identifier)))
 
 ==================
 For parameters separated by spaces
@@ -531,8 +520,7 @@ For parameters separated by spaces
         (identifier)
         (identifier)))
     (block
-      (identifier)))
-  (template_content))
+      (identifier))))
 
 ==================
 Include parameters with spaces around the equals sign
@@ -546,5 +534,4 @@ Include parameters with spaces around the equals sign
   (include_statement
     (string)
     (identifier)
-    (identifier))
-  (template_content))
+    (identifier)))

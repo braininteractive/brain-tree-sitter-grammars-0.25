@@ -41,6 +41,7 @@ enum TokenType {
     CTRANSPOSE,
     EOF_TOKEN,
     ERROR_SENTINEL,
+    NUMBER_WITH_TRAILING_POINT,
 };
 
 typedef struct
@@ -521,7 +522,8 @@ skip_command_check:
             lexer->result_symbol = CATCH_IDENTIFIER;
             return true;
         }
-        scanner->is_inside_command = !lexer->eof(lexer) || dot;
+        // `pwd ;`: no argument follows, unless dots were consumed (`cd ..;`)
+        scanner->is_inside_command = dot;
         return true;
     }
 
@@ -574,6 +576,7 @@ skip_command_check:
                 '+',
                 '-',
                 '/',
+                ':',
                 '<',
                 '>',
                 '@',
@@ -1128,6 +1131,47 @@ static bool scan_identifier(TSLexer* lexer)
     return false;
 }
 
+// `1.`, `1.e5`, `1.i`: a number that ends in its decimal point. MATLAB reads `1./x`, `1.*x`,
+// `1.\x`, `1.^x` and `1.'` as `1` and an element-wise operator or a transpose, so the point
+// belongs to the number only when none of `* / \ ^ '` follows it. A number with digits
+// after its point is left to the grammar.
+static bool scan_number_with_trailing_point(TSLexer* lexer)
+{
+    while (iswdigit(lexer->lookahead)) {
+        advance(lexer);
+    }
+    if (lexer->lookahead != '.') {
+        return false;
+    }
+    advance(lexer);
+    const int32_t next = lexer->lookahead;
+    if (iswdigit(next) || next == '*' || next == '/' || next == '\\' || next == '^' || next == '\'') {
+        return false;
+    }
+    lexer->result_symbol = NUMBER_WITH_TRAILING_POINT;
+    lexer->mark_end(lexer);
+    if (next == 'e' || next == 'E' || next == 'd' || next == 'D') {
+        advance(lexer);
+        if (lexer->lookahead == '+' || lexer->lookahead == '-') {
+            advance(lexer);
+        }
+        if (!iswdigit(lexer->lookahead)) {
+            return true;
+        }
+        while (iswdigit(lexer->lookahead)) {
+            advance(lexer);
+        }
+        lexer->mark_end(lexer);
+    }
+    if (lexer->lookahead == 'i' || lexer->lookahead == 'j') {
+        advance(lexer);
+        if (!is_identifier(lexer->lookahead, false)) {
+            lexer->mark_end(lexer);
+        }
+    }
+    return true;
+}
+
 static bool scan_transpose(TSLexer* lexer)
 {
     if (lexer->lookahead == '\'') {
@@ -1192,6 +1236,10 @@ bool tree_sitter_matlab_external_scanner_scan(void* payload, TSLexer* lexer, con
                 if (valid_symbols[ENTRY_DELIMITER]) {
                     return scan_entry_delimiter(lexer, skipped);
                 }
+            }
+
+            if (valid_symbols[NUMBER_WITH_TRAILING_POINT] && iswdigit(lexer->lookahead)) {
+                return scan_number_with_trailing_point(lexer);
             }
 
             if (valid_symbols[COMMAND_NAME]) {

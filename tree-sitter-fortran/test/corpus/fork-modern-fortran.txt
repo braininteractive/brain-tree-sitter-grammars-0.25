@@ -40,3 +40,70 @@ end module c_flags
       (end_enum_statement))
     (end_module_statement
       (name))))
+
+================================================================================
+CHANGE TEAM with coarray associations
+================================================================================
+
+program teams
+  change team (t, b[*] => a, c[2,*] => d(1), stat=st)
+    b = 0.0
+  end team
+  change team (t)
+  end team
+  row_t: change team(row_team, row[*] => caf(:, team_number(row_team)))
+  end team row_t
+end program teams
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (coarray_team_statement
+      (argument_list
+        (identifier)
+        (coarray_association
+          name: (identifier)
+          (coarray_size)
+          selector: (identifier))
+        (coarray_association
+          name: (identifier)
+          (coarray_size
+            (number_literal))
+          selector: (call_expression
+            (identifier)
+            (argument_list
+              (number_literal))))
+        (keyword_argument
+          name: (identifier)
+          value: (identifier)))
+      (assignment_statement
+        left: (identifier)
+        right: (number_literal))
+      (end_coarray_team_statement))
+    (coarray_team_statement
+      (argument_list
+        (identifier))
+      (end_coarray_team_statement))
+    (coarray_team_statement
+      (block_label_start_expression
+        (block_label))
+      (argument_list
+        (identifier)
+        (coarray_association
+          name: (identifier)
+          (coarray_size)
+          selector: (call_expression
+            (identifier)
+            (argument_list
+              (extent_specifier)
+              (call_expression
+                (identifier)
+                (argument_list
+                  (identifier)))))))
+      (end_coarray_team_statement
+        (block_label)))
+    (end_program_statement
+      (name))))

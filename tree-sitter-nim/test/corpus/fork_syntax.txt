@@ -1,0 +1,336 @@
+================================================================================
+Subtraction without spaces before a number
+================================================================================
+
+let a = s[s.len-1]
+echo b -1, f(-1), [-2], x-3.5
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (let_section
+    (variable_declaration
+      (symbol_declaration_list
+        (symbol_declaration
+          name: (identifier)))
+      value: (bracket_expression
+        left: (identifier)
+        right: (argument_list
+          (infix_expression
+            left: (dot_expression
+              left: (identifier)
+              right: (identifier))
+            operator: (operator)
+            right: (integer_literal))))))
+  (call
+    function: (identifier)
+    (argument_list
+      (call
+        function: (identifier)
+        (argument_list
+          (integer_literal)))
+      (call
+        function: (identifier)
+        (argument_list
+          (integer_literal)))
+      (array_construction
+        (integer_literal))
+      (infix_expression
+        left: (identifier)
+        operator: (operator)
+        right: (float_literal)))))
+
+================================================================================
+Statement list in parentheses without semicolons
+================================================================================
+
+let p = (
+  var q = init()
+  q.x = 1
+  q
+)
+let r = (
+  if c: 1
+  else: 2)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (let_section
+    (variable_declaration
+      (symbol_declaration_list
+        (symbol_declaration
+          name: (identifier)))
+      value: (parenthesized
+        (var_section
+          (variable_declaration
+            (symbol_declaration_list
+              (symbol_declaration
+                name: (identifier)))
+            value: (call
+              function: (identifier)
+              (argument_list))))
+        (assignment
+          left: (dot_expression
+            left: (identifier)
+            right: (identifier))
+          right: (integer_literal))
+        (identifier))))
+  (let_section
+    (variable_declaration
+      (symbol_declaration_list
+        (symbol_declaration
+          name: (identifier)))
+      value: (parenthesized
+        (if
+          condition: (identifier)
+          consequence: (statement_list
+            (integer_literal))
+          alternative: (else_branch
+            consequence: (statement_list
+              (integer_literal))))))))
+
+================================================================================
+Line that starts with a dot continues the statement
+================================================================================
+
+check value
+.map(f)
+.get()
+proc g() =
+  result = s
+  .strip()
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (call
+    function: (identifier)
+    (argument_list
+      (call
+        function: (dot_expression
+          left: (call
+            function: (dot_expression
+              left: (identifier)
+              right: (identifier))
+            (argument_list
+              (identifier)))
+          right: (identifier))
+        (argument_list))))
+  (proc_declaration
+    name: (identifier)
+    parameters: (parameter_declaration_list)
+    body: (statement_list
+      (assignment
+        left: (identifier)
+        right: (call
+          function: (dot_expression
+            left: (identifier)
+            right: (identifier))
+          (argument_list))))))
+
+================================================================================
+Closing parenthesis on its own line after an if expression
+================================================================================
+
+let s = "a" & (
+  if b: "c" else: "d"
+  ) & "e"
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (let_section
+    (variable_declaration
+      (symbol_declaration_list
+        (symbol_declaration
+          name: (identifier)))
+      value: (infix_expression
+        left: (infix_expression
+          left: (interpreted_string_literal
+            (string_content))
+          operator: (operator)
+          right: (parenthesized
+            (if
+              condition: (identifier)
+              consequence: (statement_list
+                (interpreted_string_literal
+                  (string_content)))
+              alternative: (else_branch
+                consequence: (statement_list
+                  (interpreted_string_literal
+                    (string_content)))))))
+        operator: (operator)
+        right: (interpreted_string_literal
+          (string_content))))))
+
+================================================================================
+Tuple type with a var element
+================================================================================
+
+proc f(x: var int): (var int, bool) =
+  discard
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (proc_declaration
+    name: (identifier)
+    parameters: (parameter_declaration_list
+      (parameter_declaration
+        (symbol_declaration_list
+          (symbol_declaration
+            name: (identifier)))
+        type: (type_expression
+          (var_type
+            (type_expression
+              (identifier))))))
+    return_type: (type_expression
+      (tuple_construction
+        (var_type
+          (type_expression
+            (identifier)))
+        (identifier)))
+    body: (statement_list
+      (discard_statement))))
+
+================================================================================
+Routine with a body as the right operand of an operator
+================================================================================
+
+x := proc(): int = 42
+let y = a & proc() = echo 1
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (infix_expression
+    left: (identifier)
+    operator: (operator)
+    right: (proc_expression
+      parameters: (parameter_declaration_list)
+      return_type: (type_expression
+        (identifier))
+      body: (statement_list
+        (integer_literal))))
+  (let_section
+    (variable_declaration
+      (symbol_declaration_list
+        (symbol_declaration
+          name: (identifier)))
+      value: (infix_expression
+        left: (identifier)
+        operator: (operator)
+        right: (proc_expression
+          parameters: (parameter_declaration_list)
+          body: (statement_list
+            (call
+              function: (identifier)
+              (argument_list
+                (integer_literal)))))))))
+
+================================================================================
+Type modifiers take a primary operand
+================================================================================
+
+type Y = ref A|B
+proc f(p: ptr T|ptr U) = discard
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (type_section
+    (type_declaration
+      (type_symbol_declaration
+        name: (identifier))
+      (type_expression
+        (infix_expression
+          left: (ref_type
+            (type_expression
+              (identifier)))
+          operator: (operator)
+          right: (identifier)))))
+  (proc_declaration
+    name: (identifier)
+    parameters: (parameter_declaration_list
+      (parameter_declaration
+        (symbol_declaration_list
+          (symbol_declaration
+            name: (identifier)))
+        type: (type_expression
+          (infix_expression
+            left: (pointer_type
+              (type_expression
+                (identifier)))
+            operator: (operator)
+            right: (pointer_type
+              (type_expression
+                (identifier)))))))
+    body: (statement_list
+      (discard_statement))))
+
+================================================================================
+Pragma items without commas
+================================================================================
+
+{.push raises: [].}
+proc f(): R {.
+    rest, endpoint: "/a"
+    meth: get.}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (pragma_statement
+    (pragma_list
+      (identifier)
+      (colon_expression
+        left: (identifier)
+        right: (array_construction))))
+  (proc_declaration
+    name: (identifier)
+    parameters: (parameter_declaration_list)
+    return_type: (type_expression
+      (identifier))
+    pragmas: (pragma_list
+      (identifier)
+      (colon_expression
+        left: (identifier)
+        right: (interpreted_string_literal
+          (string_content)))
+      (colon_expression
+        left: (identifier)
+        right: (identifier)))))
+
+================================================================================
+Last item of a section ending with a semicolon
+================================================================================
+
+proc f() =
+  let
+    a = 1
+    b = 2;
+  echo a
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (proc_declaration
+    name: (identifier)
+    parameters: (parameter_declaration_list)
+    body: (statement_list
+      (let_section
+        (variable_declaration
+          (symbol_declaration_list
+            (symbol_declaration
+              name: (identifier)))
+          value: (integer_literal))
+        (variable_declaration
+          (symbol_declaration_list
+            (symbol_declaration
+              name: (identifier)))
+          value: (integer_literal)))
+      (call
+        function: (identifier)
+        (argument_list
+          (identifier))))))

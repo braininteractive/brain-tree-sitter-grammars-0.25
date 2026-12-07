@@ -103,6 +103,12 @@ module.exports = grammar({
     $.preproc_inactive, // extra: an inactive `#else`..`#endif` region (or dangling `#endif`) of a directive whose `#if` line was skipped as trivia because the grammar has no preproc rule at that position
     $._elem_separator, // fires at a column-0 line while only the base indent level is open: separates top-level module elements so an application expression cannot absorb the next element
     $._brace_indent, // opens a '{...}' record/CE field block: closed by '}', under-indented lines still emit NEWLINE so items keep separating
+    $._newline_indent, // like _indent, but only on a new, more-indented line: opens the block after a `lazy`/`assert` that ends its line
+    $._after_type_keyword, // zero-width, right after a type definition's `type`: the scanner records the keyword's column, against which F# measures a member block's `end`
+    $._after_and_keyword, // the same, right after a type definition's `and`
+    $._after_exception_keyword, // the same, right after an exception definition's `exception`
+    $._with_end, // the `end` of a `with … end` member block (rules at WITH_END in common/scanner.h)
+    $._rule_indent, // like _indent, but opens a match rule's body: a `|` later on the line closes it (`A -> 0 | B -> 1`)
 
     $._error_sentinel, // unused token to detect parser errors in external parser.
   ],
@@ -110,10 +116,6 @@ module.exports = grammar({
   conflicts: ($) => [
     [$.long_identifier, $._identifier_or_op],
     [$.simple_type, $.type_argument],
-    // `new ^T ...` is ambiguous between an SRTP type arg (^T or ^U ...) and a
-    // plain generic type var; only reachable via generic_new_expression,
-    // resolved dynamically.
-    [$._srtp_type_argument, $._static_type_identifier],
     [$._module_expression, $._expression],
     [$.declaration_expression, $._comp_or_range_expression],
     [$.rules],
@@ -122,6 +124,9 @@ module.exports = grammar({
     [$.union_type_cases],
     [$.prefixed_expression, $._low_prec_app, $.infix_expression],
     [$._type, $._argument_type],
+    // `a * b` in a member signature: an argument group if `->` follows, the
+    // returned tuple otherwise.
+    [$._curried_tuple_element, $.argument_spec],
     [$._type, $._curried_return_type],
     // A leading _elem_separator (fired after a file-opening extra such as a
     // doc comment) could belong to the plain module-elements repeat or open
@@ -134,6 +139,23 @@ module.exports = grammar({
   ],
 
   word: ($) => $.identifier,
+
+  // Keyword extraction alone is not enough: when a keyword is not valid in the
+  // current parse state, tree-sitter falls back to the word token, so `let type
+  // = 2` binds a value named "type" and `open System` inside a function body
+  // parses as the application `open System`. Listing the keywords here stops
+  // that fallback, so those positions become ERROR as FSC reports them.
+  // Two keywords are deliberately absent:
+  //
+  //  * `member`, because the grammar relies on it lexing as an identifier to
+  //    recover from over-indented member declarations (`inherit Base()` followed
+  //    by a more-indented `static member ...`), which FSC accepts.
+  //  * `val`, because the `basic long namespace` test in source_file.txt asserts
+  //    a tree for `namespace test.val`, which FSC rejects ("Unexpected start of
+  //    structured construct"). Reserving it would change that expected tree.
+  reserved: {
+    global: (_) => ["as", "namespace", "open", "type"],
+  },
 
   inline: ($) => [
     $._expression_or_range,
@@ -200,6 +222,7 @@ module.exports = grammar({
         optional($._elem_separator),
         optional($.attributes),
         "module",
+        optional($.attributes),
         optional($.access_modifier),
         optional("rec"),
         field("name", $.long_identifier),
@@ -213,6 +236,18 @@ module.exports = grammar({
         optional($.access_modifier),
         optional("rec"),
         field("name", $.long_identifier),
+        repeat($._module_elem),
+      ),
+
+    // A namespace inside a top-level `#if`, as a module is above (a file
+    // wrapped in `#if !NET7_0_OR_GREATER` … `#endif`).
+    _preproc_toplevel_namespace: ($) =>
+      seq(
+        "namespace",
+        choice(
+          "global",
+          field("name", seq(optional("rec"), $.long_identifier)),
+        ),
         repeat($._module_elem),
       ),
 
@@ -284,20 +319,24 @@ module.exports = grammar({
     _attribute_expression: ($) =>
       prec(PREC.DO_DECL - 1, seq($.attributes, $._expression)),
 
+    // FSC reads `module M = A.B` (a long identifier alone, on the line or in
+    // the block) as a module abbreviation, never as a module whose body is
+    // that expression.
     module_abbrev: ($) =>
-      seq(
+      prec.dynamic(1, seq(
         optional($.attributes),
         "module",
         $.identifier,
         "=",
         scoped($.long_identifier, $._indent, $._dedent),
-      ),
+      )),
 
     module_defn: ($) =>
       prec.left(
         seq(
           optional($.attributes),
           "module",
+          optional($.attributes),
           optional($.access_modifier),
           optional("rec"),
           $.identifier,
@@ -395,25 +434,48 @@ module.exports = grammar({
     function_declaration_left: ($) =>
       prec.left(
         3,
-        seq(
-          optional("inline"),
-          optional($.access_modifier),
-          prec(100, $._identifier_or_op),
-          optional($.type_arguments),
-          $.argument_patterns,
+        // `let h (g: int -> int) : int = …` also parses as a value binding
+        // whose pattern swallows the return type (`h (g …) : int` as a typed
+        // constructor pattern), and both GLR versions survive to the `=`. The
+        // static prec cannot rank them, so without a dynamic preference the
+        // winner depended on what followed the binding (#244). Prefer the
+        // function, as every unannotated head already parses.
+        prec.dynamic(
+          1,
+          seq(
+            optional("inline"),
+            optional($.access_modifier),
+            prec(100, $._identifier_or_op),
+            optional($.type_arguments),
+            $.argument_patterns,
+          ),
         ),
       ),
 
     value_declaration_left: ($) =>
       prec.left(
         2,
-        seq(
-          optional("mutable"),
-          optional($.access_modifier),
-          $._pattern,
-          optional($.type_arguments),
+        choice(
+          seq(
+            optional("mutable"),
+            optional($.access_modifier),
+            $._pattern,
+            optional($.type_arguments),
+          ),
+          // `let inline add3 = add 3` — an inline value has no parameters, so it
+          // is not a function_declaration_left. Only a name (no pattern, no
+          // arguments) may follow the keyword, so `let inline f x` stays a
+          // function and `let inline (a, b) = …` is not accepted.
+          seq("inline", optional($.access_modifier), alias($._inline_value_name, $.identifier_pattern), optional($.type_arguments)),
         ),
       ),
+
+    // The name of an inline value. The same shape identifier_pattern wraps
+    // (an identifier, an operator name or a dotted path): the alias keeps the
+    // tree identical to a plain `let x = …`, so queries need no special case.
+    // A dotted name is not valid F# here, but identifier_pattern accepts it
+    // everywhere else too and the type checker reports it.
+    _inline_value_name: ($) => $.long_identifier_or_op,
 
     access_modifier: (_) =>
       prec(100, token(prec(1000, choice("private", "internal", "public")))),
@@ -421,7 +483,9 @@ module.exports = grammar({
     // Top-level rules (END)
     //
 
-    class_as_reference: ($) => seq("as", $.identifier),
+    // Outranks as_pattern (prec 0), which would otherwise absorb the `as this`
+    // of `type T(args) as this` / `new (args) as this` into the argument pattern.
+    class_as_reference: ($) => prec(1, seq("as", $.identifier)),
 
     primary_constr_args: ($) =>
       seq(
@@ -465,18 +529,28 @@ module.exports = grammar({
         $.optional_pattern,
         $.identifier_pattern,
         $.named_field_pattern,
+        // A quotation is a pattern parameter (spec 7.2.3: an active
+        // pattern's argument, `SpecificCall <@@ add @@> (_, _, args)`).
+        $.literal_expression,
       ),
 
     optional_pattern: ($) => prec.left(3, seq("?", $._pattern)),
 
     type_check_pattern: ($) =>
-      prec.right(seq(":?", $.atomic_type, optional(seq("as", $.identifier)))),
+      prec.right(
+        seq(
+          ":?",
+          $.atomic_type,
+          optional(seq("as", choice($.identifier, $.paren_pattern))),
+        ),
+      ),
 
     attribute_pattern: ($) => prec.left(seq($.attributes, $._pattern)),
 
     paren_pattern: ($) => prec(1, seq("(", $._pattern, ")")),
 
-    as_pattern: ($) => prec.left(0, seq($._pattern, "as", $.identifier)),
+    as_pattern: ($) =>
+      prec.left(0, seq($._pattern, "as", choice($.identifier, $.paren_pattern))),
     cons_pattern: ($) => prec.left(0, seq($._pattern, "::", $._pattern)),
     disjunct_pattern: ($) => prec.left(0, seq($._pattern, "|", $._pattern)),
     conjunct_pattern: ($) => prec.left(0, seq($._pattern, "&", $._pattern)),
@@ -563,14 +637,13 @@ module.exports = grammar({
         seq("(", $.named_field, repeat(seq($._newline, $.named_field)), ")"),
       ),
 
+    // A parameterised active pattern takes any number of arguments before its
+    // result pattern (FSC's SynArgPats.Pats): `CustomOp com ctx t "get_Zero"
+    // [] e` has six, and a literal or list among them must not end the list.
     identifier_pattern: ($) =>
       prec.left(
         1,
-        seq(
-          $.long_identifier_or_op,
-          optional($._pattern),
-          optional($._pattern),
-        ),
+        seq($.long_identifier_or_op, repeat(prec.left(1, $._pattern))),
       ),
 
     //
@@ -591,8 +664,6 @@ module.exports = grammar({
 
     _paren_expression_block: ($) => seq($._paren_indent, $._expression, $._dedent),
 
-    _mutable_expression: ($) => choice($.long_identifier_or_op, $.index_expression, $.dot_expression),
-
     _expression: ($) =>
       choice(
         "null",
@@ -610,6 +681,7 @@ module.exports = grammar({
         $.prefixed_expression,
         $.generic_new_expression,
         $.brace_expression,
+        alias($._brace_range, $.brace_expression),
         $.anon_record_expression,
         $.typecast_expression,
         $.declaration_expression,
@@ -638,8 +710,12 @@ module.exports = grammar({
       prec(
         PREC.PAREN_EXPR,
         choice(
-          seq("<@", $._expression, $._quoted_close),
-          seq("<@@", $._expression, $._untyped_quoted_close),
+          // A paren-kind scope, like `( … )`: the body may span lines that are
+          // not aligned with any open layout level, and `@>` closes it.
+          // The closers are scanner tokens; aliasing them to their spelling
+          // makes them addressable from queries ("@>" @punctuation.special).
+          seq("<@", $._paren_expression_block, alias($._quoted_close, "@>")),
+          seq("<@@", $._paren_expression_block, alias($._untyped_quoted_close, "@@>")),
         ),
       ),
 
@@ -666,15 +742,13 @@ module.exports = grammar({
       ),
 
     // Like type_argument but restricted to ^-prefixed identifiers (not '-prefixed)
-    // to avoid ambiguity with char literals in expression context.
+    // to avoid ambiguity with char literals in expression context. No
+    // precedence: with one, `x ^ y` would read `^ y` as a trait-call head.
     _srtp_type_argument: ($) =>
-      prec(
-        10,
-        seq(
-          "^",
-          $.identifier,
-          repeat(seq("or", "^", $.identifier)),
-        ),
+      seq(
+        "^",
+        $.identifier,
+        repeat(seq("or", "^", $.identifier)),
       ),
 
     long_identifier_or_op: ($) =>
@@ -719,6 +793,12 @@ module.exports = grammar({
         ),
       ),
 
+    // `{ 1 .. 10 }`: a range sequence without a builder (FSC reads it as
+    // `seq { 1 .. 10 }`). Below a builder's braces, which take the range as a
+    // computation expression: `seq { 1 .. 10 }` is not `seq` applied to it.
+    _brace_range: ($) =>
+      prec(-1, seq("{", scoped($.range_expression, $._brace_indent, $._dedent), "}")),
+
     anon_record_expression: ($) =>
       prec(
         PREC.PAREN_EXPR,
@@ -734,7 +814,7 @@ module.exports = grammar({
       ),
 
     _object_expression_inner: ($) =>
-      seq($._object_members, repeat($.interface_implementation)),
+      seq($._object_members, optional("end"), repeat($.interface_implementation)),
 
     object_expression: ($) =>
       prec(
@@ -742,8 +822,10 @@ module.exports = grammar({
         seq(
           "new",
           $._expression,
-          optional(seq("as", $.identifier)),
-          $._object_expression_inner,
+          // No `as` binding: `{ new Base() as b with ... }` is rejected by FSC
+          // ("'inherit' declarations cannot have 'as' bindings"); `base` is a
+          // keyword instead.
+          optional($._object_expression_inner),   // `{ new A<int>() }` — no overrides
         ),
       ),
 
@@ -759,21 +841,33 @@ module.exports = grammar({
       ),
 
     prefixed_expression: ($) =>
-      seq(
-        choice(
-          "return",
-          "return!",
-          "yield",
-          "yield!",
-          "lazy",
-          "assert",
-          "upcast",
-          "downcast",
-          "new",
-          "fixed",
-          $.prefix_op,
+      choice(
+        seq(
+          choice(
+            "return",
+            "return!",
+            "yield",
+            "yield!",
+            "lazy",
+            "assert",
+            "upcast",
+            "downcast",
+            "new",
+            "fixed",
+            $.prefix_op,
+          ),
+          prec.right(PREC.PREFIX_EXPR, $._expression),
         ),
-        prec.right(PREC.PREFIX_EXPR, $._expression),
+        // `lazy` / `assert` ending their line: FSC opens a block for the body
+        // on the following, more-indented lines, so several lines (`let`s and
+        // then a result) form one body. `_newline_indent` only fires after a
+        // newline, so the same-line forms keep the rule above.
+        seq(
+          choice("lazy", "assert"),
+          $._newline_indent,
+          $._expression,
+          $._dedent,
+        ),
       ),
 
     // `new 'T()` / `new 'T(args)`: constructing a value of a generic type
@@ -795,7 +889,15 @@ module.exports = grammar({
     typecast_expression: ($) =>
       prec.right(
         PREC.SPECIAL_INFIX,
-        seq($._expression, choice(":", ":>", ":?", ":?>"), $._type),
+        seq(
+          $._expression,
+          choice(":", ":>", ":?", ":?>"),
+          // The type is as long as the tokens continue it, as in FSC: `(x :
+          // int list)` and `(f : 'T option -> 'T option)` annotate with the
+          // whole type, so the type's own suffixes, `*` and `->` are shifted
+          // rather than ending the annotation.
+          prec(-1, $._type),
+        ),
       ),
 
     for_expression: ($) =>
@@ -806,7 +908,7 @@ module.exports = grammar({
           choice(
             seq($._pattern, "in", $._expression_or_range),
             seq(
-              $.identifier,
+              choice($.identifier, alias("_", $.wildcard_pattern)),
               "=",
               $._expression,
               choice("to", "downto"),
@@ -861,7 +963,20 @@ module.exports = grammar({
           "try",
           seq($._try_indent, $._expression, $._dedent),
           optional($._newline),
-          choice(seq("with", $.rules), seq("finally", $._expression_block)),
+          choice(
+            // The rules after `with` lay out as a match's do: on the line, on
+            // the next line at the `with`'s column, or as an indented block
+            // (without a field, so the tree is the same for every layout).
+            seq(
+              "with",
+              choice(
+                seq($._newline, $.rules),
+                seq($._indent, $.rules, $._dedent),
+                $.rules,
+              ),
+            ),
+            seq("finally", $._expression_block),
+          ),
         ),
       ),
 
@@ -898,7 +1013,9 @@ module.exports = grammar({
       prec.right(
         PREC.LARROW,
         seq(
-          field("assignee", $._mutable_expression),
+          // Any expression, as in FSC (`declExpr <- declExprBlock`): with F# 6
+          // indexing, `arr[i] <- v` assigns to the application `arr [i]`.
+          field("assignee", $._expression),
           "<-",
           field("value", choice(prec(1, $._expression_block), $._expression)),
         ),
@@ -978,14 +1095,17 @@ module.exports = grammar({
 
     array_expression: ($) => seq("[|", optional($._list_element), "|]"),
 
+    // The '..' after an integer is a range, not a float's '.' and a member
+    // access (FSC lexes `1..10` as INT32_DOT_DOT, F# spec 3.8.2), so it has
+    // the lexical precedence of the float's '.' and wins by length.
     range_expression: ($) =>
       prec(
         PREC.DOTDOT,
         seq(
           $._expression,
-          "..",
+          token(prec(1, "..")),
           $._expression,
-          optional(seq("..", $._expression)),
+          optional(seq(token(prec(1, "..")), $._expression)),
         ),
       ),
 
@@ -997,9 +1117,14 @@ module.exports = grammar({
           field("pattern", $._pattern),
           optional(seq("when", field("guard", $._expression))),
           arrow(),
-          field("block", $._expression_block),
+          field("block", $._rule_block),
         ),
       ),
+
+    // The body of a rule. F# has no `|` operator, so a `|` on the body's line
+    // starts the next rule (`function A -> 0 | B -> 1`): its own indent token
+    // lets the scanner close the body there.
+    _rule_block: ($) => seq($._rule_indent, $._expression, $._dedent),
 
     rules: ($) =>
       seq(
@@ -1328,6 +1453,7 @@ module.exports = grammar({
           $.flexible_type,
           $.anon_record_type,
           $.struct_type,
+          $.nullable_type,
         ),
       ),
 
@@ -1364,7 +1490,7 @@ module.exports = grammar({
           $.simple_type,
           $.generic_type,
           $.paren_type,
-          $.compound_type,
+          alias($._curried_return_compound_type, $.compound_type),
           $.postfix_type,
           $.list_type,
           $.static_type,
@@ -1373,7 +1499,25 @@ module.exports = grammar({
           $.flexible_type,
           $.anon_record_type,
           $.struct_type,
+          $.nullable_type,
         ),
+      ),
+
+    // A tuple as the return type of a member signature. Its elements exclude
+    // function types, so in `a -> b * c -> d` the `b * c` is an argument
+    // group, not a tuple that ends in a function.
+    _curried_return_compound_type: ($) =>
+      prec.right(
+        seq(
+          $._curried_tuple_element,
+          repeat1(prec.right(seq("*", $._curried_tuple_element))),
+        ),
+      ),
+
+    _curried_tuple_element: ($) =>
+      choice(
+        $._argument_type,
+        alias($._argument_nullable_type, $.nullable_type),
       ),
 
     measure_atom: ($) =>
@@ -1437,7 +1581,8 @@ module.exports = grammar({
             // abbreviation ambiguous with a measure.
             $.postfix_type,
           ),
-          repeat1(seq("/", choice($._measure_operand, $.measure_product))),
+          // `m / s s`: the same postfix-type reading of `s s` applies on the right.
+          repeat1(seq("/", choice($._measure_operand, $.measure_product, $.postfix_type))),
         ),
       ),
 
@@ -1461,10 +1606,26 @@ module.exports = grammar({
       ),
     paren_type: ($) => seq("(", $._type, ")"),
     function_type: ($) => prec.right(seq($._type, arrow(), $._type)),
+    // A tuple type binds tighter than `->`: `int * int -> int` is a function
+    // from a pair (FSC's SynType.Fun(SynType.Tuple ...)), not a pair whose
+    // second element is a function.
     compound_type: ($) =>
-      prec.right(seq($._type, repeat1(prec.right(seq("*", $._type))))),
+      prec.right(1, seq($._type, repeat1(prec.right(1, seq("*", $._type))))),
     struct_type: ($) => seq("struct", $.paren_type),
-    postfix_type: ($) => prec.left(4, seq($._type, $.long_identifier)),
+    // `S array`: when the parser keeps both readings of a type followed by a
+    // name (after a comment line, the name could also start the next
+    // declaration), the type takes the name as its postfix, as FSC does.
+    postfix_type: ($) => prec.left(4, prec.dynamic(1, seq($._type, $.long_identifier))),
+    // F# 9 nullness: `string | null`. `| null` is one token, so a union's
+    // case separator never meets it. Binds tighter than `*` and `->`:
+    // `int * string | null` is `int * (string | null)`. Not an
+    // _argument_type: in a union field `|` separates cases, so a nullable
+    // field type needs parentheses there, as in F#.
+    nullable_type: ($) =>
+      prec.left(4, seq($._type, nullSuffix())),
+    // The same in an argument of a member signature, where `*` and `->`
+    // separate arguments instead of building a tuple or function type.
+    _argument_nullable_type: ($) => seq($._argument_type, nullSuffix()),
     // '[]', '[,]', '[,,]', ... — multidimensional array suffixes share the
     // token so 'float[,]' lexes as one postfix rather than index syntax.
     // Interior whitespace is permitted ('int[ ]', 'float[ , ]').
@@ -1474,7 +1635,9 @@ module.exports = grammar({
     byref_type: ($) => prec.left(4, seq($._type, token.immediate("&"))),
     static_type: ($) => prec(10, seq($._type, $.type_arguments)),
     constrained_type: ($) => prec.right(seq($.type_argument, ":>", $._type)),
-    flexible_type: ($) => prec.right(seq("#", $._type)),
+    // `#T` binds tighter than a suffix, `*` or `->`: `#seq<int> -> unit` is a
+    // function from a flexible type.
+    flexible_type: ($) => prec(5, seq("#", $._type)),
     anon_record_type: ($) =>
       seq(optional("struct"), "{|", scoped($.record_fields, $._indent, $._dedent), "|}"),
     types: ($) =>
@@ -1504,40 +1667,6 @@ module.exports = grammar({
       ),
 
 
-    _multiline_generic_type: ($) =>
-      prec.right(
-        5,
-        seq($.long_identifier, "<", $._indent, optional($.type_attributes), ">", $._dedent),
-      ),
-
-    _multiline_generic_type_head: ($) =>
-      prec.right(5, seq($.long_identifier, "<", $._indent, optional($.type_attributes), ">")),
-
-    _multiline_generic_function_type: ($) =>
-      prec.right(
-        6,
-        seq(
-          alias($._multiline_generic_type_head, $.generic_type),
-          arrow(),
-          $._type,
-          $._dedent,
-        ),
-      ),
-
-    // A tuple/compound type abbreviation whose first operand is a generic type,
-    // e.g. `type T = Foo<'a> * Bar`. The generic head opens an indent scope at
-    // '<' (see _multiline_generic_type_head); the matching _dedent is deferred
-    // until after the whole compound so the single-line form composes correctly.
-    _multiline_generic_compound_type: ($) =>
-      prec.right(
-        6,
-        seq(
-          alias($._multiline_generic_type_head, $.generic_type),
-          repeat1(prec.right(seq("*", $._type))),
-          $._dedent,
-        ),
-      ),
-
     atomic_type: ($) =>
       prec.right(
         choice(
@@ -1555,6 +1684,7 @@ module.exports = grammar({
         choice(
           seq($.type_argument, ":>", $._type),
           seq($.type_argument, ":", "null"),
+          seq($.type_argument, ":", "not", "null"),
           seq(
             // `when (^t or ^u or ^v) : (static member M : string)` — a
             // support constraint over several typars parenthesizes them.
@@ -1563,7 +1693,9 @@ module.exports = grammar({
             "(",
             choice(
               $.trait_member_constraint,
-              seq("new", ":", "unit", arrow(), $._type),
+              // `new : string -> 'a` — the constructor may take arguments (FS0698
+              // is a type-checker error, not a parse error).
+              seq("new", ":", choice("unit", $._type), arrow(), $._type),
             ),
             ")",
           ),
@@ -1625,7 +1757,7 @@ module.exports = grammar({
     member_signature: ($) =>
       prec.left(
         seq(
-          $.identifier,
+          $._identifier_or_op,
           optional($.type_arguments),
           ":",
           $.curried_spec,
@@ -1644,7 +1776,14 @@ module.exports = grammar({
 
     argument_spec: ($) =>
       prec.left(
-        seq(optional($.attributes), optional($.argument_name_spec), $._argument_type),
+        seq(
+          optional($.attributes),
+          optional($.argument_name_spec),
+          choice(
+            $._argument_type,
+            alias($._argument_nullable_type, $.nullable_type),
+          ),
+        ),
       ),
 
     arguments_spec: ($) =>
@@ -1667,13 +1806,15 @@ module.exports = grammar({
       seq(
         optional($.attributes),
         "exception",
+        $._after_exception_keyword,
         optional($.access_modifier),
         field("exception_name", $.long_identifier),
         optional(
-          seq(
-            "of",
-            $.union_type_fields,
-          )
+          choice(
+            seq("of", $.union_type_fields),
+            // Exception abbreviation: `exception E = Other.Exn`.
+            seq("=", $.long_identifier),
+          ),
         ),
         optional(alias($._type_extension_with, $.type_extension_elements)),
       ),
@@ -1683,6 +1824,7 @@ module.exports = grammar({
         seq(
           optional($.attributes),
           "type",
+          $._after_type_keyword,
           // Attributes may also sit between `type` and the name:
           // `type [<Struct>] R = ...`
           optional($.attributes),
@@ -1690,6 +1832,7 @@ module.exports = grammar({
           repeat(
             seq(
               "and",
+              $._after_and_keyword,
               choice(
                 seq(optional($.attributes), $._type_defn_body),
                 seq($._indent, optional($.attributes), $._type_defn_body, $._dedent),
@@ -1739,13 +1882,22 @@ module.exports = grammar({
         alias($._type_extension_with, $.type_extension_elements),
       ),
 
+    // `with … end` may be empty (`type T with end`), as in FSC.
     _type_extension_with: ($) =>
-      seq("with", scoped($._type_extension_inner, $._indent, $._dedent)),
+      seq(
+        "with",
+        choice(
+          seq(scoped($._type_extension_inner, $._indent, $._dedent), optional(alias($._with_end, "end"))),
+          alias($._with_end, "end"),
+        ),
+      ),
 
     delegate_type_defn: ($) =>
       seq($.type_name, "=", scoped($.delegate_signature, $._indent, $._dedent)),
 
-    delegate_signature: ($) => seq("delegate", "of", $._type),
+    // `delegate of arg1:int * arg2:int -> int` — parameters may be named, which
+    // is the member-signature shape rather than a plain function type.
+    delegate_signature: ($) => seq("delegate", "of", choice($._type, $.curried_spec)),
 
     type_abbrev_defn: ($) =>
       seq(
@@ -1755,12 +1907,13 @@ module.exports = grammar({
           "block",
           seq(
             $._indent,
+            // Type arguments that start on the line after `<` get the scope
+            // of class_inherits_decl's; on one line, `Foo<'a> list`,
+            // `Foo<'a>[]` and `Foo<'a> list -> unit` are ordinary types.
             choice(
-              alias($._multiline_generic_function_type, $.function_type),
-              alias($._multiline_generic_compound_type, $.compound_type),
               $._type,
               $.measure,
-              alias($._multiline_generic_type, $.generic_type),
+              alias($._inline_multiline_generic_type, $.generic_type),
             ),
             $._dedent,
           ),
@@ -1805,7 +1958,6 @@ module.exports = grammar({
       seq(
         optional($.attributes),
         optional("mutable"),
-        optional($.access_modifier),
         $.identifier,
         ":",
         $._type,
@@ -1824,7 +1976,8 @@ module.exports = grammar({
     enum_type_cases: ($) =>
       seq(optional("|"), $.enum_type_case, repeat(seq("|", $.enum_type_case))),
 
-    enum_type_case: ($) => seq($.identifier, "=", $.const),
+    enum_type_case: ($) =>
+      seq(optional($.attributes), $.identifier, "=", $.const),
 
     _union_type_defn_inner: ($) =>
       seq(
@@ -1870,8 +2023,17 @@ module.exports = grammar({
     union_type_fields: ($) =>
       seq($.union_type_field, repeat(seq("*", $.union_type_field))),
 
+    // A field's type ends where FSC's does: at `*`, `|` or the end of the
+    // line. `a: E option * c: T` is two fields, and the GLR reading that ends
+    // the type definition after `E` (making `option * c : T` a module-level
+    // expression on the same line) must lose, whatever trivia precede it.
     union_type_field: ($) =>
-      prec.left(choice($._type, seq($.identifier, ":", $._type))),
+      prec.left(
+        prec.dynamic(
+          1,
+          choice($._argument_type, seq($.identifier, ":", $._argument_type)),
+        ),
+      ),
 
     interface_type_defn: ($) =>
       prec.left(
@@ -1880,7 +2042,9 @@ module.exports = grammar({
           $.type_name,
           "=",
           seq(
-            alias($._interface_begin, "interface"),
+            // A zero-width marker from the scanner: a member block follows.
+            $._interface_begin,
+            "interface",
             // An interface body may open with base interfaces:
             //   type I1 = interface inherit I0 end
             scoped(
@@ -1929,7 +2093,7 @@ module.exports = grammar({
     type_extension_elements: ($) =>
       prec.left(
         choice(
-          seq("with", scoped($._type_extension_inner, $._indent, $._dedent)),
+          seq("with", scoped($._type_extension_inner, $._indent, $._dedent), optional(alias($._with_end, "end"))),
           $._type_extension_inner,
         ),
       ),
@@ -1943,7 +2107,7 @@ module.exports = grammar({
       ),
 
     interface_implementation: ($) =>
-      prec.left(seq("interface", $._type, optional($._object_members))),
+      prec.left(seq("interface", $._type, optional(seq($._object_members, optional("end"))))),
 
     _member_defns: ($) =>
       prec.left(
@@ -1969,18 +2133,28 @@ module.exports = grammar({
             seq(
               // `static abstract` declares an interface member that
               // implementing types must provide statically (F# 7 IWSAMs).
-              // The accessibility modifier is accepted on either side of
-              // `abstract` (FSC parses both and rejects it later, FS0561),
-              // and `inline` likewise parses here (rejected as FS3151).
+              // An accessibility modifier *before* `abstract` parses and is
+              // rejected later (FS0561); after it, FSC fails in the parser
+              // ("Unexpected keyword 'public' in member definition"), so it is
+              // not accepted here. `inline` parses here (rejected as FS3151).
               optional($.access_modifier),
               optional("static"),
               "abstract",
               optional("member"),
               optional("inline"),
-              optional($.access_modifier),
               $.member_signature,
             ),
-            seq("member", "val", optional($.access_modifier), $.property_or_ident, $._val_property_defn),
+            // `static member val` declares a static auto-property. Without the
+            // `static` here it fell through to the generic member branch with
+            // `val` as the method name, which mis-nested whatever followed.
+            seq(
+              optional("static"),
+              "member",
+              "val",
+              optional($.access_modifier),
+              $.property_or_ident,
+              $._val_property_defn,
+            ),
             seq("override", optional($.access_modifier), $.method_or_prop_defn),
             seq("default", optional($.access_modifier), $.method_or_prop_defn),
             seq(
@@ -2003,7 +2177,7 @@ module.exports = grammar({
         seq(
           field("instance", $.identifier),
           ".",
-          field("method", $.identifier),
+          field("method", choice($.identifier, $.op_identifier)),   // `member _.(+) a b`
         ),
         $._identifier_or_op,
       ),
@@ -2032,6 +2206,9 @@ module.exports = grammar({
       seq(
         optional($.attributes),
         optional("inline"),
+        // `with get () = v and private set x = …`: each accessor may have
+        // its own accessibility.
+        optional($.access_modifier),
         choice("get", "set"),
         $._property_accessor_body,
       ),
@@ -2040,6 +2217,7 @@ module.exports = grammar({
       prec.left(
         PREC.APP_EXPR + 100001,
         seq(
+          optional($.type_arguments),   // `member this.TypeFunc<'a> = typeof<'a>.Name`
           optional(seq(":", $._type)),
           choice(
             seq("=", $._expression_block),
@@ -2064,7 +2242,10 @@ module.exports = grammar({
         seq(
           optional(seq(":", $._type)),
           "=",
-          $._expression,
+          // An offside block, as a method body is: the next member at the
+          // type's column ends it (it is not a sequential expression's next
+          // item).
+          $._expression_block,
           optional(
             seq(
               "with",
@@ -2100,6 +2281,9 @@ module.exports = grammar({
         optional($.access_modifier),
         "new",
         $._pattern,
+        // `new (args) as this = ...` binds the object being constructed, the
+        // same way a primary constructor does.
+        optional($.class_as_reference),
         "=",
         $._expression_block,
         optional(seq("then", $._expression_block)),
@@ -2138,11 +2322,18 @@ module.exports = grammar({
       ),
 
     extern_param: ($) =>
-      seq(
+      // prec: with the name optional, `_type identifier` could also be a postfix
+      // type (`int option`) — prefer reading the identifier as the name.
+      prec(1, seq(
         optional($.attributes),
         field("type", $._type),
-        field("name", $.identifier),
-      ),
+        // `bool & bFailIfExists` — a byref written with a space (the glued
+        // `bool&` is a byref_type).
+        optional("&"),
+        // `extern bool F(ExplicitRect&, ExplicitPoint)` — P/Invoke parameters
+        // need no names.
+        optional(field("name", $.identifier)),
+      )),
 
     class_inherits_decl: ($) =>
       prec.left(
@@ -2178,13 +2369,20 @@ module.exports = grammar({
         ),
       ),
 
+    // A value that starts on the next, more-indented line is an offside
+    // block, as after a `lazy` that ends its line: `Name =` followed by
+    // `if c then fail ()` and `name` on their own lines is the sequential
+    // expression of both (FSC's SynExpr.Sequential), not `fail () name`.
     field_initializer: ($) =>
       prec(
         PREC.SPECIAL_INFIX + 1,
         seq(
           field("field", $.long_identifier),
           token(prec(10000000, "=")),
-          field("value", $._expression),
+          choice(
+            seq($._newline_indent, field("value", $._expression), $._dedent),
+            field("value", $._expression),
+          ),
         ),
       ),
 
@@ -2206,7 +2404,10 @@ module.exports = grammar({
     // Constants (BEGIN)
     //
     _escape_char: (_) => token.immediate(prec(100, /\\["\'ntbrafv]/)),
-    _non_escape_char: (_) => token.immediate(prec(100, /\\[^"\'ntbrafv]/)),
+    // `\` and the next character, or a lone `\` before `{`: in an interpolated
+    // string `\{` is a backslash followed by a hole (FSC), and the backslash
+    // must not take the brace. Plain strings get the same tree either way.
+    _non_escape_char: (_) => token.immediate(prec(100, /\\[^"\'ntbrafv{]?/)),
     // using \u0008 to model \b
     _simple_char_char: (_) => token.immediate(/[^\n\t\r\u0008\a\f\v'\\]/),
     _unicodegraph_short: (_) => /\\u[0-9a-fA-F]{4}/,
@@ -2395,7 +2596,9 @@ module.exports = grammar({
             /\s*/,
             // '-' sits last so it is a literal, not a `+`-to-`.` range that
             // would admit ',' as an operator character.
-            choice("?", /[!%&*+./<=>@^|~$?-][!%&*+./<=>@^|~?-]*/, ".. .."),
+            // `:=` is an operator name too (FSharp.Core's op_ColonEquals,
+            // redefined as `let (:=) r v = …` since F# 6 deprecated it).
+            choice("?", /[!%&*+./<=>@^|~$?-][!%&*+./<=>@^|~?-]*/, ".. ..", ":="),
             /\s*/,
             ")",
           ),
@@ -2428,6 +2631,10 @@ module.exports = grammar({
           "!=",
           ":=",
           "::",
+          // OCaml-compatible string concatenation `a ^ b`. The regex above
+          // matches a lone ^ too, but the "^" literal of `^T` type variables
+          // outranks a regex of equal length, so the literal must be accepted.
+          "^",
           "$",
           "?",
           "?<-",
@@ -2465,25 +2672,30 @@ module.exports = grammar({
     bignum: ($) => seq($.int, token.immediate(/[QRZING]/)),
     decimal: ($) => seq(choice($.float, $.int), token.immediate(/[Mm]/)),
 
+    // FSC lexes the longest literal (F# spec 3.8: `digit+ '.' digit*` and
+    // `digit+ ('.' digit*)? (e|E) (+|-)? digit+`), so the float's '.' outranks
+    // the operators that begin with '.' (`1.<Gb>` is the float `1.` with a unit
+    // of measure, `1.*x` multiplies `1.` by x), and the exponent is one
+    // immediate token, which wins over an identifier of the same length (`1e6`
+    // and `2.5e3` are floats, not a number applied to `e6`).
     float: ($) =>
       prec.right(
         alias(
           choice(
             seq(
               $.int,
-              token.immediate("."),
+              token.immediate(prec(1, ".")),
               optional(token.immediate(/([0-9]_?)+/)),
             ),
             seq(
               $.int,
               optional(
                 seq(
-                  token.immediate("."),
-                  token.immediate(/([0-9]_?)+/),
+                  token.immediate(prec(1, ".")),
+                  optional(token.immediate(/([0-9]_?)+/)),
                 ),
               ),
-              token.immediate(/[eE][+-]?/),
-              token.immediate(/([0-9]_?)+/),
+              token.immediate(/[eE][+-]?([0-9]_?)+/),
             ),
           ),
           "float",
@@ -2595,6 +2807,7 @@ module.exports = grammar({
             ),
             $.attributes,
             alias($._preproc_toplevel_module, $.named_module),
+            repeat1(alias($._preproc_toplevel_namespace, $.namespace)),
           ),
         ),
     ),
@@ -2665,6 +2878,19 @@ function scoped(rule, indent, dedent) {
  */
 function arrow() {
   return token(prec(2, "->"));
+}
+
+/**
+ * The `| null` suffix of an F# 9 nullable type, as one token: FSC's lexer
+ * also pairs a `|` with the `null` after it, so a union case separator or a
+ * pattern's `|` never meets it. The node is named "null". The lexer cannot
+ * look past the token, so where a type may end, a `|` before a name that
+ * starts with `null` (`| y: string | nullable ->`) is read as this suffix.
+ *
+ * @return {RuleOrLiteral}
+ */
+function nullSuffix() {
+  return alias(token(seq("|", /\s*/, "null")), "null");
 }
 
 /**

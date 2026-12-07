@@ -1,3 +1,4 @@
+%%{
 machine composed;
 
 include base;
@@ -6,3 +7,4 @@ include "common.rl";
 import "definitions.rl";
 
 main := base_rule . token_rule;
+}%%

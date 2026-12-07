@@ -160,7 +160,14 @@ module.exports = grammar({
     //
     // Token String
     //
-    token_string: ($) => seq("q{", optional($._token_string_tokens), "}"),
+    // fork: a token string takes the same `c`, `w` or `d` postfix as the other strings (`q{...}c`).
+    token_string: ($) =>
+      seq(
+        "q{",
+        optional($._token_string_tokens),
+        "}",
+        optional(token.immediate(/[cdw]/)),
+      ),
 
     // we aren't tokenizing this yet
     _token_string_tokens: ($) => repeat1($._token_string_token),
@@ -636,7 +643,7 @@ module.exports = grammar({
 
     _auto_assignment: ($) =>
       seq(
-        field("variable", $.identifier),
+        field("variable", choice($.identifier, $._alias_type_identifier)),
         optional($.template_parameters),
         "=",
         field("value", $._initializer),
@@ -671,24 +678,25 @@ module.exports = grammar({
         ),
       ),
 
+    // fork: the runtime's own type names are declared here (`alias size_t = typeof(int.sizeof);`)
     alias_initializer: ($) =>
       choice(
         seq(
-          $.identifier,
+          choice($.identifier, $._alias_type_identifier),
           optional($.template_parameters),
           "=",
           repeat($.storage_class),
           $.type,
         ),
         seq(
-          $.identifier,
+          choice($.identifier, $._alias_type_identifier),
           optional($.template_parameters),
           "=",
           repeat($.storage_class),
           $.function_literal,
         ),
         seq(
-          $.identifier,
+          choice($.identifier, $._alias_type_identifier),
           optional($.template_parameters),
           "=",
           repeat($.storage_class),
@@ -792,6 +800,24 @@ module.exports = grammar({
         $.noreturn,
       ),
 
+    // fork: `size_t`, `ptrdiff_t`, `string`, `cstring`, `wstring`, `dstring` and `noreturn` are
+    // names declared by the runtime, not keywords: they also name values, template parameters
+    // and enum members (`case null_, string:`, `struct S(string)`, `size_t[].init`). Where the
+    // type reading also fits (`string.init`, `string(x)`), it is kept.
+    _alias_type_identifier: ($) =>
+      prec.dynamic(
+        -1,
+        choice(
+          alias($.size_t, $.identifier),
+          alias($.ptrdiff_t, $.identifier),
+          alias($.string, $.identifier),
+          alias($.cstring, $.identifier),
+          alias($.dstring, $.identifier),
+          alias($.wstring, $.identifier),
+          alias($.noreturn, $.identifier),
+        ),
+      ),
+
     // we call out void specially because it is not always a basic type
     void: (_$) => "void",
 
@@ -888,6 +914,22 @@ module.exports = grammar({
           seq("@", $.template_instance),
           seq("@", $.template_instance, $.arguments),
           seq("@", "(", $._argument_list, ")"),
+          // fork: any single template argument (`UserDefinedAttribute: @ TemplateSingleArgument`):
+          // `@"name" unittest`, `@1`, `@true`, `@int`.
+          seq(
+            "@",
+            choice(
+              $.string_literal,
+              $.char_literal,
+              $.int_literal,
+              $.float_literal,
+              $.true,
+              $.false,
+              $.null,
+              $.special_keyword,
+              $._builtin_type,
+            ),
+          ),
         ),
       ),
 
@@ -921,7 +963,25 @@ module.exports = grammar({
 
     _argument_list: ($) => prec.right(commaSep1Comma($.expression)),
 
-    arguments: ($) => seq("(", optional($._argument_list), ")"),
+    // fork: only attributes take `arguments`, and their arguments may be named like a call's
+    // (`@Cli(required: true)`: `UserDefinedAttribute: @ Identifier ( NamedArgumentList opt )`).
+    arguments: ($) =>
+      seq(
+        "(",
+        optional(
+          commaSep1Comma(
+            choice(
+              $.expression,
+              alias($._name_and_value, $.named_argument),
+            ),
+          ),
+        ),
+        ")",
+      ),
+
+    _name_and_value: ($) => seq($.identifier, ":", $.expression),
+
+    _placement: ($) => seq("(", field("placement", $.expression), ")"),
 
     named_argument: ($) =>
       choice($.expression, seq($.identifier, ":", $.expression)),
@@ -1020,6 +1080,7 @@ module.exports = grammar({
     _primary_expr: ($) =>
       choice(
         $._identifier_or_template_instance,
+        $._alias_type_identifier,
         seq(".", $._identifier_or_template_instance),
         $.primary_expression,
         $.typeof_expression,
@@ -1218,14 +1279,17 @@ module.exports = grammar({
     //
     import_expression: ($) => seq($.import, "(", $.expression, ")"),
 
+    // fork: placement new (`new(buffer) T(args)`: `NewExpression: new PlacementArgument? Type ...`,
+    // `PlacementArgument: ( AssignExpression )`).
     new_expression: ($) =>
       prec.left(
         choice(
-          seq($.new, $.type),
-          seq($.new, $.type, "[", $.expression, "]"),
-          seq($.new, $.type, $.arguments),
+          seq($.new, optional($._placement), $.type),
+          seq($.new, optional($._placement), $.type, "[", $.expression, "]"),
+          seq($.new, optional($._placement), $.type, $.arguments),
           seq(
             $.new,
+            optional($._placement),
             $.class,
             optional($.arguments),
             optional($._base_class_list),
@@ -1526,17 +1590,14 @@ module.exports = grammar({
         ),
       ),
 
-    if_condition: ($) =>
-      seq(
-        "(",
-        choice(
-          $._expr,
-          seq($.auto, $.identifier, "=", $.expression),
-          seq($.scope, $.identifier, "=", $.expression),
-          seq(repeat1($.type_ctor), $.identifier, "=", $.expression),
-          seq($.type, $.identifier, "=", $.expression), // type constructors already bound to type
-        ),
-        ")",
+    if_condition: ($) => seq("(", choice($._expr, $._condition_declaration), ")"),
+
+    _condition_declaration: ($) =>
+      choice(
+        seq($.auto, $.identifier, "=", $.expression),
+        seq($.scope, $.identifier, "=", $.expression),
+        seq(repeat1($.type_ctor), $.identifier, "=", $.expression),
+        seq($.type, $.identifier, "=", $.expression), // type constructors already bound to type
       ),
 
     while_statement: ($) => seq($.while, $.if_condition, $.body),
@@ -1608,7 +1669,19 @@ module.exports = grammar({
     // Switch Statement
     //
 
-    switch_statement: ($) => seq($.switch, "(", $.expression, ")", $.body),
+    // fork: a switch also takes a declaration as its condition, kept in an `if_condition` node
+    // (`switch (auto c = next())`: `SwitchStatement: switch ( IfCondition ) ScopeStatement`).
+    switch_statement: ($) =>
+      seq(
+        $.switch,
+        choice(
+          seq("(", $.expression, ")"),
+          alias($._switch_declaration, $.if_condition),
+        ),
+        $.body,
+      ),
+
+    _switch_declaration: ($) => seq("(", $._condition_declaration, ")"),
 
     case_statement: ($) =>
       prec.right(
@@ -1918,7 +1991,8 @@ module.exports = grammar({
       seq(
         repeat($._attribute),
         choice(
-          seq($.interface, $.identifier, ";"),
+          // fork: also with template parameters, as for a class (`interface F(T);`)
+          seq($.interface, $.identifier, optional($.template_parameters), ";"),
           seq($.interface, $.identifier, $.aggregate_body),
           seq(
             $.interface,
@@ -2159,6 +2233,8 @@ module.exports = grammar({
         $.immutable,
         $.inout,
         $.return,
+        // fork: `ref` follows `return` there (`int* front() return ref scope`), and only there
+        seq($.return, $.ref),
         $.scope,
         $.shared,
         $._function_attribute,
@@ -2171,12 +2247,16 @@ module.exports = grammar({
       choice(
         seq(optional($._in_out_contract_expressions), "=>", $._expr, ";"),
         seq(repeat($._function_contract), optional($.do), $.block_statement),
+        bodyAfterContracts($),
         seq(repeat($._function_contract), ";"),
         seq(repeat($._function_contract), $._in_out_statement),
       ),
 
     _specified_function_body: ($) =>
-      seq(repeat($._function_contract), optional($.do), $.block_statement),
+      choice(
+        seq(repeat($._function_contract), optional($.do), $.block_statement),
+        bodyAfterContracts($),
+      ),
 
     //
     // Function Contracts
@@ -2279,7 +2359,7 @@ module.exports = grammar({
       prec.right(
         seq(
           optional($.this),
-          $.identifier,
+          choice($.identifier, $._alias_type_identifier),
           optional(seq(":", $.type)),
           optional(seq("=", $.type)),
         ),
@@ -2394,7 +2474,8 @@ module.exports = grammar({
               repeat($._declaration),
               "}",
             ),
-            seq($.condition, ":", repeat1($._declaration)),
+            // fork: the declarations after the colon may be none (`version (X):` ending a file)
+            seq($.condition, ":", repeat($._declaration)),
           ),
         ),
       ),
@@ -2417,8 +2498,15 @@ module.exports = grammar({
         ),
       ),
 
+    // fork: attributes may precede them, as any declaration (`private version = SSE;`)
     version_specification: ($) =>
-      seq($.version, "=", choice($.int_literal, $.identifier), ";"),
+      seq(
+        repeat($._attribute),
+        $.version,
+        "=",
+        choice($.int_literal, $.identifier),
+        ";",
+      ),
 
     debug_condition: ($) =>
       prec.right(
@@ -2429,7 +2517,13 @@ module.exports = grammar({
       ),
 
     debug_specification: ($) =>
-      seq($.debug, "=", choice($.int_literal, $.identifier), ";"),
+      seq(
+        repeat($._attribute),
+        $.debug,
+        "=",
+        choice($.int_literal, $.identifier),
+        ";",
+      ),
 
     static_if_condition: ($) => seq($.static, $.if, "(", $.expression, ")"),
 
@@ -2557,6 +2651,8 @@ module.exports = grammar({
     [$.storage_class, $.function_literal, $._attribute],
     [$.storage_class, $.synchronized_statement, $._attribute],
     [$.storage_class, $._type2],
+    // fork: `string[] x;` and `string[1 .. $]`, `string.init` and `string.length`
+    [$._builtin_type, $._alias_type_identifier],
   ],
 });
 
@@ -2579,4 +2675,11 @@ function sep1(rule, delim) {
 
 function binaryOp(left, op, right) {
   return seq(left, field("operator", op), right);
+}
+
+// fork: `body` is the former spelling of `do` before a function body after its contracts
+// (`in { ... } body { ... }`, DIP1003): still accepted by the compilers. Only there: anywhere
+// else it is a plain name (`auto body = ...`).
+function bodyAfterContracts($) {
+  return seq(repeat1($._function_contract), alias("body", $.do), $.block_statement);
 }

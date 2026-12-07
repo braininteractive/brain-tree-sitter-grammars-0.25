@@ -371,9 +371,11 @@ tag
   (tag
     (tag_name)
     (children
-      (content)))
-  (tag
-    (tag_name)))
+      (pipe
+        (children
+          (content)))
+      (tag
+        (tag_name)))))
 
 ========================
 Tag with multiple levels followed by root tag

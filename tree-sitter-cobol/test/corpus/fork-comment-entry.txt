@@ -1,0 +1,59 @@
+====================================
+Identification division paragraphs
+====================================
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. PAYROLL.
+       AUTHOR. A PROGRAMMER.
+       INSTALLATION. HEAD OFFICE,
+           DATA CENTRE.
+       DATE-WRITTEN. 2026-01-01.
+       SECURITY. NONE.
+       PROCEDURE DIVISION.
+           STOP RUN.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name)
+      (author_section
+        comment: (comment_entry))
+      (installation_section
+        comment: (comment_entry)
+        comment: (comment_entry))
+      (date_written_section
+        comment: (comment_entry))
+      (security_section
+        comment: (comment_entry)))
+    (procedure_division
+      (stop_statement)
+      (period))))
+
+====================================
+Comment entry lines in area B
+====================================
+       IDENTIFICATION DIVISION.
+       PROGRAM-ID. REMARKS1.
+       SECURITY.
+           THE LINES BELOW ARE DOCUMENTATION:
+           ENVIRONMENT DIVISION.
+           PROCEDURE DIVISION.
+       ENVIRONMENT DIVISION.
+       PROCEDURE DIVISION.
+           STOP RUN.
+
+---
+
+(start
+  (program_definition
+    (identification_division
+      (program_name)
+      (security_section
+        comment: (comment_entry)
+        comment: (comment_entry)
+        comment: (comment_entry)))
+    (environment_division)
+    (procedure_division
+      (stop_statement)
+      (period))))

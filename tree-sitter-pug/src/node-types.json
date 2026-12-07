@@ -101,6 +101,11 @@
     }
   },
   {
+    "type": "block_name",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "block_prepend",
     "named": true,
     "fields": {},
@@ -213,6 +218,10 @@
         },
         {
           "type": "while",
+          "named": true
+        },
+        {
+          "type": "yield",
           "named": true
         }
       ]
@@ -340,6 +349,10 @@
         {
           "type": "while",
           "named": true
+        },
+        {
+          "type": "yield",
+          "named": true
         }
       ]
     }
@@ -381,6 +394,10 @@
       "required": false,
       "types": [
         {
+          "type": "buffered_code",
+          "named": true
+        },
+        {
           "type": "content",
           "named": true
         },
@@ -407,6 +424,10 @@
         {
           "type": "unbuffered_code",
           "named": true
+        },
+        {
+          "type": "unescaped_buffered_code",
+          "named": true
         }
       ]
     }
@@ -417,7 +438,7 @@
     "fields": {},
     "children": {
       "multiple": false,
-      "required": true,
+      "required": false,
       "types": [
         {
           "type": "doctype_name",
@@ -526,6 +547,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "children",
+          "named": true
+        },
         {
           "type": "filename",
           "named": true
@@ -654,6 +679,10 @@
           "named": true
         },
         {
+          "type": "block_definition",
+          "named": true
+        },
+        {
           "type": "buffered_code",
           "named": true
         },
@@ -666,7 +695,15 @@
           "named": true
         },
         {
+          "type": "conditional",
+          "named": true
+        },
+        {
           "type": "content",
+          "named": true
+        },
+        {
+          "type": "each",
           "named": true
         },
         {
@@ -675,6 +712,10 @@
         },
         {
           "type": "id",
+          "named": true
+        },
+        {
+          "type": "include",
           "named": true
         },
         {
@@ -704,6 +745,10 @@
         {
           "type": "unescaped_buffered_code",
           "named": true
+        },
+        {
+          "type": "yield",
+          "named": true
         }
       ]
     }
@@ -716,6 +761,10 @@
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "buffered_code",
+          "named": true
+        },
         {
           "type": "children",
           "named": true
@@ -746,6 +795,10 @@
         },
         {
           "type": "unbuffered_code",
+          "named": true
+        },
+        {
+          "type": "unescaped_buffered_code",
           "named": true
         }
       ]
@@ -884,6 +937,10 @@
         {
           "type": "while",
           "named": true
+        },
+        {
+          "type": "yield",
+          "named": true
         }
       ]
     }
@@ -901,6 +958,10 @@
           "named": true
         },
         {
+          "type": "block_definition",
+          "named": true
+        },
+        {
           "type": "buffered_code",
           "named": true
         },
@@ -913,7 +974,15 @@
           "named": true
         },
         {
+          "type": "conditional",
+          "named": true
+        },
+        {
           "type": "content",
+          "named": true
+        },
+        {
+          "type": "each",
           "named": true
         },
         {
@@ -922,6 +991,10 @@
         },
         {
           "type": "id",
+          "named": true
+        },
+        {
+          "type": "include",
           "named": true
         },
         {
@@ -954,6 +1027,10 @@
         },
         {
           "type": "unescaped_buffered_code",
+          "named": true
+        },
+        {
+          "type": "yield",
           "named": true
         }
       ]
@@ -1065,6 +1142,10 @@
         {
           "type": "while",
           "named": true
+        },
+        {
+          "type": "yield",
+          "named": true
         }
       ]
     }
@@ -1160,6 +1241,10 @@
         {
           "type": "while",
           "named": true
+        },
+        {
+          "type": "yield",
+          "named": true
         }
       ]
     }
@@ -1211,7 +1296,26 @@
     }
   },
   {
+    "type": "yield",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "keyword",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": " ",
+    "named": false
+  },
+  {
+    "type": "!",
     "named": false
   },
   {
@@ -1296,10 +1400,6 @@
   },
   {
     "type": "attribute_value",
-    "named": true
-  },
-  {
-    "type": "block_name",
     "named": true
   },
   {

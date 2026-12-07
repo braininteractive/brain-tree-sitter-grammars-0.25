@@ -169,10 +169,10 @@ fn f(x: E) bool {
                     (break_expression
                       (break_label
                         (identifier))
-                      (call_expression
-                        (error_union_type
-                          (identifier))
-                        (arguments)))))))
+                      (unary_expression
+                        (call_expression
+                          (identifier)
+                          (arguments))))))))
             (switch_case
               (boolean))))))))
 
@@ -204,3 +204,438 @@ const U = union(enum) {
       (container_field
         (identifier)
         (builtin_type)))))
+
+================================================================================
+Logical not is not an error union type
+================================================================================
+
+fn ready(b: *Builder) !void {
+    if (!b.isRoot()) return;
+    const done = !finished and !b.failed;
+    _ = done;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    (parameters
+      (parameter
+        name: (identifier)
+        type: (pointer_type
+          (identifier))))
+    type: (error_union_type
+      ok: (builtin_type))
+    body: (block
+      (if_statement
+        condition: (unary_expression
+          argument: (call_expression
+            function: (field_expression
+              object: (identifier)
+              member: (identifier))
+            arguments: (arguments)))
+        body: (return_expression))
+      (variable_declaration
+        (identifier)
+        (binary_expression
+          left: (unary_expression
+            argument: (identifier))
+          right: (unary_expression
+            argument: (field_expression
+              object: (identifier)
+              member: (identifier)))))
+      (variable_declaration
+        (identifier)
+        (identifier)))))
+
+================================================================================
+Prefix type operators over suffixed operands
+================================================================================
+
+const Pool = struct {
+    allocator: ?std.mem.Allocator,
+    list: *std.ArrayList(u8),
+    names: []const Name(u8),
+    file: anyerror!std.fs.File,
+
+    fn next(pool: *Pool) !?Entry(u8) {
+        _ = pool;
+        return null;
+    }
+};
+
+const bytes = [_]u8{ 1, 2 };
+const same = T == ?u8;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (struct_declaration
+      (container_field
+        name: (identifier)
+        type: (nullable_type
+          (field_expression
+            object: (field_expression
+              object: (identifier)
+              member: (identifier))
+            member: (identifier))))
+      (container_field
+        name: (identifier)
+        type: (pointer_type
+          (call_expression
+            function: (field_expression
+              object: (identifier)
+              member: (identifier))
+            arguments: (arguments
+              (builtin_type)))))
+      (container_field
+        name: (identifier)
+        type: (slice_type
+          (call_expression
+            function: (identifier)
+            arguments: (arguments
+              (builtin_type)))))
+      (container_field
+        name: (identifier)
+        type: (error_union_type
+          error: (builtin_type)
+          ok: (field_expression
+            object: (field_expression
+              object: (identifier)
+              member: (identifier))
+            member: (identifier))))
+      (function_declaration
+        name: (identifier)
+        (parameters
+          (parameter
+            name: (identifier)
+            type: (pointer_type
+              (identifier))))
+        type: (error_union_type
+          ok: (nullable_type
+            (call_expression
+              function: (identifier)
+              arguments: (arguments
+                (builtin_type)))))
+        body: (block
+          (variable_declaration
+            (identifier)
+            (identifier))
+          (expression_statement
+            (return_expression))))))
+  (variable_declaration
+    (identifier)
+    (struct_initializer
+      (array_type
+        (identifier)
+        (builtin_type))
+      (initializer_list
+        (integer)
+        (integer))))
+  (variable_declaration
+    (identifier)
+    (binary_expression
+      left: (identifier)
+      right: (nullable_type
+        (builtin_type)))))
+
+================================================================================
+Try is a prefix operator, catch is left-associative
+================================================================================
+
+fn f() !void {
+    const v = try g() orelse 1;
+    const w = it.next() catch |e| h(e) orelse k;
+    const u = try a.b() catch 0;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    (parameters)
+    type: (error_union_type
+      ok: (builtin_type))
+    body: (block
+      (variable_declaration
+        (identifier)
+        (binary_expression
+          left: (try_expression
+            (call_expression
+              function: (identifier)
+              arguments: (arguments)))
+          right: (integer)))
+      (variable_declaration
+        (identifier)
+        (binary_expression
+          left: (catch_expression
+            (call_expression
+              function: (field_expression
+                object: (identifier)
+                member: (identifier))
+              arguments: (arguments))
+            (payload
+              (identifier))
+            (call_expression
+              function: (identifier)
+              arguments: (arguments
+                (identifier))))
+          right: (identifier)))
+      (variable_declaration
+        (identifier)
+        (catch_expression
+          (try_expression
+            (call_expression
+              function: (field_expression
+                object: (identifier)
+                member: (identifier))
+              arguments: (arguments)))
+          (integer))))))
+
+================================================================================
+Range bounds are whole expressions
+================================================================================
+
+fn f() void {
+    a = s[n + 1 ..];
+    b = s[0 .. g() catch 0];
+    c = s[if (x) 1 else 0 ..];
+    d = s[0..(n orelse 2)];
+    for (0..n) |i| {}
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    (parameters)
+    type: (builtin_type)
+    body: (block
+      (variable_declaration
+        (identifier)
+        (index_expression
+          object: (identifier)
+          index: (range_expression
+            left: (binary_expression
+              left: (identifier)
+              right: (integer)))))
+      (variable_declaration
+        (identifier)
+        (index_expression
+          object: (identifier)
+          index: (range_expression
+            left: (integer)
+            right: (catch_expression
+              (call_expression
+                function: (identifier)
+                arguments: (arguments))
+              (integer)))))
+      (variable_declaration
+        (identifier)
+        (index_expression
+          object: (identifier)
+          index: (range_expression
+            left: (if_expression
+              condition: (identifier)
+              (integer)
+              (integer)))))
+      (variable_declaration
+        (identifier)
+        (index_expression
+          object: (identifier)
+          index: (range_expression
+            left: (integer)
+            right: (parenthesized_expression
+              (binary_expression
+                left: (identifier)
+                right: (integer))))))
+      (labeled_statement
+        (for_statement
+          (range_expression
+            left: (integer)
+            right: (identifier))
+          (payload
+            (identifier))
+          body: (block_expression
+            (block)))))))
+
+================================================================================
+Bitpack container layout, and bitpack as a name
+================================================================================
+
+const Flags = bitpack struct(u32) {
+    a: u16,
+    b: bitpack union { x: u8, y: i8 },
+    bitpack: u8,
+};
+
+fn bitpack(x: u32, bitpack_bits: u8) u32 {
+    return x << @intCast(bitpack_bits);
+}
+
+const y = bitpack(1, 2);
+const z = bitpack;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (variable_declaration
+    (identifier)
+    (struct_declaration
+      (builtin_type)
+      (container_field
+        name: (identifier)
+        type: (builtin_type))
+      (container_field
+        name: (identifier)
+        type: (union_declaration
+          (container_field
+            name: (identifier)
+            type: (builtin_type))
+          (container_field
+            name: (identifier)
+            type: (builtin_type))))
+      (container_field
+        name: (identifier)
+        type: (builtin_type))))
+  (function_declaration
+    name: (identifier)
+    (parameters
+      (parameter
+        name: (identifier)
+        type: (builtin_type))
+      (parameter
+        name: (identifier)
+        type: (builtin_type)))
+    type: (builtin_type)
+    body: (block
+      (expression_statement
+        (return_expression
+          (binary_expression
+            left: (identifier)
+            right: (builtin_function
+              (builtin_identifier)
+              (arguments
+                (identifier))))))))
+  (variable_declaration
+    (identifier)
+    (call_expression
+      function: (identifier)
+      arguments: (arguments
+        (integer)
+        (integer))))
+  (variable_declaration
+    (identifier)
+    (identifier)))
+
+================================================================================
+Clobbers given by any expression
+================================================================================
+
+fn spin(n: u32) void {
+    var left = n;
+    asm volatile ("1: subs %[left], %[left], #1"
+        : [left] "+r" (left),
+        :
+        : switch (arch) {
+            .arm => .{ .cpsr = true },
+            else => .{},
+        });
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    (parameters
+      (parameter
+        name: (identifier)
+        type: (builtin_type)))
+    type: (builtin_type)
+    body: (block
+      (variable_declaration
+        (identifier)
+        (identifier))
+      (expression_statement
+        (asm_expression
+          (string
+            (string_content))
+          (asm_output
+            (asm_output_item
+              (identifier)
+              (string
+                (string_content))
+              (identifier))
+            (asm_input
+              (asm_clobbers
+                (switch_expression
+                  (identifier)
+                  (switch_case
+                    (field_expression
+                      member: (identifier))
+                    (anonymous_struct_initializer
+                      (initializer_list
+                        (assignment_expression
+                          left: (field_expression
+                            member: (identifier))
+                          right: (boolean)))))
+                  (switch_case
+                    (anonymous_struct_initializer
+                      (initializer_list))))))))))))
+
+================================================================================
+Destructuring assignment after defer
+================================================================================
+
+fn swap(s: *State) void {
+    const saved = .{ s.a, s.b };
+    defer s.a, s.b = saved;
+    errdefer s.a, s.b = saved;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    (parameters
+      (parameter
+        name: (identifier)
+        type: (pointer_type
+          (identifier))))
+    type: (builtin_type)
+    body: (block
+      (variable_declaration
+        (identifier)
+        (anonymous_struct_initializer
+          (initializer_list
+            (field_expression
+              object: (identifier)
+              member: (identifier))
+            (field_expression
+              object: (identifier)
+              member: (identifier)))))
+      (defer_statement
+        (variable_declaration
+          (field_expression
+            object: (identifier)
+            member: (identifier))
+          (field_expression
+            object: (identifier)
+            member: (identifier))
+          (identifier)))
+      (errdefer_statement
+        (variable_declaration
+          (field_expression
+            object: (identifier)
+            member: (identifier))
+          (field_expression
+            object: (identifier)
+            member: (identifier))
+          (identifier))))))

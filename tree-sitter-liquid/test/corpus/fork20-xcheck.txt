@@ -1,0 +1,493 @@
+================================================================================
+Whitespace before, between and after tags is not text
+================================================================================
+
+{% if a %}
+  {% endif %}  {{ b }}
+  text {{ c }}  
+
+--------------------------------------------------------------------------------
+
+(program
+  (if_statement
+    condition: (identifier))
+  (identifier)
+  (template_content)
+  (identifier))
+
+================================================================================
+Name starting with an underscore
+================================================================================
+{{ _private.x }}
+--------------------------------------------------------------------------------
+
+(program
+  (access
+    receiver: (identifier)
+    property: (identifier)))
+
+================================================================================
+Whitespace control right after a name or keyword
+================================================================================
+{% if a-%}x{%- else-%}y{%- endif-%}
+--------------------------------------------------------------------------------
+
+(program
+  (if_statement
+    condition: (identifier)
+    consequence: (block
+      (template_content))
+    alternative: (else_clause
+      (block
+        (template_content)))))
+
+================================================================================
+Property starting with a digit
+================================================================================
+{{ PID.17 }}
+--------------------------------------------------------------------------------
+
+(program
+  (access
+    receiver: (identifier)
+    property: (identifier)))
+
+================================================================================
+Range as a value
+================================================================================
+{% assign r = (1..n) %}
+--------------------------------------------------------------------------------
+
+(program
+  (assignment_statement
+    variable_name: (identifier)
+    value: (range
+      start: (number)
+      end: (identifier))))
+
+================================================================================
+Not-equal spelled <>
+================================================================================
+{% if a <> b %}{% endif %}
+--------------------------------------------------------------------------------
+
+(program
+  (if_statement
+    condition: (predicate
+      left: (identifier)
+      right: (identifier))))
+
+================================================================================
+Negation with not
+================================================================================
+{% if not a == b and c %}{% endif %}
+--------------------------------------------------------------------------------
+
+(program
+  (if_statement
+    condition: (predicate
+      left: (unary_predicate
+        argument: (predicate
+          left: (identifier)
+          right: (identifier)))
+      right: (identifier))))
+
+================================================================================
+Liquid tag on one line
+================================================================================
+{% liquid assign a = 1 %}
+{% liquid
+  echo a %}
+--------------------------------------------------------------------------------
+
+(program
+  (liquid_tag
+    (assignment_statement
+      variable_name: (identifier)
+      value: (number)))
+  (liquid_tag
+    (echo_statement
+      (identifier))))
+
+================================================================================
+Parameters of for in a liquid tag
+================================================================================
+{% liquid
+for p in list limit: 4
+  echo p
+endfor
+%}
+--------------------------------------------------------------------------------
+
+(program
+  (liquid_tag
+    (for_loop_statement
+      item: (identifier)
+      iterator: (identifier)
+      modifier: (argument_list
+        (argument
+          key: (identifier)
+          value: (number)))
+      body: (block
+        (echo_statement
+          (identifier))))))
+
+================================================================================
+Comment lines in liquid tag blocks
+================================================================================
+{% liquid
+# note
+if a
+  # inner
+  echo a
+endif
+comment
+  x
+endcomment
+%}
+--------------------------------------------------------------------------------
+
+(program
+  (liquid_tag
+    (comment)
+    (if_statement
+      condition: (identifier)
+      consequence: (block
+        (comment)
+        (echo_statement
+          (identifier))))
+    (comment)))
+
+================================================================================
+Text after a nested comment
+================================================================================
+{% comment %}a{% comment %}b{% endcomment %}c{% endcomment %}
+--------------------------------------------------------------------------------
+
+(program
+  (comment))
+
+================================================================================
+Comment tag with markup
+================================================================================
+{% comment note: why %}x{% endcomment note %}
+--------------------------------------------------------------------------------
+
+(program
+  (comment))
+
+================================================================================
+End tag with markup
+================================================================================
+{% for a in b %}x{%- endfor- %}
+--------------------------------------------------------------------------------
+
+(program
+  (for_loop_statement
+    item: (identifier)
+    iterator: (identifier)
+    body: (block
+      (template_content))))
+
+================================================================================
+Else with markup
+================================================================================
+{% if a %}x{% else if b %}y{% endif %}
+--------------------------------------------------------------------------------
+
+(program
+  (if_statement
+    condition: (identifier)
+    consequence: (block
+      (template_content))
+    alternative: (else_clause
+      (block
+        (template_content)))))
+
+================================================================================
+Elsif and else in any order
+================================================================================
+{% if a %}{% else %}x{% elsif b %}{% else %}y{% endif %}
+--------------------------------------------------------------------------------
+
+(program
+  (if_statement
+    condition: (identifier)
+    alternative: (else_clause
+      (block
+        (template_content)))
+    alternative: (elsif_clause
+      condition: (identifier))
+    alternative: (else_clause
+      (block
+        (template_content)))))
+
+================================================================================
+Several else in a case
+================================================================================
+{% case a %}{% when 1 %}x{% else %}y{% else %}z{% endcase %}
+--------------------------------------------------------------------------------
+
+(program
+  (case_statement
+    receiver: (identifier)
+    conditions: (block
+      (when_clause
+        condition: (argument_list
+          (number))
+        consequence: (block
+          (template_content))))
+    alternative: (else_clause
+      (block
+        (template_content)))
+    alternative: (else_clause
+      (block
+        (template_content)))))
+
+================================================================================
+Comment before the first when
+================================================================================
+{% case a %}
+  {% comment %}c{% endcomment %}
+  {% when 1 %}x{% endcase %}
+--------------------------------------------------------------------------------
+
+(program
+  (case_statement
+    receiver: (identifier)
+    conditions: (block
+      (comment)
+      (when_clause
+        condition: (argument_list
+          (number))
+        consequence: (block
+          (template_content))))))
+
+================================================================================
+Lookup starting with brackets
+================================================================================
+{{ [name].size }}{% assign v = [vars[1]] %}
+--------------------------------------------------------------------------------
+
+(program
+  (access
+    receiver: (access
+      property: (identifier))
+    property: (identifier))
+  (assignment_statement
+    variable_name: (identifier)
+    value: (access
+      property: (access
+        receiver: (identifier)
+        property: (number)))))
+
+================================================================================
+Array argument of a tag
+================================================================================
+{% block 'tips', items: [a, 'b'] %}
+--------------------------------------------------------------------------------
+
+(program
+  (custom_unpaired_statement
+    (string)
+    (argument
+      key: (identifier)
+      value: (array
+        (identifier)
+        (string)))))
+
+================================================================================
+Arguments of a tag of another platform
+================================================================================
+{% content_for 'block', type: 'slide', closest.product: product %}
+{% t x | f: a, b %}
+--------------------------------------------------------------------------------
+
+(program
+  (custom_unpaired_statement
+    (string)
+    (argument
+      key: (identifier)
+      value: (string))
+    (argument
+      key: (access
+        receiver: (identifier)
+        property: (identifier))
+      value: (identifier)))
+  (custom_unpaired_statement
+    (filter
+      body: (identifier)
+      name: (identifier)
+      (argument_list
+        (identifier)
+        (identifier)))))
+
+================================================================================
+At-word in a tag of another platform
+================================================================================
+{% asset logo.png @path %}
+--------------------------------------------------------------------------------
+
+(program
+  (custom_unpaired_statement
+    (access
+      receiver: (identifier)
+      property: (identifier))))
+
+================================================================================
+Render with, for, as and arguments
+================================================================================
+{% render 'card' with product as item, size: 2, %}
+{% render 'row' for items as item a: 1 b: 2 %}
+{% render 'x' with key: 1 %}
+{% render block %}
+--------------------------------------------------------------------------------
+
+(program
+  (render_statement
+    file: (string)
+    with: (identifier)
+    item: (identifier)
+    arguments: (argument_list
+      (argument
+        key: (identifier)
+        value: (number))))
+  (render_statement
+    file: (string)
+    iteration: (identifier)
+    item: (identifier)
+    arguments: (argument_list
+      (argument
+        key: (identifier)
+        value: (number))
+      (argument
+        key: (identifier)
+        value: (number))))
+  (render_statement
+    file: (string)
+    arguments: (argument_list
+      (argument
+        key: (identifier)
+        value: (number))))
+  (render_statement
+    file: (identifier)))
+
+================================================================================
+Include path in pieces
+================================================================================
+{% include analytics/{{ p }}.html%}
+--------------------------------------------------------------------------------
+
+(program
+  (include_statement
+    (string)
+    (identifier)
+    (string)))
+
+================================================================================
+Jekyll include parameters
+================================================================================
+{% include note.html content="say \"hi\"" level=page.level %}
+--------------------------------------------------------------------------------
+
+(program
+  (include_statement
+    (string)
+    (identifier)
+    (string)
+    (identifier)
+    (access
+      receiver: (identifier)
+      property: (identifier))))
+
+================================================================================
+Jekyll link and post_url
+================================================================================
+{% link _posts/a.md %}{% post_url 2010-07-21-hello %}
+--------------------------------------------------------------------------------
+
+(program
+  (link_statement
+    (string))
+  (link_statement
+    (string)))
+
+================================================================================
+Layout from a variable
+================================================================================
+{% layout settings.customer_layout %}
+--------------------------------------------------------------------------------
+
+(program
+  (layout_statement
+    (access
+      receiver: (identifier)
+      property: (identifier))))
+
+================================================================================
+Capture and assign names
+================================================================================
+{% capture 'data' %}x{% endcapture %}{% assign page.count = 0 %}
+--------------------------------------------------------------------------------
+
+(program
+  (capture_statement
+    variable: (string)
+    value: (block
+      (template_content)))
+  (assignment_statement
+    variable_name: (access
+      receiver: (identifier)
+      property: (identifier))
+    value: (number)))
+
+================================================================================
+Parameters with a lookup name and filters
+================================================================================
+{% hash_assign object['valid'] = c.valid %}{% graphql r = 'q' | dig: 'a' %}
+--------------------------------------------------------------------------------
+
+(program
+  (custom_unpaired_statement
+    (access
+      receiver: (identifier)
+      property: (string))
+    (access
+      receiver: (identifier)
+      property: (identifier)))
+  (custom_unpaired_statement
+    (identifier)
+    (filter
+      body: (string)
+      name: (identifier)
+      (argument_list
+        (string)))))
+
+================================================================================
+Schema body is raw JSON
+================================================================================
+{% schema %}{"name": "{{ x }}"}{% endschema %}
+--------------------------------------------------------------------------------
+
+(program
+  (schema_statement
+    (json_content)))
+
+================================================================================
+LiquidDoc prompt and parameter names
+================================================================================
+{% doc %}
+  @param {string} [title] - the title
+  @prompt Write a summary
+  mail@example.com
+{% enddoc %}
+--------------------------------------------------------------------------------
+
+(program
+  (doc
+    (doc_param_annotation
+      (doc_type)
+      (doc_param_name))
+    (doc_content)
+    (doc_prompt_annotation)
+    (doc_content)))

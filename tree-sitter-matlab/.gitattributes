@@ -8,3 +8,4 @@ src/parser.c -diff
 
 test/corpus/crlf.txt -text whitespace=cr-at-eol
 test/corpus/eof.txt whitespace=-blank-at-eol
+test/corpus/fork-realworld.txt -text whitespace=cr-at-eol

@@ -118,6 +118,26 @@ static WhitespaceResult scan_whitespace_and_comments(TSLexer *lexer, bool *scann
     }
 }
 
+// Fork addition (fork.20): ECMAScript Annex B (B.1.1, HTML-like comments) makes `<!--` start a
+// single-line comment anywhere in a script, after an expression too (`var v = 1 <!-- note`). In a
+// module it is `<`, `!` and `--`; the grammar cannot tell the two goals apart and reads scripts.
+// Called with the lexer on the `<`; the comment runs to the end of the line.
+static bool scan_html_open_comment(TSLexer *lexer) {
+    for (unsigned i = 0; i < 4; i++) {
+        if (lexer->lookahead != "<!--"[i]) {
+            return false;
+        }
+        advance(lexer);
+    }
+    while (lexer->lookahead != 0 && lexer->lookahead != '\n' && lexer->lookahead != 0x2028 &&
+           lexer->lookahead != 0x2029) {
+        advance(lexer);
+    }
+    lexer->result_symbol = HTML_COMMENT;
+    lexer->mark_end(lexer);
+    return true;
+}
+
 static bool scan_automatic_semicolon(TSLexer *lexer, bool comment_condition, bool bracket_ends_statement,
                                      bool await_operand, bool *scanned_comment) {
     lexer->result_symbol = AUTOMATIC_SEMICOLON;
@@ -150,6 +170,16 @@ static bool scan_automatic_semicolon(TSLexer *lexer, bool comment_condition, boo
 
         if (lexer->lookahead == '\n' || lexer->lookahead == 0x2028 || lexer->lookahead == 0x2029) {
             break;
+        }
+
+        // Fork addition (fork.20): `<!--` on the same line is a comment (see
+        // `scan_html_open_comment`). After a block comment skipped here, the internal lexer
+        // reads that comment first, and `<!--` is scanned on the next call. Any other `<` has
+        // been read when this returns false, so the caller must not scan a `?` after it: the
+        // flag says that text was skipped.
+        if (lexer->lookahead == '<' && !*scanned_comment) {
+            *scanned_comment = true;
+            return scan_html_open_comment(lexer);
         }
 
         if (!iswspace(lexer->lookahead)) {
@@ -216,7 +246,6 @@ static bool scan_automatic_semicolon(TSLexer *lexer, bool comment_condition, boo
         case '*':
         case '%':
         case '>':
-        case '<':
         case '=':
         case '?':
         case '^':
@@ -224,6 +253,19 @@ static bool scan_automatic_semicolon(TSLexer *lexer, bool comment_condition, boo
         case '&':
         case '/':
             return false;
+
+        // Fork change (fork.20): a line that starts with `<!--` is a comment (Annex B, see
+        // `scan_html_open_comment`) and ends the statement, as a line that starts with `-->` does;
+        // any other `<` continues the expression (and, read here, is skipped text for the caller).
+        case '<':
+            *scanned_comment = true;
+            for (unsigned i = 0; i < 4; i++) {
+                if (lexer->lookahead != "<!--"[i]) {
+                    return false;
+                }
+                skip(lexer);
+            }
+            return true;
 
         // Don't insert a semicolon before a '[' or '(' that can continue an expression (a call or
         // a subscript).
@@ -345,6 +387,11 @@ static bool scan_ternary_qmark(TSLexer *lexer) {
             break;
         }
         skip(lexer);
+    }
+
+    // Fork addition (fork.20): `<!--` after an expression is a comment (see `scan_html_open_comment`).
+    if (lexer->lookahead == '<') {
+        return scan_html_open_comment(lexer);
     }
 
     if (lexer->lookahead == '?') {
@@ -529,6 +576,16 @@ bool tree_sitter_javascript_external_scanner_scan(void *payload, TSLexer *lexer,
     if (valid_symbols[HTML_COMMENT] && !valid_symbols[LOGICAL_OR] && !valid_symbols[ESCAPE_SEQUENCE] &&
         !valid_symbols[REGEX_PATTERN]) {
         return scan_html_comment(lexer);
+    }
+
+    // Fork addition (fork.20): after an expression, `<!--` is a comment; `-->` is one only at the
+    // start of a line (`a --> b` is `a-- > b`), which the cases above handle.
+    if (valid_symbols[HTML_COMMENT] && valid_symbols[LOGICAL_OR] && !valid_symbols[ESCAPE_SEQUENCE] &&
+        !valid_symbols[REGEX_PATTERN]) {
+        while (iswspace(lexer->lookahead) || lexer->lookahead == 0x2028 || lexer->lookahead == 0x2029) {
+            skip(lexer);
+        }
+        return lexer->lookahead == '<' && scan_html_open_comment(lexer);
     }
 
     return false;

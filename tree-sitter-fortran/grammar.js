@@ -17,16 +17,19 @@
 const PREC = {
   ASSIGNMENT: -10,
   DEFAULT: 0,
+  CONDITIONAL: 1,
   DEFINED_OPERATOR: 2,
   LOGICAL_EQUIV: 5,
   LOGICAL_OR: 10,
   LOGICAL_AND: 20,
   LOGICAL_NOT: 30,
   RELATIONAL: 40,
+  CONCATENATION: 45,
   ADDITIVE: 50,
   UNARY: 55,
   MULTIPLICATIVE: 60,
   EXPONENT: 70,
+  DEFINED_UNARY: 75,
   CALL: 80,
   TYPE_MEMBER: 100
 }
@@ -93,6 +96,10 @@ module.exports = grammar({
     [$.data_set, $._expression],
     [$.data_statement, $.identifier],
     [$.data_value, $._expression],
+    [$.null_literal, $.identifier],
+    // `change team (t, b[*] => a)`: a name and image selector are an expression
+    // until `=>` makes them a coarray association.
+    [$._expression, $.coarray_association],
     [$.else_clause],
     [$.elseif_clause, $.identifier],
     [$.elseif_clause],
@@ -103,6 +110,7 @@ module.exports = grammar({
     [$.procedure_declaration],
     [$.rank_statement],
     [$.stop_statement, $.identifier],
+    [$._standalone_type_qualifier, $.identifier],
     [$.type_statement],
     [$.preproc_ifdef_in_specification_part, $.program],
     [$.preproc_else_in_specification_part, $.program],
@@ -218,7 +226,8 @@ module.exports = grammar({
       alias($.preproc_ifdef_in_interface, $.preproc_ifdef),
     ))),
     ...preprocIf('_in_derived_type', $ => repeat(choice(
-      $.variable_declaration,
+      // A component ends at the end of its statement, as in the type's body.
+      seq($.variable_declaration, $._end_of_statement),
       seq(
         choice(
           $.public_statement,
@@ -234,13 +243,29 @@ module.exports = grammar({
       alias($.preproc_if_in_derived_type, $.preproc_if),
       alias($.preproc_ifdef_in_derived_type, $.preproc_ifdef),
     ))),
-    ...preprocIf('_in_bound_procedures', $ => repeat($._procedure_binding)),
+    ...preprocIf('_in_bound_procedures', $ => repeat(choice(
+      seq($._procedure_binding, $._end_of_statement),
+      $.preproc_call,
+      $.preproc_def,
+      $.preproc_function_def,
+      $.preproc_include,
+      alias($.preproc_if_in_bound_procedures, $.preproc_if),
+      alias($.preproc_ifdef_in_bound_procedures, $.preproc_ifdef),
+    ))),
     ...preprocIf('_in_select_case', $ => $.case_statement),
     // `else if` / `else` branches that only exist under a condition:
     //   #if defined(MPI)
     //   else if (mode == 'PARALLEL') then
     //   #endif
-    ...preprocIf('_in_if', $ => seq(repeat($.elseif_clause), optional($.else_clause))),
+    // They nest, as in the construct (`#if A` / `#ifdef B` / `else` / `#endif` / `#endif`).
+    ...preprocIf('_in_if', $ => seq(
+      repeat(choice(
+        $.elseif_clause,
+        alias($.preproc_if_in_if, $.preproc_if),
+        alias($.preproc_ifdef_in_if, $.preproc_ifdef),
+      )),
+      optional($.else_clause),
+    )),
     ...preprocIf('_in_select_type', $ => $.type_statement),
     ...preprocIf('_in_select_rank', $ => $.rank_statement),
 
@@ -515,12 +540,32 @@ module.exports = grammar({
       ')'
     ),
 
-    _callable_interface_qualifers: $ => repeat1(
-      prec.right(1, choice(
-        $.procedure_attributes,
-        $.procedure_qualifier,
+    _callable_interface_qualifers: $ => prec.right(1, choice(
+      $._procedure_prefix_list,
+      seq(
+        optional($._procedure_prefix_list),
         field('type', $._decl_type_spec),
-      ))),
+        optional($._procedure_prefix_or_type_list),
+      ),
+      // A type given by a preprocessor macro (`REALTYPE function f(x)`), as in a
+      // declaration (`REALTYPE, intent(in) :: x`). It comes last, so that no
+      // name follows a type: `integer i` starting a main program is a declaration.
+      seq(
+        optional($._procedure_prefix_list),
+        field('type', alias($._macro_name, $.identifier)),
+      ),
+    )),
+
+    _procedure_prefix_list: $ => repeat1(prec.right(1, choice(
+      $.procedure_attributes,
+      $.procedure_qualifier,
+    ))),
+
+    _procedure_prefix_or_type_list: $ => repeat1(prec.right(1, choice(
+      $.procedure_attributes,
+      $.procedure_qualifier,
+      field('type', $._decl_type_spec),
+    ))),
 
     procedure_attributes: $ => prec(1, seq(
       caseInsensitive('attributes'),
@@ -546,7 +591,8 @@ module.exports = grammar({
 
     parameters: $ => seq(
       '(',
-      commaSep($.identifier),
+      // `*`: an alternate return indicator (obsolescent, Fortran 2018 R1535)
+      commaSep(choice($.identifier, alias('*', $.alternate_return_indicator))),
       ')'
     ),
 
@@ -574,8 +620,9 @@ module.exports = grammar({
     // Variable Declarations
 
     _specification_part: $ => prec(1, choice(
-      // Split out so it can be used as a supertype
-      seq($._specification_parts, $._end_of_statement),
+      // Split out so it can be used as a supertype. Any statement may have a
+      // label (Fortran 2018, 6.2.5): `10 integer :: i`.
+      seq(optional($.statement_label), $._specification_parts, $._end_of_statement),
       // These two can't be included in the above because or we
       // duplicate the end_of_statement in the end block rule
       $.interface,
@@ -646,10 +693,10 @@ module.exports = grammar({
       ))
     ),
 
-    use_alias: $ => seq(
-      alias($.identifier, $.local_name),
-      '=>',
-      $.identifier
+    use_alias: $ => choice(
+      seq(alias($.identifier, $.local_name), '=>', $.identifier),
+      // `OPERATOR(.local.) => OPERATOR(.used.)` (Fortran 2018, R1411)
+      seq(alias($.operator, $.local_name), '=>', $.operator),
     ),
 
     implicit_statement: $ => seq(
@@ -663,9 +710,10 @@ module.exports = grammar({
         )),
         seq(
           caseInsensitive('none', $.none),
+          // the list may be empty: `implicit none ()` (Fortran 2018, R866)
           optional(seq(
             '(',
-            commaSep1(choice(
+            commaSep(choice(
               caseInsensitive('type'),
               caseInsensitive('external')
             )),
@@ -714,19 +762,31 @@ module.exports = grammar({
       repeat1($.variable_group),
     ),
 
+    // `COMMON a, /c/ x, y, // z` (Fortran 2018, R873): the blank common is
+    // written `//` or `/ /`, or with no name for the first list; a comma may
+    // separate the blocks.
     common_statement: $ => seq(
       caseInsensitive('common'),
-      repeat1(choice(
+      choice(
         $.variable_group,
-        commaSep1($._variable_declarator)
+        seq(optional($._blank_common), commaSep1($._variable_declarator), optional(',')),
+      ),
+      repeat(choice(
+        $.variable_group,
+        seq($._blank_common, commaSep1($._variable_declarator), optional(',')),
       )),
     ),
 
+    _blank_common: _ => choice('//', seq('/', '/')),
+
+    // A comma may follow the list, before the next group: `/a/ x, /b/ y`
+    // (R868, R873).
     variable_group: $ => seq(
       '/',
       $._name,
       '/',
-      commaSep1($._variable_declarator)
+      commaSep1($._variable_declarator),
+      optional(','),
     ),
 
     implicit_range: $ => seq(
@@ -811,9 +871,17 @@ module.exports = grammar({
     derived_type_procedures: $ => seq(
       $.contains_statement,
       repeat(choice(
-        alias('private', $.private_statement),
-        $._procedure_binding,
+        // fork.15: in any case (`PRIVATE` was not read)
+        alias(caseInsensitive('private'), $.private_statement),
+        // A binding ends at the end of its statement, as a component does
+        // (`procedure :: a; generic :: operator(+) => a`).
+        seq($._procedure_binding, $._end_of_statement),
         $.include_statement,
+        // Directives other than conditionals, as in the type's components.
+        $.preproc_call,
+        $.preproc_def,
+        $.preproc_function_def,
+        $.preproc_include,
         alias($.preproc_if_in_bound_procedures, $.preproc_if),
         alias($.preproc_ifdef_in_bound_procedures, $.preproc_ifdef),
       )),
@@ -926,6 +994,18 @@ module.exports = grammar({
       optional('::'),
       $._declaration_targets,
     ),
+      // `CHARACTER*8, name`: a comma may follow the length (obsolescent,
+      // Fortran 2018 R721: `* char-length [,]`). The first name is a plain
+      // name, so that an attribute (`character*8, pointer :: p`) stays one.
+      prec.dynamic(-1, seq(
+        field('type', $._decl_type_spec),
+        ',',
+        field('declarator', choice(
+          alias($._macro_name, $.identifier),
+          alias($._plain_sized_declarator, $.sized_declarator),
+        )),
+        optional(seq(',', $._declaration_targets)),
+      )),
       // A type given by a preprocessor macro, e.g. `Vec :: x` (PETSc) or
       // `_TYPE(KIND_), intent(in) :: y`: a name or a macro call, then `::`.
       prec.dynamic(-1, seq(
@@ -939,6 +1019,14 @@ module.exports = grammar({
         '::',
         $._declaration_targets,
       )),
+    ),
+
+    _plain_sized_declarator: $ => seq(
+      alias($._macro_name, $.identifier),
+      choice(
+        seq(alias($.argument_list, $.size), optional($.character_length)),
+        $.character_length,
+      ),
     ),
 
     _macro_type_call: $ => seq(
@@ -1102,10 +1190,13 @@ module.exports = grammar({
       seq('*', choice(alias(/\d+/, $.number_literal), $.parenthesized_expression))
     ),
 
+    // `*len` after an entity name (Fortran 2018, R803 and R723: char-length is
+    // `( type-param-value )` or an integer; a type-param-value is `*`, `:` or
+    // an expression, as in `b*(n)`, `c*(n+1)`, `d*(:)`).
     character_length: $ => seq(
       '*',
       optional(/\d+/),
-      optional(seq('(', '*', ')'))
+      optional(seq('(', choice('*', ':', $._expression), ')'))
     ),
 
     _standalone_type_qualifier: $ => choice(
@@ -1330,11 +1421,14 @@ module.exports = grammar({
             optional(','),
             $._expression,
           ),
-          // Assigned goto (deleted)
+          // Assigned goto (deleted); its list of labels is optional
+          // (Fortran 77, 11.3: `GO TO i [[,] (s [,s]...)]`)
           seq(
             $._expression,
-            optional(','),
-            '(', commaSep1($.statement_label_reference), ')',
+            optional(seq(
+              optional(','),
+              '(', commaSep1($.statement_label_reference), ')',
+            )),
           ),
         )
       ),
@@ -1637,7 +1731,9 @@ module.exports = grammar({
       caseInsensitive('forall'),
       '(',
       commaSep1($.triplet_spec),
-      optional(seq(',', choice($.logical_expression, $.relational_expression))),
+      // the mask is any logical expression: `frozen(i)`, `mask` (Fortran 2018,
+      // R1125); only operations were read
+      optional(seq(',', $._expression)),
       ')'
     ),
 
@@ -1819,7 +1915,8 @@ module.exports = grammar({
     _transfer_items: $ => sep1($._transfer_item, optional(',')),
 
     // H is not a valid edit descriptor because it clashes with Hollerith constants
-    edit_descriptor: $ => choice('/', /[-a-gi-zA-GI-Z0-9:.*$]+/),
+    // A scale factor may have a sign: `+1p`, `-2p` (Fortran 2018, R1307)
+    edit_descriptor: $ => choice('/', /[-+a-gi-zA-GI-Z0-9:.*$]+/),
 
     _io_arguments: $ => seq(
       '(',
@@ -1957,7 +2054,7 @@ module.exports = grammar({
       seq(
         choice(
           caseInsensitive('backspace'),
-          caseInsensitive('endfile'),
+          whiteSpacedKeyword('end', 'file'),
           caseInsensitive('flush'),
           caseInsensitive('rewind'),
           // Technically not quite right, but will accept valid code,
@@ -1968,7 +2065,8 @@ module.exports = grammar({
       ),
 
       // Deleted feature -- not quite file position statement
-      seq(caseInsensitive('pause'), optional($.string_literal)),
+      // `PAUSE [n]`: a digit string or a character constant (Fortran 77, 11.13)
+      seq(caseInsensitive('pause'), optional(choice($.string_literal, $.number_literal))),
     ),
 
     // This is a limited set of expressions that can be used in IO statements
@@ -2131,7 +2229,9 @@ module.exports = grammar({
       }))
     },
 
-    concatenation_expression: $ => prec.right(PREC.ADDITIVE, seq(
+    // `//` binds looser than `+` and `-` and groups to the left (Fortran 2018,
+    // 10.1.2.4: level-3-expr is [level-3-expr concat-op] level-2-expr).
+    concatenation_expression: $ => prec.left(PREC.CONCATENATION, seq(
       field('left', $._expression),
       field('operator', '//'),
       field('right', $._expression)
@@ -2156,10 +2256,19 @@ module.exports = grammar({
       }))
     },
 
-    unary_expression: $ => prec.right(PREC.UNARY, seq(
-      field('operator', choice('-', '+', $.user_defined_operator)),
-      field('argument', $._expression)
-    )),
+    // A sign applies to the add-operand after it (`-a*b` is `-(a*b)`); a defined
+    // unary operator to the primary after it, before any intrinsic operator
+    // (`.op. a**2` is `(.op. a)**2`; Fortran 2018, 10.1.2.2 and Table 10.1).
+    unary_expression: $ => choice(
+      prec.right(PREC.UNARY, seq(
+        field('operator', choice('-', '+')),
+        field('argument', $._expression)
+      )),
+      prec.right(PREC.DEFINED_UNARY, seq(
+        field('operator', $.user_defined_operator),
+        field('argument', $._expression)
+      ))
+    ),
 
     user_defined_operator: $ => prec.right(seq(
       '.', /[a-zA-Z]+/, '.'
@@ -2199,6 +2308,7 @@ module.exports = grammar({
     ),
     _argument_item: $ => choice(
       $.keyword_argument,
+      $.alternate_return_specifier,
       $.extent_specifier,
       $.assumed_size,
       $.assumed_rank,
@@ -2206,6 +2316,10 @@ module.exports = grammar({
       $.multiple_subscript_triplet,
     ),
     argument_list: $ => $._argument_list,
+
+    // `call s(x, *10)`: the label an alternate return goes to (obsolescent,
+    // Fortran 2018, R1525)
+    alternate_return_specifier: $ => seq('*', $.statement_label_reference),
 
     // precedence is used to prevent conflict with assignment expression
     keyword_argument: $ => prec(1, seq(
@@ -2296,7 +2410,11 @@ module.exports = grammar({
         )
     ),
 
-    null_literal: $ => prec(1, seq(
+    // `null` is not reserved: `null(n)` is the intrinsic only where an array
+    // element or a function reference could not be (`allocate(null(n))`,
+    // `null(1) = 0` name an array called `null`); where both could, the intrinsic
+    // (its dynamic precedence is above that of an argument list).
+    null_literal: $ => prec.dynamic(2, seq(
       caseInsensitive('null'),
       '(',
       optional(field('mold', choice(
@@ -2338,7 +2456,9 @@ module.exports = grammar({
         alias($._coarray_extent_specifier, $.extent_specifier),
         '*',
       )),
-      commaSep(seq(',', $.keyword_argument)),
+      // image selector specifiers: `[i, j, team=t, stat=s]` (Fortran 2018,
+      // R926); several were read only when separated by two commas
+      repeat(seq(',', $.keyword_argument)),
       ']'
     ),
 
@@ -2358,7 +2478,9 @@ module.exports = grammar({
       alias($.coarray_index, $.coarray_size),
     )),
 
-    coarray_expression: $ => prec.right(seq(
+    // An image selector belongs to the designator before it, as an argument
+    // list does: `a + b(n)[k]` is `a + (b(n)[k])`.
+    coarray_expression: $ => prec.right(PREC.CALL, seq(
       $._expression,
       $.coarray_index,
     )),
@@ -2404,10 +2526,26 @@ module.exports = grammar({
       optional($.block_label_start_expression),
       caseInsensitive('change'),
       caseInsensitive('team'),
-      $.argument_list,
+      alias($._team_argument_list, $.argument_list),
       $._end_of_statement,
       repeat($._statement),
       $.end_coarray_team_statement,
+    ),
+
+    // The team value, then coarray associations (`b[*] => a`) and sync-stat
+    // items (Fortran 2018, R1112).
+    _team_argument_list: $ => prec.dynamic(1, seq(
+      '(',
+      commaSep1(choice($._expression, $._argument_item, $.coarray_association)),
+      ')'
+    )),
+
+    // codimension-decl => selector (Fortran 2018, R1113).
+    coarray_association: $ => seq(
+      field('name', $.identifier),
+      alias($.coarray_index, $.coarray_size),
+      '=>',
+      field('selector', $._expression)
     ),
 
     end_coarray_team_statement: $ => prec(2, seq(
@@ -2427,13 +2565,15 @@ module.exports = grammar({
 
     end_coarray_critical_statement: $ => blockStructureEnding1($, 'critical', $._block_label),
 
-    conditional_expression: $ => seq(
+    // `c1 ? a : c2 ? b : d` is `c1 ? a : (c2 ? b : d)` (Fortran 2023, R1002:
+    // conditional-expr is ( scalar-logical-expr ? expr [ : scalar-logical-expr ? expr ]... : expr )).
+    conditional_expression: $ => prec.right(PREC.CONDITIONAL, seq(
       field('condition', $._expression),
       '?',
       field('consequence', choice(prec.left($._expression), $.nil_literal)),
       ':',
       field('alternative', choice(prec.left($._expression), $.nil_literal)),
-    ),
+    )),
 
     // Strictly only valid when used in a conditional_expression as an
     // actual argument
@@ -2446,12 +2586,16 @@ module.exports = grammar({
     identifier: $ => choice(
       /[a-zA-Z_$][\w$]*/,
       caseInsensitive('allocatable'),
+      // `assign = .false.`: only the ASSIGN statement before a label
+      prec(-1, caseInsensitive('assign')),
       caseInsensitive('asynchronous'),
       caseInsensitive('automatic'),
       caseInsensitive('block'),
       caseInsensitive('byte'),
       prec(-1, caseInsensitive('call')),
       caseInsensitive('change'),
+      // `close = is_close(x, y)`: only the `close` statement before `(`
+      prec(-1, caseInsensitive('close')),
       caseInsensitive('constant'),
       // `contains = .false.`: only the `contains` statement when alone
       prec(-1, caseInsensitive('contains')),
@@ -2467,6 +2611,8 @@ module.exports = grammar({
       caseInsensitive('elseif'),
       caseInsensitive('end'),
       caseInsensitive('endif'),
+      // `enum = policy%append`: a variable
+      prec(-1, caseInsensitive('enum')),
       caseInsensitive('entry'),
       caseInsensitive('error'),
       caseInsensitive('event'),
@@ -2481,6 +2627,8 @@ module.exports = grammar({
       caseInsensitive('if'),
       prec(-1, caseInsensitive('include')),
       caseInsensitive('inquire'),
+      // `intent = 1`: a variable; `intent(` starts the attribute
+      prec(-1, caseInsensitive('intent')),
       caseInsensitive('intrinsic'),
       caseInsensitive('kind'),
       caseInsensitive('len'),
@@ -2490,11 +2638,15 @@ module.exports = grammar({
       prec(-1, caseInsensitive('open')),
       caseInsensitive('optional'),
       caseInsensitive('parameter'),
+      // `pause = .not. pause`: only the PAUSE statement otherwise
+      prec(-1, caseInsensitive('pause')),
       caseInsensitive('pointer'),
       prec(-1, caseInsensitive('print')),
       caseInsensitive('private'),
       caseInsensitive('public'),
-      prec(-1, caseInsensitive('rank')),
+      // `rank(i) = j`: an array element, or the RANK attribute of a
+      // declaration (`rank(2) :: a`), told apart after the parentheses
+      caseInsensitive('rank'),
       caseInsensitive('read'),
       caseInsensitive('real'),
       caseInsensitive('save'),

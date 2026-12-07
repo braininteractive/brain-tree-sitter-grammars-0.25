@@ -11,6 +11,10 @@
 //       Currently, it is just parsed as $.javascript, but this is not valid javascript, so parsing is broken,
 //       but doesn't break any of the pug syntax tree.
 // TODO: rework regexes. There are too many different regexes that all handle different special cases.
+// The text of a line. A CR is never part of it: pug reads `\r\n` (and `\r`) as
+// a line break.
+const LINE = /[^\r\n]+/;
+
 module.exports = grammar({
   name: "pug",
   externals: ($) => [
@@ -23,6 +27,16 @@ module.exports = grammar({
     $._argument_javascript,
     $._interpolation_javascript,
     $._pipe_whitespace,
+    // The empty code of a `-` alone on its line with no code block below it
+    // (zero width).
+    $._empty_javascript,
+    // A destructuring parameter of a mixin: `mixin card({title, body})`.
+    $._parameter_pattern,
+    // `{{` of a `{{ … }}` interpolation (Vue, Angular): only where `}}` closes
+    // it on the same line, otherwise it is text, as pug reads it.
+    $._mustache_start,
+    // The default value of a mixin parameter: `x = {a: 1, b: 2}`.
+    $._parameter_default,
   ],
   rules: {
     source_file: ($) => repeat(
@@ -47,6 +61,7 @@ module.exports = grammar({
         $.each,
         $.while,
         $.include,
+        $.yield,
         alias($._html_text, $.pipe),
         alias($._dot_block, $.pipe),
       ),
@@ -74,17 +89,19 @@ module.exports = grammar({
     _html_text: ($) =>
       prec.right(
         seq(
-          alias(/<[^\n]*/, $.content),
+          alias(/<[^\r\n]*/, $.content),
           $._newline,
           optional($.children),
         ),
       ),
 
-    // `doctype html`, `doctype 5`, `doctype html PUBLIC "..."`
+    // `doctype html`, `doctype 5`, `doctype html PUBLIC "..."`; `doctype` alone
+    // is the html doctype. The name is on the same line.
     doctype: ($) =>
       seq(
         "doctype",
-        alias(/[^\n]+/, $.doctype_name),
+        optional(alias(/[^\s]([^\r\n]*[^\s])?/, $.doctype_name)),
+        $._newline,
       ),
     pipe: ($) =>
       seq(
@@ -100,11 +117,19 @@ module.exports = grammar({
       ),
 
     include: ($) =>
-      seq(
-        alias('include', $.keyword),
-        optional($.filter),
-        alias(/[^\n]+/, $.filename),
+      prec.right(
+        seq(
+          alias('include', $.keyword),
+          optional($.filter),
+          alias(LINE, $.filename),
+          // The block below an include goes where the included file has
+          // `yield` (or at its end).
+          optional(seq($._newline, optional($.children))),
+        ),
       ),
+
+    // Where the block given to an include goes, in the included file.
+    yield: ($) => alias('yield', $.keyword),
 
     while: ($) =>
       seq(
@@ -129,7 +154,7 @@ module.exports = grammar({
       ),
 
     iteration_iterator: ($) =>
-      alias(/[^\n]+/, $.javascript),
+      alias(LINE, $.javascript),
 
     _each_else: ($) =>
       seq(
@@ -160,7 +185,7 @@ module.exports = grammar({
       seq(
         '+',
         choice(
-          alias($.tag_name, $.mixin_name),
+          alias($._name, $.mixin_name),
           alias($._interpolated_name, $.mixin_name),
         ),
         choice(
@@ -217,18 +242,23 @@ module.exports = grammar({
     mixin_definition: ($) =>
       seq(
         alias('mixin', $.keyword),
-        alias($.tag_name, $.mixin_name),
+        alias($._name, $.mixin_name),
         optional($.mixin_attributes),
         $._newline,
         $.children,
       ),
     _mixin_parameter_with_default: ($) =>
-      seq(
-        alias($._mixin_parameter, $.attribute_name),
-        optional(seq('=', alias(/[^,)\n]+/, $.javascript))),
+      choice(
+        seq(
+          alias($._mixin_parameter, $.attribute_name),
+          // A JavaScript default: `x = {a: 1, b: 2}`, `label = 'a, b'`.
+          optional(seq('=', alias($._parameter_default, $.javascript))),
+        ),
+        // `{title, body}`, `[first, second] = []`
+        alias($._parameter_pattern, $.javascript),
       ),
     // `name`, or a rest parameter `...name`
-    _mixin_parameter: () => /(\.\.\.)?[\w$]+/,
+    _mixin_parameter: () => /(\.\.\.)?([\w$]|[^\x00-\x7F])+/,
     mixin_attributes: ($) =>
       seq(
         '(',
@@ -246,8 +276,10 @@ module.exports = grammar({
         ')',
       ),
 
+    // The line break and the indented block below belong to the block (a line
+    // break is also a statement of its own in a block of children).
     _block_content: ($) =>
-      prec.left(
+      prec.right(
         seq(
           alias($.tag_name, $.block_name),
           optional(
@@ -278,8 +310,9 @@ module.exports = grammar({
       ),
     extends: ($) =>
       seq(
-        alias('extends', $.keyword),
-        alias(/[^\n]+/, $.filename),
+        // `extend` is pug's other spelling.
+        alias(choice('extends', 'extend'), $.keyword),
+        alias(LINE, $.filename),
       ),
 
     filter: ($) =>
@@ -299,7 +332,7 @@ module.exports = grammar({
         $.filter,
         seq(
           /( |\t)+/,
-          /[^\n]*/,
+          /[^\r\n]*/,
         ),
         seq(
           $._newline,
@@ -309,7 +342,7 @@ module.exports = grammar({
               $._indent,
               repeat(
                 seq(
-                  /[^\n]+/,
+                  LINE,
                   $._newline,
                 ),
               ),
@@ -379,7 +412,7 @@ module.exports = grammar({
         seq(
           alias('when', $.keyword),
           // `when`s don't work with properly with objects, so removing : from regex is fine.
-          alias(/([^:\n'"{]|'([^'\\\n]|\\.)*'|"([^"\\\n]|\\.)*"|\{[^}\n]*\})+/, $.javascript),
+          alias(/([^:\r\n'"{]|'([^'\\\n]|\\.)*'|"([^"\\\n]|\\.)*"|\{[^}\n]*\})+/, $.javascript),
         ),
         alias('default', $.keyword),
       ),
@@ -399,6 +432,10 @@ module.exports = grammar({
         '!=',
         $._single_line_buf_code,
       ),
+    _tag_buffered_code: ($) =>
+      seq('=', alias($._un_delimited_javascript, $.javascript), $._newline),
+    _tag_unescaped_buffered_code: ($) =>
+      seq('!=', alias($._un_delimited_javascript, $.javascript), $._newline),
     buffered_code: ($) =>
       seq(
         '=',
@@ -445,16 +482,17 @@ module.exports = grammar({
     // block `.`, buffered code `= expr`, or inline text and an indented block.
     _tag_tail: ($) =>
       choice(
-        seq(":", choice($.tag, alias($._html_text, $.pipe))),
+        // Block expansion.
+        seq(":", $._block_expansion),
         $._content_after_dot,
+        // `= expr` after a tag: the indented block below belongs to the tag,
+        // not to its code (as pug-parser reads it).
         seq(
-          optional(
-            seq(
-              $._newline,
-              $._indent,
-            ),
+          choice(
+            alias($._tag_buffered_code, $.buffered_code),
+            alias($._tag_unescaped_buffered_code, $.unescaped_buffered_code),
           ),
-          choice($.buffered_code, $.unescaped_buffered_code),
+          optional($.children),
         ),
         seq(
           optional(seq(" ", optional($._content_or_javascript))),
@@ -462,14 +500,27 @@ module.exports = grammar({
           optional($.children)
         )
       ),
+    // What follows `tag:` (block expansion). pug-parser reads any statement
+    // there; these are taken: `li: a Home`, `ul: each x in xs`, `li: +item(x)`,
+    // `div: if ok`, `a: block extra`, `p: = x`, `p: include:code a.js`,
+    // `script: :minify`, `div: yield`.
+    _block_expansion: ($) =>
+      choice(
+        $.tag,
+        alias($._html_text, $.pipe),
+        $.pipe,
+        $.mixin_use,
+        $.each,
+        $.conditional,
+        $.block_definition,
+        $.buffered_code,
+        $.unescaped_buffered_code,
+        $.include,
+        $.filter,
+        $.yield,
+      ),
     _content_after_dot: ($) =>
       prec(1, seq(
-        optional(
-          seq(
-            $._newline,
-            $._indent,
-          )
-        ),
         ".",
         $._newline,
         optional(
@@ -596,7 +647,11 @@ module.exports = grammar({
     _angular_attribute: ($) =>
       seq(
         alias($.angular_attribute_name, $.attribute_name),
-        optional(seq("=", $.quoted_javascript))
+        optional(seq("=", choice(
+          $.quoted_javascript,
+          // a template literal or any other expression: `[href]=`/u/${id}``
+          alias($._attribute_javascript, $.javascript),
+        ))),
       ),
 
     children: ($) => prec.right(
@@ -628,6 +683,7 @@ module.exports = grammar({
           $.each,
           $.while,
           $.include,
+          $.yield,
           $.mixin_definition,
           $.mixin_use,
           alias($._html_text, $.pipe),
@@ -660,7 +716,14 @@ module.exports = grammar({
         ),
       ),
 
-    tag_name: () => /\w(?:[-\w]*\w)?/,
+    // `fb:user:role`: a name may hold `:` (block expansion is `: ` with a
+    // blank). What follows the first `:` is a token of its own, so that a
+    // keyword keeps its `:filter` (`include:markdown file.md`).
+    tag_name: ($) => seq($._name, optional($._name_namespace)),
+    // A tag or mixin name (pug's mixin names have no `:`).
+    _name: () => /\w(?:[-\w]*\w)?/,
+    _name_namespace: () => token.immediate(/(:\w(?:[-\w]*\w)?)+/),
+
     class: () => /\.[_a-z0-9\-]*[_a-zA-Z][_a-zA-Z0-9\-]*/i,
     id: () => /#[\w-]+/,
 
@@ -671,25 +734,29 @@ module.exports = grammar({
         /\[\([\w@\-:\.]+\)\]/, // [(both)]
         /\*[\w@\-:\.]+/, // *directive
       ),
-    // also quoted names (`"data-x"="1"`) and spread (`...attrs`)
-    attribute_name: () => /#?[\w@\-:]+|"[^"\n]*"|'[^'\n]*'|\.\.\.[\w$.]+/,
+    // also quoted names (`"data-x"="1"`), spread (`...attrs`) and names with
+    // letters beyond ASCII (`déjà="1"`)
+    attribute_name: () => /#?([\w@\-:]|[^\x00-\x7F])+|"[^"\n]*"|'[^'\n]*'|\.\.\.[\w$.]+/,
 
     quoted_javascript: ($) =>
       choice(
-        seq("'", optional(alias(/(?:[^'\\]|\\.)+/, $.javascript)), "'"),
-        seq('"', optional(alias(/(?:[^"\\]|\\.)+/, $.javascript)), '"'),
+        seq("'", optional(alias(/(?:[^'\\]|\\(?:.|\r?\n))+/, $.javascript)), "'"),
+        seq('"', optional(alias(/(?:[^"\\]|\\(?:.|\r?\n))+/, $.javascript)), '"'),
       ),
     quoted_attribute_value: ($) =>
       choice(
-        seq("'", optional(alias(/(?:[^'\\]|\\.)+/, $.attribute_value)), "'"),
-        seq('"', optional(alias(/(?:[^"\\]|\\.)+/, $.attribute_value)), '"'),
+        // A backslash before a line break continues the string (JavaScript).
+        seq("'", optional(alias(/(?:[^'\\]|\\(?:.|\r?\n))+/, $.attribute_value)), "'"),
+        seq('"', optional(alias(/(?:[^"\\]|\\(?:.|\r?\n))+/, $.attribute_value)), '"'),
       ),
 
     content: () =>
       prec.right(
         repeat1(
           choice(
-            /([^\n{#\\]|\\[^#!\n])+/,
+            // A backslash escapes the `#[`, `#{` or `!{` right after it, even
+            // after another backslash (`\\#[b]` is text, as pug reads it).
+            /([^\r\n{#\\]|\\[^#!\\\r\n])+/,
             '#',
             '{',
             // `\#[`, `\#{`: an escaped interpolation is text
@@ -697,7 +764,7 @@ module.exports = grammar({
           ),
         ),
       ),
-    _comment_content: () => /[^\n]+/,
+    _comment_content: () => LINE,
     _content_or_javascript: ($) =>
       repeat1(
         choice(
@@ -712,7 +779,7 @@ module.exports = grammar({
             "]"
           ),
           seq(
-            "{{",
+            alias($._mustache_start, "{{"),
             alias($._interpolation_javascript, $.javascript),
             "}}"
           ),
@@ -733,6 +800,9 @@ module.exports = grammar({
         alias($._interpolated_pipe, $.pipe),
         alias($._interpolated_filter, $.filter),
         alias($._interpolated_unbuffered_code, $.unbuffered_code),
+        // `#[= expr]`, `#[!= expr]`: code alone.
+        alias($._interpolated_buffered_code, $.buffered_code),
+        alias($._interpolated_unescaped_buffered_code, $.unescaped_buffered_code),
       ),
     _interpolated_unbuffered_code: ($) =>
       seq('-', alias($._interpolated_code, $.javascript)),
@@ -752,7 +822,7 @@ module.exports = grammar({
     _interpolated_mixin: ($) =>
       seq(
         '+',
-        alias($.tag_name, $.mixin_name),
+        alias($._name, $.mixin_name),
         optional(
           seq(
             '(',
@@ -781,6 +851,8 @@ module.exports = grammar({
     _interpolated_body: ($) =>
       choice(
         seq(" ", optional($._interpolated_text)),
+        // Block expansion: `#[li: a(href='#') Home]`.
+        seq(":", alias($._interpolated_tag, $.tag)),
         alias($._interpolated_buffered_code, $.buffered_code),
         alias($._interpolated_unescaped_buffered_code, $.unescaped_buffered_code),
       ),
@@ -790,7 +862,7 @@ module.exports = grammar({
       seq('!=', alias($._interpolated_code, $.javascript)),
     // code up to the `]` (strings may contain brackets)
     _interpolated_code: () =>
-      /([^\]\n'"`]|'([^'\\\n]|\\.)*'|"([^"\\\n]|\\.)*"|`[^`]*`)+/,
+      /([^\]\r\n'"`]|'([^'\\\n]|\\.)*'|"([^"\\\n]|\\.)*"|`[^`]*`)+/,
     _interpolated_text: ($) =>
       repeat1(
         choice(
@@ -803,13 +875,20 @@ module.exports = grammar({
           alias($._interpolated_tag_text, $.content),
         ),
       ),
-    _interpolated_tag_text: () => /([^\n\]#!{]|#[^\[{\n]|![^{\n]|\{)+/,
+    // The text of a tag interpolation, up to its `]`: a `#` or `!` that starts
+    // no interpolation is text, also right before the `]` (`#[q ¡Hola!]`).
+    _interpolated_tag_text: () =>
+      prec.right(repeat1(choice(
+        /([^\r\n\]#!{]|#[^\[{\]\r\n]|![^{\]\r\n]|\{)+/,
+        '#',
+        '!',
+      ))),
 
     // TODO: can _delimited_javascript and _un_delimited_javascript be merged?
     _delimited_javascript: () => /[^\n}]+/,
     // I only want this node to be exposed sometimes
     _un_delimited_javascript: ($) => $._un_delimited_javascript_line,
-    _un_delimited_javascript_line: ($) => /(.)+?/,
+    _un_delimited_javascript_line: ($) => LINE,
     // the lines of an indented code block (`-` alone, then the code), up to
     // the end of the block
     _un_delimited_javascript_multiline: ($) =>
@@ -849,9 +928,15 @@ module.exports = grammar({
             ),
             seq(
               $._newline,
-              $._indent,
-              $._multi_line_buf_code,
-              $._dedent,
+              choice(
+                seq(
+                  $._indent,
+                  $._multi_line_buf_code,
+                  $._dedent,
+                ),
+                // `-` alone with no code block below: empty code.
+                alias($._empty_javascript, $.javascript),
+              ),
             ),
           ),
         )

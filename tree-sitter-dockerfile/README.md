@@ -34,6 +34,28 @@ tree-sitter-dockerfile
 > it was a visible named symbol with no `node-types.json` entry. Only its name and visibility change
 > in `parser.c` (same symbol id, same tables); node-types.json unchanged. Local corpus (4,041 files)
 > against fork.13: 0 regressions, 0 changed trees. Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
+> **fork.20 — trees checked against BuildKit** (`frontend/dockerfile/parser` + `instructions`, v0.35):
+> each instruction's keyword, lines, flags, exec/shell form, heredocs and arguments (image and stage,
+> keys, path counts). Local corpus 3,921 → 3,948 of 3,958 identical (the 10 left are BuildKit's own
+> test file with flags on CMD); five rounds of fresh repos (1,060 files) until two rounds found
+> nothing new. node-types additive: `copy_instruction` / `add_instruction` may hold a
+> `json_string_array`. Parse table 459 → 415 states; speed unchanged. Fixes, as BuildKit reads them:
+> 1. `COPY ["a b", "/dst/"]` / `ADD [...]`: the exec (JSON) form.
+> 2. The exec form only when the arguments decode as a JSON array of strings: `CMD ["a"] # x`,
+>    `["C:\app"]` (bad escape), `["a",]` are the shell form; `CMD [1, 2]` and nested arrays are an
+>    error. fork.13 test "Shell commands starting with a bracket" corrected (`# exec form` is text).
+> 3. Heredocs: blanks after `<<` (`cat << EOF`); `<<<` and a bare `<<` start none; a `<<` inside a
+>    quoted string starts none; a heredoc ends only at a line that is exactly its word (`EOFX` does
+>    not end `<<EOF`). fork.13 test "Heredoc with an empty delimiter" was an unterminated heredoc
+>    (BuildKit rejects it): renamed and corrected to its error tree.
+> 4. A `<` at the end of a shell line no longer takes the line break (the next line was swallowed).
+> 5. A `#` glued to other text (`ADD ${REPO}#${REF} /src`, `"${A}#b"`) is text, not a comment.
+> 6. `ENV A=1 \` then `B=2` at the start of the next line: two pairs (blanks end a value, as Docker
+>    joins the lines); `A=1\` + `B=2` stays one value. Same for LABEL and ARG.
+> Cases: `test/corpus/fork15-xcheck.txt` (11). Known differences: a ` # text` after an instruction's
+> arguments is a comment here, while BuildKit reads more arguments (ARG, COPY) or a longer value
+> (WORKDIR, legacy ENV) or rejects the line; `WORKDIR /my dir` (a value with blanks) is an error here;
+> an empty file or one with only comments is a tree here, an error for BuildKit.
 
 Dockerfile grammar for [tree-sitter][].
 

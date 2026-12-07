@@ -1,0 +1,67 @@
+================================================================================
+Windows line breaks: a blank line before an indented child
+================================================================================
+
+doctype html
+html
+
+  body
+    include header.pug
+
+    p Hello
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (doctype
+    (doctype_name))
+  (tag
+    (tag_name)
+    (children
+      (tag
+        (tag_name)
+        (children
+          (include
+            (keyword)
+            (filename))
+          (tag
+            (tag_name)
+            (content)))))))
+
+================================================================================
+Windows line breaks: a dash alone, text blocks and code
+================================================================================
+
+ul
+  -
+
+  li= item.name
+script.
+  var a = 1;
+    
+  var b = 2;
+p
+  | text
+  - var x = 1
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (children
+      (unbuffered_code
+        (javascript))
+      (tag
+        (tag_name)
+        (buffered_code
+          (javascript)))))
+  (script_block
+    (javascript))
+  (tag
+    (tag_name)
+    (children
+      (pipe
+        (content))
+      (unbuffered_code
+        (javascript)))))

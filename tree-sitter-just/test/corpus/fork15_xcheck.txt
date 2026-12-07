@@ -1,0 +1,526 @@
+==================================
+A line of only a brace in a recipe
+==================================
+
+save:
+  #!/usr/bin/env bash
+  {
+    echo one
+  } > out.log
+
+json:
+  cat <<EOF > a.json
+  {
+    "a": 1
+  }
+  EOF
+
+---
+
+(source_file
+  (recipe
+    (recipe_header
+      name: (identifier))
+    (recipe_body
+      shebang: (shebang
+        (language))
+      (recipe_line
+        (text))
+      (recipe_line
+        (text))
+      (recipe_line
+        (text))))
+  (recipe
+    (recipe_header
+      name: (identifier))
+    (recipe_body
+      (recipe_line
+        (text))
+      (recipe_line
+        (text))
+      (recipe_line
+        (text))
+      (recipe_line
+        (text))
+      (recipe_line
+        (text)))))
+
+===============================
+An escaped double brace is text
+===============================
+
+names:
+  docker ps --format '{{{{.Names}}' {{name}}
+  echo '{{{{{{name}}'
+
+---
+
+(source_file
+  (recipe
+    (recipe_header
+      name: (identifier))
+    (recipe_body
+      (recipe_line
+        (text)
+        (interpolation
+          (expression
+            (value
+              (identifier)))))
+      (recipe_line
+        (text)
+        (interpolation
+          (expression
+            (value
+              (identifier))))
+        (text)))))
+
+======================================
+An escaped newline before a blank line
+======================================
+
+all: \
+  build \
+  test \
+
+build:
+
+---
+
+(source_file
+  (recipe
+    (recipe_header
+      name: (identifier)
+      (dependencies
+        (dependency
+          name: (identifier))
+        (dependency
+          name: (identifier)))))
+  (recipe
+    (recipe_header
+      name: (identifier))))
+
+==================================================
+A shebang after the first line of a recipe is text
+==================================================
+
+script:
+  #!/bin/sh
+  cat <<EOF > run.sh
+  #!/bin/sh
+  echo run
+  EOF
+
+---
+
+(source_file
+  (recipe
+    (recipe_header
+      name: (identifier))
+    (recipe_body
+      shebang: (shebang
+        (language))
+      (recipe_line
+        (text))
+      (recipe_line
+        (text))
+      (recipe_line
+        (text))
+      (recipe_line
+        (text)))))
+
+=====================
+Recipes in submodules
+=====================
+
+mod docs
+
+alias serve := docs::serve
+
+all: docs::build (docs::lint "strict") && docs::clean
+
+---
+
+(source_file
+  (module
+    name: (identifier))
+  (alias
+    left: (identifier)
+    right: (target
+      (identifier)
+      (identifier)))
+  (recipe
+    (recipe_header
+      name: (identifier)
+      (dependencies
+        (dependency
+          name: (target
+            (identifier)
+            (identifier)))
+        (dependency
+          (dependency_expression
+            name: (target
+              (identifier)
+              (identifier))
+            (expression
+              (value
+                (string)))))
+        (dependency
+          name: (target
+            (identifier)
+            (identifier)))))))
+
+==================================================
+Shell-expanded and format strings, unicode escapes
+==================================================
+
+home := x'~/$NAME'
+name := f"Hello, {{home}}"
+bot := "\u{1F916}"
+raw := f'''
+  {{name}}
+'''
+
+---
+
+(source_file
+  (assignment
+    left: (identifier)
+    right: (expression
+      (value
+        (string))))
+  (assignment
+    left: (identifier)
+    right: (expression
+      (value
+        (string))))
+  (assignment
+    left: (identifier)
+    right: (expression
+      (value
+        (string
+          (escape_sequence)))))
+  (assignment
+    left: (identifier)
+    right: (expression
+      (value
+        (string)))))
+
+====================================
+Attributes before any item, unexport
+====================================
+
+[group('docs')]
+mod docs
+
+[windows]
+set shell := ['pwsh', '-c']
+
+[unix]
+export PREFIX := '/usr'
+
+[linux]
+unexport TMPDIR
+
+---
+
+(source_file
+  (module
+    (attribute
+      (identifier)
+      argument: (string))
+    name: (identifier))
+  (setting
+    (attribute
+      (identifier))
+    element: (string)
+    element: (string))
+  (export
+    (attribute
+      (identifier))
+    (assignment
+      left: (identifier)
+      right: (expression
+        (value
+          (string)))))
+  (unexport
+    (attribute
+      (identifier))
+    name: (identifier)))
+
+=================
+Logical operators
+=================
+
+set lists
+
+podman := which('podman') || require('podman-remote')
+tag := env('TAG', '') && 'latest' || 'dev'
+
+---
+
+(source_file
+  (setting
+    left: (identifier))
+  (assignment
+    left: (identifier)
+    right: (expression
+      (value
+        (function_call
+          name: (identifier)
+          arguments: (sequence
+            (expression
+              (value
+                (string))))))
+      (value
+        (function_call
+          name: (identifier)
+          arguments: (sequence
+            (expression
+              (value
+                (string))))))))
+  (assignment
+    left: (identifier)
+    right: (expression
+      (value
+        (function_call
+          name: (identifier)
+          arguments: (sequence
+            (expression
+              (value
+                (string)))
+            (expression
+              (value
+                (string))))))
+      (value
+        (string))
+      (value
+        (string)))))
+
+==================================
+Expressions as attribute arguments
+==================================
+
+[confirm('Apply ' + node + ' [y|N] ?')]
+[doc('Apply')]
+[arg('n', pattern='\d+', help=h + 'x')]
+[group(dev), working-directory: root / 'sub']
+[arg('bar', long)]
+apply node n:
+  echo
+
+---
+
+(source_file
+  (recipe
+    (attribute
+      (identifier)
+      argument: (expression
+        (value
+          (string))
+        (value
+          (identifier))
+        (value
+          (string))))
+    (attribute
+      (identifier)
+      argument: (string))
+    (attribute
+      (identifier)
+      argument: (string)
+      argument: (attribute_kv_argument
+        key: (identifier)
+        value: (string))
+      argument: (attribute_kv_argument
+        key: (identifier)
+        value: (expression
+          (value
+            (identifier))
+          (value
+            (string)))))
+    (attribute
+      (identifier)
+      argument: (identifier)
+      (identifier)
+      argument: (expression
+        (value
+          (identifier))
+        (value
+          (string))))
+    (attribute
+      (identifier)
+      argument: (string)
+      argument: (identifier))
+    (recipe_header
+      name: (identifier)
+      (parameters
+        (parameter
+          name: (identifier))
+        (parameter
+          name: (identifier))))
+    (recipe_body
+      (recipe_line
+        (text)))))
+
+===================================
+Last commas, assert, regex mismatch
+===================================
+
+set shell := ['bash', '-c',]
+_linux := assert(os() == 'linux', 'Linux only')
+r := replace_regex(a, '(x)', "${1}",)
+m := if a !~ '^x' { 'y' } else { 'z' }
+
+---
+
+(source_file
+  (setting
+    element: (string)
+    element: (string))
+  (assignment
+    left: (identifier)
+    right: (expression
+      (value
+        (function_call
+          name: (identifier)
+          arguments: (sequence
+            (condition
+              (expression
+                (value
+                  (function_call
+                    name: (identifier))))
+              (expression
+                (value
+                  (string))))
+            (expression
+              (value
+                (string))))))))
+  (assignment
+    left: (identifier)
+    right: (expression
+      (value
+        (function_call
+          name: (identifier)
+          arguments: (sequence
+            (expression
+              (value
+                (identifier)))
+            (expression
+              (value
+                (string)))
+            (expression
+              (value
+                (string))))))))
+  (assignment
+    left: (identifier)
+    right: (expression
+      (if_expression
+        (condition
+          (expression
+            (value
+              (identifier)))
+          (regex_literal
+            (string)))
+        body: (expression
+          (value
+            (string)))
+        alternative: (else_clause
+          body: (expression
+            (value
+              (string))))))))
+
+===================================
+Recipes named alias, export and set
+===================================
+
+alias b := build
+export A := 'a'
+set quiet
+
+alias:
+  echo alias
+
+export target='out': build
+  echo {{target}}
+
+@set key value:
+  echo
+
+---
+
+(source_file
+  (alias
+    left: (identifier)
+    right: (identifier))
+  (export
+    (assignment
+      left: (identifier)
+      right: (expression
+        (value
+          (string)))))
+  (setting
+    left: (identifier))
+  (recipe
+    (recipe_header
+      name: (identifier))
+    (recipe_body
+      (recipe_line
+        (text))))
+  (recipe
+    (recipe_header
+      name: (identifier)
+      (parameters
+        (parameter
+          name: (identifier)
+          default: (value
+            (string))))
+      (dependencies
+        (dependency
+          name: (identifier))))
+    (recipe_body
+      (recipe_line
+        (text)
+        (interpolation
+          (expression
+            (value
+              (identifier)))))))
+  (recipe
+    (recipe_header
+      name: (identifier)
+      (parameters
+        (parameter
+          name: (identifier))
+        (parameter
+          name: (identifier))))
+    (recipe_body
+      (recipe_line
+        (text)))))
+
+============================================
+An interpolation continued on the next lines
+============================================
+
+banner:
+  echo '{{ \
+    "a long " + \
+    "message" \
+  }}'
+  echo next
+
+---
+
+(source_file
+  (recipe
+    (recipe_header
+      name: (identifier))
+    (recipe_body
+      (recipe_line
+        (text)
+        (interpolation
+          (expression
+            (value
+              (string))
+            (value
+              (string))))
+        (text))
+      (recipe_line
+        (text)))))

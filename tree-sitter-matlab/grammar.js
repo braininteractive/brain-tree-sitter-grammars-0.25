@@ -11,21 +11,25 @@
 /// <reference types="tree-sitter-cli/dsl" />
 // @ts-check
 
+// Operator precedence of MATLAB (documentation, "Operator Precedence"), loosest first:
+// `||`, `&&`, `|`, `&`, comparisons, `:`, binary `+ -`, `* / \ .* ./ .\`, unary `+ - ~`,
+// then transpose and power (`.' .^ ' ^`, one level). Operators of one level associate to the
+// left; a sign or `~` that starts an exponent binds tighter (MATLAB's level 3).
 const PREC = {
   parenthesis: -1,
-  or: 10,
-  and: 11,
-  not: 12,
-  compare: 13,
-  bitwise_or: 14,
-  bitwise_and: 15,
-  xor: 16,
-  shift: 17,
-  plus: 18,
-  times: 19,
-  unary: 20,
-  postfix: 21,
-  power: 22,
+  or: 2,
+  and: 4,
+  bitwise_or: 6,
+  bitwise_and: 8,
+  compare: 10,
+  range: 12,
+  plus: 14,
+  times: 16,
+  unary: 18,
+  not: 18,
+  postfix: 20,
+  power: 20,
+  exponent_sign: 22,
   call: 23,
   member: 24,
 };
@@ -34,7 +38,6 @@ module.exports = grammar({
   name: 'matlab',
 
   conflicts: ($) => [
-    [$._expression, $._range_element],
     [$.field_expression],
     [$.range],
     [$.block],
@@ -68,6 +71,7 @@ module.exports = grammar({
     // Fork change (fork.14): hidden (`_error_sentinel`); only the scanner sees
     // it (valid in error recovery only), no rule uses it, so node-types has no entry.
     $._error_sentinel,
+    $._number_with_trailing_point,
   ],
 
   extras: ($) => [/\s/, $.comment, $.line_continuation],
@@ -122,50 +126,13 @@ module.exports = grammar({
         $.while_statement,
       ),
 
-    _expression: ($) =>
-      choice(
-        $.binary_operator,
-        $.boolean_operator,
-        $.cell,
-        $.comparison_operator,
-        $.function_call,
-        $.handle_operator,
-        $.identifier,
-        $.lambda,
-        $.matrix,
-        $.metaclass_operator,
-        $.not_operator,
-        $.number,
-        $.parenthesis,
-        $.postfix_operator,
-        $.range,
-        $.string,
-        $.unary_operator,
-        $.field_expression,
-      ),
+    _expression: ($) => choice(...expressionKinds($)),
 
     parenthesis: ($) => prec(PREC.parenthesis, seq('(', $._expression, ')')),
 
-    _binary_expression: ($) =>
-      prec(
-        1,
-        choice(
-          $.binary_operator,
-          $.boolean_operator,
-          $.cell,
-          $.comparison_operator,
-          $.function_call,
-          $.identifier,
-          $.matrix,
-          $.not_operator,
-          $.number,
-          $.parenthesis,
-          $.postfix_operator,
-          $.string,
-          $.field_expression,
-          $.unary_operator,
-        ),
-      ),
+    // The operand of every operator. Its precedence over `_expression` lets an expression run as
+    // far as it can, as in MATLAB: `if a -b` tests `a - b`.
+    _binary_expression: ($) => prec(1, choice(...expressionKinds($))),
 
     binary_operator: ($) => {
       const table = [
@@ -179,8 +146,8 @@ module.exports = grammar({
         [prec.left, './', PREC.times],
         [prec.left, '\\', PREC.times],
         [prec.left, '.\\', PREC.times],
-        [prec.right, '^', PREC.power],
-        [prec.right, '.^', PREC.power],
+        [prec.left, '^', PREC.power],
+        [prec.left, '.^', PREC.power],
         [prec.left, '|', PREC.bitwise_or],
         [prec.left, '&', PREC.bitwise_and],
       ];
@@ -194,7 +161,8 @@ module.exports = grammar({
               field('left', $._binary_expression),
               // @ts-ignore
               operator,
-              field('right', $._binary_expression),
+              // @ts-ignore
+              field('right', operator.endsWith('^') ? choice($._binary_expression, $._exponent_sign) : $._binary_expression),
             ),
           ),
         ),
@@ -202,28 +170,7 @@ module.exports = grammar({
     },
 
     unary_operator: ($) =>
-      prec(
-        PREC.unary,
-        seq(
-          choice('+', '-'),
-          field(
-            'operand',
-            choice(
-              $.cell,
-              $.field_expression,
-              $.function_call,
-              $.identifier,
-              $.matrix,
-              $.not_operator,
-              $.number,
-              $.parenthesis,
-              $.postfix_operator,
-              $.string,
-              $.unary_operator,
-            ),
-          ),
-        ),
-      ),
+      prec(PREC.unary, seq(choice('+', '-'), field('operand', $._binary_expression))),
 
     indirect_access: ($) =>
       prec(
@@ -268,22 +215,7 @@ module.exports = grammar({
         ),
       ),
 
-    not_operator: ($) => prec(PREC.not, seq('~', choice(
-      $.cell,
-      $.function_call,
-      $.handle_operator,
-      $.identifier,
-      $.matrix,
-      $.metaclass_operator,
-      $.not_operator,
-      $.number,
-      $.parenthesis,
-      $.postfix_operator,
-      $.range,
-      $.string,
-      $.unary_operator,
-      $.field_expression,
-    ))),
+    not_operator: ($) => prec(PREC.not, seq('~', $._binary_expression)),
 
     metaclass_operator: ($) => prec.left(seq('?', seq($.identifier, repeat(seq('.', $.identifier))))),
 
@@ -294,9 +226,9 @@ module.exports = grammar({
       prec.left(
         PREC.compare,
         seq(
-          $._expression,
+          $._binary_expression,
           choice('<', '<=', '==', '~=', '>=', '>'),
-          $._expression,
+          $._binary_expression,
         ),
       ),
 
@@ -304,34 +236,19 @@ module.exports = grammar({
       choice(
         prec.left(
           PREC.and,
-          seq(field('left', $._expression), '&&', field('right', $._expression)),
+          seq(field('left', $._binary_expression), '&&', field('right', $._binary_expression)),
         ),
         prec.left(
           PREC.or,
-          seq(field('left', $._expression), '||', field('right', $._expression)),
+          seq(field('left', $._binary_expression), '||', field('right', $._binary_expression)),
         ),
       ),
 
     postfix_operator: ($) =>
-      prec(
+      prec.left(
         PREC.postfix,
         seq(
-          field(
-            'operand',
-            choice(
-              $.binary_operator,
-              $.cell,
-              $.function_call,
-              $.identifier,
-              $.matrix,
-              $.number,
-              $.parenthesis,
-              $.postfix_operator,
-              $.string,
-              $.field_expression,
-              $.unary_operator,
-            ),
-          ),
+          field('operand', $._binary_expression),
           choice(alias($._transpose, "'"), alias($._ctranspose, ".'")),
         ),
       ),
@@ -422,67 +339,31 @@ module.exports = grammar({
     _index_boolean_operator: ($) =>
       choice(
         prec.left(
-          PREC.and + 1,
-          seq(field('left', alias($._index_expression, $._expression)), '&&', field('right', alias($._index_expression, $._expression))),
+          PREC.and,
+          seq(field('left', alias($._index_binary_expression, $._expression)), '&&', field('right', alias($._index_binary_expression, $._expression))),
         ),
         prec.left(
-          PREC.or + 1,
-          seq(field('left', alias($._index_expression, $._expression)), '||', field('right', alias($._index_expression, $._expression))),
+          PREC.or,
+          seq(field('left', alias($._index_binary_expression, $._expression)), '||', field('right', alias($._index_binary_expression, $._expression))),
         ),
       ),
     _index_comparison_operator: ($) =>
       prec.left(
-        PREC.compare + 1,
+        PREC.compare,
         seq(
-          $._index_expression,
+          $._index_binary_expression,
           choice('<', '<=', '==', '~=', '>=', '>'),
-          $._index_expression,
+          $._index_binary_expression,
         ),
       ),
-    _index_not_operator: ($) => prec(PREC.not + 1, seq('~', alias($._index_expression, $._expression))),
+    _index_not_operator: ($) => prec(PREC.not, seq('~', alias($._index_binary_expression, $._expression))),
     _index_unary_operator: ($) =>
-      prec(
-        PREC.unary + 1,
-        seq(
-          choice('+', '-'),
-          field(
-            'operand',
-            choice(
-              $.cell,
-              $.field_expression,
-              $.function_call,
-              $.identifier,
-              alias($._index_matrix, $.matrix),
-              alias($._index_not_operator, $.not_operator),
-              $.number,
-              alias($._index_parenthesis, $.parenthesis),
-              alias($._index_postfix_operator, $.postfix_operator),
-              $.string,
-              alias($._index_unary_operator, $.unary_operator),
-            ),
-          ),
-        ),
-      ),
+      prec(PREC.unary, seq(choice('+', '-'), field('operand', $._index_binary_expression))),
     _index_postfix_operator: ($) =>
-      prec(
-        PREC.postfix + 1,
+      prec.left(
+        PREC.postfix,
         seq(
-          field(
-            'operand',
-            choice(
-              alias($._index_binary_operator, $.binary_operator),
-              $.cell,
-              $.function_call,
-              $.identifier,
-              alias($._index_matrix, $.matrix),
-              $.number,
-              alias($._index_parenthesis, $.parenthesis),
-              alias($._index_postfix_operator, $.postfix_operator),
-              $.string,
-              $.field_expression,
-              alias($._index_unary_operator, $.unary_operator),
-            ),
-          ),
+          field('operand', $._index_binary_expression),
           choice(alias($._transpose, "'"), alias($._ctranspose, ".'")),
         ),
       ),
@@ -502,78 +383,21 @@ module.exports = grammar({
         optional(seq(alias($._index_row, $.row), repeat(seq(choice(';', /[\r\n]/), optional(alias($._index_row, $.row)))))),
         ']',
       ),
-    _index_range_element: ($) =>
-      prec(1, choice(
-        $.field_expression,
-        $.function_call,
-        $.identifier,
-        alias($._index_matrix, $.matrix),
-        alias($._index_not_operator, $.not_operator),
-        $.number,
-        alias($._index_parenthesis, $.parenthesis),
-        alias($._index_postfix_operator, $.postfix_operator),
-        $.string,
-        prec.dynamic(-1, alias($._index_unary_operator, $.unary_operator)),
-        prec.dynamic(1, alias($._index_binary_operator, $.binary_operator)),
-        $.end_keyword,
-      )),
     _index_range: ($) =>
       prec.right(
-        PREC.postfix,
-        seq(
-          $._index_range_element,
-          ':',
-          $._index_range_element,
-          optional(seq(':', $._index_range_element)),
+        PREC.range,
+        choice(
+          seq($._index_binary_expression, ':', $._index_binary_expression),
+          prec.dynamic(1, seq($._index_binary_expression, ':', $._index_binary_expression, ':', $._index_binary_expression)),
         ),
       ),
     _index_parenthesis: ($) => prec(PREC.parenthesis, seq('(', $._index_expression, ')')),
     // _index_expression is intentionally a superset of _expression to avoid
     // conflicts like obj([1;end]) where the parser would otherwise reduce to
     // a non-index matrix/row too early.
-    _index_expression: ($) =>
-      choice(
-        alias($._index_boolean_operator, $.boolean_operator),
-        $.field_expression,
-        $.function_call,
-        $.handle_operator,
-        $.identifier,
-        $.cell,
-        $.lambda,
-        alias($._index_matrix, $.matrix),
-        $.metaclass_operator,
-        alias($._index_not_operator, $.not_operator),
-        $.number,
-        alias($._index_comparison_operator, $.comparison_operator),
-        alias($._index_parenthesis, $.parenthesis),
-        alias($._index_range, $.range),
-        alias($._index_binary_operator, $.binary_operator),
-        alias($._index_postfix_operator, $.postfix_operator),
-        $.string,
-        alias($._index_unary_operator, $.unary_operator),
-        $.end_keyword,
-      ),
-    _index_binary_expression: ($) =>
-      prec(
-        2,
-        choice(
-          alias($._index_binary_operator, $.binary_operator),
-          alias($._index_boolean_operator, $.boolean_operator),
-          $.cell,
-          alias($._index_comparison_operator, $.comparison_operator),
-          $.function_call,
-          $.identifier,
-          alias($._index_matrix, $.matrix),
-          alias($._index_not_operator, $.not_operator),
-          $.number,
-          alias($._index_parenthesis, $.parenthesis),
-          alias($._index_postfix_operator, $.postfix_operator),
-          $.string,
-          $.field_expression,
-          alias($._index_unary_operator, $.unary_operator),
-          $.end_keyword,
-        ),
-      ),
+    _index_expression: ($) => choice(...expressionKinds($, true)),
+    // The operand of every operator inside an index or argument list (see `_binary_expression`).
+    _index_binary_expression: ($) => prec(2, choice(...expressionKinds($, true))),
     _index_binary_operator: ($) => {
       const table = [
         [prec.left, '+', PREC.plus],
@@ -586,14 +410,21 @@ module.exports = grammar({
         [prec.left, './', PREC.times],
         [prec.left, '\\', PREC.times],
         [prec.left, '.\\', PREC.times],
-        [prec.right, '^', PREC.power],
-        [prec.right, '.^', PREC.power],
+        [prec.left, '^', PREC.power],
+        [prec.left, '.^', PREC.power],
         [prec.left, '|', PREC.bitwise_or],
         [prec.left, '&', PREC.bitwise_and],
       ];
       return choice(
+        // @ts-ignore
         ...table.map(([fn, op, p]) =>
-          fn(p, seq(field('left', $._index_binary_expression), op, field('right', $._index_binary_expression))),
+          fn(p, seq(
+            field('left', $._index_binary_expression),
+            // @ts-ignore
+            op,
+            // @ts-ignore
+            field('right', op.endsWith('^') ? choice($._index_binary_expression, $._index_exponent_sign) : $._index_binary_expression),
+          )),
         ),
       );
     },
@@ -684,30 +515,36 @@ module.exports = grammar({
     command: ($) => prec.right(seq($.command_name, repeat($.command_argument))),
 
     // Unary operators cannot bind stronger in this case_clause, lest the world falls apart.
-    _range_element: ($) =>
-      choice(
-        $.field_expression,
-        $.function_call,
-        $.identifier,
-        $.matrix,
-        $.not_operator,
-        $.number,
-        $.parenthesis,
-        $.postfix_operator,
-        $.string,
-        prec.dynamic(-1, $.unary_operator),
-        prec.dynamic(1, $.binary_operator),
-      ),
     range: ($) =>
       prec.right(
-        PREC.postfix,
-        seq(
-          $._range_element,
-          ':',
-          $._range_element,
-          optional(seq(':', $._range_element)),
+        PREC.range,
+        choice(
+          seq($._binary_expression, ':', $._binary_expression),
+          prec.dynamic(1, seq($._binary_expression, ':', $._binary_expression, ':', $._binary_expression)),
         ),
       ),
+
+    // MATLAB's precedence level 3 (`2^-3^2` is `(2^-3)^2`): a sign or `~` that starts an
+    // exponent applies to the exponent's operand only.
+
+    _index_exponent_not_operator: ($) => prec(PREC.exponent_sign, seq('~', exponentOperand($, true))),
+
+    _index_exponent_unary_operator: ($) =>
+      prec(PREC.exponent_sign, seq(choice('+', '-'), field('operand', exponentOperand($, true)))),
+
+    _index_exponent_sign: ($) =>
+      choice(
+        alias($._index_exponent_unary_operator, $.unary_operator),
+        alias($._index_exponent_not_operator, $.not_operator),
+      ),
+
+    _exponent_not_operator: ($) => prec(PREC.exponent_sign, seq('~', exponentOperand($, false))),
+
+    _exponent_unary_operator: ($) =>
+      prec(PREC.exponent_sign, seq(choice('+', '-'), field('operand', exponentOperand($, false)))),
+
+    _exponent_sign: ($) =>
+      choice(alias($._exponent_unary_operator, $.unary_operator), alias($._exponent_not_operator, $.not_operator)),
 
     return_statement: (_) => 'return',
     continue_statement: (_) => 'continue',
@@ -999,8 +836,11 @@ module.exports = grammar({
         'end',
       ),
 
+    // `1.` (a number ending in its point) comes from the scanner, which leaves `1./x` to
+    // `1` `./` `x`.
     number: ($) => choice(
-      /(\d+|\d+\.\d*|\.\d+)([eEdD][+-]?\d+)?[ij]?/,
+      /(\d+(\.\d+)?|\.\d+)([eEdD][+-]?\d+)?[ij]?/,
+      $._number_with_trailing_point,
       /0[xX][\dA-Fa-f]+([suSU](8|16|32|64))?/,
       /0[bB][01]+([suSU](8|16|32|64))?/
     ),
@@ -1041,4 +881,91 @@ function commaSep1(rule) {
  */
 function optionalCommaSep(rule) {
   return optional(seq(rule, repeat(seq(optional(','), rule)), optional(',')));
+}
+
+/**
+ * Every kind of expression; inside an index or argument list (`index`), the `_index_*` forms,
+ * where `end` is an expression.
+ *
+ * @param {GrammarSymbols<string>} $
+ * @param {boolean} [index]
+ *
+ * @return {RuleOrLiteral[]}
+ */
+function expressionKinds($, index = false) {
+  return index ? [
+    alias($._index_boolean_operator, $.boolean_operator),
+    $.field_expression,
+    $.function_call,
+    $.handle_operator,
+    $.identifier,
+    $.cell,
+    $.lambda,
+    alias($._index_matrix, $.matrix),
+    $.metaclass_operator,
+    alias($._index_not_operator, $.not_operator),
+    $.number,
+    alias($._index_comparison_operator, $.comparison_operator),
+    alias($._index_parenthesis, $.parenthesis),
+    alias($._index_range, $.range),
+    alias($._index_binary_operator, $.binary_operator),
+    alias($._index_postfix_operator, $.postfix_operator),
+    $.string,
+    alias($._index_unary_operator, $.unary_operator),
+    $.end_keyword,
+  ] : [
+    $.binary_operator,
+    $.boolean_operator,
+    $.cell,
+    $.comparison_operator,
+    $.function_call,
+    $.handle_operator,
+    $.identifier,
+    $.lambda,
+    $.matrix,
+    $.metaclass_operator,
+    $.not_operator,
+    $.number,
+    $.parenthesis,
+    $.postfix_operator,
+    $.range,
+    $.string,
+    $.unary_operator,
+    $.field_expression,
+  ];
+}
+
+/**
+ * The operand of a sign or `~` that starts an exponent (`2^-x`): a primary, or another sign.
+ *
+ * @param {GrammarSymbols<string>} $
+ * @param {boolean} index inside an index or argument list, where `end` is an expression
+ *
+ * @return {ChoiceRule}
+ */
+function exponentOperand($, index) {
+  return index ? choice(
+    $.cell,
+    $.field_expression,
+    $.function_call,
+    $.identifier,
+    alias($._index_matrix, $.matrix),
+    $.number,
+    alias($._index_parenthesis, $.parenthesis),
+    $.string,
+    $.end_keyword,
+    alias($._index_exponent_unary_operator, $.unary_operator),
+    alias($._index_exponent_not_operator, $.not_operator),
+  ) : choice(
+    $.cell,
+    $.field_expression,
+    $.function_call,
+    $.identifier,
+    $.matrix,
+    $.number,
+    $.parenthesis,
+    $.string,
+    alias($._exponent_unary_operator, $.unary_operator),
+    alias($._exponent_not_operator, $.not_operator),
+  );
 }

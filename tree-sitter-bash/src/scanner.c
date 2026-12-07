@@ -53,6 +53,7 @@ enum TokenType {
     BACKTICK_QUOTE,
     COMMENT,
     WORD,
+    OPAQUE_EXPANSION_BODY,
 };
 
 typedef Array(char) String;
@@ -797,6 +798,126 @@ static bool scan_heredoc_arrow(Scanner *scanner, TSLexer *lexer) {
     return true;
 }
 
+// Fork addition (fork.20): the most constructs an opaque expansion body may
+// nest (quotes, `${`, `$(`, `$[`, parentheses); deeper bodies are not read.
+#define OPAQUE_EXPANSION_MAX_DEPTH 64
+
+// Fork addition (fork.20): the inside of a `${...}` that starts like no parameter
+// expansion: a zsh flag group or nested expansion (`${(M)x}`, `${${x}%y}`), a
+// zsh or ksh operator (`${~x}`, `${^x}`, `${+x}`, `${.sh.version}`), or no
+// parameter at all (`${:-x}`). bash reads such a body without complaint and
+// rejects it only when it expands it ("bad substitution"), so the body is one
+// token whose text is not analysed. It ends where bash's reader ends it: at the
+// first `}` outside the quotes and the `${...}`, `$(...)` and `$[...]` nested in
+// it (a bare `{` does not nest; a backslash escapes the next character; in a
+// backtick substitution an unescaped backtick ends the substitution). A body
+// with no such `}` is not read, and the expansion stays an error, as before.
+static inline bool starts_opaque_expansion_body(int32_t c) {
+    // A parameter expansion starts with a name, a digit, a special parameter
+    // (`@*#?-$!_`), `!` or `#` before one, `=` (zsh, kept as before), `}`, a
+    // substitution, or a line continuation; `${ ` and `${|` are other tokens.
+    // `$` starts an opaque body only before `{` (see the scanner).
+    return c == '$' || c == '(' || c == ')' || c == '"' || c == '\'' || c == '%' || c == '&' || c == '+' ||
+           c == ',' || c == '.' || c == '/' || c == ':' || c == ';' || c == '<' || c == '>' || c == '[' ||
+           c == ']' || c == '^' || c == '{' || c == '~';
+}
+
+static bool scan_opaque_expansion_body(Scanner *scanner, TSLexer *lexer) {
+    // The closer each open construct waits for; `'` is a single-quoted string
+    // and `Q` an ANSI-C one (`$'...'`, where a backslash escapes).
+    char closers[OPAQUE_EXPANSION_MAX_DEPTH];
+    unsigned depth = 0;
+    closers[depth++] = '}';
+
+    int32_t c = lexer->lookahead;
+    if (c == '$') {
+        // No other external token starts with `$` after `${`.
+        advance(lexer);
+        if (lexer->lookahead != '{') {
+            return false;
+        }
+        closers[depth++] = '}';
+        advance(lexer);
+    }
+    while (depth > 0) {
+        c = lexer->lookahead;
+        if (lexer->eof(lexer)) {
+            return false;
+        }
+        char top = closers[depth - 1];
+        if (top == '\'') {
+            if (c == '\'') {
+                depth--;
+            }
+            advance(lexer);
+            continue;
+        }
+        if (c == '\\') {
+            advance(lexer);
+            if (!lexer->eof(lexer)) {
+                advance(lexer);
+            }
+            continue;
+        }
+        if (top == 'Q') {
+            if (c == '\'') {
+                depth--;
+            }
+            advance(lexer);
+            continue;
+        }
+        if (c == '`' && (top == '`' || scanner->backtick_depth > 0)) {
+            if (top != '`') {
+                return false;
+            }
+            depth--;
+            advance(lexer);
+            continue;
+        }
+        if (top == '`') {
+            advance(lexer);
+            continue;
+        }
+        if (c == top) {
+            if (--depth == 0) {
+                break;
+            }
+            advance(lexer);
+            continue;
+        }
+        char closer = 0;
+        if (c == '$') {
+            advance(lexer);
+            c = lexer->lookahead;
+            if (c == '{') {
+                closer = '}';
+            } else if (c == '(') {
+                closer = ')';
+            } else if (c == '[') {
+                closer = ']';
+            } else if (c == '\'' && top != '"') {
+                closer = 'Q';
+            } else {
+                continue;
+            }
+        } else if (c == '"' || c == '`' || (c == '\'' && top != '"')) {
+            closer = (char)c;
+        } else if (c == '(' && top == ')') {
+            closer = ')';
+        }
+        if (closer != 0) {
+            if (depth == OPAQUE_EXPANSION_MAX_DEPTH) {
+                return false;
+            }
+            closers[depth++] = closer;
+        }
+        advance(lexer);
+    }
+    lexer->mark_end(lexer);
+    lexer->result_symbol = OPAQUE_EXPANSION_BODY;
+    return true;
+}
+
 static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
     // A comment may start right after the backtick that was just opened (see
     // BACKTICK_OPEN); any other token clears that.
@@ -804,6 +925,11 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
     scanner->backtick_comment_next = false;
     // Blanks skipped by the backtick branch below, which the extglob branch needs.
     bool blank_skipped = false;
+
+    if (valid_symbols[OPAQUE_EXPANSION_BODY] && !in_error_recovery(valid_symbols) &&
+        starts_opaque_expansion_body(lexer->lookahead)) {
+        return scan_opaque_expansion_body(scanner, lexer);
+    }
 
     if ((valid_symbols[STRING_CONTENT] || valid_symbols[STRING_DOLLAR]) && !in_error_recovery(valid_symbols)) {
         bool advanced = false;

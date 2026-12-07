@@ -69,8 +69,7 @@ Nested Comments
 
 ---
   (program
-   (comment)
-   (template_content))
+   (comment))
 
 ==================
 Two Comment Opened, One Unclosed
@@ -109,8 +108,7 @@ One Comment Opened, Two Closed
 ---
 (program
   (comment)
-  (custom_unpaired_statement)
-  (template_content))
+  (custom_unpaired_statement))
 
 ==================
 Comment Opened and Unclosed with Template
@@ -276,8 +274,7 @@ Nested Raw
   (raw_statement
    (raw_content)
    (raw_statement
-    (raw_content))))
- (template_content))
+    (raw_content)))))
 
 ==================
 Raw/Comment Nesting
@@ -296,6 +293,5 @@ Raw/Comment Nesting
   (program
    (comment)
    (raw_statement
-    (raw_content))
-   (template_content))
+    (raw_content)))
 

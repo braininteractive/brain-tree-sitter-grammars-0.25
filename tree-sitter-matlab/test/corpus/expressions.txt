@@ -216,9 +216,9 @@ A^2'
     (postfix_operator
       (identifier))
     (number))
-  (binary_operator
-    (identifier)
-    (postfix_operator
+  (postfix_operator
+    (binary_operator
+      (identifier)
       (number))))
 
 ================================================================================

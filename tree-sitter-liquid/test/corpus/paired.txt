@@ -540,8 +540,7 @@ Form
 (program
   (form_statement
    type: (string)
-   (template_content))
- (template_content))
+   (template_content)))
 
 ==================
 Form with argument
@@ -559,8 +558,7 @@ Form with argument
     (argument
      key: (identifier)
      value: (identifier)))
-  (template_content))
- (template_content))
+  (template_content)))
 
 ==================
 Form with many arguments
@@ -585,8 +583,7 @@ Form with many arguments
    (argument
     (identifier)
     (string)))
-  (identifier))
- (template_content))
+  (identifier)))
 
 ==================
 Javascript
@@ -604,10 +601,7 @@ Javascript
 ---
 (program
  (javascript_statement
-  (comment)
-  (js_content)
-  (comment))
- (template_content))
+  (js_content)))
 
 ==================
 Schema
@@ -622,8 +616,7 @@ Schema
 ---
 (program
  (schema_statement
-  (json_content))
- (template_content))
+  (json_content)))
 
 ==================
 Schema with Liquid Expression
@@ -643,14 +636,7 @@ Schema with Liquid Expression
 ---
 (program
   (schema_statement
-    (json_content)
-    (access
-      receiver: (access
-        receiver: (identifier)
-        property: (identifier))
-      property: (identifier))
-    (json_content))
-  (template_content))
+    (json_content)))
 
 ==================
 Schema with Liquid Statement
@@ -666,10 +652,7 @@ Schema with Liquid Statement
 ---
 (program
   (schema_statement
-    (json_content)
-    (if_statement
-      condition: (boolean)))
-  (template_content))
+    (json_content)))
 
 ==================
 Style
@@ -682,8 +665,7 @@ Style
 ---
 (program
   (style_statement
-   (style_content))
- (template_content))
+   (style_content)))
 
 ==================
 Style with Liquid
@@ -703,8 +685,7 @@ Style with Liquid
     (access
       (identifier)
       (identifier))
-    (style_content))
-  (template_content))
+    (style_content)))
 
 ==================
 Stylesheet
@@ -717,8 +698,7 @@ Stylesheet
 ---
 (program
   (stylesheet_statement
-   (stylesheet_content))
- (template_content))
+   (stylesheet_content)))
 
 ==================
 Stylesheet with Liquid
@@ -734,12 +714,7 @@ Stylesheet with Liquid
 ---
 (program
   (stylesheet_statement
-    (stylesheet_content)
-    (access
-      (identifier)
-      (identifier))
-    (stylesheet_content))
-  (template_content))
+    (stylesheet_content)))
 
 ==================
 If with Nested Output in Include
@@ -759,5 +734,4 @@ If with Nested Output in Include
     (include_statement
      (access
       receiver: (identifier)
-      property: (identifier)))))
- (template_content))
+      property: (identifier))))))

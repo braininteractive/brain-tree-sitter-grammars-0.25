@@ -40,22 +40,24 @@
 > No global C symbols other than `tree_sitter_fortran` and
 > `tree_sitter_fortran_external_scanner_*`.
 > **Upstream corpus:** 145/147 with CLI 0.25.10 — the two failures are the `:cst`
-> test cases in `expressions.txt`, which use a test attribute that only CLI ≥ 0.26 understands;
-> both pass with CLI 0.26.3 (147/147, plus the 6 highlight/tag test files). Fork corpus: 8/8.
+> test cases in `expressions.txt`, which use a test attribute that only CLI ≥ 0.26 understands
+> (0.25.10 reads their expected concrete syntax tree as an S-expression); both pass with CLI
+> 0.26.3 (147/147, plus the 6 highlight/tag test files), and the 0.25 parse of each input matches
+> its expected tree node for node (kind, field, range and leaf text; fork.20). Fork corpus: 15/15 (fork.20).
 > **Smoke corpus:** Fortran 2018 (+ Fortran 2023), free-form source, 17 files
 > (`test/corpus_smoke/`), 0 ERROR and 0 MISSING nodes.
 > **Source form:** free form only (`tree-sitter.json` file types `.f90`, `.F90`, `.f95`,
 > `.F95`); fixed form (`.f`, `.for`, `.f77`) is not supported.
 > **Known gaps** (snippets parked in `test/corpus_gaps/`):
 > - fixed-form source: column-1 `C`/`*` comments and column-6 continuation (`fixed_form.f`);
-> - coarray association in `change team (t, b[*] => a)` (Fortran 2018) is an ERROR
->   (`change_team_coarray_association.f90`);
-> - a chained conditional expression `(a ? b : c ? d : e)` (Fortran 2023) parses but nests to
->   the left instead of the right (`conditional_expression_chain.f90`);
 > - the C preprocessor is not run: an `#include` that supplies part of a statement
 >   (`cpp_include_inside_statement.F90`), non-Fortran text in a branch the build never compiles
->   (`cpp_inactive_branch_text.F90`), and `#include` fragments with no program unit
->   (`include_fragment.F90`) are ERRORs.
+>   (`cpp_inactive_branch_text.F90`), a construct split across conditionals — its opening
+>   statement in one (alternative `subroutine`/`type`/`do` headers, `associate` under
+>   `#ifndef _OPENMP`) and its end outside it or in another (`cpp_conditional_construct_header.F90`,
+>   fork.20), a macro that expands to part of a declaration (`#define ALLOCABLE_ , allocatable`,
+>   then `real ALLOCABLE_, dimension(:,:) :: area`; `cpp_macro_inside_declaration.F90`, fork.20) —
+>   and `#include` fragments with no program unit (`include_fragment.F90`) are ERRORs.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** grammar fix + crate/test diff, rebased onto upstream when it moves.
 > **Upstream PR:** pending.

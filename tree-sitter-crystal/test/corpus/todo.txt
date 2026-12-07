@@ -13,33 +13,45 @@ end
 ---
 
 (expressions
-  (ERROR
-    (constant)
-    (visibility_modifier
-      visibility: (private)
+  (class_def
+    name: (constant)
+    body: (expressions
+      (visibility_modifier
+        visibility: (private)
+        (call
+          method: (identifier)
+          arguments: (argument_list
+            (type_declaration
+              var: (identifier)
+              type: (constant)))))))
+  (class_def
+    name: (constant)
+    body: (expressions
       (call
         method: (identifier)
         arguments: (argument_list
-          (begin
-            (ERROR)
-            body: (expressions
-              (constant))))))
-    (class_def
-      name: (constant)
-      (ERROR
-        (identifier))
-      body: (expressions
-        (nilable_constant
-          (constant))))))
+          (type_declaration
+            var: (identifier)
+            type: (nilable_type
+              (constant))))))))
 
 ================================================================================
 implicit object assignment call
-:error
 ================================================================================
 inner.try &.color=(color)
 --------------------------------------------------------------------------------
 
-(expressions)
+(expressions
+  (call
+    receiver: (identifier)
+    method: (identifier)
+    arguments: (argument_list
+      (block_argument
+        (assign
+          lhs: (implicit_object_call
+            method: (identifier))
+          rhs: (expressions
+            (identifier)))))))
 
 ==================================
 case stmt with pseudo impl methods
@@ -74,7 +86,6 @@ macro variables in escaped macro expressions
 
 ===================================
 comments inside nested named tuples
-:error
 ===================================
 
 MyConst1 = {
@@ -93,31 +104,33 @@ MyConst2 = {
 ---
 
 (expressions
-  (ERROR
-    (const_assign
-      (constant)
-      (tuple
-        (comment)
-        (call
-          (identifier)
-          (ERROR
-            (identifier))
-          (argument_list
-            (array
-              (symbol)
-              (symbol))))))
-    (ERROR))
   (const_assign
-    (constant)
-    (named_tuple
+    lhs: (constant)
+    rhs: (named_tuple
+      (comment)
       (named_expr
-        (identifier)
+        name: (identifier)
         (named_tuple
           (named_expr
-            (identifier)
+            name: (identifier)
             (array
-              (symbol)
-              (symbol))))))))
+              (symbol
+                (literal_content))
+              (symbol
+                (literal_content))))))))
+  (const_assign
+    lhs: (constant)
+    rhs: (named_tuple
+      (named_expr
+        name: (identifier)
+        (named_tuple
+          (named_expr
+            name: (identifier)
+            (array
+              (symbol
+                (literal_content))
+              (symbol
+                (literal_content)))))))))
 
 =======================
 nillable implicit index
@@ -135,9 +148,11 @@ filters1.try(&.pos[name]?)
     arguments: (argument_list
       (block_argument
         (implicit_object_call
-          method: (identifier)
-          arguments: (argument_list
-            (array
+          receiver: (implicit_object_call
+            method: (identifier))
+          (index_call
+            method: (operator)
+            arguments: (argument_list
               (identifier)))))))
   (call
     receiver: (identifier)
@@ -145,11 +160,12 @@ filters1.try(&.pos[name]?)
     arguments: (argument_list
       (block_argument
         (implicit_object_call
-          method: (identifier)
-          arguments: (argument_list
-            (array
-              (identifier)))))
-      (ERROR))))
+          receiver: (implicit_object_call
+            method: (identifier))
+          (index_call
+            method: (operator)
+            arguments: (argument_list
+              (identifier))))))))
 
 =================================
 percent literals in macro content
@@ -191,36 +207,76 @@ end
 
 ======================================
 macro that accepts a method definition
-:error
 ======================================
 memoize def method_3(arg_a : String, arg_b : String = "default-arg-b") : String
   arg_a + ", " + arg_b
 end
 -----
 
-(expressions)
+(expressions
+  (call
+    method: (identifier)
+    arguments: (argument_list
+      (method_def
+        name: (identifier)
+        params: (param_list
+          (param
+            name: (identifier)
+            type: (constant))
+          (param
+            name: (identifier)
+            type: (constant)
+            default: (string
+              (literal_content))))
+        type: (constant)
+        body: (expressions
+          (call
+            receiver: (call
+              receiver: (identifier)
+              method: (operator)
+              arguments: (argument_list
+                (string
+                  (literal_content))))
+            method: (operator)
+            arguments: (argument_list
+              (identifier))))))))
 
 =========================
 keyword as named argument
-:error
 =========================
 pages.series(begin: 2, end: 2)
 ---
 
-(expressions)
+(expressions
+  (call
+    receiver: (identifier)
+    method: (identifier)
+    arguments: (argument_list
+      (named_expr
+        name: (identifier)
+        (integer))
+      (named_expr
+        name: (identifier)
+        (integer)))))
 
 ==============
 splat in tuple
-:error
 ==============
 {*sensor, distance(sensor, beacon)}
 ---
 
-(expressions)
+(expressions
+  (tuple
+    (splat
+      (identifier))
+    (call
+      method: (identifier)
+      arguments: (argument_list
+        (identifier)
+        (identifier)))))
 
 ======================================
 }} that doesn't end a macro expression
-:error
 ======================================
 {% if flag?(:win32) %}
   with_foo({bar: {baz: "*"}}) do
@@ -228,11 +284,21 @@ splat in tuple
 {% end %}
 ---
 
-(expressions)
+(expressions
+  (macro_if
+    cond: (call
+      method: (identifier)
+      arguments: (argument_list
+        (symbol
+          (literal_content))))
+    then: (expressions
+      (macro_content)
+      (macro_content
+        (literal_content))
+      (macro_content))))
 
 =====================================
 fun declarations with proc parameters
-:error
 =====================================
 lib Foo
   fun pthread_key_create(PthreadKeyT*, (Void*) ->) : Int
@@ -240,4 +306,41 @@ lib Foo
 end
 ---
 
-(expressions)
+(expressions
+  (lib_def
+    name: (constant)
+    body: (expressions
+      (fun_def
+        name: (identifier)
+        params: (param_list
+          (pointer_type
+            (constant))
+          (proc_type
+            (pointer_type
+              (constant))))
+        type: (constant))
+      (fun_def
+        name: (identifier)
+        real_name: (identifier)
+        params: (param_list
+          (fun_param
+            name: (identifier)
+            type: (proc_type
+              (constant)
+              return: (pointer_type
+                (constant))))
+          (fun_param
+            name: (identifier)
+            type: (proc_type
+              (pointer_type
+                (constant))
+              (constant)
+              (constant)
+              return: (pointer_type
+                (constant))))
+          (fun_param
+            name: (identifier)
+            type: (proc_type
+              (pointer_type
+                (constant))
+              (constant))))))))

@@ -3137,6 +3137,52 @@
     }
   },
   {
+    "type": "compiler_option",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "WORD",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "WORD",
+          "named": true
+        },
+        {
+          "type": "h_string",
+          "named": true
+        },
+        {
+          "type": "n_string",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        },
+        {
+          "type": "x_string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "compute_statement",
     "named": true,
     "fields": {
@@ -3363,7 +3409,7 @@
       }
     },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
@@ -3546,6 +3592,14 @@
       "required": false,
       "types": [
         {
+          "type": "empty_linkage_section",
+          "named": true
+        },
+        {
+          "type": "empty_local_storage_section",
+          "named": true
+        },
+        {
           "type": "file_section",
           "named": true
         },
@@ -3618,6 +3672,11 @@
         ]
       }
     }
+  },
+  {
+    "type": "decimal",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "decimal_point_clause",
@@ -4390,6 +4449,41 @@
     }
   },
   {
+    "type": "empty_author_section",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "empty_date_compiled_section",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "empty_date_written_section",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "empty_installation_section",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "empty_linkage_section",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "empty_local_storage_section",
+    "named": true,
+    "fields": {}
+  },
+  {
+    "type": "empty_security_section",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "end_program",
     "named": true,
     "fields": {},
@@ -4408,6 +4502,32 @@
     "type": "entry_name",
     "named": true,
     "fields": {}
+  },
+  {
+    "type": "entry_statement",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "string",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "procedure_using_chaining",
+          "named": true
+        }
+      ]
+    }
   },
   {
     "type": "environment_division",
@@ -4486,6 +4606,32 @@
       "types": [
         {
           "type": "qualified_word",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "exec_statement",
+    "named": true,
+    "fields": {
+      "language": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "WORD",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "exec_text",
           "named": true
         }
       ]
@@ -5528,6 +5674,26 @@
         },
         {
           "type": "date_written_section",
+          "named": true
+        },
+        {
+          "type": "empty_author_section",
+          "named": true
+        },
+        {
+          "type": "empty_date_compiled_section",
+          "named": true
+        },
+        {
+          "type": "empty_date_written_section",
+          "named": true
+        },
+        {
+          "type": "empty_installation_section",
+          "named": true
+        },
+        {
+          "type": "empty_security_section",
           "named": true
         },
         {
@@ -8317,6 +8483,10 @@
           "named": true
         },
         {
+          "type": "LINE",
+          "named": true
+        },
+        {
           "type": "RECORD",
           "named": true
         },
@@ -9304,11 +9474,19 @@
           "named": true
         },
         {
+          "type": "entry_statement",
+          "named": true
+        },
+        {
           "type": "eop",
           "named": true
         },
         {
           "type": "evaluate_header",
+          "named": true
+        },
+        {
+          "type": "exec_statement",
           "named": true
         },
         {
@@ -9631,11 +9809,19 @@
           "named": true
         },
         {
+          "type": "entry_statement",
+          "named": true
+        },
+        {
           "type": "eop",
           "named": true
         },
         {
           "type": "evaluate_header",
+          "named": true
+        },
+        {
+          "type": "exec_statement",
           "named": true
         },
         {
@@ -9892,6 +10078,21 @@
     }
   },
   {
+    "type": "process_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "compiler_option",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "program_definition",
     "named": true,
     "fields": {},
@@ -9917,6 +10118,10 @@
         },
         {
           "type": "procedure_division",
+          "named": true
+        },
+        {
+          "type": "process_statement",
           "named": true
         }
       ]
@@ -10114,7 +10319,15 @@
       "required": true,
       "types": [
         {
+          "type": "copy_statement",
+          "named": true
+        },
+        {
           "type": "data_description",
+          "named": true
+        },
+        {
+          "type": "exec_statement",
           "named": true
         }
       ]
@@ -10431,6 +10644,26 @@
     }
   },
   {
+    "type": "replace_statement",
+    "named": true,
+    "extra": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "OFF",
+          "named": true
+        },
+        {
+          "type": "replacing_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "replacing_clause",
     "named": true,
     "fields": {
@@ -10443,7 +10676,27 @@
             "named": true
           },
           {
+            "type": "h_string",
+            "named": true
+          },
+          {
+            "type": "n_string",
+            "named": true
+          },
+          {
+            "type": "number",
+            "named": true
+          },
+          {
+            "type": "pseudo_text",
+            "named": true
+          },
+          {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "x_string",
             "named": true
           }
         ]
@@ -10471,7 +10724,27 @@
             "named": true
           },
           {
+            "type": "h_string",
+            "named": true
+          },
+          {
+            "type": "n_string",
+            "named": true
+          },
+          {
+            "type": "number",
+            "named": true
+          },
+          {
+            "type": "pseudo_text",
+            "named": true
+          },
+          {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "x_string",
             "named": true
           }
         ]
@@ -13493,6 +13766,10 @@
           "named": true
         },
         {
+          "type": "FUNCTION_POINTER",
+          "named": true
+        },
+        {
           "type": "INDEX",
           "named": true
         },
@@ -13506,6 +13783,10 @@
         },
         {
           "type": "POINTER",
+          "named": true
+        },
+        {
+          "type": "PROCEDURE_POINTER",
           "named": true
         },
         {
@@ -14051,6 +14332,10 @@
         {
           "type": "data_description",
           "named": true
+        },
+        {
+          "type": "exec_statement",
+          "named": true
         }
       ]
     }
@@ -14316,6 +14601,10 @@
     "named": true
   },
   {
+    "type": "FUNCTION_POINTER",
+    "named": true
+  },
+  {
     "type": "HIGH-VALUE",
     "named": false
   },
@@ -14480,6 +14769,10 @@
     "named": true
   },
   {
+    "type": "PROCEDURE_POINTER",
+    "named": true
+  },
+  {
     "type": "QUOTE",
     "named": false
   },
@@ -14549,11 +14842,16 @@
     "named": true
   },
   {
-    "type": "decimal",
-    "named": true
+    "type": "compiler_directive",
+    "named": true,
+    "extra": true
   },
   {
     "type": "error",
+    "named": true
+  },
+  {
+    "type": "exec_text",
     "named": true
   },
   {
@@ -14630,6 +14928,10 @@
   },
   {
     "type": "picture_x",
+    "named": true
+  },
+  {
+    "type": "pseudo_text",
     "named": true
   },
   {

@@ -20,6 +20,10 @@
           {
             "type": "identifier",
             "named": true
+          },
+          {
+            "type": "target",
+            "named": true
           }
         ]
       }
@@ -59,6 +63,16 @@
           }
         ]
       }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "attribute",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -75,6 +89,10 @@
           },
           {
             "type": "attribute_kv_argument",
+            "named": true
+          },
+          {
+            "type": "expression",
             "named": true
           },
           {
@@ -117,6 +135,10 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "expression",
+            "named": true
+          },
           {
             "type": "string",
             "named": true
@@ -190,6 +212,10 @@
           {
             "type": "identifier",
             "named": true
+          },
+          {
+            "type": "target",
+            "named": true
           }
         ]
       }
@@ -215,6 +241,10 @@
         "types": [
           {
             "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "target",
             "named": true
           }
         ]
@@ -278,11 +308,15 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": true,
       "types": [
         {
           "type": "assignment",
+          "named": true
+        },
+        {
+          "type": "attribute",
           "named": true
         }
       ]
@@ -411,9 +445,13 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "attribute",
+          "named": true
+        },
         {
           "type": "string",
           "named": true
@@ -452,9 +490,13 @@
       }
     },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "attribute",
+          "named": true
+        },
         {
           "type": "string",
           "named": true
@@ -638,6 +680,10 @@
       "required": true,
       "types": [
         {
+          "type": "condition",
+          "named": true
+        },
+        {
           "type": "expression",
           "named": true
         }
@@ -722,6 +768,16 @@
           }
         ]
       }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "attribute",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -779,6 +835,10 @@
         {
           "type": "shebang",
           "named": true
+        },
+        {
+          "type": "unexport",
+          "named": true
         }
       ]
     }
@@ -793,6 +853,47 @@
       "types": [
         {
           "type": "escape_sequence",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "target",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "unexport",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "attribute",
           "named": true
         }
       ]
@@ -868,6 +969,10 @@
     "named": false
   },
   {
+    "type": "!~",
+    "named": false
+  },
+  {
     "type": "\"",
     "named": false
   },
@@ -921,6 +1026,10 @@
   },
   {
     "type": ":",
+    "named": false
+  },
+  {
+    "type": "::",
     "named": false
   },
   {
@@ -1037,11 +1146,19 @@
     "named": false
   },
   {
+    "type": "unexport",
+    "named": false
+  },
+  {
     "type": "{",
     "named": false
   },
   {
     "type": "{{",
+    "named": false
+  },
+  {
+    "type": "||",
     "named": false
   },
   {

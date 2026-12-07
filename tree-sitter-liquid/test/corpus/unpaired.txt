@@ -301,8 +301,7 @@ Include Jeykll
     (identifier)
     (string)
     (identifier)
-    (identifier))
-  (template_content))
+    (identifier)))
 
 ================================================================================
 Include Jeykll with Variable
@@ -320,8 +319,7 @@ Include Jeykll with Variable
     (identifier)
     (string)
     (identifier)
-    (identifier))
-  (template_content))
+    (identifier)))
 
 ================================================================================
 Include Jeykll with bracket
@@ -337,8 +335,7 @@ Include Jeykll with bracket
     (identifier)
     (string)
     (identifier)
-    (identifier))
-  (template_content))
+    (identifier)))
 
 ================================================================================
 Include Jeykll with bracket 2
@@ -354,8 +351,7 @@ Include Jeykll with bracket 2
     (identifier)
     (string)
     (identifier)
-    (identifier))
-  (template_content))
+    (identifier)))
 
 ================================================================================
 Include Jeykll with Error

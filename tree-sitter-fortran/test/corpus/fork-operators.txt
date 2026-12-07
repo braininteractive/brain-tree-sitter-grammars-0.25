@@ -1,0 +1,179 @@
+================================================================================
+Concatenation groups to the left
+================================================================================
+
+program concatenation
+  s = a // b // c
+  t = a // b == c // d
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (assignment_statement
+      left: (identifier)
+      right: (concatenation_expression
+        left: (concatenation_expression
+          left: (identifier)
+          right: (identifier))
+        right: (identifier)))
+    (assignment_statement
+      left: (identifier)
+      right: (relational_expression
+        left: (concatenation_expression
+          left: (identifier)
+          right: (identifier))
+        right: (concatenation_expression
+          left: (identifier)
+          right: (identifier))))
+    (end_program_statement)))
+
+================================================================================
+Defined unary operator binds tighter than intrinsic operators
+================================================================================
+
+program defined_unary
+  x = .inv. a ** 2
+  y = .inv. a * b .cross. c
+  z = .inv. m%rows(1)
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (assignment_statement
+      left: (identifier)
+      right: (math_expression
+        left: (unary_expression
+          operator: (user_defined_operator)
+          argument: (identifier))
+        right: (number_literal)))
+    (assignment_statement
+      left: (identifier)
+      right: (math_expression
+        left: (math_expression
+          left: (unary_expression
+            operator: (user_defined_operator)
+            argument: (identifier))
+          right: (identifier))
+        operator: (user_defined_operator)
+        right: (identifier)))
+    (assignment_statement
+      left: (identifier)
+      right: (unary_expression
+        operator: (user_defined_operator)
+        argument: (call_expression
+          (derived_type_member_expression
+            (identifier)
+            (type_member))
+          (argument_list
+            (number_literal)))))
+    (end_program_statement)))
+
+================================================================================
+Conditional expression chain nests to the right
+================================================================================
+
+program cond
+  y = (x > 1.0 ? 1.0 : x < -1.0 ? -1.0 : x)
+  call s((a .and. b ? c : .nil.))
+end program cond
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (assignment_statement
+      left: (identifier)
+      right: (parenthesized_expression
+        (conditional_expression
+          condition: (relational_expression
+            left: (identifier)
+            right: (number_literal))
+          consequence: (number_literal)
+          alternative: (conditional_expression
+            condition: (relational_expression
+              left: (identifier)
+              right: (unary_expression
+                argument: (number_literal)))
+            consequence: (unary_expression
+              argument: (number_literal))
+            alternative: (identifier)))))
+    (subroutine_call
+      subroutine: (identifier)
+      (argument_list
+        (parenthesized_expression
+          (conditional_expression
+            condition: (logical_expression
+              left: (identifier)
+              right: (identifier))
+            consequence: (identifier)
+            alternative: (nil_literal)))))
+    (end_program_statement
+      (name))))
+
+================================================================================
+Image selector belongs to the designator before it
+================================================================================
+
+program images
+  x = (a - 2.*b(1) + c(n)[k]) / d**2
+  y = a(1)[2] + b%c[3]%d
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (assignment_statement
+      left: (identifier)
+      right: (math_expression
+        left: (parenthesized_expression
+          (math_expression
+            left: (math_expression
+              left: (identifier)
+              right: (math_expression
+                left: (number_literal)
+                right: (call_expression
+                  (identifier)
+                  (argument_list
+                    (number_literal)))))
+            right: (coarray_expression
+              (call_expression
+                (identifier)
+                (argument_list
+                  (identifier)))
+              (coarray_index
+                (identifier)))))
+        right: (math_expression
+          left: (identifier)
+          right: (number_literal))))
+    (assignment_statement
+      left: (identifier)
+      right: (math_expression
+        left: (coarray_expression
+          (call_expression
+            (identifier)
+            (argument_list
+              (number_literal)))
+          (coarray_index
+            (number_literal)))
+        right: (derived_type_member_expression
+          (coarray_expression
+            (derived_type_member_expression
+              (identifier)
+              (type_member))
+            (coarray_index
+              (number_literal)))
+          (type_member))))
+    (end_program_statement)))

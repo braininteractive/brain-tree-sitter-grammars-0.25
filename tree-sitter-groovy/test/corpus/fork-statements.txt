@@ -1,0 +1,3065 @@
+==================
+A newline ends a statement unless the next line continues it
+==================
+
+def a = b
+  .plus(2)
+  ?.toString()
+def c = x
+  ?: y
+def d = p &&
+  q
+def e = p
+  && q
+foo()
+-1
+
+---
+
+(source_file
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (method_invocation
+        function: (safe_navigation_expression
+          object: (method_invocation
+            function: (field_access
+              object: (identifier)
+              field: (identifier))
+            arguments: (argument_list
+              (number_literal)))
+          property: (identifier))
+        arguments: (argument_list))))
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (elvis_expression
+        value: (identifier)
+        default: (identifier))))
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (binary_expression
+        left: (identifier)
+        right: (identifier))))
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (binary_expression
+        left: (identifier)
+        right: (identifier))))
+  (expression_statement
+    (method_invocation
+      function: (identifier)
+      arguments: (argument_list)))
+  (expression_statement
+    (unary_expression
+      operand: (number_literal))))
+
+==================
+A closure on the next line is a trailing argument; a list starts a statement
+==================
+
+list.each
+{ println it }
+f()
+[1, 2].each { }
+
+---
+
+(source_file
+  (expression_statement
+    (method_invocation
+      function: (field_access
+        object: (identifier)
+        field: (identifier))
+      arguments: (closure
+        (command_chain
+          receiver: (identifier)
+          argument: (identifier)))))
+  (expression_statement
+    (method_invocation
+      function: (identifier)
+      arguments: (argument_list)))
+  (expression_statement
+    (method_invocation
+      function: (field_access
+        object: (list_literal
+          (number_literal)
+          (number_literal))
+        field: (identifier))
+      arguments: (closure))))
+
+==================
+else, catch, finally and do-while on the next line
+==================
+
+if (a) {
+  x()
+}
+else {
+  y()
+}
+try {
+  z()
+}
+catch (IOException e) {
+}
+finally {
+  w()
+}
+do {
+  v()
+}
+while (c)
+if (a) x()
+else y()
+
+---
+
+(source_file
+  (if_statement
+    condition: (identifier)
+    consequence: (block
+      (expression_statement
+        (method_invocation
+          function: (identifier)
+          arguments: (argument_list))))
+    alternative: (block
+      (expression_statement
+        (method_invocation
+          function: (identifier)
+          arguments: (argument_list)))))
+  (try_statement
+    body: (block
+      (expression_statement
+        (method_invocation
+          function: (identifier)
+          arguments: (argument_list))))
+    (catch_clause
+      parameter: (catch_formal_parameter
+        type: (type_identifier)
+        name: (identifier))
+      body: (block))
+    (finally_clause
+      body: (block
+        (expression_statement
+          (method_invocation
+            function: (identifier)
+            arguments: (argument_list))))))
+  (do_while_statement
+    body: (block
+      (expression_statement
+        (method_invocation
+          function: (identifier)
+          arguments: (argument_list))))
+    condition: (identifier))
+  (if_statement
+    condition: (identifier)
+    consequence: (expression_statement
+      (method_invocation
+        function: (identifier)
+        arguments: (argument_list)))
+    alternative: (expression_statement
+      (method_invocation
+        function: (identifier)
+        arguments: (argument_list)))))
+
+==================
+Commands with name, path, call, new and string receivers
+==================
+
+println it
+implementation project(':core')
+log.info msg
+expect(mock.call()).andReturn value
+object.get(k) is NULL
+new File(f).withWriter 'UTF-8', { w -> }
+check"/a", "/b"
+'project.build.sourceEncoding' 'UTF-8'
+
+---
+
+(source_file
+  (command_chain
+    receiver: (identifier)
+    argument: (identifier))
+  (command_chain
+    receiver: (identifier)
+    argument: (method_invocation
+      function: (identifier)
+      arguments: (argument_list
+        (string_literal))))
+  (command_chain
+    receiver: (field_access
+      object: (identifier)
+      field: (identifier))
+    argument: (identifier))
+  (command_chain
+    receiver: (field_access
+      object: (method_invocation
+        function: (identifier)
+        arguments: (argument_list
+          (method_invocation
+            function: (field_access
+              object: (identifier)
+              field: (identifier))
+            arguments: (argument_list))))
+      field: (identifier))
+    argument: (identifier))
+  (command_chain
+    receiver: (field_access
+      object: (method_invocation
+        function: (field_access
+          object: (identifier)
+          field: (identifier))
+        arguments: (argument_list
+          (identifier)))
+      field: (identifier))
+    argument: (identifier))
+  (command_chain
+    receiver: (field_access
+      object: (object_creation_expression
+        type: (type_identifier)
+        arguments: (argument_list
+          (identifier)))
+      field: (identifier))
+    argument: (string_literal)
+    argument: (closure
+      (closure_parameters
+        (closure_parameter
+          name: (identifier)))))
+  (command_chain
+    receiver: (identifier)
+    argument: (string_literal
+      (string_fragment))
+    argument: (string_literal
+      (string_fragment)))
+  (command_chain
+    receiver: (string_literal)
+    argument: (string_literal)))
+
+==================
+Command chains, even and odd
+==================
+
+id 'java' version '1.0'
+take 2 pills
+
+---
+
+(source_file
+  (command_chain
+    receiver: (field_access
+      object: (command_chain
+        receiver: (identifier)
+        argument: (string_literal))
+      field: (identifier))
+    argument: (string_literal))
+  (expression_statement
+    (field_access
+      object: (command_chain
+        receiver: (identifier)
+        argument: (number_literal))
+      field: (identifier))))
+
+==================
+Type name declares; name name is a command
+==================
+
+String s
+Foo a, b
+int start, end = 0
+foo bar
+foo bar = 1
+a.b.Foo x
+a.b.c x
+
+---
+
+(source_file
+  (local_variable_declaration
+    type: (type_identifier)
+    name: (identifier))
+  (local_variable_declaration
+    type: (type_identifier)
+    name: (identifier)
+    name: (identifier))
+  (local_variable_declaration
+    type: (type_identifier)
+    name: (identifier)
+    name: (identifier)
+    value: (number_literal))
+  (command_chain
+    receiver: (identifier)
+    argument: (identifier))
+  (local_variable_declaration
+    type: (type_identifier)
+    name: (identifier)
+    value: (number_literal))
+  (local_variable_declaration
+    type: (qualified_type
+      (type_identifier)
+      (type_identifier)
+      (type_identifier))
+    name: (identifier))
+  (command_chain
+    receiver: (field_access
+      object: (field_access
+        object: (identifier)
+        field: (identifier))
+      field: (identifier))
+    argument: (identifier)))
+
+==================
+Typeless declarations with modifiers: methods, or constructors when capitalised
+==================
+
+class A {
+  protected init() { }
+  static make(a) { }
+  public A() { }
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (method_declaration
+        name: (identifier)
+        parameters: (formal_parameters)
+        body: (block))
+      (method_declaration
+        name: (identifier)
+        parameters: (formal_parameters
+          (formal_parameter
+            name: (identifier)))
+        body: (block))
+      (constructor_declaration
+        name: (identifier)
+        parameters: (formal_parameters)
+        body: (block)))))
+
+==================
+Keywords as named-argument keys in a command
+==================
+
+foo default: bar, in: xs
+
+---
+
+(source_file
+  (command_chain
+    receiver: (identifier)
+    argument: (named_argument
+      key: (identifier)
+      value: (identifier))
+    argument: (named_argument
+      key: (identifier)
+      value: (identifier))))
+
+==================
+A parenthesised type before a parenthesis is a cast
+==================
+
+int k = (int) (a / b)
+def m = (Map) (x)
+
+---
+
+(source_file
+  (local_variable_declaration
+    type: (type_identifier)
+    name: (identifier)
+    value: (parenthesized_type_cast
+      type: (type_identifier)
+      value: (parenthesized_expression
+        (binary_expression
+          left: (identifier)
+          right: (identifier)))))
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (parenthesized_type_cast
+        type: (type_identifier)
+        value: (parenthesized_expression
+          (identifier))))))
+
+==================
+A newline before a comment still ends the statement
+==================
+
+foo()
+/** The answer */ def b = 2
+/**/ err = check x
+a()
+// note
+  .b()
+c()
+/* note */ .d()
+
+---
+
+(source_file
+  (expression_statement
+    (method_invocation
+      function: (identifier)
+      arguments: (argument_list)))
+  (groovydoc_comment)
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (number_literal)))
+  (groovydoc_comment)
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (command_chain
+        receiver: (identifier)
+        argument: (identifier))))
+  (expression_statement
+    (method_invocation
+      function: (field_access
+        object: (method_invocation
+          function: (identifier)
+          arguments: (argument_list))
+        (line_comment)
+        field: (identifier))
+      arguments: (argument_list)))
+  (expression_statement
+    (method_invocation
+      function: (field_access
+        object: (method_invocation
+          function: (identifier)
+          arguments: (argument_list))
+        (block_comment)
+        field: (identifier))
+      arguments: (argument_list))))
+
+==================
+Enum constants with class bodies
+==================
+
+enum Op {
+  PLUS {
+    int apply(int a, int b) { a + b }
+  },
+  TIMES(2) {
+    int apply(int a, int b) { a * b }
+  }
+
+  abstract int apply(int a, int b)
+}
+
+---
+
+(source_file
+  (enum_declaration
+    name: (identifier)
+    body: (enum_body
+      (enum_constant
+        name: (identifier)
+        body: (class_body
+          (method_declaration
+            return_type: (type_identifier)
+            name: (identifier)
+            parameters: (formal_parameters
+              (formal_parameter
+                type: (type_identifier)
+                name: (identifier))
+              (formal_parameter
+                type: (type_identifier)
+                name: (identifier)))
+            body: (block
+              (expression_statement
+                (binary_expression
+                  left: (identifier)
+                  right: (identifier)))))))
+      (enum_constant
+        name: (identifier)
+        arguments: (argument_list
+          (number_literal))
+        body: (class_body
+          (method_declaration
+            return_type: (type_identifier)
+            name: (identifier)
+            parameters: (formal_parameters
+              (formal_parameter
+                type: (type_identifier)
+                name: (identifier))
+              (formal_parameter
+                type: (type_identifier)
+                name: (identifier)))
+            body: (block
+              (expression_statement
+                (binary_expression
+                  left: (identifier)
+                  right: (identifier)))))))
+      (method_declaration
+        return_type: (type_identifier)
+        name: (identifier)
+        parameters: (formal_parameters
+          (formal_parameter
+            type: (type_identifier)
+            name: (identifier))
+          (formal_parameter
+            type: (type_identifier)
+            name: (identifier)))))))
+
+==================
+An untyped varargs parameter
+==================
+
+def log(String format, ... args) { }
+
+---
+
+(source_file
+  (method_declaration
+    name: (identifier)
+    parameters: (formal_parameters
+      (formal_parameter
+        type: (type_identifier)
+        name: (identifier))
+      (formal_parameter
+        name: (identifier)))
+    body: (block)))
+
+==================
+Command receivers: subscript, parenthesised, safe and spread paths, creation
+==================
+
+result[name].addAll xs
+(options.shell ?: shell).evaluate code
+session?.setAttribute k, v
+configurations.all*.exclude group: 'g'
+new Version(1, 2) strictlyEqual(other)
+
+---
+
+(source_file
+  (command_chain
+    receiver: (field_access
+      object: (subscript_expression
+        object: (identifier)
+        index: (identifier))
+      field: (identifier))
+    argument: (identifier))
+  (command_chain
+    receiver: (field_access
+      object: (parenthesized_expression
+        (elvis_expression
+          value: (field_access
+            object: (identifier)
+            field: (identifier))
+          default: (identifier)))
+      field: (identifier))
+    argument: (identifier))
+  (command_chain
+    receiver: (safe_navigation_expression
+      object: (identifier)
+      property: (identifier))
+    argument: (identifier)
+    argument: (identifier))
+  (command_chain
+    receiver: (spread_dot_expression
+      object: (field_access
+        object: (identifier)
+        field: (identifier))
+      property: (identifier))
+    argument: (named_argument
+      key: (identifier)
+      value: (string_literal)))
+  (command_chain
+    receiver: (object_creation_expression
+      type: (type_identifier)
+      arguments: (argument_list
+        (number_literal)
+        (number_literal)))
+    argument: (method_invocation
+      function: (identifier)
+      arguments: (argument_list
+        (identifier)))))
+
+==================
+Command arguments: a parenthesised first argument, a spread
+==================
+
+assertEquals (-1), y
+bridged *classes, x
+
+---
+
+(source_file
+  (command_chain
+    receiver: (identifier)
+    argument: (parenthesized_expression
+      (unary_expression
+        operand: (number_literal)))
+    argument: (identifier))
+  (command_chain
+    receiver: (identifier)
+    argument: (spread_arguments
+      value: (identifier))
+    argument: (identifier)))
+
+==================
+A contextual keyword as a command receiver and as a declared name
+==================
+
+var.operation x
+Record record
+
+---
+
+(source_file
+  (command_chain
+    receiver: (field_access
+      object: (identifier)
+      field: (identifier))
+    argument: (identifier))
+  (local_variable_declaration
+    type: (type_identifier)
+    name: (identifier)))
+
+==================
+Commands as values; a name with arguments in a chain is called on the result
+==================
+
+def (a, b) = split line, ','
+def d = drink more milk
+select all build()
+from n in xs select (n + 1)
+upload file check() decompress here
+
+---
+
+(source_file
+  (multi_assignment_declaration
+    (variable_declarator
+      name: (identifier))
+    (variable_declarator
+      name: (identifier))
+    value: (command_chain
+      receiver: (identifier)
+      argument: (identifier)
+      argument: (string_literal)))
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (field_access
+        object: (command_chain
+          receiver: (identifier)
+          argument: (identifier))
+        field: (identifier))))
+  (expression_statement
+    (method_invocation
+      function: (field_access
+        object: (command_chain
+          receiver: (identifier)
+          argument: (identifier))
+        field: (identifier))
+      arguments: (argument_list)))
+  (expression_statement
+    (method_invocation
+      function: (field_access
+        object: (command_chain
+          receiver: (identifier)
+          argument: (membership_expression
+            element: (identifier)
+            collection: (identifier)))
+        field: (identifier))
+      arguments: (argument_list
+        (binary_expression
+          left: (identifier)
+          right: (number_literal)))))
+  (command_chain
+    receiver: (field_access
+      object: (method_invocation
+        function: (field_access
+          object: (command_chain
+            receiver: (identifier)
+            argument: (identifier))
+          field: (identifier))
+        arguments: (argument_list))
+      field: (identifier))
+    argument: (identifier)))
+
+==================
+A typed declaration opening a closure body is not its parameter list
+==================
+
+def area = { int w, h
+  w * h
+}
+def f = { int w, int h -> w * h }
+
+---
+
+(source_file
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (closure
+        (local_variable_declaration
+          type: (type_identifier)
+          name: (identifier)
+          name: (identifier))
+        (expression_statement
+          (binary_expression
+            left: (identifier)
+            right: (identifier))))))
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (closure
+        (closure_parameters
+          (closure_parameter
+            type: (type_identifier)
+            name: (identifier))
+          (closure_parameter
+            type: (type_identifier)
+            name: (identifier)))
+        (expression_statement
+          (binary_expression
+            left: (identifier)
+            right: (identifier)))))))
+
+==================
+def before other modifiers on fields and methods
+==================
+
+class P {
+  def public String name
+  def static int count = 0
+  def static next() { ++count }
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (field_declaration
+        type: (type_identifier)
+        (variable_declarator
+          name: (identifier)))
+      (field_declaration
+        type: (type_identifier)
+        (variable_declarator
+          name: (identifier)
+          value: (number_literal)))
+      (method_declaration
+        name: (identifier)
+        parameters: (formal_parameters)
+        body: (block
+          (expression_statement
+            (unary_update_expression
+              operand: (identifier))))))))
+
+==================
+A name with arguments after a call is called on its result
+==================
+
+wopr(7101, 7102) withIngress norad
+joshua(7101, 7102) withIngress([wopr, tictactoe])
+def r = a(1) b(2)
+
+---
+
+(source_file
+  (command_chain
+    receiver: (field_access
+      object: (method_invocation
+        function: (identifier)
+        arguments: (argument_list
+          (number_literal)
+          (number_literal)))
+      field: (identifier))
+    argument: (identifier))
+  (expression_statement
+    (method_invocation
+      function: (field_access
+        object: (method_invocation
+          function: (identifier)
+          arguments: (argument_list
+            (number_literal)
+            (number_literal)))
+        field: (identifier))
+      arguments: (argument_list
+        (list_literal
+          (identifier)
+          (identifier)))))
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (method_invocation
+        function: (field_access
+          object: (method_invocation
+            function: (identifier)
+            arguments: (argument_list
+              (number_literal)))
+          field: (identifier))
+        arguments: (argument_list
+          (number_literal))))))
+
+==================
+After a command, as and in are operators, never a chained name
+==================
+
+def code = macro { return x } as Statement
+list { it } in xs
+foo bar as Baz
+
+---
+
+(source_file
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (cast_expression
+        value: (method_invocation
+          function: (identifier)
+          arguments: (closure
+            (return_statement
+              (identifier))))
+        type: (type_identifier))))
+  (expression_statement
+    (membership_expression
+      element: (method_invocation
+        function: (identifier)
+        arguments: (closure
+          (expression_statement
+            (identifier))))
+      collection: (identifier)))
+  (command_chain
+    receiver: (identifier)
+    argument: (cast_expression
+      value: (identifier)
+      type: (type_identifier))))
+
+==================
+An empty index is a subscript; after a type name it is an array type
+==================
+
+def empty = [][]
+def type = Foo[].class
+
+---
+
+(source_file
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (subscript_expression
+        object: (list_literal)
+        index: (list_literal))))
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (field_access
+        object: (array_type
+          (type_identifier))
+        field: (identifier)))))
+
+==================
+def with a capitalised name is a constructor in a class
+==================
+
+class Point {
+  def Point(x) { this.x = x }
+  def move(dx) { }
+  private def Helper() { super(0) }
+}
+def Script(a) { }
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (constructor_declaration
+        name: (identifier)
+        parameters: (formal_parameters
+          (formal_parameter
+            name: (identifier)))
+        body: (block
+          (expression_statement
+            (assignment_expression
+              left: (field_access
+                object: (identifier)
+                field: (identifier))
+              right: (identifier)))))
+      (method_declaration
+        name: (identifier)
+        parameters: (formal_parameters
+          (formal_parameter
+            name: (identifier)))
+        body: (block))
+      (constructor_declaration
+        name: (identifier)
+        parameters: (formal_parameters)
+        body: (block
+          (expression_statement
+            (method_invocation
+              function: (identifier)
+              arguments: (argument_list
+                (number_literal))))))))
+  (method_declaration
+    name: (identifier)
+    parameters: (formal_parameters
+      (formal_parameter
+        name: (identifier)))
+    body: (block)))
+
+==================
+A call with a one-line closure continues a command receiver
+==================
+
+queue.chainWith {it * 2} chainWith {it + 1}
+senders.findAll { it.active }*.send 4
+queue1.chainWith(group) {it * 2}.tap(group, q).into q3
+[a, b].collect { it.v } every { it == v }
+1.upto 9, { println it }
+
+---
+
+(source_file
+  (command_chain
+    receiver: (field_access
+      object: (command_chain
+        receiver: (field_access
+          object: (identifier)
+          field: (identifier))
+        argument: (closure
+          (expression_statement
+            (binary_expression
+              left: (identifier)
+              right: (number_literal)))))
+      field: (identifier))
+    argument: (closure
+      (expression_statement
+        (binary_expression
+          left: (identifier)
+          right: (number_literal)))))
+  (command_chain
+    receiver: (spread_dot_expression
+      object: (method_invocation
+        function: (field_access
+          object: (identifier)
+          field: (identifier))
+        arguments: (closure
+          (expression_statement
+            (field_access
+              object: (identifier)
+              field: (identifier)))))
+      property: (identifier))
+    argument: (number_literal))
+  (command_chain
+    receiver: (field_access
+      object: (method_invocation
+        function: (field_access
+          object: (method_invocation
+            function: (field_access
+              object: (identifier)
+              field: (identifier))
+            arguments: (argument_list
+              (identifier))
+            (closure
+              (expression_statement
+                (binary_expression
+                  left: (identifier)
+                  right: (number_literal)))))
+          field: (identifier))
+        arguments: (argument_list
+          (identifier)
+          (identifier)))
+      field: (identifier))
+    argument: (identifier))
+  (command_chain
+    receiver: (field_access
+      object: (command_chain
+        receiver: (field_access
+          object: (list_literal
+            (identifier)
+            (identifier))
+          field: (identifier))
+        argument: (closure
+          (expression_statement
+            (field_access
+              object: (identifier)
+              field: (identifier)))))
+      field: (identifier))
+    argument: (closure
+      (expression_statement
+        (binary_expression
+          left: (identifier)
+          right: (identifier)))))
+  (command_chain
+    receiver: (field_access
+      object: (number_literal)
+      field: (identifier))
+    argument: (number_literal)
+    argument: (closure
+      (command_chain
+        receiver: (identifier)
+        argument: (identifier)))))
+
+==================
+A contextual keyword as a command argument; a record with interfaces
+==================
+
+remote.publish var, name
+record Point(double[] pts) implements Serializable { }
+
+---
+
+(source_file
+  (command_chain
+    receiver: (field_access
+      object: (identifier)
+      field: (identifier))
+    argument: (identifier)
+    argument: (identifier))
+  (record_declaration
+    name: (identifier)
+    components: (record_components
+      (record_component
+        type: (array_type
+          (type_identifier))
+        name: (identifier)))
+    (super_interfaces
+      (type_identifier))
+    body: (class_body)))
+
+==================
+A statement keyword on the next line never names a method
+==================
+
+def call() {
+  channel.val
+  while (true) { x() }
+}
+
+---
+
+(source_file
+  (method_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (block
+      (expression_statement
+        (field_access
+          object: (identifier)
+          field: (identifier)))
+      (while_statement
+        condition: (boolean_literal)
+        body: (block
+          (expression_statement
+            (method_invocation
+              function: (identifier)
+              arguments: (argument_list))))))))
+
+==================
+Resources separated by newlines; modifiers on a multiple assignment
+==================
+
+try (InputStream a = open(x)
+     InputStream b = wrap(a)) {
+  read(b)
+}
+final def (Utils u, Map m) = make()
+
+---
+
+(source_file
+  (try_statement
+    resources: (resource_specification
+      (resource
+        type: (type_identifier)
+        name: (identifier)
+        value: (method_invocation
+          function: (identifier)
+          arguments: (argument_list
+            (identifier))))
+      (resource
+        type: (type_identifier)
+        name: (identifier)
+        value: (method_invocation
+          function: (identifier)
+          arguments: (argument_list
+            (identifier)))))
+    body: (block
+      (expression_statement
+        (method_invocation
+          function: (identifier)
+          arguments: (argument_list
+            (identifier))))))
+  (multi_assignment_declaration
+    (variable_declarator
+      type: (type_identifier)
+      name: (identifier))
+    (variable_declarator
+      type: (type_identifier)
+      name: (identifier))
+    value: (method_invocation
+      function: (identifier)
+      arguments: (argument_list))))
+
+==================
+Capitalised script method is a method, not a constructor
+==================
+
+private BOUND(x, floor, ceiling) { Math.max(Math.min(x, ceiling), floor) }
+private static Compute(key) {
+  key
+}
+class Point {
+  private Point(x) { }
+  private reset(x) { }
+}
+
+---
+
+(source_file
+  (method_declaration
+    name: (identifier)
+    parameters: (formal_parameters
+      (formal_parameter
+        name: (identifier))
+      (formal_parameter
+        name: (identifier))
+      (formal_parameter
+        name: (identifier)))
+    body: (block
+      (expression_statement
+        (method_invocation
+          function: (field_access
+            object: (identifier)
+            field: (identifier))
+          arguments: (argument_list
+            (method_invocation
+              function: (field_access
+                object: (identifier)
+                field: (identifier))
+              arguments: (argument_list
+                (identifier)
+                (identifier)))
+            (identifier))))))
+  (method_declaration
+    name: (identifier)
+    parameters: (formal_parameters
+      (formal_parameter
+        name: (identifier)))
+    body: (block
+      (expression_statement
+        (identifier))))
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (constructor_declaration
+        name: (identifier)
+        parameters: (formal_parameters
+          (formal_parameter
+            name: (identifier)))
+        body: (block))
+      (method_declaration
+        name: (identifier)
+        parameters: (formal_parameters
+          (formal_parameter
+            name: (identifier)))
+        body: (block)))))
+
+==================
+String-named command receiver
+==================
+
+def logging(text, type = "debug") {
+  log."$type" text
+  log."$type" "${device.name} - $text"
+  log.'info' text
+}
+
+---
+
+(source_file
+  (method_declaration
+    name: (identifier)
+    parameters: (formal_parameters
+      (formal_parameter
+        name: (identifier))
+      (formal_parameter
+        name: (identifier)
+        default: (string_literal
+          (string_fragment))))
+    body: (block
+      (command_chain
+        receiver: (field_access
+          object: (identifier)
+          field: (quoted_identifier
+            (gstring_dollar_interpolation
+              value: (identifier))))
+        argument: (identifier))
+      (command_chain
+        receiver: (field_access
+          object: (identifier)
+          field: (quoted_identifier
+            (gstring_dollar_interpolation
+              value: (identifier))))
+        argument: (string_literal
+          (gstring_brace_interpolation
+            value: (field_access
+              object: (identifier)
+              field: (identifier)))
+          (string_fragment)
+          (gstring_dollar_interpolation
+            value: (identifier))))
+      (command_chain
+        receiver: (field_access
+          object: (identifier)
+          field: (quoted_identifier))
+        argument: (identifier)))))
+
+==================
+Spaced arguments after a call name
+==================
+
+plugins {
+  id("a") version ("1.0")
+  id("b") version("1.0")
+}
+
+---
+
+(source_file
+  (command_chain
+    receiver: (identifier)
+    argument: (closure
+      (expression_statement
+        (method_invocation
+          function: (field_access
+            object: (method_invocation
+              function: (identifier)
+              arguments: (argument_list
+                (string_literal
+                  (string_fragment))))
+            field: (identifier))
+          arguments: (argument_list
+            (string_literal
+              (string_fragment)))))
+      (expression_statement
+        (method_invocation
+          function: (field_access
+            object: (method_invocation
+              function: (identifier)
+              arguments: (argument_list
+                (string_literal
+                  (string_fragment))))
+            field: (identifier))
+          arguments: (argument_list
+            (string_literal
+              (string_fragment))))))))
+
+==================
+Keyword map keys and named arguments
+==================
+
+def on = [switch: "on", level: 99]
+sendEvent(switch: "off", new: true)
+configure switch: "on", level: 5
+x = [switch (y) { case 1 -> 2 }, new Point()]
+
+---
+
+(source_file
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (map_literal
+        (map_entry
+          key: (identifier)
+          value: (string_literal
+            (string_fragment)))
+        (map_entry
+          key: (identifier)
+          value: (number_literal)))))
+  (expression_statement
+    (method_invocation
+      function: (identifier)
+      arguments: (argument_list
+        (named_argument
+          key: (identifier)
+          value: (string_literal
+            (string_fragment)))
+        (named_argument
+          key: (identifier)
+          value: (boolean_literal)))))
+  (command_chain
+    receiver: (identifier)
+    argument: (named_argument
+      key: (identifier)
+      value: (string_literal
+        (string_fragment)))
+    argument: (named_argument
+      key: (identifier)
+      value: (number_literal)))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (list_literal
+        (switch_expression
+          value: (identifier)
+          body: (switch_block
+            (switch_arrow_case
+              value: (number_literal)
+              body: (expression_statement
+                (number_literal)))))
+        (object_creation_expression
+          type: (type_identifier)
+          arguments: (argument_list))))))
+
+==================
+Spaced path, string receiver and quoted typeless method
+==================
+
+def t() {
+  edges[0].channel .is ch1
+  expect: "abc".contains x
+}
+class S {
+  private "a feature"() {
+    calls++
+  }
+}
+
+---
+
+(source_file
+  (method_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (block
+      (command_chain
+        receiver: (field_access
+          object: (field_access
+            object: (subscript_expression
+              object: (identifier)
+              index: (number_literal))
+            field: (identifier))
+          field: (identifier))
+        argument: (identifier))
+      (labeled_statement
+        label: (identifier)
+        statement: (command_chain
+          receiver: (field_access
+            object: (string_literal
+              (string_fragment))
+            field: (identifier))
+          argument: (identifier)))))
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (method_declaration
+        name: (quoted_identifier
+          (string_fragment))
+        parameters: (formal_parameters)
+        body: (block
+          (expression_statement
+            (update_expression
+              operand: (identifier))))))))
+
+==================
+Number and parenthesised command receivers
+==================
+
+42 equalTo(x)
+3.14 closeTo(3.1, 0.05)
+(deposit.interest(2)) closeTo(438.84, 0.01)
+(String) x
+1.upto 9, { }
+
+---
+
+(source_file
+  (command_chain
+    receiver: (number_literal)
+    argument: (method_invocation
+      function: (identifier)
+      arguments: (argument_list
+        (identifier))))
+  (command_chain
+    receiver: (number_literal)
+    argument: (method_invocation
+      function: (identifier)
+      arguments: (argument_list
+        (number_literal)
+        (number_literal))))
+  (command_chain
+    receiver: (parenthesized_expression
+      (method_invocation
+        function: (field_access
+          object: (identifier)
+          field: (identifier))
+        arguments: (argument_list
+          (number_literal))))
+    argument: (method_invocation
+      function: (identifier)
+      arguments: (argument_list
+        (number_literal)
+        (number_literal))))
+  (expression_statement
+    (parenthesized_type_cast
+      type: (type_identifier)
+      value: (identifier)))
+  (command_chain
+    receiver: (field_access
+      object: (number_literal)
+      field: (identifier))
+    argument: (number_literal)
+    argument: (closure)))
+
+==================
+Braceless loop body before else
+==================
+
+if (a)
+  for (int i = 0; i < n; i++)
+    acc[i] += 1
+
+else if (b)
+  for (el in value) collect(el)
+else
+  while (c) step()
+for (x in xs) while (y) z(); done()
+
+---
+
+(source_file
+  (if_statement
+    condition: (identifier)
+    consequence: (for_statement
+      init: (local_variable_declaration
+        type: (type_identifier)
+        name: (identifier)
+        value: (number_literal))
+      condition: (binary_expression
+        left: (identifier)
+        right: (identifier))
+      update: (update_expression
+        operand: (identifier))
+      body: (expression_statement
+        (assignment_expression
+          left: (subscript_expression
+            object: (identifier)
+            index: (identifier))
+          right: (number_literal))))
+    alternative: (if_statement
+      condition: (identifier)
+      consequence: (for_in_statement
+        variable: (identifier)
+        value: (identifier)
+        body: (expression_statement
+          (method_invocation
+            function: (identifier)
+            arguments: (argument_list
+              (identifier)))))
+      alternative: (while_statement
+        condition: (identifier)
+        body: (expression_statement
+          (method_invocation
+            function: (identifier)
+            arguments: (argument_list))))))
+  (for_in_statement
+    variable: (identifier)
+    value: (identifier)
+    body: (while_statement
+      condition: (identifier)
+      body: (expression_statement
+        (method_invocation
+          function: (identifier)
+          arguments: (argument_list)))))
+  (expression_statement
+    (method_invocation
+      function: (identifier)
+      arguments: (argument_list))))
+
+==================
+Block after a declarator is the next member
+==================
+
+class Store {
+  private Index next
+
+  {
+    next = fetch()
+  }
+
+  def load()
+  {
+    next
+  }
+}
+foo()
+{ -> 1 }
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (field_declaration
+        type: (type_identifier)
+        (variable_declarator
+          name: (identifier)))
+      (block
+        (expression_statement
+          (assignment_expression
+            left: (identifier)
+            right: (method_invocation
+              function: (identifier)
+              arguments: (argument_list)))))
+      (method_declaration
+        name: (identifier)
+        parameters: (formal_parameters)
+        body: (block
+          (expression_statement
+            (identifier))))))
+  (expression_statement
+    (method_invocation
+      function: (identifier)
+      arguments: (argument_list)
+      (closure
+        (closure_parameters)
+        (expression_statement
+          (number_literal))))))
+
+==================
+Command as an if or while condition
+==================
+
+if (msg.contains "Unexpected") {
+  report()
+}
+while (queue.offer item) { }
+
+---
+
+(source_file
+  (if_statement
+    condition: (command_chain
+      receiver: (field_access
+        object: (identifier)
+        field: (identifier))
+      argument: (string_literal
+        (string_fragment)))
+    consequence: (block
+      (expression_statement
+        (method_invocation
+          function: (identifier)
+          arguments: (argument_list)))))
+  (while_statement
+    condition: (command_chain
+      receiver: (field_access
+        object: (identifier)
+        field: (identifier))
+      argument: (identifier))
+    body: (block)))
+
+==================
+Spaced type arguments where no operator can follow
+==================
+
+class B {
+  static <V> V get(Map<String, V> self, Closure <V> value) { value() }
+  private Map <String, Integer> sizes
+}
+if (i <n) x()
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (method_declaration
+        type_parameters: (method_type_parameters
+          (type_parameter
+            name: (type_identifier)))
+        return_type: (type_identifier)
+        name: (identifier)
+        parameters: (formal_parameters
+          (formal_parameter
+            type: (generic_type
+              base: (type_identifier)
+              arguments: (type_arguments
+                (type_identifier)
+                (type_identifier)))
+            name: (identifier))
+          (formal_parameter
+            type: (generic_type
+              base: (type_identifier)
+              arguments: (type_arguments
+                (type_identifier)))
+            name: (identifier)))
+        body: (block
+          (expression_statement
+            (method_invocation
+              function: (identifier)
+              arguments: (argument_list)))))
+      (field_declaration
+        type: (generic_type
+          base: (type_identifier)
+          arguments: (type_arguments
+            (type_identifier)
+            (type_identifier)))
+        (variable_declarator
+          name: (identifier)))))
+  (if_statement
+    condition: (binary_expression
+      left: (identifier)
+      right: (identifier))
+    consequence: (expression_statement
+      (method_invocation
+        function: (identifier)
+        arguments: (argument_list)))))
+
+==================
+Cast value on the line of the cast
+==================
+
+args << (closure)
+args << (new Value(source))
+y = (String) z
+
+---
+
+(source_file
+  (expression_statement
+    (binary_expression
+      left: (identifier)
+      right: (parenthesized_expression
+        (identifier))))
+  (expression_statement
+    (binary_expression
+      left: (identifier)
+      right: (parenthesized_expression
+        (object_creation_expression
+          type: (type_identifier)
+          arguments: (argument_list
+            (identifier))))))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (parenthesized_type_cast
+        type: (type_identifier)
+        value: (identifier)))))
+
+==================
+Consecutive trailing closures are one call
+==================
+
+context.and {
+  alwaysRun()
+} {
+  fileExists()
+}
+stage("a") { x() } { y() }
+
+---
+
+(source_file
+  (expression_statement
+    (method_invocation
+      function: (field_access
+        object: (identifier)
+        field: (identifier))
+      arguments: (closure
+        (expression_statement
+          (method_invocation
+            function: (identifier)
+            arguments: (argument_list))))
+      (closure
+        (expression_statement
+          (method_invocation
+            function: (identifier)
+            arguments: (argument_list))))))
+  (expression_statement
+    (method_invocation
+      function: (identifier)
+      arguments: (argument_list
+        (string_literal
+          (string_fragment)))
+      (closure
+        (expression_statement
+          (method_invocation
+            function: (identifier)
+            arguments: (argument_list))))
+      (closure
+        (expression_statement
+          (method_invocation
+            function: (identifier)
+            arguments: (argument_list)))))))
+
+==================
+Command receiver path over newlines
+==================
+
+e
+  .message
+  .contains "Query"
+x
+  .each { it }
+foo
+bar baz
+
+---
+
+(source_file
+  (command_chain
+    receiver: (field_access
+      object: (field_access
+        object: (identifier)
+        field: (identifier))
+      field: (identifier))
+    argument: (string_literal
+      (string_fragment)))
+  (expression_statement
+    (method_invocation
+      function: (field_access
+        object: (identifier)
+        field: (identifier))
+      arguments: (closure
+        (expression_statement
+          (identifier)))))
+  (expression_statement
+    (identifier))
+  (command_chain
+    receiver: (identifier)
+    argument: (identifier)))
+
+==================
+Name after a call that spans lines continues the command
+==================
+
+Blocking.get {
+  1
+} then {
+  it
+}
+Blocking.get {
+  a
+} onYield {
+  b
+} wiretap {
+  c
+}
+def t = Impositions.of {
+  x
+} impose {
+  y
+}
+foo {
+}
+bar(1)
+
+---
+
+(source_file
+  (command_chain
+    receiver: (field_access
+      object: (method_invocation
+        function: (field_access
+          object: (identifier)
+          field: (identifier))
+        arguments: (closure
+          (expression_statement
+            (number_literal))))
+      field: (identifier))
+    argument: (closure
+      (expression_statement
+        (identifier))))
+  (command_chain
+    receiver: (field_access
+      object: (command_chain
+        receiver: (field_access
+          object: (method_invocation
+            function: (field_access
+              object: (identifier)
+              field: (identifier))
+            arguments: (closure
+              (expression_statement
+                (identifier))))
+          field: (identifier))
+        argument: (closure
+          (expression_statement
+            (identifier))))
+      field: (identifier))
+    argument: (closure
+      (expression_statement
+        (identifier))))
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (command_chain
+        receiver: (field_access
+          object: (method_invocation
+            function: (field_access
+              object: (identifier)
+              field: (identifier))
+            arguments: (closure
+              (expression_statement
+                (identifier))))
+          field: (identifier))
+        argument: (closure
+          (expression_statement
+            (identifier))))))
+  (command_chain
+    receiver: (identifier)
+    argument: (closure))
+  (expression_statement
+    (method_invocation
+      function: (identifier)
+      arguments: (argument_list
+        (number_literal)))))
+
+==================
+Calls after a call that spans lines
+==================
+
+flux(a,
+  b) map(f) subscribe{ x }
+bind(c).annotatedWith(n)toInstance(v)
+client.get(u) {
+} onError(E) {
+  a
+} then { r ->
+  b
+}
+
+---
+
+(source_file
+  (expression_statement
+    (method_invocation
+      function: (field_access
+        object: (method_invocation
+          function: (field_access
+            object: (method_invocation
+              function: (identifier)
+              arguments: (argument_list
+                (identifier)
+                (identifier)))
+            field: (identifier))
+          arguments: (argument_list
+            (identifier)))
+        field: (identifier))
+      arguments: (closure
+        (expression_statement
+          (identifier)))))
+  (expression_statement
+    (method_invocation
+      function: (field_access
+        object: (method_invocation
+          function: (field_access
+            object: (method_invocation
+              function: (identifier)
+              arguments: (argument_list
+                (identifier)))
+            field: (identifier))
+          arguments: (argument_list
+            (identifier)))
+        field: (identifier))
+      arguments: (argument_list
+        (identifier))))
+  (command_chain
+    receiver: (field_access
+      object: (method_invocation
+        function: (field_access
+          object: (method_invocation
+            function: (field_access
+              object: (identifier)
+              field: (identifier))
+            arguments: (argument_list
+              (identifier))
+            (closure))
+          field: (identifier))
+        arguments: (argument_list
+          (identifier))
+        (closure
+          (expression_statement
+            (identifier))))
+      field: (identifier))
+    argument: (closure
+      (closure_parameters
+        (closure_parameter
+          name: (identifier)))
+      (expression_statement
+        (identifier)))))
+
+==================
+Line continuation before a command argument
+==================
+
+include \
+    'a',
+    'b'
+classpath  \
+    'c'
+
+---
+
+(source_file
+  (command_chain
+    receiver: (identifier)
+    argument: (string_literal)
+    argument: (string_literal))
+  (command_chain
+    receiver: (identifier)
+    argument: (string_literal)))
+
+==================
+Comment inside type arguments
+==================
+
+final Map<String /* name */, Integer> sizes = [:]
+int n = a </* c */ b ? 1 : 2
+
+---
+
+(source_file
+  (local_variable_declaration
+    type: (generic_type
+      base: (type_identifier)
+      arguments: (type_arguments
+        (type_identifier)
+        (block_comment)
+        (type_identifier)))
+    (variable_declarator
+      name: (identifier)
+      value: (map_literal)))
+  (local_variable_declaration
+    type: (type_identifier)
+    name: (identifier)
+    value: (ternary_expression
+      condition: (binary_expression
+        left: (identifier)
+        (block_comment)
+        right: (identifier))
+      consequence: (number_literal)
+      alternative: (number_literal))))
+
+==================
+Yield names a method outside a case body
+==================
+
+div(class: 'x') {
+  yield 'Download '
+  yield "v$version"
+  yieldUnescaped '&nbsp;'
+}
+def r = switch (x) {
+  case 1 -> yield 'one'
+  case 2 -> {
+    log(x)
+    yield a + b
+  }
+  case 3:
+    yield 3
+  default -> yield 0
+}
+
+---
+
+(source_file
+  (expression_statement
+    (method_invocation
+      function: (identifier)
+      arguments: (argument_list
+        (named_argument
+          key: (identifier)
+          value: (string_literal)))
+      (closure
+        (command_chain
+          receiver: (identifier)
+          argument: (string_literal))
+        (command_chain
+          receiver: (identifier)
+          argument: (string_literal
+            (string_fragment)
+            (gstring_dollar_interpolation
+              value: (identifier))))
+        (command_chain
+          receiver: (identifier)
+          argument: (string_literal)))))
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (switch_expression
+        value: (identifier)
+        body: (switch_block
+          (switch_arrow_case
+            value: (number_literal)
+            body: (yield_statement
+              (string_literal)))
+          (switch_arrow_case
+            value: (number_literal)
+            body: (block
+              (expression_statement
+                (method_invocation
+                  function: (identifier)
+                  arguments: (argument_list
+                    (identifier))))
+              (yield_statement
+                (binary_expression
+                  left: (identifier)
+                  right: (identifier)))))
+          (switch_case
+            value: (number_literal)
+            (yield_statement
+              (number_literal)))
+          (switch_default
+            body: (yield_statement
+              (number_literal))))))))
+
+==================
+Every trailing closure is an argument of the same call
+==================
+
+when { a } { b } { c }
+x {
+  when { a } { b }
+  { c }
+}
+
+---
+
+(source_file
+  (expression_statement
+    (method_invocation
+      function: (identifier)
+      arguments: (closure
+        (expression_statement
+          (identifier)))
+      (closure
+        (expression_statement
+          (identifier)))
+      (closure
+        (expression_statement
+          (identifier)))))
+  (command_chain
+    receiver: (identifier)
+    argument: (closure
+      (expression_statement
+        (method_invocation
+          function: (identifier)
+          arguments: (closure
+            (expression_statement
+              (identifier)))
+          (closure
+            (expression_statement
+              (identifier)))
+          (closure
+            (expression_statement
+              (identifier))))))))
+
+==================
+Keyword after a same-line assignment in an if
+==================
+
+if (i >= 0) lines[i] = v else lines << v
+if (n == -1) pos = length else pos = n
+
+---
+
+(source_file
+  (if_statement
+    condition: (binary_expression
+      left: (identifier)
+      right: (number_literal))
+    consequence: (expression_statement
+      (assignment_expression
+        left: (subscript_expression
+          object: (identifier)
+          index: (identifier))
+        right: (identifier)))
+    alternative: (expression_statement
+      (binary_expression
+        left: (identifier)
+        right: (identifier))))
+  (if_statement
+    condition: (binary_expression
+      left: (identifier)
+      right: (unary_expression
+        operand: (number_literal)))
+    consequence: (expression_statement
+      (assignment_expression
+        left: (identifier)
+        right: (identifier)))
+    alternative: (expression_statement
+      (assignment_expression
+        left: (identifier)
+        right: (identifier)))))
+
+==================
+Computed property name
+==================
+
+attributeMap.(it.attrName) = it.attrValue
+def x = prefs?.(name) && other.(name)
+
+---
+
+(source_file
+  (expression_statement
+    (assignment_expression
+      left: (field_access
+        object: (identifier)
+        field: (parenthesized_expression
+          (field_access
+            object: (identifier)
+            field: (identifier))))
+      right: (field_access
+        object: (identifier)
+        field: (identifier))))
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (binary_expression
+        left: (safe_navigation_expression
+          object: (identifier)
+          property: (parenthesized_expression
+            (identifier)))
+        right: (field_access
+          object: (identifier)
+          field: (parenthesized_expression
+            (identifier)))))))
+
+==================
+Spread map entry with spaces
+==================
+
+run service: 'update', with: [*        : parameters,
+                              id: 1]
+def m = [*: defaults, b: 2]
+
+---
+
+(source_file
+  (command_chain
+    receiver: (identifier)
+    argument: (named_argument
+      key: (identifier)
+      value: (string_literal))
+    argument: (named_argument
+      key: (identifier)
+      value: (map_literal
+        (spread_map_entry
+          value: (identifier))
+        (map_entry
+          key: (identifier)
+          value: (number_literal)))))
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (map_literal
+        (spread_map_entry
+          value: (identifier))
+        (map_entry
+          key: (identifier)
+          value: (number_literal))))))
+
+==================
+Empty loop body and untyped closure varargs
+==================
+
+for (n = this; n.next != null; n = n.next);
+while (busy());
+def sum = { ... values -> values.sum() }
+
+---
+
+(source_file
+  (for_statement
+    init: (assignment_expression
+      left: (identifier)
+      right: (identifier))
+    condition: (binary_expression
+      left: (field_access
+        object: (identifier)
+        field: (identifier))
+      right: (null_literal))
+    update: (assignment_expression
+      left: (identifier)
+      right: (field_access
+        object: (identifier)
+        field: (identifier))))
+  (while_statement
+    condition: (method_invocation
+      function: (identifier)
+      arguments: (argument_list)))
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (closure
+        (closure_parameters
+          (closure_parameter
+            name: (identifier)))
+        (expression_statement
+          (method_invocation
+            function: (field_access
+              object: (identifier)
+              field: (identifier))
+            arguments: (argument_list)))))))
+
+==================
+Command after a path that follows a call spanning lines
+==================
+
+context.locales = availableLocales()
+    .filter {
+        it.on
+    }
+    .collect toList()
+xs.findAll {
+  it
+}.each { println it }
+
+---
+
+(source_file
+  (expression_statement
+    (assignment_expression
+      left: (field_access
+        object: (identifier)
+        field: (identifier))
+      right: (command_chain
+        receiver: (field_access
+          object: (method_invocation
+            function: (field_access
+              object: (method_invocation
+                function: (identifier)
+                arguments: (argument_list))
+              field: (identifier))
+            arguments: (closure
+              (expression_statement
+                (field_access
+                  object: (identifier)
+                  field: (identifier)))))
+          field: (identifier))
+        argument: (method_invocation
+          function: (identifier)
+          arguments: (argument_list)))))
+  (expression_statement
+    (method_invocation
+      function: (field_access
+        object: (method_invocation
+          function: (field_access
+            object: (identifier)
+            field: (identifier))
+          arguments: (closure
+            (expression_statement
+              (identifier))))
+        field: (identifier))
+      arguments: (closure
+        (command_chain
+          receiver: (identifier)
+          argument: (identifier))))))
+
+==================
+Command in parentheses
+==================
+
+def lead() {
+    return (run service: 'createParty', with: [partyTypeId: 'PERSON'])
+}
+def f = (String s) -> s.length()
+
+---
+
+(source_file
+  (method_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (block
+      (return_statement
+        (parenthesized_expression
+          (command_chain
+            receiver: (identifier)
+            argument: (named_argument
+              key: (identifier)
+              value: (string_literal))
+            argument: (named_argument
+              key: (identifier)
+              value: (map_literal
+                (map_entry
+                  key: (identifier)
+                  value: (string_literal)))))))))
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (lambda_expression
+        parameters: (formal_parameters
+          (formal_parameter
+            type: (type_identifier)
+            name: (identifier)))
+        body: (method_invocation
+          function: (field_access
+            object: (identifier)
+            field: (identifier))
+          arguments: (argument_list))))))
+
+==================
+Spaced type arguments before a declared name
+==================
+
+Collection <Config> components = all()
+Map <String, Object> m
+if (a < b && c > d) {}
+
+---
+
+(source_file
+  (local_variable_declaration
+    type: (generic_type
+      base: (type_identifier)
+      arguments: (type_arguments
+        (type_identifier)))
+    name: (identifier)
+    value: (method_invocation
+      function: (identifier)
+      arguments: (argument_list)))
+  (local_variable_declaration
+    type: (generic_type
+      base: (type_identifier)
+      arguments: (type_arguments
+        (type_identifier)
+        (type_identifier)))
+    name: (identifier))
+  (if_statement
+    condition: (binary_expression
+      left: (binary_expression
+        left: (identifier)
+        right: (identifier))
+      right: (binary_expression
+        left: (identifier)
+        right: (identifier)))
+    consequence: (block)))
+
+==================
+Field path, bracketed first argument and spaced cast type arguments
+==================
+
+result.@aces.addAll acesNew
+save [:], user, 'saveUser'
+def x = foo [1]
+job.triggers = (List <Trigger>)scheduler.triggersOf(key)
+
+---
+
+(source_file
+  (command_chain
+    receiver: (field_access
+      object: (direct_field_access_expression
+        object: (identifier)
+        field: (identifier))
+      field: (identifier))
+    argument: (identifier))
+  (command_chain
+    receiver: (identifier)
+    argument: (map_literal)
+    argument: (identifier)
+    argument: (string_literal))
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (subscript_expression
+        object: (identifier)
+        index: (number_literal))))
+  (expression_statement
+    (assignment_expression
+      left: (field_access
+        object: (identifier)
+        field: (identifier))
+      right: (parenthesized_type_cast
+        type: (generic_type
+          base: (type_identifier)
+          arguments: (type_arguments
+            (type_identifier)))
+        value: (method_invocation
+          function: (field_access
+            object: (identifier)
+            field: (identifier))
+          arguments: (argument_list
+            (identifier)))))))
+
+==================
+Qualified name, then a name on the next line
+==================
+
+void t() {
+  then:
+  env.activeProfiles
+  sources = load(r)
+  child.destroyed
+  noExceptionThrown()
+  result.success
+  with(result) {
+    a == 1
+  }
+}
+class A {
+  String
+  name() { 1 }
+}
+
+---
+
+(source_file
+  (method_declaration
+    return_type: (type_identifier)
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (block
+      (labeled_statement
+        label: (identifier)
+        statement: (expression_statement
+          (field_access
+            object: (identifier)
+            field: (identifier))))
+      (expression_statement
+        (assignment_expression
+          left: (identifier)
+          right: (method_invocation
+            function: (identifier)
+            arguments: (argument_list
+              (identifier)))))
+      (expression_statement
+        (field_access
+          object: (identifier)
+          field: (identifier)))
+      (expression_statement
+        (method_invocation
+          function: (identifier)
+          arguments: (argument_list)))
+      (expression_statement
+        (field_access
+          object: (identifier)
+          field: (identifier)))
+      (expression_statement
+        (method_invocation
+          function: (identifier)
+          arguments: (argument_list
+            (identifier))
+          (closure
+            (expression_statement
+              (binary_expression
+                left: (identifier)
+                right: (number_literal))))))))
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (method_declaration
+        return_type: (type_identifier)
+        name: (identifier)
+        parameters: (formal_parameters)
+        body: (block
+          (expression_statement
+            (number_literal)))))))
+
+==================
+Code block opening a statement
+==================
+
+tasks.configure { t -> {
+    t.name = 1
+  }
+}
+void m() {
+  { a() }
+  b();
+  { x -> c(x) }
+}
+L: { d() }
+
+---
+
+(source_file
+  (expression_statement
+    (method_invocation
+      function: (field_access
+        object: (identifier)
+        field: (identifier))
+      arguments: (closure
+        (closure_parameters
+          (closure_parameter
+            name: (identifier)))
+        (block
+          (expression_statement
+            (assignment_expression
+              left: (field_access
+                object: (identifier)
+                field: (identifier))
+              right: (number_literal)))))))
+  (method_declaration
+    return_type: (type_identifier)
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (block
+      (block
+        (expression_statement
+          (method_invocation
+            function: (identifier)
+            arguments: (argument_list))))
+      (expression_statement
+        (method_invocation
+          function: (identifier)
+          arguments: (argument_list)))
+      (expression_statement
+        (closure
+          (closure_parameters
+            (closure_parameter
+              name: (identifier)))
+          (expression_statement
+            (method_invocation
+              function: (identifier)
+              arguments: (argument_list
+                (identifier))))))))
+  (labeled_statement
+    label: (identifier)
+    statement: (block
+      (expression_statement
+        (method_invocation
+          function: (identifier)
+          arguments: (argument_list))))))
+
+==================
+Subscripted command receiver, declaration opening a body
+==================
+
+match[0][1].replace '/', '.'
+if (x) {
+  def column, operation
+  g()
+}
+f { def a, b -> a }
+
+---
+
+(source_file
+  (command_chain
+    receiver: (field_access
+      object: (subscript_expression
+        object: (subscript_expression
+          object: (identifier)
+          index: (number_literal))
+        index: (number_literal))
+      field: (identifier))
+    argument: (string_literal)
+    argument: (string_literal))
+  (if_statement
+    condition: (identifier)
+    consequence: (block
+      (local_variable_declaration
+        (variable_declarator
+          name: (identifier))
+        (variable_declarator
+          name: (identifier)))
+      (expression_statement
+        (method_invocation
+          function: (identifier)
+          arguments: (argument_list)))))
+  (command_chain
+    receiver: (identifier)
+    argument: (closure
+      (closure_parameters
+        (closure_parameter
+          name: (identifier))
+        (closure_parameter
+          name: (identifier)))
+      (expression_statement
+        (identifier)))))
+
+==================
+Comparisons over lines, continued label, subscript receiver, spread or product, dot before newline, command in call parentheses
+==================
+
+void t() {
+  expect:
+  a < b
+  b > a
+  when:\
+  fails 'show'
+  then:
+  project.tasks['check'] dependsOn('test')
+  0 *_
+  bridged *classes, x
+  substitute(module('a')).
+    using module('b')
+  a(e) or(b(e) or(c(e)))
+}
+
+---
+
+(source_file
+  (method_declaration
+    return_type: (type_identifier)
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (block
+      (labeled_statement
+        label: (identifier)
+        statement: (expression_statement
+          (binary_expression
+            left: (identifier)
+            right: (identifier))))
+      (expression_statement
+        (binary_expression
+          left: (identifier)
+          right: (identifier)))
+      (labeled_statement
+        label: (identifier)
+        statement: (command_chain
+          receiver: (identifier)
+          argument: (string_literal)))
+      (labeled_statement
+        label: (identifier)
+        statement: (command_chain
+          receiver: (subscript_expression
+            object: (field_access
+              object: (identifier)
+              field: (identifier))
+            index: (string_literal))
+          argument: (method_invocation
+            function: (identifier)
+            arguments: (argument_list
+              (string_literal)))))
+      (expression_statement
+        (binary_expression
+          left: (number_literal)
+          right: (identifier)))
+      (command_chain
+        receiver: (identifier)
+        argument: (spread_arguments
+          value: (identifier))
+        argument: (identifier))
+      (command_chain
+        receiver: (field_access
+          object: (method_invocation
+            function: (identifier)
+            arguments: (argument_list
+              (method_invocation
+                function: (identifier)
+                arguments: (argument_list
+                  (string_literal)))))
+          field: (identifier))
+        argument: (method_invocation
+          function: (identifier)
+          arguments: (argument_list
+            (string_literal))))
+      (expression_statement
+        (method_invocation
+          function: (field_access
+            object: (method_invocation
+              function: (identifier)
+              arguments: (argument_list
+                (identifier)))
+            field: (identifier))
+          arguments: (argument_list
+            (method_invocation
+              function: (field_access
+                object: (method_invocation
+                  function: (identifier)
+                  arguments: (argument_list
+                    (identifier)))
+                field: (identifier))
+              arguments: (argument_list
+                (method_invocation
+                  function: (identifier)
+                  arguments: (argument_list
+                    (identifier)))))))))))
+
+==================
+Typeless default method, annotated record component and type argument
+==================
+
+interface I {
+  default configurationFor(String s) { s }
+}
+record Row(String name, @Nullable String href) {}
+Map<String, @Nullable String> plugins = [:]
+
+---
+
+(source_file
+  (interface_declaration
+    name: (identifier)
+    body: (class_body
+      (method_declaration
+        name: (identifier)
+        parameters: (formal_parameters
+          (formal_parameter
+            type: (type_identifier)
+            name: (identifier)))
+        body: (block
+          (expression_statement
+            (identifier))))))
+  (record_declaration
+    name: (identifier)
+    components: (record_components
+      (record_component
+        type: (type_identifier)
+        name: (identifier))
+      (record_component
+        (annotation
+          name: (qualified_name
+            (identifier)))
+        type: (type_identifier)
+        name: (identifier)))
+    body: (class_body))
+  (local_variable_declaration
+    type: (generic_type
+      base: (type_identifier)
+      arguments: (type_arguments
+        (type_identifier)
+        (annotation
+          name: (qualified_name
+            (identifier)))
+        (type_identifier)))
+    name: (identifier)
+    value: (map_literal)))
+
+==================
+Lambda parameter default, def before final, var in for headers, variable resource
+==================
+
+f = (Test t, P c = null) -> { }
+def final x = 3
+for (var a in xs) {}
+for (var b : ys) {}
+try (parser) { }
+
+---
+
+(source_file
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (lambda_expression
+        parameters: (formal_parameters
+          (formal_parameter
+            type: (type_identifier)
+            name: (identifier))
+          (formal_parameter
+            type: (type_identifier)
+            name: (identifier)
+            default: (null_literal)))
+        body: (block))))
+  (local_variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (number_literal)))
+  (for_in_statement
+    variable: (identifier)
+    value: (identifier)
+    body: (block))
+  (for_in_statement
+    variable: (identifier)
+    value: (identifier)
+    body: (block))
+  (try_statement
+    resources: (resource_specification
+      (identifier))
+    body: (block)))
+
+==================
+Annotated package, annotation default, type annotations on creator and supertypes
+==================
+
+@Configuration
+package a.b
+
+@interface A {
+  Net net() default @Net
+}
+
+class C<@D T> extends @X B<T> implements @M Consumer<String @N []> {
+  def c = new @A Consumer<@B String>() { }
+}
+
+---
+
+(source_file
+  (package_declaration
+    (annotation
+      name: (qualified_name
+        (identifier)))
+    name: (qualified_name
+      (identifier)
+      (identifier)))
+  (annotation_type_declaration
+    name: (identifier)
+    body: (class_body
+      (method_declaration
+        return_type: (type_identifier)
+        name: (identifier)
+        parameters: (formal_parameters)
+        default: (annotation
+          name: (qualified_name
+            (identifier))))))
+  (class_declaration
+    name: (identifier)
+    type_parameters: (type_parameters
+      (type_parameter
+        (annotation
+          name: (qualified_name
+            (identifier)))
+        name: (type_identifier)))
+    (superclass
+      (annotation
+        name: (qualified_name
+          (identifier)))
+      (generic_type
+        base: (type_identifier)
+        arguments: (type_arguments
+          (type_identifier))))
+    (super_interfaces
+      (annotation
+        name: (qualified_name
+          (identifier)))
+      (generic_type
+        base: (type_identifier)
+        arguments: (type_arguments
+          (array_type
+            (type_identifier)
+            (annotation
+              name: (qualified_name
+                (identifier)))))))
+    body: (class_body
+      (field_declaration
+        (variable_declarator
+          name: (identifier)
+          value: (object_creation_expression
+            (annotation
+              name: (qualified_name
+                (identifier)))
+            type: (generic_type
+              base: (type_identifier)
+              arguments: (type_arguments
+                (annotation
+                  name: (qualified_name
+                    (identifier)))
+                (type_identifier)))
+            arguments: (argument_list)
+            body: (class_body)))))))
+
+==================
+Enum constant with arguments and body after a comma, constructor after the constants
+==================
+
+enum M {
+  A(1) {},
+  B(x, y) {
+    void f() {}
+  }
+}
+
+enum N {
+  A,
+  N(String s) {}
+}
+
+---
+
+(source_file
+  (enum_declaration
+    name: (identifier)
+    body: (enum_body
+      (enum_constant
+        name: (identifier)
+        arguments: (argument_list
+          (number_literal))
+        body: (class_body))
+      (enum_constant
+        name: (identifier)
+        arguments: (argument_list
+          (identifier)
+          (identifier))
+        body: (class_body
+          (method_declaration
+            return_type: (type_identifier)
+            name: (identifier)
+            parameters: (formal_parameters)
+            body: (block))))))
+  (enum_declaration
+    name: (identifier)
+    body: (enum_body
+      (enum_constant
+        name: (identifier))
+      (constructor_declaration
+        name: (identifier)
+        parameters: (formal_parameters
+          (formal_parameter
+            type: (type_identifier)
+            name: (identifier)))
+        body: (block)))))
+
+==================
+Var parameters, primitive type as command argument, record component default
+==================
+
+def g(var outputs) { }
+f = (var x) -> x
+c = { var y -> y }
+beans {
+  testNum int, 100
+}
+record P(String g = gen(), int n = 1) {}
+
+---
+
+(source_file
+  (method_declaration
+    name: (identifier)
+    parameters: (formal_parameters
+      (formal_parameter
+        name: (identifier)))
+    body: (block))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (lambda_expression
+        parameters: (formal_parameters
+          (formal_parameter
+            name: (identifier)))
+        body: (identifier))))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (closure
+        (closure_parameters
+          (closure_parameter
+            name: (identifier)))
+        (expression_statement
+          (identifier)))))
+  (command_chain
+    receiver: (identifier)
+    argument: (closure
+      (command_chain
+        receiver: (identifier)
+        argument: (identifier)
+        argument: (number_literal))))
+  (record_declaration
+    name: (identifier)
+    components: (record_components
+      (record_component
+        type: (type_identifier)
+        name: (identifier)
+        default: (method_invocation
+          function: (identifier)
+          arguments: (argument_list)))
+      (record_component
+        type: (type_identifier)
+        name: (identifier)
+        default: (number_literal)))
+    body: (class_body)))
+
+==================
+Nesting deeper than the scanner's look-ahead
+==================
+
+x = ((((((((((((((((((((((((((((((((((a))))))))))))))))))))))))))))))))))
+f(f(f(g ((((((((((((((((((((((((((((((((((b)))))))))))))))))))))))))))))))))))))
+
+---
+
+(source_file
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (parenthesized_expression
+        (parenthesized_expression
+          (parenthesized_expression
+            (parenthesized_expression
+              (parenthesized_expression
+                (parenthesized_expression
+                  (parenthesized_expression
+                    (parenthesized_expression
+                      (parenthesized_expression
+                        (parenthesized_expression
+                          (parenthesized_expression
+                            (parenthesized_expression
+                              (parenthesized_expression
+                                (parenthesized_expression
+                                  (parenthesized_expression
+                                    (parenthesized_expression
+                                      (parenthesized_expression
+                                        (parenthesized_expression
+                                          (parenthesized_expression
+                                            (parenthesized_expression
+                                              (parenthesized_expression
+                                                (parenthesized_expression
+                                                  (parenthesized_expression
+                                                    (parenthesized_expression
+                                                      (parenthesized_expression
+                                                        (parenthesized_expression
+                                                          (parenthesized_expression
+                                                            (parenthesized_expression
+                                                              (parenthesized_expression
+                                                                (parenthesized_expression
+                                                                  (parenthesized_expression
+                                                                    (parenthesized_expression
+                                                                      (parenthesized_expression
+                                                                        (parenthesized_expression
+                                                                          (identifier)))))))))))))))))))))))))))))))))))))
+  (expression_statement
+    (method_invocation
+      function: (identifier)
+      arguments: (argument_list
+        (method_invocation
+          function: (identifier)
+          arguments: (argument_list
+            (method_invocation
+              function: (identifier)
+              arguments: (argument_list
+                (method_invocation
+                  function: (identifier)
+                  arguments: (argument_list
+                    (parenthesized_expression
+                      (parenthesized_expression
+                        (parenthesized_expression
+                          (parenthesized_expression
+                            (parenthesized_expression
+                              (parenthesized_expression
+                                (parenthesized_expression
+                                  (parenthesized_expression
+                                    (parenthesized_expression
+                                      (parenthesized_expression
+                                        (parenthesized_expression
+                                          (parenthesized_expression
+                                            (parenthesized_expression
+                                              (parenthesized_expression
+                                                (parenthesized_expression
+                                                  (parenthesized_expression
+                                                    (parenthesized_expression
+                                                      (parenthesized_expression
+                                                        (parenthesized_expression
+                                                          (parenthesized_expression
+                                                            (parenthesized_expression
+                                                              (parenthesized_expression
+                                                                (parenthesized_expression
+                                                                  (parenthesized_expression
+                                                                    (parenthesized_expression
+                                                                      (parenthesized_expression
+                                                                        (parenthesized_expression
+                                                                          (parenthesized_expression
+                                                                            (parenthesized_expression
+                                                                              (parenthesized_expression
+                                                                                (parenthesized_expression
+                                                                                  (parenthesized_expression
+                                                                                    (parenthesized_expression
+                                                                                      (identifier))))))))))))))))))))))))))))))))))))))))))))

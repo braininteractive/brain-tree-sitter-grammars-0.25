@@ -249,3 +249,57 @@ for (const f
     (identifier)
     (identifier)
     (empty_statement)))
+
+==========================================
+HTML-like comment after an expression (fork.20)
+==========================================
+
+var v = 1 <!-- note
+x = a<!--b
+f(a <!-- c
+)
+a
+<!-- d
+c
+x = a --> b
+y = a < !--b
+
+---
+
+(program
+  (variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (number))
+    (html_comment))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (identifier))
+    (html_comment))
+  (expression_statement
+    (call_expression
+      function: (identifier)
+      arguments: (arguments
+        (identifier)
+        (html_comment))))
+  (expression_statement
+    (identifier))
+  (html_comment)
+  (expression_statement
+    (identifier))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (binary_expression
+        left: (update_expression
+          argument: (identifier))
+        right: (identifier))))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (binary_expression
+        left: (identifier)
+        right: (unary_expression
+          argument: (update_expression
+            argument: (identifier)))))))

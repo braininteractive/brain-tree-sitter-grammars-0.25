@@ -249,10 +249,9 @@ match_number_suffix(TSLexer *lexer, const bool *valid, bool is_float)
 		}
 	}
 
-	// what follows the suffix must *NOT* be digit or a number.
-	if (iswalnum(c) || (c > 0x7f && !is_eol(c))) {
-		return (false);
-	}
+	// fork: as in the compiler's lexer, the number ends here and a letter
+	// after it starts the next token: `0o10` is `0` then `o10`, valid
+	// inside a token string (`q{ 0o10 }`) and an error anywhere else.
 	if (is_float) {
 		tok = L_FLOAT;
 	}
@@ -406,7 +405,11 @@ match_number(TSLexer *lexer, const bool *valid)
 				return (false);
 			}
 			if ((!is_hex) && (c == 'p' || c == 'P')) {
-				return (false);
+				// fork: only a hexadecimal number has a `p`
+				// exponent; a decimal one ends here (`10pt` in
+				// a token string is `10` then `pt`).
+				done = true;
+				break;
 			}
 			lexer->advance(lexer, false);
 			c = lexer->lookahead;
@@ -500,8 +503,9 @@ bool
 tree_sitter_d_external_scanner_scan(
     void *arg, TSLexer *lexer, const bool *valid)
 {
-	int  c             = lexer->lookahead;
-	bool start_of_line = lexer->get_column(lexer) == 0;
+	int      c             = lexer->lookahead;
+	bool     start_of_line = false;
+	unsigned skipped       = 0;
 
 	if (valid[AFTER_EOF] && !valid[ERROR]) {
 	   while (lexer->lookahead != 0) {
@@ -519,9 +523,16 @@ tree_sitter_d_external_scanner_scan(
 		}
 		lexer->advance(lexer, true);
 		c = lexer->lookahead;
+		skipped++;
 	}
 
-	if (c == '#' && start_of_line) {
+	// fork: the column is asked for only before a `#`, and only when no line break was
+	// skipped: get_column() reads the line again from its start, and asking it at every
+	// token made long lines quadratic (one 150 KB line of `<a>` took minutes). Without a
+	// line break, only blanks were skipped, so the token started at column 0 exactly when
+	// the `#` sits at the column equal to their count.
+	if (c == '#' &&
+	    (start_of_line || lexer->get_column(lexer) == skipped)) {
 		return (match_directive(lexer, valid));
 	}
 

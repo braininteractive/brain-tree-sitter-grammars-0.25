@@ -1,0 +1,175 @@
+===============================================================================
+Concatenation by juxtaposition
+===============================================================================
+%%{
+  m = 'a' 'b' . 'c';
+}%%
+---
+
+(specification
+  (machine_def
+    name: (word)
+    expr: (concatenate
+      (string)
+      (string)
+      (string))))
+
+===============================================================================
+Guarded concatenation
+===============================================================================
+%%{
+  m = any* :>> '*/' | 'x' :> 'y' | 'z' <: 'w';
+}%%
+---
+
+(specification
+  (machine_def
+    name: (word)
+    expr: (combine
+      lhs: (combine
+        lhs: (concatenate
+          (repeat
+            (word))
+          (string))
+        rhs: (concatenate
+          (string)
+          (string)))
+      rhs: (concatenate
+        (string)
+        (string)))))
+
+===============================================================================
+Minus after a machine is a subtraction
+===============================================================================
+%%{
+  m = alpha -1;
+  n = alpha . -1;
+}%%
+---
+
+(specification
+  (machine_def
+    name: (word)
+    expr: (subtract
+      lhs: (word)
+      rhs: (uint)))
+  (machine_def
+    name: (word)
+    expr: (concatenate
+      (word)
+      (signed
+        (uint)))))
+
+===============================================================================
+Plus after a machine is a repetition
+===============================================================================
+%%{
+  m = 'a' +1;
+}%%
+---
+
+(specification
+  (machine_def
+    name: (word)
+    expr: (concatenate
+      (repeat
+        (string))
+      (uint))))
+
+===============================================================================
+Literal ranges
+===============================================================================
+%%{
+  m = 'a'..'z' | 0x00..0x1f | -5..5;
+}%%
+---
+
+(specification
+  (machine_def
+    name: (word)
+    expr: (combine
+      lhs: (combine
+        lhs: (range
+          low: (string)
+          high: (string))
+        rhs: (range
+          low: (hex)
+          high: (hex)))
+      rhs: (range
+        low: (signed
+          (uint))
+        high: (uint)))))
+
+===============================================================================
+Labels and epsilon transitions
+===============================================================================
+%%{
+  m = start: 'a' -> next | next: 'b' -> start;
+}%%
+---
+
+(specification
+  (machine_def
+    name: (word)
+    expr: (combine
+      lhs: (label
+        (word)
+        (epsilon
+          operand: (string)
+          target: (state_ref
+            (word))))
+      rhs: (label
+        (word)
+        (epsilon
+          operand: (string)
+          target: (state_ref
+            (word)))))))
+
+===============================================================================
+Hash in brackets and regular expressions
+===============================================================================
+%%{
+  m = [#;'"] | /#[a]*/;  # comment
+}%%
+---
+
+(specification
+  (machine_def
+    name: (word)
+    expr: (combine
+      lhs: (char_class
+        (literal)
+        (literal)
+        (literal)
+        (literal))
+      rhs: (regex
+        (literal)
+        (repeat
+          (char_class
+            (literal))))))
+  (comment))
+
+===============================================================================
+Dash and closing bracket in a regular expression
+===============================================================================
+%%{
+  m = /a-b/ | /]/ | /[ab]-/;
+}%%
+---
+
+(specification
+  (machine_def
+    name: (word)
+    expr: (combine
+      lhs: (combine
+        lhs: (regex
+          (literal)
+          (literal)
+          (literal))
+        rhs: (regex
+          (literal)))
+      rhs: (regex
+        (char_class
+          (literal)
+          (literal))
+        (literal)))))

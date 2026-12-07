@@ -194,6 +194,10 @@
           "named": true
         },
         {
+          "type": "concatenation",
+          "named": true
+        },
+        {
           "type": "expansion",
           "named": true
         },
@@ -261,6 +265,22 @@
           "named": true
         }
       ]
+    }
+  },
+  {
+    "type": "asynchronous_command",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_statement",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {
@@ -491,6 +511,10 @@
           "named": true
         },
         {
+          "type": "concatenation",
+          "named": true
+        },
+        {
           "type": "expansion",
           "named": true
         },
@@ -579,6 +603,10 @@
             "named": true
           },
           {
+            "type": "concatenation",
+            "named": true
+          },
+          {
             "type": "expansion",
             "named": true
           },
@@ -649,6 +677,10 @@
             "named": true
           },
           {
+            "type": "concatenation",
+            "named": true
+          },
+          {
             "type": "expansion",
             "named": true
           },
@@ -716,6 +748,10 @@
           },
           {
             "type": "command_substitution",
+            "named": true
+          },
+          {
+            "type": "concatenation",
             "named": true
           },
           {
@@ -823,6 +859,10 @@
       "types": [
         {
           "type": "_statement",
+          "named": true
+        },
+        {
+          "type": "asynchronous_command",
           "named": true
         }
       ]
@@ -1005,6 +1045,10 @@
         {
           "type": "_statement",
           "named": true
+        },
+        {
+          "type": "asynchronous_command",
+          "named": true
         }
       ]
     }
@@ -1026,11 +1070,19 @@
           "named": true
         },
         {
+          "type": "asynchronous_command",
+          "named": true
+        },
+        {
           "type": "binary_expression",
           "named": true
         },
         {
           "type": "command_substitution",
+          "named": true
+        },
+        {
+          "type": "concatenation",
           "named": true
         },
         {
@@ -1203,6 +1255,10 @@
         {
           "type": "_statement",
           "named": true
+        },
+        {
+          "type": "asynchronous_command",
+          "named": true
         }
       ]
     }
@@ -1218,6 +1274,10 @@
         {
           "type": "_statement",
           "named": true
+        },
+        {
+          "type": "asynchronous_command",
+          "named": true
         }
       ]
     }
@@ -1232,6 +1292,10 @@
       "types": [
         {
           "type": "_statement",
+          "named": true
+        },
+        {
+          "type": "asynchronous_command",
           "named": true
         }
       ]
@@ -1410,6 +1474,10 @@
         },
         {
           "type": "concatenation",
+          "named": true
+        },
+        {
+          "type": "opaque_expansion_body",
           "named": true
         },
         {
@@ -1753,10 +1821,6 @@
         "required": true,
         "types": [
           {
-            "type": "&",
-            "named": false
-          },
-          {
             "type": ";",
             "named": false
           },
@@ -1766,6 +1830,10 @@
           },
           {
             "type": "_statement",
+            "named": true
+          },
+          {
+            "type": "asynchronous_command",
             "named": true
           }
         ]
@@ -1777,6 +1845,10 @@
       "types": [
         {
           "type": "_statement",
+          "named": true
+        },
+        {
+          "type": "asynchronous_command",
           "named": true
         },
         {
@@ -2034,6 +2106,10 @@
         {
           "type": "_statement",
           "named": true
+        },
+        {
+          "type": "asynchronous_command",
+          "named": true
         }
       ]
     }
@@ -2049,6 +2125,10 @@
       "types": [
         {
           "type": "_statement",
+          "named": true
+        },
+        {
+          "type": "asynchronous_command",
           "named": true
         }
       ]
@@ -2284,6 +2364,10 @@
       "types": [
         {
           "type": "_statement",
+          "named": true
+        },
+        {
+          "type": "asynchronous_command",
           "named": true
         }
       ]
@@ -2704,10 +2788,6 @@
         "required": true,
         "types": [
           {
-            "type": "&",
-            "named": false
-          },
-          {
             "type": ";",
             "named": false
           },
@@ -2717,6 +2797,10 @@
           },
           {
             "type": "_statement",
+            "named": true
+          },
+          {
+            "type": "asynchronous_command",
             "named": true
           }
         ]
@@ -3208,6 +3292,10 @@
   {
     "type": "local",
     "named": false
+  },
+  {
+    "type": "opaque_expansion_body",
+    "named": true
   },
   {
     "type": "raw_string",

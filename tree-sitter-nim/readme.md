@@ -10,13 +10,36 @@
 > in dependencies with `tree-sitter = "0.25"` dev-only, version `0.25.0` (fork line),
 > edition 2021, repository URL corrected to the actual upstream, `tree-sitter.json`
 > packaged; added a synthetic smoke-test corpus (`test/corpus_smoke/`, 12 files) and
-> `tests/smoke.rs`. External C scanner kept verbatim. No grammar-rule changes.
+> `tests/smoke.rs`. External C scanner and grammar rules kept verbatim until fork.20 (see below).
 > License: MPL-2.0 (upstream, preserved; binding scaffold files carry their original
 > MIT/CC0 SPDX headers).
 > Upstream corpus: 74/74; smoke corpus: 0.00% error nodes.
 > **Rebase policy:** binding/regen/tests diff, rebased onto upstream when it moves;
 > retired if upstream publishes an equivalent 0.25-line crate.
 > **Upstream PR:** pending (LanguageFn binding modernization is upstream-PR material).
+
+> **fork.20 (checked against Nim's own parser):** every file is also parsed by the parser of the Nim 2.4.2
+> compiler (`compiler/parser.nim`, parse only: no macro or template runs) and the two trees are compared.
+> Local corpus: 942 → 946 of 946 clean, 0 regressions; tests 72 → 81. Five rounds of public projects
+> (2,206 files: chronos, karax, nitter, Arraymancer, the Nim compiler with its stdlib and tools, pixie,
+> prologue, nico, c2nim, nimbus-eth2, nimforum, npeg, INim, ormin, jsony, mummy, nimx, ggplotnim,
+> chronicles, godot-nim, nim-in-action-code, naylib): every file Nim's parser accepts is clean but one
+> (`while try:` with its `:` alone on a later line); trees identical to Nim's on 88.7-97.7 % of each
+> round's files (29.5-80.2 % before). Fixed, each with a case in `test/corpus/fork_syntax.txt`: `a-1` is a
+> subtraction (scanner: a `-` right after an operand); a statement list in parentheses needs no `;`
+> between its lines (`semiStmtList`); a line that starts with `.name` continues the statement; a closing
+> bracket at the start of a line also ends the statements it closes; `(var T, U)` is a tuple type; `var`,
+> `out`, `distinct`, `ref` and `ptr` take a primary (`parseTypeDescKAux`: `ptr T|ptr U` is
+> `(ptr T)|(ptr U)`); a routine with its body may be the right operand of an operator
+> (`x := proc(): T = body`); commas between pragma items are optional and a pragma has no command syntax
+> (`parsePragma`: `{.push raises: [].}` is `push` then `raises: []`); the last item of a declaration
+> section may end with `;`. Scanner: its globals are `static` (they could clash with another grammar's in
+> one binary), and deserializing an empty state no longer hands a null buffer to `memcpy` (946 UBSan
+> findings → 0). Parse states 13,022 → 14,801 (+13.7 %: routine operands +6.7 %, pragma items +6.1 %, the
+> rest under 1 % each); paired CPU time on the 946 local files 0.98× fork.14's. node-types additive only (the `right` of an `infix_expression` may be a
+> routine). Read differently from Nim: `T not nil` in a type is a command call here, an infix `not` for
+> Nim (+437 parse states to change, not taken). Source-code filters (`#? stdtmpl`) are not Nim and stay
+> errors. Licence: MPL-2.0, unchanged.
 
 <!--
 SPDX-FileCopyrightText: None

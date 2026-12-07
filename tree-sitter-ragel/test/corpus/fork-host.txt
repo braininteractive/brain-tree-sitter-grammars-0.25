@@ -1,0 +1,78 @@
+===============================================================================
+Host code around a section
+===============================================================================
+#include <stdio.h>
+%%{
+  machine counter;
+  main := digit+;
+}%%
+int main(void) { return 0; }
+---
+
+(specification
+  (host_code)
+  (machine_decl
+    name: (word))
+  (machine_inst
+    name: (word)
+    expr: (repeat
+      (word)))
+  (host_code))
+
+===============================================================================
+Single-line sections
+===============================================================================
+%% machine line;
+int run(void)
+{
+  %% write init;
+  %%write exec;
+}
+---
+
+(specification
+  (machine_decl
+    name: (word))
+  (host_code)
+  (write_statement
+    command: (word))
+  (write_statement
+    command: (word))
+  (host_code))
+
+===============================================================================
+Single-line section ends at the end of the input
+===============================================================================
+%% write data;
+---
+
+(specification
+  (write_statement
+    command: (word)))
+
+===============================================================================
+Section delimiters in host strings and comments are code
+===============================================================================
+static const char *fmt = "%%d }%%";
+/* %%{ */
+// %%{
+char c = '%';
+%% write data;
+---
+
+(specification
+  (host_code)
+  (write_statement
+    command: (word)))
+
+===============================================================================
+Section delimiters in a Ruby regular expression are code
+===============================================================================
+PATTERN = /%%{/
+%% write data;
+---
+
+(specification
+  (host_code)
+  (write_statement
+    command: (word)))

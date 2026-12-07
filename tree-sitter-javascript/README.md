@@ -44,8 +44,8 @@
 >   authors/licence/repository updated. Exported C symbols: `tree_sitter_javascript` and
 >   `tree_sitter_javascript_external_scanner_*` only.
 >
-> **Tests:** upstream corpus **116/116** (+ 28 fork cases: 17 in `test/corpus/modern_syntax.txt`, 4 in
-> `realworld.txt`, 7 in `cross_check.txt` = 144/144);
+> **Tests:** upstream corpus **116/116** (+ 30 fork cases: 17 in `test/corpus/modern_syntax.txt`, 4 in
+> `realworld.txt`, 9 in `cross_check.txt` = 146/146);
 > upstream highlight and tag tests pass. Smoke set `test/corpus_smoke/`: **15 synthetic ES2025 + JSX files**
 > (`.js`, `.mjs`, `.jsx`), **0 ERROR / 0 MISSING nodes**, enforced by `tests/smoke.rs`.
 > **fork.13 (real code):** on a 50,000-file local corpus of JS/JSX/MJS/CJS, clean files went from 46,301
@@ -93,6 +93,22 @@
 > tsc's AST (148 `await` operands -- fork.14 read `await (0, f)(x)` as a call of `await` -- and 3 ASI
 > cases; 21 bundles over 1 MB compared node by node) and 8 are Babel fixtures that use `await` as an
 > identifier in a script. Corpus cases `test/corpus/cross_check.txt` (8).
+>
+> **fork.20 (reported case):** `<!--` after an expression starts a single-line comment
+> (`var v = 1 <!-- note`, `f(a <!-- b`), as ECMAScript Annex B (B.1.1, HTML-like Comments) reads a
+> script and `node --check` accepts it; fork.19 read `<`, `!` and `--` (an ERROR, or a wrong tree such
+> as `1 < !--note`). A line that starts with `<!--` after an expression ends the statement, as a line
+> that starts with `-->` already did; `-->` is still a comment only at the start of a line (`a --> b`
+> is `a-- > b`). In a module `<!--` is `<`, `!` and `--`: the grammar cannot tell a script from a
+> module and reads scripts. Scanner only (`scan_html_open_comment`); parse table unchanged (2,234
+> states); TypeScript and TSX, whose scanner is their own, are unchanged. Full corpus (241,611 files)
+> against fork.19: 0 regressions, no error tree changed; 11 files hold `<!--` after an expression, all
+> clean before and after, and each new tree equals fork.19's tree of the same text with that `<!--`
+> written `//--`: V8's `html-comments.js` and five Babel fixtures (two copies each), three of which
+> now match Babel's output; the other two (`annexB: false`, a module) expect the module reading.
+> Case `test/corpus/cross_check.txt` "HTML-like comment after an expression (fork.20)". Parse CPU
+> against fork.19 on 30,000 corpus files, six alternating runs: +0.7 % (median; 0.0 to +1.7 %).
+> AddressSanitizer: 0 findings; `tree-sitter fuzz` with seeds 1, 2 and 3: 0 failures.
 >
 > **Known gaps** (snippets in `test/corpus_gaps/`, not read by the smoke test): post-ES2025 proposals --
 > source phase imports (`import source m from "./m.wasm"`, `import.source()`). Valid code still failing

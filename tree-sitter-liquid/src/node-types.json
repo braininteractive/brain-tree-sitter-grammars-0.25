@@ -27,7 +27,7 @@
       },
       "receiver": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "access",
@@ -50,6 +50,10 @@
         "required": true,
         "types": [
           {
+            "type": "access",
+            "named": true
+          },
+          {
             "type": "identifier",
             "named": true
           }
@@ -64,6 +68,10 @@
             "named": true
           },
           {
+            "type": "array",
+            "named": true
+          },
+          {
             "type": "boolean",
             "named": true
           },
@@ -73,6 +81,10 @@
           },
           {
             "type": "number",
+            "named": true
+          },
+          {
+            "type": "range",
             "named": true
           },
           {
@@ -109,6 +121,45 @@
         },
         {
           "type": "number",
+          "named": true
+        },
+        {
+          "type": "range",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "array",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "access",
+          "named": true
+        },
+        {
+          "type": "boolean",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "range",
           "named": true
         },
         {
@@ -155,7 +206,15 @@
             "named": true
           },
           {
+            "type": "range",
+            "named": true
+          },
+          {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "unary_predicate",
             "named": true
           },
           {
@@ -176,6 +235,10 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "access",
+            "named": true
+          },
           {
             "type": "identifier",
             "named": true
@@ -281,6 +344,10 @@
           "named": true
         },
         {
+          "type": "link_statement",
+          "named": true
+        },
+        {
           "type": "liquid_tag",
           "named": true
         },
@@ -294,6 +361,10 @@
         },
         {
           "type": "predicate",
+          "named": true
+        },
+        {
+          "type": "range",
           "named": true
         },
         {
@@ -337,6 +408,10 @@
           "named": true
         },
         {
+          "type": "unary_predicate",
+          "named": true
+        },
+        {
           "type": "unless_statement",
           "named": true
         },
@@ -371,7 +446,15 @@
         "required": true,
         "types": [
           {
+            "type": "access",
+            "named": true
+          },
+          {
             "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "string",
             "named": true
           }
         ]
@@ -383,7 +466,7 @@
     "named": true,
     "fields": {
       "alternative": {
-        "multiple": false,
+        "multiple": true,
         "required": false,
         "types": [
           {
@@ -441,6 +524,10 @@
           "named": true
         },
         {
+          "type": "argument",
+          "named": true
+        },
+        {
           "type": "boolean",
           "named": true
         },
@@ -461,7 +548,15 @@
           "named": true
         },
         {
+          "type": "range",
+          "named": true
+        },
+        {
           "type": "string",
+          "named": true
+        },
+        {
+          "type": "unary_predicate",
           "named": true
         }
       ]
@@ -553,6 +648,10 @@
           "named": true
         },
         {
+          "type": "doc_prompt_annotation",
+          "named": true
+        },
+        {
           "type": "doc_type",
           "named": true
         }
@@ -631,7 +730,15 @@
           "named": true
         },
         {
+          "type": "range",
+          "named": true
+        },
+        {
           "type": "string",
+          "named": true
+        },
+        {
+          "type": "unary_predicate",
           "named": true
         }
       ]
@@ -689,7 +796,15 @@
             "named": true
           },
           {
+            "type": "range",
+            "named": true
+          },
+          {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "unary_predicate",
             "named": true
           },
           {
@@ -755,7 +870,15 @@
             "named": true
           },
           {
+            "type": "range",
+            "named": true
+          },
+          {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "unary_predicate",
             "named": true
           },
           {
@@ -992,6 +1115,10 @@
           "named": true
         },
         {
+          "type": "link_statement",
+          "named": true
+        },
+        {
           "type": "liquid_tag",
           "named": true
         },
@@ -1005,6 +1132,10 @@
         },
         {
           "type": "predicate",
+          "named": true
+        },
+        {
+          "type": "range",
           "named": true
         },
         {
@@ -1045,6 +1176,10 @@
         },
         {
           "type": "template_content",
+          "named": true
+        },
+        {
+          "type": "unary_predicate",
           "named": true
         },
         {
@@ -1105,7 +1240,15 @@
             "named": true
           },
           {
+            "type": "range",
+            "named": true
+          },
+          {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "unary_predicate",
             "named": true
           },
           {
@@ -1137,7 +1280,108 @@
   {
     "type": "include_statement",
     "named": true,
-    "fields": {},
+    "fields": {
+      "arguments": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": ",",
+            "named": false
+          },
+          {
+            "type": "argument_list",
+            "named": true
+          }
+        ]
+      },
+      "item": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "iteration": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "access",
+            "named": true
+          },
+          {
+            "type": "as",
+            "named": false
+          },
+          {
+            "type": "boolean",
+            "named": true
+          },
+          {
+            "type": "for",
+            "named": false
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "number",
+            "named": true
+          },
+          {
+            "type": "range",
+            "named": true
+          },
+          {
+            "type": "string",
+            "named": true
+          }
+        ]
+      },
+      "with": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "access",
+            "named": true
+          },
+          {
+            "type": "as",
+            "named": false
+          },
+          {
+            "type": "boolean",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "number",
+            "named": true
+          },
+          {
+            "type": "range",
+            "named": true
+          },
+          {
+            "type": "string",
+            "named": true
+          },
+          {
+            "type": "with",
+            "named": false
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
       "required": true,
@@ -1167,7 +1411,15 @@
           "named": true
         },
         {
+          "type": "range",
+          "named": true
+        },
+        {
           "type": "string",
+          "named": true
+        },
+        {
+          "type": "unary_predicate",
           "named": true
         }
       ]
@@ -1193,165 +1445,15 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": false,
       "types": [
         {
-          "type": "access",
-          "named": true
-        },
-        {
-          "type": "assignment_statement",
-          "named": true
-        },
-        {
-          "type": "boolean",
-          "named": true
-        },
-        {
-          "type": "break_statement",
-          "named": true
-        },
-        {
-          "type": "capture_statement",
-          "named": true
-        },
-        {
-          "type": "case_statement",
-          "named": true
-        },
-        {
-          "type": "comment",
-          "named": true
-        },
-        {
-          "type": "continue_statement",
-          "named": true
-        },
-        {
-          "type": "custom_unpaired_statement",
-          "named": true
-        },
-        {
-          "type": "cycle_statement",
-          "named": true
-        },
-        {
-          "type": "decrement_statement",
-          "named": true
-        },
-        {
-          "type": "echo_statement",
-          "named": true
-        },
-        {
-          "type": "filter",
-          "named": true
-        },
-        {
-          "type": "for_loop_statement",
-          "named": true
-        },
-        {
-          "type": "form_statement",
-          "named": true
-        },
-        {
-          "type": "identifier",
-          "named": true
-        },
-        {
-          "type": "if_statement",
-          "named": true
-        },
-        {
-          "type": "include_statement",
-          "named": true
-        },
-        {
-          "type": "increment_statement",
-          "named": true
-        },
-        {
-          "type": "javascript_statement",
-          "named": true
-        },
-        {
           "type": "js_content",
-          "named": true
-        },
-        {
-          "type": "layout_statement",
-          "named": true
-        },
-        {
-          "type": "liquid_tag",
-          "named": true
-        },
-        {
-          "type": "number",
-          "named": true
-        },
-        {
-          "type": "paginate_statement",
-          "named": true
-        },
-        {
-          "type": "predicate",
-          "named": true
-        },
-        {
-          "type": "raw_statement",
-          "named": true
-        },
-        {
-          "type": "render_statement",
-          "named": true
-        },
-        {
-          "type": "schema_statement",
-          "named": true
-        },
-        {
-          "type": "section_statement",
-          "named": true
-        },
-        {
-          "type": "sections_statement",
-          "named": true
-        },
-        {
-          "type": "string",
-          "named": true
-        },
-        {
-          "type": "style_statement",
-          "named": true
-        },
-        {
-          "type": "stylesheet_statement",
-          "named": true
-        },
-        {
-          "type": "tablerow_statement",
-          "named": true
-        },
-        {
-          "type": "unless_statement",
           "named": true
         }
       ]
     }
-  },
-  {
-    "type": "js_content",
-    "named": true,
-    "fields": {}
-  },
-  {
-    "type": "json_content",
-    "named": true,
-    "fields": {}
   },
   {
     "type": "layout_statement",
@@ -1362,7 +1464,62 @@
       "required": false,
       "types": [
         {
+          "type": "access",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
           "type": "string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "link_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "access",
+          "named": true
+        },
+        {
+          "type": "boolean",
+          "named": true
+        },
+        {
+          "type": "filter",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "predicate",
+          "named": true
+        },
+        {
+          "type": "range",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        },
+        {
+          "type": "unary_predicate",
           "named": true
         }
       ]
@@ -1457,6 +1614,10 @@
           "named": true
         },
         {
+          "type": "link_statement",
+          "named": true
+        },
+        {
           "type": "number",
           "named": true
         },
@@ -1466,6 +1627,10 @@
         },
         {
           "type": "predicate",
+          "named": true
+        },
+        {
+          "type": "range",
           "named": true
         },
         {
@@ -1486,6 +1651,10 @@
         },
         {
           "type": "tablerow_statement",
+          "named": true
+        },
+        {
+          "type": "unary_predicate",
           "named": true
         },
         {
@@ -1598,7 +1767,15 @@
             "named": true
           },
           {
+            "type": "range",
+            "named": true
+          },
+          {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "unary_predicate",
             "named": true
           },
           {
@@ -1653,6 +1830,10 @@
           },
           {
             "type": "<=",
+            "named": false
+          },
+          {
+            "type": "<>",
             "named": false
           },
           {
@@ -1722,7 +1903,15 @@
             "named": true
           },
           {
+            "type": "range",
+            "named": true
+          },
+          {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "unary_predicate",
             "named": true
           },
           {
@@ -1843,6 +2032,10 @@
           "named": true
         },
         {
+          "type": "link_statement",
+          "named": true
+        },
+        {
           "type": "liquid_tag",
           "named": true
         },
@@ -1856,6 +2049,10 @@
         },
         {
           "type": "predicate",
+          "named": true
+        },
+        {
+          "type": "range",
           "named": true
         },
         {
@@ -1896,6 +2093,10 @@
         },
         {
           "type": "template_content",
+          "named": true
+        },
+        {
+          "type": "unary_predicate",
           "named": true
         },
         {
@@ -2013,8 +2214,16 @@
         "required": false,
         "types": [
           {
+            "type": "access",
+            "named": true
+          },
+          {
             "type": "as",
             "named": false
+          },
+          {
+            "type": "boolean",
+            "named": true
           },
           {
             "type": "for",
@@ -2022,6 +2231,18 @@
           },
           {
             "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "number",
+            "named": true
+          },
+          {
+            "type": "range",
+            "named": true
+          },
+          {
+            "type": "string",
             "named": true
           }
         ]
@@ -2031,11 +2252,31 @@
         "required": false,
         "types": [
           {
+            "type": "access",
+            "named": true
+          },
+          {
             "type": "as",
             "named": false
           },
           {
+            "type": "boolean",
+            "named": true
+          },
+          {
             "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "number",
+            "named": true
+          },
+          {
+            "type": "range",
+            "named": true
+          },
+          {
+            "type": "string",
             "named": true
           },
           {
@@ -2051,151 +2292,11 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": false,
       "types": [
         {
-          "type": "access",
-          "named": true
-        },
-        {
-          "type": "assignment_statement",
-          "named": true
-        },
-        {
-          "type": "boolean",
-          "named": true
-        },
-        {
-          "type": "break_statement",
-          "named": true
-        },
-        {
-          "type": "capture_statement",
-          "named": true
-        },
-        {
-          "type": "case_statement",
-          "named": true
-        },
-        {
-          "type": "comment",
-          "named": true
-        },
-        {
-          "type": "continue_statement",
-          "named": true
-        },
-        {
-          "type": "custom_unpaired_statement",
-          "named": true
-        },
-        {
-          "type": "cycle_statement",
-          "named": true
-        },
-        {
-          "type": "decrement_statement",
-          "named": true
-        },
-        {
-          "type": "echo_statement",
-          "named": true
-        },
-        {
-          "type": "filter",
-          "named": true
-        },
-        {
-          "type": "for_loop_statement",
-          "named": true
-        },
-        {
-          "type": "form_statement",
-          "named": true
-        },
-        {
-          "type": "identifier",
-          "named": true
-        },
-        {
-          "type": "if_statement",
-          "named": true
-        },
-        {
-          "type": "include_statement",
-          "named": true
-        },
-        {
-          "type": "increment_statement",
-          "named": true
-        },
-        {
-          "type": "javascript_statement",
-          "named": true
-        },
-        {
           "type": "json_content",
-          "named": true
-        },
-        {
-          "type": "layout_statement",
-          "named": true
-        },
-        {
-          "type": "liquid_tag",
-          "named": true
-        },
-        {
-          "type": "number",
-          "named": true
-        },
-        {
-          "type": "paginate_statement",
-          "named": true
-        },
-        {
-          "type": "predicate",
-          "named": true
-        },
-        {
-          "type": "raw_statement",
-          "named": true
-        },
-        {
-          "type": "render_statement",
-          "named": true
-        },
-        {
-          "type": "schema_statement",
-          "named": true
-        },
-        {
-          "type": "section_statement",
-          "named": true
-        },
-        {
-          "type": "sections_statement",
-          "named": true
-        },
-        {
-          "type": "string",
-          "named": true
-        },
-        {
-          "type": "style_statement",
-          "named": true
-        },
-        {
-          "type": "stylesheet_statement",
-          "named": true
-        },
-        {
-          "type": "tablerow_statement",
-          "named": true
-        },
-        {
-          "type": "unless_statement",
           "named": true
         }
       ]
@@ -2334,6 +2435,10 @@
           "named": true
         },
         {
+          "type": "link_statement",
+          "named": true
+        },
+        {
           "type": "liquid_tag",
           "named": true
         },
@@ -2347,6 +2452,10 @@
         },
         {
           "type": "predicate",
+          "named": true
+        },
+        {
+          "type": "range",
           "named": true
         },
         {
@@ -2390,6 +2499,10 @@
           "named": true
         },
         {
+          "type": "unary_predicate",
+          "named": true
+        },
+        {
           "type": "unless_statement",
           "named": true
         }
@@ -2397,160 +2510,15 @@
     }
   },
   {
-    "type": "stylesheet_content",
-    "named": true,
-    "fields": {}
-  },
-  {
     "type": "stylesheet_statement",
     "named": true,
     "fields": {},
     "children": {
-      "multiple": true,
+      "multiple": false,
       "required": false,
       "types": [
         {
-          "type": "access",
-          "named": true
-        },
-        {
-          "type": "assignment_statement",
-          "named": true
-        },
-        {
-          "type": "boolean",
-          "named": true
-        },
-        {
-          "type": "break_statement",
-          "named": true
-        },
-        {
-          "type": "capture_statement",
-          "named": true
-        },
-        {
-          "type": "case_statement",
-          "named": true
-        },
-        {
-          "type": "comment",
-          "named": true
-        },
-        {
-          "type": "continue_statement",
-          "named": true
-        },
-        {
-          "type": "custom_unpaired_statement",
-          "named": true
-        },
-        {
-          "type": "cycle_statement",
-          "named": true
-        },
-        {
-          "type": "decrement_statement",
-          "named": true
-        },
-        {
-          "type": "echo_statement",
-          "named": true
-        },
-        {
-          "type": "filter",
-          "named": true
-        },
-        {
-          "type": "for_loop_statement",
-          "named": true
-        },
-        {
-          "type": "form_statement",
-          "named": true
-        },
-        {
-          "type": "identifier",
-          "named": true
-        },
-        {
-          "type": "if_statement",
-          "named": true
-        },
-        {
-          "type": "include_statement",
-          "named": true
-        },
-        {
-          "type": "increment_statement",
-          "named": true
-        },
-        {
-          "type": "javascript_statement",
-          "named": true
-        },
-        {
-          "type": "layout_statement",
-          "named": true
-        },
-        {
-          "type": "liquid_tag",
-          "named": true
-        },
-        {
-          "type": "number",
-          "named": true
-        },
-        {
-          "type": "paginate_statement",
-          "named": true
-        },
-        {
-          "type": "predicate",
-          "named": true
-        },
-        {
-          "type": "raw_statement",
-          "named": true
-        },
-        {
-          "type": "render_statement",
-          "named": true
-        },
-        {
-          "type": "schema_statement",
-          "named": true
-        },
-        {
-          "type": "section_statement",
-          "named": true
-        },
-        {
-          "type": "sections_statement",
-          "named": true
-        },
-        {
-          "type": "string",
-          "named": true
-        },
-        {
-          "type": "style_statement",
-          "named": true
-        },
-        {
           "type": "stylesheet_content",
-          "named": true
-        },
-        {
-          "type": "stylesheet_statement",
-          "named": true
-        },
-        {
-          "type": "tablerow_statement",
-          "named": true
-        },
-        {
-          "type": "unless_statement",
           "named": true
         }
       ]
@@ -2620,6 +2588,80 @@
     "fields": {}
   },
   {
+    "type": "unary_predicate",
+    "named": true,
+    "fields": {
+      "argument": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": "-}}",
+            "named": false
+          },
+          {
+            "type": "access",
+            "named": true
+          },
+          {
+            "type": "boolean",
+            "named": true
+          },
+          {
+            "type": "filter",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "number",
+            "named": true
+          },
+          {
+            "type": "predicate",
+            "named": true
+          },
+          {
+            "type": "range",
+            "named": true
+          },
+          {
+            "type": "string",
+            "named": true
+          },
+          {
+            "type": "unary_predicate",
+            "named": true
+          },
+          {
+            "type": "{{",
+            "named": false
+          },
+          {
+            "type": "{{-",
+            "named": false
+          },
+          {
+            "type": "}}",
+            "named": false
+          }
+        ]
+      },
+      "operator": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "not",
+            "named": false
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "unless_statement",
     "named": true,
     "fields": {
@@ -2670,7 +2712,15 @@
             "named": true
           },
           {
+            "type": "range",
+            "named": true
+          },
+          {
             "type": "string",
+            "named": true
+          },
+          {
+            "type": "unary_predicate",
             "named": true
           },
           {
@@ -2814,6 +2864,10 @@
     "named": false
   },
   {
+    "type": "<>",
+    "named": false
+  },
+  {
     "type": "=",
     "named": false
   },
@@ -2919,6 +2973,10 @@
   },
   {
     "type": "doc_param_name",
+    "named": true
+  },
+  {
+    "type": "doc_prompt_annotation",
     "named": true
   },
   {
@@ -3038,7 +3096,19 @@
     "named": false
   },
   {
+    "type": "js_content",
+    "named": true
+  },
+  {
+    "type": "json_content",
+    "named": true
+  },
+  {
     "type": "layout",
+    "named": false
+  },
+  {
+    "type": "link",
     "named": false
   },
   {
@@ -3047,6 +3117,10 @@
   },
   {
     "type": "none",
+    "named": false
+  },
+  {
+    "type": "not",
     "named": false
   },
   {
@@ -3059,6 +3133,10 @@
   },
   {
     "type": "paginate",
+    "named": false
+  },
+  {
+    "type": "post_url",
     "named": false
   },
   {
@@ -3092,6 +3170,10 @@
   {
     "type": "stylesheet",
     "named": false
+  },
+  {
+    "type": "stylesheet_content",
+    "named": true
   },
   {
     "type": "tablerow",

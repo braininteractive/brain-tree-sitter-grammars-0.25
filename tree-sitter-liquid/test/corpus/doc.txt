@@ -45,8 +45,7 @@ Doc Tag Empty
 
 ---
 (program
- (doc)
- (template_content))
+ (doc))
 
 ==================
 Doc Tag with Trim
@@ -62,8 +61,7 @@ Doc Tag with Trim
   (doc_param_annotation
    (doc_type)
    (doc_param_name))
-  (doc_content))
- (template_content))
+  (doc_content)))
 
 ==================
 Doc Tag Inside If
@@ -103,8 +101,7 @@ Doc Tag Param Without Type
  (doc
   (doc_param_annotation
    (doc_param_name))
-  (doc_content))
- (template_content))
+  (doc_content)))
 
 ==================
 Doc Tag Example With Liquid
@@ -119,5 +116,4 @@ Doc Tag Example With Liquid
 (program
  (doc
   (doc_example_annotation
-   (doc_example_content)))
- (template_content))
+   (doc_example_content))))

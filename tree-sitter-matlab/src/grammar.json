@@ -341,11 +341,23 @@
           },
           {
             "type": "SYMBOL",
+            "name": "handle_operator"
+          },
+          {
+            "type": "SYMBOL",
             "name": "identifier"
           },
           {
             "type": "SYMBOL",
+            "name": "lambda"
+          },
+          {
+            "type": "SYMBOL",
             "name": "matrix"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "metaclass_operator"
           },
           {
             "type": "SYMBOL",
@@ -365,15 +377,19 @@
           },
           {
             "type": "SYMBOL",
+            "name": "range"
+          },
+          {
+            "type": "SYMBOL",
             "name": "string"
           },
           {
             "type": "SYMBOL",
-            "name": "field_expression"
+            "name": "unary_operator"
           },
           {
             "type": "SYMBOL",
-            "name": "unary_operator"
+            "name": "field_expression"
           }
         ]
       }
@@ -383,7 +399,7 @@
       "members": [
         {
           "type": "PREC_LEFT",
-          "value": 18,
+          "value": 14,
           "content": {
             "type": "SEQ",
             "members": [
@@ -412,7 +428,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 18,
+          "value": 14,
           "content": {
             "type": "SEQ",
             "members": [
@@ -441,7 +457,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 18,
+          "value": 14,
           "content": {
             "type": "SEQ",
             "members": [
@@ -470,7 +486,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 18,
+          "value": 14,
           "content": {
             "type": "SEQ",
             "members": [
@@ -499,7 +515,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 19,
+          "value": 16,
           "content": {
             "type": "SEQ",
             "members": [
@@ -528,7 +544,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 19,
+          "value": 16,
           "content": {
             "type": "SEQ",
             "members": [
@@ -557,7 +573,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 19,
+          "value": 16,
           "content": {
             "type": "SEQ",
             "members": [
@@ -586,7 +602,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 19,
+          "value": 16,
           "content": {
             "type": "SEQ",
             "members": [
@@ -615,7 +631,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 19,
+          "value": 16,
           "content": {
             "type": "SEQ",
             "members": [
@@ -644,7 +660,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 19,
+          "value": 16,
           "content": {
             "type": "SEQ",
             "members": [
@@ -672,8 +688,8 @@
           }
         },
         {
-          "type": "PREC_RIGHT",
-          "value": 22,
+          "type": "PREC_LEFT",
+          "value": 20,
           "content": {
             "type": "SEQ",
             "members": [
@@ -693,16 +709,25 @@
                 "type": "FIELD",
                 "name": "right",
                 "content": {
-                  "type": "SYMBOL",
-                  "name": "_binary_expression"
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "_binary_expression"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "_exponent_sign"
+                    }
+                  ]
                 }
               }
             ]
           }
         },
         {
-          "type": "PREC_RIGHT",
-          "value": 22,
+          "type": "PREC_LEFT",
+          "value": 20,
           "content": {
             "type": "SEQ",
             "members": [
@@ -722,8 +747,17 @@
                 "type": "FIELD",
                 "name": "right",
                 "content": {
-                  "type": "SYMBOL",
-                  "name": "_binary_expression"
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "_binary_expression"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "_exponent_sign"
+                    }
+                  ]
                 }
               }
             ]
@@ -731,7 +765,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 14,
+          "value": 6,
           "content": {
             "type": "SEQ",
             "members": [
@@ -760,7 +794,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 15,
+          "value": 8,
           "content": {
             "type": "SEQ",
             "members": [
@@ -791,7 +825,7 @@
     },
     "unary_operator": {
       "type": "PREC",
-      "value": 20,
+      "value": 18,
       "content": {
         "type": "SEQ",
         "members": [
@@ -812,53 +846,8 @@
             "type": "FIELD",
             "name": "operand",
             "content": {
-              "type": "CHOICE",
-              "members": [
-                {
-                  "type": "SYMBOL",
-                  "name": "cell"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "field_expression"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "function_call"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "identifier"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "matrix"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "not_operator"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "number"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "parenthesis"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "postfix_operator"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "string"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "unary_operator"
-                }
-              ]
+              "type": "SYMBOL",
+              "name": "_binary_expression"
             }
           }
         ]
@@ -1005,7 +994,7 @@
     },
     "not_operator": {
       "type": "PREC",
-      "value": 12,
+      "value": 18,
       "content": {
         "type": "SEQ",
         "members": [
@@ -1014,65 +1003,8 @@
             "value": "~"
           },
           {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "SYMBOL",
-                "name": "cell"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "function_call"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "handle_operator"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "identifier"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "matrix"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "metaclass_operator"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "not_operator"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "number"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "parenthesis"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "postfix_operator"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "range"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "string"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "unary_operator"
-              },
-              {
-                "type": "SYMBOL",
-                "name": "field_expression"
-              }
-            ]
+            "type": "SYMBOL",
+            "name": "_binary_expression"
           }
         ]
       }
@@ -1151,13 +1083,13 @@
     },
     "comparison_operator": {
       "type": "PREC_LEFT",
-      "value": 13,
+      "value": 10,
       "content": {
         "type": "SEQ",
         "members": [
           {
             "type": "SYMBOL",
-            "name": "_expression"
+            "name": "_binary_expression"
           },
           {
             "type": "CHOICE",
@@ -1190,7 +1122,7 @@
           },
           {
             "type": "SYMBOL",
-            "name": "_expression"
+            "name": "_binary_expression"
           }
         ]
       }
@@ -1200,7 +1132,7 @@
       "members": [
         {
           "type": "PREC_LEFT",
-          "value": 11,
+          "value": 4,
           "content": {
             "type": "SEQ",
             "members": [
@@ -1209,7 +1141,7 @@
                 "name": "left",
                 "content": {
                   "type": "SYMBOL",
-                  "name": "_expression"
+                  "name": "_binary_expression"
                 }
               },
               {
@@ -1221,7 +1153,7 @@
                 "name": "right",
                 "content": {
                   "type": "SYMBOL",
-                  "name": "_expression"
+                  "name": "_binary_expression"
                 }
               }
             ]
@@ -1229,7 +1161,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 10,
+          "value": 2,
           "content": {
             "type": "SEQ",
             "members": [
@@ -1238,7 +1170,7 @@
                 "name": "left",
                 "content": {
                   "type": "SYMBOL",
-                  "name": "_expression"
+                  "name": "_binary_expression"
                 }
               },
               {
@@ -1250,7 +1182,7 @@
                 "name": "right",
                 "content": {
                   "type": "SYMBOL",
-                  "name": "_expression"
+                  "name": "_binary_expression"
                 }
               }
             ]
@@ -1259,8 +1191,8 @@
       ]
     },
     "postfix_operator": {
-      "type": "PREC",
-      "value": 21,
+      "type": "PREC_LEFT",
+      "value": 20,
       "content": {
         "type": "SEQ",
         "members": [
@@ -1268,53 +1200,8 @@
             "type": "FIELD",
             "name": "operand",
             "content": {
-              "type": "CHOICE",
-              "members": [
-                {
-                  "type": "SYMBOL",
-                  "name": "binary_operator"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "cell"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "function_call"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "identifier"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "matrix"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "number"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "parenthesis"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "postfix_operator"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "string"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "field_expression"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "unary_operator"
-                }
-              ]
+              "type": "SYMBOL",
+              "name": "_binary_expression"
             }
           },
           {
@@ -1671,7 +1558,7 @@
     },
     "ignored_argument": {
       "type": "PREC",
-      "value": 13,
+      "value": 19,
       "content": {
         "type": "STRING",
         "value": "~"
@@ -1852,7 +1739,7 @@
       "members": [
         {
           "type": "PREC_LEFT",
-          "value": 12,
+          "value": 4,
           "content": {
             "type": "SEQ",
             "members": [
@@ -1863,7 +1750,7 @@
                   "type": "ALIAS",
                   "content": {
                     "type": "SYMBOL",
-                    "name": "_index_expression"
+                    "name": "_index_binary_expression"
                   },
                   "named": true,
                   "value": "_expression"
@@ -1880,7 +1767,7 @@
                   "type": "ALIAS",
                   "content": {
                     "type": "SYMBOL",
-                    "name": "_index_expression"
+                    "name": "_index_binary_expression"
                   },
                   "named": true,
                   "value": "_expression"
@@ -1891,7 +1778,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 11,
+          "value": 2,
           "content": {
             "type": "SEQ",
             "members": [
@@ -1902,7 +1789,7 @@
                   "type": "ALIAS",
                   "content": {
                     "type": "SYMBOL",
-                    "name": "_index_expression"
+                    "name": "_index_binary_expression"
                   },
                   "named": true,
                   "value": "_expression"
@@ -1919,7 +1806,7 @@
                   "type": "ALIAS",
                   "content": {
                     "type": "SYMBOL",
-                    "name": "_index_expression"
+                    "name": "_index_binary_expression"
                   },
                   "named": true,
                   "value": "_expression"
@@ -1932,13 +1819,13 @@
     },
     "_index_comparison_operator": {
       "type": "PREC_LEFT",
-      "value": 14,
+      "value": 10,
       "content": {
         "type": "SEQ",
         "members": [
           {
             "type": "SYMBOL",
-            "name": "_index_expression"
+            "name": "_index_binary_expression"
           },
           {
             "type": "CHOICE",
@@ -1971,14 +1858,14 @@
           },
           {
             "type": "SYMBOL",
-            "name": "_index_expression"
+            "name": "_index_binary_expression"
           }
         ]
       }
     },
     "_index_not_operator": {
       "type": "PREC",
-      "value": 13,
+      "value": 18,
       "content": {
         "type": "SEQ",
         "members": [
@@ -1990,7 +1877,7 @@
             "type": "ALIAS",
             "content": {
               "type": "SYMBOL",
-              "name": "_index_expression"
+              "name": "_index_binary_expression"
             },
             "named": true,
             "value": "_expression"
@@ -2000,7 +1887,7 @@
     },
     "_index_unary_operator": {
       "type": "PREC",
-      "value": 21,
+      "value": 18,
       "content": {
         "type": "SEQ",
         "members": [
@@ -2021,86 +1908,16 @@
             "type": "FIELD",
             "name": "operand",
             "content": {
-              "type": "CHOICE",
-              "members": [
-                {
-                  "type": "SYMBOL",
-                  "name": "cell"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "field_expression"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "function_call"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "identifier"
-                },
-                {
-                  "type": "ALIAS",
-                  "content": {
-                    "type": "SYMBOL",
-                    "name": "_index_matrix"
-                  },
-                  "named": true,
-                  "value": "matrix"
-                },
-                {
-                  "type": "ALIAS",
-                  "content": {
-                    "type": "SYMBOL",
-                    "name": "_index_not_operator"
-                  },
-                  "named": true,
-                  "value": "not_operator"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "number"
-                },
-                {
-                  "type": "ALIAS",
-                  "content": {
-                    "type": "SYMBOL",
-                    "name": "_index_parenthesis"
-                  },
-                  "named": true,
-                  "value": "parenthesis"
-                },
-                {
-                  "type": "ALIAS",
-                  "content": {
-                    "type": "SYMBOL",
-                    "name": "_index_postfix_operator"
-                  },
-                  "named": true,
-                  "value": "postfix_operator"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "string"
-                },
-                {
-                  "type": "ALIAS",
-                  "content": {
-                    "type": "SYMBOL",
-                    "name": "_index_unary_operator"
-                  },
-                  "named": true,
-                  "value": "unary_operator"
-                }
-              ]
+              "type": "SYMBOL",
+              "name": "_index_binary_expression"
             }
           }
         ]
       }
     },
     "_index_postfix_operator": {
-      "type": "PREC",
-      "value": 22,
+      "type": "PREC_LEFT",
+      "value": 20,
       "content": {
         "type": "SEQ",
         "members": [
@@ -2108,78 +1925,8 @@
             "type": "FIELD",
             "name": "operand",
             "content": {
-              "type": "CHOICE",
-              "members": [
-                {
-                  "type": "ALIAS",
-                  "content": {
-                    "type": "SYMBOL",
-                    "name": "_index_binary_operator"
-                  },
-                  "named": true,
-                  "value": "binary_operator"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "cell"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "function_call"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "identifier"
-                },
-                {
-                  "type": "ALIAS",
-                  "content": {
-                    "type": "SYMBOL",
-                    "name": "_index_matrix"
-                  },
-                  "named": true,
-                  "value": "matrix"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "number"
-                },
-                {
-                  "type": "ALIAS",
-                  "content": {
-                    "type": "SYMBOL",
-                    "name": "_index_parenthesis"
-                  },
-                  "named": true,
-                  "value": "parenthesis"
-                },
-                {
-                  "type": "ALIAS",
-                  "content": {
-                    "type": "SYMBOL",
-                    "name": "_index_postfix_operator"
-                  },
-                  "named": true,
-                  "value": "postfix_operator"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "string"
-                },
-                {
-                  "type": "SYMBOL",
-                  "name": "field_expression"
-                },
-                {
-                  "type": "ALIAS",
-                  "content": {
-                    "type": "SYMBOL",
-                    "name": "_index_unary_operator"
-                  },
-                  "named": true,
-                  "value": "unary_operator"
-                }
-              ]
+              "type": "SYMBOL",
+              "name": "_index_binary_expression"
             }
           },
           {
@@ -2365,139 +2112,57 @@
         }
       ]
     },
-    "_index_range_element": {
-      "type": "PREC",
-      "value": 1,
+    "_index_range": {
+      "type": "PREC_RIGHT",
+      "value": 12,
       "content": {
         "type": "CHOICE",
         "members": [
           {
-            "type": "SYMBOL",
-            "name": "field_expression"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "function_call"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "identifier"
-          },
-          {
-            "type": "ALIAS",
-            "content": {
-              "type": "SYMBOL",
-              "name": "_index_matrix"
-            },
-            "named": true,
-            "value": "matrix"
-          },
-          {
-            "type": "ALIAS",
-            "content": {
-              "type": "SYMBOL",
-              "name": "_index_not_operator"
-            },
-            "named": true,
-            "value": "not_operator"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "number"
-          },
-          {
-            "type": "ALIAS",
-            "content": {
-              "type": "SYMBOL",
-              "name": "_index_parenthesis"
-            },
-            "named": true,
-            "value": "parenthesis"
-          },
-          {
-            "type": "ALIAS",
-            "content": {
-              "type": "SYMBOL",
-              "name": "_index_postfix_operator"
-            },
-            "named": true,
-            "value": "postfix_operator"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "string"
-          },
-          {
-            "type": "PREC_DYNAMIC",
-            "value": -1,
-            "content": {
-              "type": "ALIAS",
-              "content": {
+            "type": "SEQ",
+            "members": [
+              {
                 "type": "SYMBOL",
-                "name": "_index_unary_operator"
+                "name": "_index_binary_expression"
               },
-              "named": true,
-              "value": "unary_operator"
-            }
+              {
+                "type": "STRING",
+                "value": ":"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_index_binary_expression"
+              }
+            ]
           },
           {
             "type": "PREC_DYNAMIC",
             "value": 1,
             "content": {
-              "type": "ALIAS",
-              "content": {
-                "type": "SYMBOL",
-                "name": "_index_binary_operator"
-              },
-              "named": true,
-              "value": "binary_operator"
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "_index_binary_expression"
+                },
+                {
+                  "type": "STRING",
+                  "value": ":"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_index_binary_expression"
+                },
+                {
+                  "type": "STRING",
+                  "value": ":"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_index_binary_expression"
+                }
+              ]
             }
-          },
-          {
-            "type": "SYMBOL",
-            "name": "end_keyword"
-          }
-        ]
-      }
-    },
-    "_index_range": {
-      "type": "PREC_RIGHT",
-      "value": 21,
-      "content": {
-        "type": "SEQ",
-        "members": [
-          {
-            "type": "SYMBOL",
-            "name": "_index_range_element"
-          },
-          {
-            "type": "STRING",
-            "value": ":"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "_index_range_element"
-          },
-          {
-            "type": "CHOICE",
-            "members": [
-              {
-                "type": "SEQ",
-                "members": [
-                  {
-                    "type": "STRING",
-                    "value": ":"
-                  },
-                  {
-                    "type": "SYMBOL",
-                    "name": "_index_range_element"
-                  }
-                ]
-              },
-              {
-                "type": "BLANK"
-              }
-            ]
           }
         ]
       }
@@ -2659,15 +2324,6 @@
             "type": "ALIAS",
             "content": {
               "type": "SYMBOL",
-              "name": "_index_binary_operator"
-            },
-            "named": true,
-            "value": "binary_operator"
-          },
-          {
-            "type": "ALIAS",
-            "content": {
-              "type": "SYMBOL",
               "name": "_index_boolean_operator"
             },
             "named": true,
@@ -2675,16 +2331,7 @@
           },
           {
             "type": "SYMBOL",
-            "name": "cell"
-          },
-          {
-            "type": "ALIAS",
-            "content": {
-              "type": "SYMBOL",
-              "name": "_index_comparison_operator"
-            },
-            "named": true,
-            "value": "comparison_operator"
+            "name": "field_expression"
           },
           {
             "type": "SYMBOL",
@@ -2692,7 +2339,19 @@
           },
           {
             "type": "SYMBOL",
+            "name": "handle_operator"
+          },
+          {
+            "type": "SYMBOL",
             "name": "identifier"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "cell"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "lambda"
           },
           {
             "type": "ALIAS",
@@ -2702,6 +2361,10 @@
             },
             "named": true,
             "value": "matrix"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "metaclass_operator"
           },
           {
             "type": "ALIAS",
@@ -2720,10 +2383,37 @@
             "type": "ALIAS",
             "content": {
               "type": "SYMBOL",
+              "name": "_index_comparison_operator"
+            },
+            "named": true,
+            "value": "comparison_operator"
+          },
+          {
+            "type": "ALIAS",
+            "content": {
+              "type": "SYMBOL",
               "name": "_index_parenthesis"
             },
             "named": true,
             "value": "parenthesis"
+          },
+          {
+            "type": "ALIAS",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_index_range"
+            },
+            "named": true,
+            "value": "range"
+          },
+          {
+            "type": "ALIAS",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_index_binary_operator"
+            },
+            "named": true,
+            "value": "binary_operator"
           },
           {
             "type": "ALIAS",
@@ -2737,10 +2427,6 @@
           {
             "type": "SYMBOL",
             "name": "string"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "field_expression"
           },
           {
             "type": "ALIAS",
@@ -2763,7 +2449,7 @@
       "members": [
         {
           "type": "PREC_LEFT",
-          "value": 18,
+          "value": 14,
           "content": {
             "type": "SEQ",
             "members": [
@@ -2792,7 +2478,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 18,
+          "value": 14,
           "content": {
             "type": "SEQ",
             "members": [
@@ -2821,7 +2507,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 18,
+          "value": 14,
           "content": {
             "type": "SEQ",
             "members": [
@@ -2850,7 +2536,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 18,
+          "value": 14,
           "content": {
             "type": "SEQ",
             "members": [
@@ -2879,7 +2565,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 19,
+          "value": 16,
           "content": {
             "type": "SEQ",
             "members": [
@@ -2908,7 +2594,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 19,
+          "value": 16,
           "content": {
             "type": "SEQ",
             "members": [
@@ -2937,7 +2623,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 19,
+          "value": 16,
           "content": {
             "type": "SEQ",
             "members": [
@@ -2966,7 +2652,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 19,
+          "value": 16,
           "content": {
             "type": "SEQ",
             "members": [
@@ -2995,7 +2681,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 19,
+          "value": 16,
           "content": {
             "type": "SEQ",
             "members": [
@@ -3024,7 +2710,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 19,
+          "value": 16,
           "content": {
             "type": "SEQ",
             "members": [
@@ -3052,8 +2738,8 @@
           }
         },
         {
-          "type": "PREC_RIGHT",
-          "value": 22,
+          "type": "PREC_LEFT",
+          "value": 20,
           "content": {
             "type": "SEQ",
             "members": [
@@ -3073,16 +2759,25 @@
                 "type": "FIELD",
                 "name": "right",
                 "content": {
-                  "type": "SYMBOL",
-                  "name": "_index_binary_expression"
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "_index_binary_expression"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "_index_exponent_sign"
+                    }
+                  ]
                 }
               }
             ]
           }
         },
         {
-          "type": "PREC_RIGHT",
-          "value": 22,
+          "type": "PREC_LEFT",
+          "value": 20,
           "content": {
             "type": "SEQ",
             "members": [
@@ -3102,8 +2797,17 @@
                 "type": "FIELD",
                 "name": "right",
                 "content": {
-                  "type": "SYMBOL",
-                  "name": "_index_binary_expression"
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "_index_binary_expression"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "_index_exponent_sign"
+                    }
+                  ]
                 }
               }
             ]
@@ -3111,7 +2815,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 14,
+          "value": 6,
           "content": {
             "type": "SEQ",
             "members": [
@@ -3140,7 +2844,7 @@
         },
         {
           "type": "PREC_LEFT",
-          "value": 15,
+          "value": 8,
           "content": {
             "type": "SEQ",
             "members": [
@@ -3700,104 +3404,432 @@
         ]
       }
     },
-    "_range_element": {
-      "type": "CHOICE",
-      "members": [
-        {
-          "type": "SYMBOL",
-          "name": "field_expression"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "function_call"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "identifier"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "matrix"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "not_operator"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "number"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "parenthesis"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "postfix_operator"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "string"
-        },
-        {
-          "type": "PREC_DYNAMIC",
-          "value": -1,
-          "content": {
-            "type": "SYMBOL",
-            "name": "unary_operator"
-          }
-        },
-        {
-          "type": "PREC_DYNAMIC",
-          "value": 1,
-          "content": {
-            "type": "SYMBOL",
-            "name": "binary_operator"
-          }
-        }
-      ]
-    },
     "range": {
       "type": "PREC_RIGHT",
-      "value": 21,
+      "value": 12,
+      "content": {
+        "type": "CHOICE",
+        "members": [
+          {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "_binary_expression"
+              },
+              {
+                "type": "STRING",
+                "value": ":"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_binary_expression"
+              }
+            ]
+          },
+          {
+            "type": "PREC_DYNAMIC",
+            "value": 1,
+            "content": {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "_binary_expression"
+                },
+                {
+                  "type": "STRING",
+                  "value": ":"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_binary_expression"
+                },
+                {
+                  "type": "STRING",
+                  "value": ":"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_binary_expression"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "_index_exponent_not_operator": {
+      "type": "PREC",
+      "value": 22,
       "content": {
         "type": "SEQ",
         "members": [
           {
-            "type": "SYMBOL",
-            "name": "_range_element"
-          },
-          {
             "type": "STRING",
-            "value": ":"
-          },
-          {
-            "type": "SYMBOL",
-            "name": "_range_element"
+            "value": "~"
           },
           {
             "type": "CHOICE",
             "members": [
               {
-                "type": "SEQ",
-                "members": [
-                  {
-                    "type": "STRING",
-                    "value": ":"
-                  },
-                  {
-                    "type": "SYMBOL",
-                    "name": "_range_element"
-                  }
-                ]
+                "type": "SYMBOL",
+                "name": "cell"
               },
               {
-                "type": "BLANK"
+                "type": "SYMBOL",
+                "name": "field_expression"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "function_call"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "identifier"
+              },
+              {
+                "type": "ALIAS",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_index_matrix"
+                },
+                "named": true,
+                "value": "matrix"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "number"
+              },
+              {
+                "type": "ALIAS",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_index_parenthesis"
+                },
+                "named": true,
+                "value": "parenthesis"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "string"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "end_keyword"
+              },
+              {
+                "type": "ALIAS",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_index_exponent_unary_operator"
+                },
+                "named": true,
+                "value": "unary_operator"
+              },
+              {
+                "type": "ALIAS",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_index_exponent_not_operator"
+                },
+                "named": true,
+                "value": "not_operator"
               }
             ]
           }
         ]
       }
+    },
+    "_index_exponent_unary_operator": {
+      "type": "PREC",
+      "value": 22,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "STRING",
+                "value": "+"
+              },
+              {
+                "type": "STRING",
+                "value": "-"
+              }
+            ]
+          },
+          {
+            "type": "FIELD",
+            "name": "operand",
+            "content": {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "cell"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "field_expression"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "function_call"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "identifier"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_index_matrix"
+                  },
+                  "named": true,
+                  "value": "matrix"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "number"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_index_parenthesis"
+                  },
+                  "named": true,
+                  "value": "parenthesis"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "string"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "end_keyword"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_index_exponent_unary_operator"
+                  },
+                  "named": true,
+                  "value": "unary_operator"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_index_exponent_not_operator"
+                  },
+                  "named": true,
+                  "value": "not_operator"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "_index_exponent_sign": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_index_exponent_unary_operator"
+          },
+          "named": true,
+          "value": "unary_operator"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_index_exponent_not_operator"
+          },
+          "named": true,
+          "value": "not_operator"
+        }
+      ]
+    },
+    "_exponent_not_operator": {
+      "type": "PREC",
+      "value": 22,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "STRING",
+            "value": "~"
+          },
+          {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "cell"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "field_expression"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "function_call"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "identifier"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "matrix"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "number"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "parenthesis"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "string"
+              },
+              {
+                "type": "ALIAS",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_exponent_unary_operator"
+                },
+                "named": true,
+                "value": "unary_operator"
+              },
+              {
+                "type": "ALIAS",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_exponent_not_operator"
+                },
+                "named": true,
+                "value": "not_operator"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "_exponent_unary_operator": {
+      "type": "PREC",
+      "value": 22,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "STRING",
+                "value": "+"
+              },
+              {
+                "type": "STRING",
+                "value": "-"
+              }
+            ]
+          },
+          {
+            "type": "FIELD",
+            "name": "operand",
+            "content": {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "cell"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "field_expression"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "function_call"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "identifier"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "matrix"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "number"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "parenthesis"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "string"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_exponent_unary_operator"
+                  },
+                  "named": true,
+                  "value": "unary_operator"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_exponent_not_operator"
+                  },
+                  "named": true,
+                  "value": "not_operator"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "_exponent_sign": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_exponent_unary_operator"
+          },
+          "named": true,
+          "value": "unary_operator"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_exponent_not_operator"
+          },
+          "named": true,
+          "value": "not_operator"
+        }
+      ]
     },
     "return_statement": {
       "type": "STRING",
@@ -6150,7 +6182,11 @@
       "members": [
         {
           "type": "PATTERN",
-          "value": "(\\d+|\\d+\\.\\d*|\\.\\d+)([eEdD][+-]?\\d+)?[ij]?"
+          "value": "(\\d+(\\.\\d+)?|\\.\\d+)([eEdD][+-]?\\d+)?[ij]?"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "_number_with_trailing_point"
         },
         {
           "type": "PATTERN",
@@ -6326,10 +6362,6 @@
   ],
   "conflicts": [
     [
-      "_expression",
-      "_range_element"
-    ],
-    [
       "field_expression"
     ],
     [
@@ -6437,6 +6469,10 @@
     {
       "type": "SYMBOL",
       "name": "_error_sentinel"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_number_with_trailing_point"
     }
   ],
   "inline": [],

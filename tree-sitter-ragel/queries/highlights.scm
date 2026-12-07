@@ -1,6 +1,39 @@
 [
   "machine"
+  "action"
+  "alphtype"
+  "getkey"
+  "access"
+  "variable"
+  "write"
+  "prepush"
+  "postpop"
+  "export"
+  "when"
+  "inwhen"
+  "outwhen"
+  "to"
+  "from"
+  "eof"
+  "err"
+  "lerr"
+  "fhold"
+  "fexec"
+  "fgoto"
+  "fnext"
+  "fcall"
+  "fret"
+  "fbreak"
+  "fentry"
 ] @keyword
+
+(builtin_value) @variable.builtin
+
+[
+  "%%{"
+  "}%%"
+  "%%"
+] @punctuation.special
 
 [
   "include"
@@ -16,9 +49,19 @@
   "-"
   "--"
   "."
+  ":>"
+  ":>>"
+  "<:"
+  "->"
+  "=>"
+  ".."
   "!"
   "^"
 ] @operator
+
+(action_embedding operator: _ @operator)
+(priority_embedding operator: _ @operator)
+(condition_embedding operator: _ @operator)
 
 [
   "*"
@@ -35,10 +78,16 @@
 [
   "{"
   "}"
+  "("
+  ")"
   "/"
   "["
   "]"
+  "|*"
 ] @punctuation.bracket
+
+(scanner ["*" "|"] @punctuation.bracket)
+(state_ref "::" @punctuation.delimiter)
 
 (limits ["{" "}"] @repeat)
 (limits "," @punctuation.delimiter)
@@ -61,6 +110,20 @@
 (include_spec
   machine: (word) @type)
 
+(action_spec
+  name: (word) @function)
+
+[
+  (action_embedding action: (word) @function)
+  (condition_embedding action: (word) @function)
+  (scanner_rule action: (word) @function)
+]
+
+(write_statement
+  command: (word) @function.builtin)
+
+(state_ref (word) @label)
+
 ;;
 ;; Literals
 ;; ========
@@ -69,10 +132,7 @@
   (hex)
 ] @number
 
-[
-  (hex_char)
-  (literal)
-] @character
+(literal) @character
 
 (string) @string
 

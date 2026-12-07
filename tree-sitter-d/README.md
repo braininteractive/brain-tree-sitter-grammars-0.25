@@ -4,7 +4,7 @@
 > (commit `64f2793`, 2026-06-19).
 > **Changes vs upstream:** parser.c regenerated with CLI 0.25.10 (ABI 14 -> 15); added
 > tree-sitter.json (required by CLI 0.25); added missing tree-sitter dev-dependency;
-> version aligned to 0.25.0. External C scanner kept verbatim; added a synthetic smoke-
+> version aligned to 0.25.0. External C scanner kept verbatim until fork.20; added a synthetic smoke-
 > test corpus (test/corpus_smoke/, 10+ files) and tests/smoke.rs. Package name `tree-
 > sitter-d` kept verbatim. Upstream corpus: 223/223; smoke corpus: 0.00% error nodes
 > under the cargo <5% gate.
@@ -17,6 +17,23 @@
 > against fork.13: 0 regressions, 0 changed trees. Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
 > Smoke file `09_contracts_unittest.d`: a label before a module-level `unittest` (not valid D, a label is a
 > statement) removed; smoke now 10/10 clean.
+> **fork.20 real code:** checked against the compiler (`ldc2 -o- -unittest`; a file is invalid when parsing fails)
+> on six rounds of public projects (3,700 files) and the local corpus. Fixed, each with a case in
+> `test/corpus/fork_syntax.scm`: the runtime's type names (`size_t`, `ptrdiff_t`, `string`, `cstring`, `wstring`,
+> `dstring`, `noreturn`) are also plain names, as `identifier` (`case null_, string:`, `size_t[].init`, a template
+> parameter, `auto string = ...`, `alias size_t = ...`), the type reading kept where it also fits (`string.init`);
+> `body` before a function body after contracts (DIP1003, as `do`); named attribute arguments (`@Cli(required: true)`)
+> and an attribute made of one template argument (`@"name" unittest`, `@1`); a declaration as a `switch` condition (in
+> an `if_condition` node); placement new (`new (buf) T(args)`, field `placement`); the `c`/`w`/`d` postfix of a token
+> string (`q{...}c`); `interface F(T);`; attributes before `version = X;` and `debug = X;`; `version (X):` with nothing
+> after it; `return ref` as a member function attribute. Scanner: a number ends where a letter follows it, as in the
+> compiler's lexer (`0o10`, `10pt` in a token string are two tokens); the column is read only before a `#` (it was
+> read at every token, and `get_column` re-reads the line: one long line took minutes; hostile random bytes 8.9 s →
+> 0.8 s, deep tags 60 s → 0.5 s on runtime 0.27.1, still a timeout on 0.25.10 in its error recovery). Local corpus: 61 → 63 of
+> the 63 files the compiler accepts; tests 218 → 232; parse states 8,061 → 8,411 (+4.3 %); paired CPU time on 665 files
+> 1.0× fork.14's (±5 %). node-types additive only. Not parsed: C-style
+> array declarators and `catch` without a type (rejected by today's compiler), and a basic type with suffixes as an
+> expression (`int[].init`: a type may start any expression here, `T(args)`, so it cannot be told from `int[] x;`).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.txt (now packaged).
 
 # tree-sitter-d

@@ -405,3 +405,1000 @@ end subroutine s
       right: (boolean_literal))
     (end_subroutine_statement
       (name))))
+
+================================================================================
+Components with kind-suffixed initializers in a conditional of a derived type
+================================================================================
+
+module m
+  type t
+#ifdef HAVE_HDF5
+     integer(hid_t) :: file_id = -1_hid_t
+     integer(hid_t) :: group_id = 0_hid_t
+#endif
+  end type t
+end module m
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (module
+    (module_statement
+      (name))
+    (derived_type_definition
+      (derived_type_statement
+        (type_name))
+      (preproc_ifdef
+        name: (identifier)
+        (variable_declaration
+          type: (intrinsic_type
+            kind: (kind
+              (identifier)))
+          declarator: (init_declarator
+            left: (identifier)
+            right: (unary_expression
+              argument: (number_literal
+                kind: (identifier)))))
+        (variable_declaration
+          type: (intrinsic_type
+            kind: (kind
+              (identifier)))
+          declarator: (init_declarator
+            left: (identifier)
+            right: (number_literal
+              kind: (identifier)))))
+      (end_type_statement
+        (name)))
+    (end_module_statement
+      (name))))
+
+================================================================================
+Directives and nested conditionals among type-bound procedures
+================================================================================
+
+module recon
+  type :: poly
+  contains
+    procedure :: init => init
+#undef USE_BASE
+#ifndef USE_BASE
+    procedure :: remap => remap
+#ifdef WITH_CHECKS
+    procedure :: check => check
+#endif
+#endif
+  end type poly
+end module recon
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (module
+    (module_statement
+      (name))
+    (derived_type_definition
+      (derived_type_statement
+        (type_name))
+      (derived_type_procedures
+        (contains_statement)
+        (procedure_statement
+          (procedure_kind)
+          declarator: (binding
+            (binding_name
+              (identifier))
+            (method_name)))
+        (preproc_call
+          directive: (preproc_directive)
+          argument: (preproc_arg))
+        (preproc_ifdef
+          name: (identifier)
+          (procedure_statement
+            (procedure_kind)
+            declarator: (binding
+              (binding_name
+                (identifier))
+              (method_name)))
+          (preproc_ifdef
+            name: (identifier)
+            (procedure_statement
+              (procedure_kind)
+              declarator: (binding
+                (binding_name
+                  (identifier))
+                (method_name))))))
+      (end_type_statement
+        (name)))
+    (end_module_statement
+      (name))))
+
+================================================================================
+Character length of an entity given by an expression
+================================================================================
+
+subroutine s(n)
+  integer :: n
+  character :: a*10, b*(n), c(3)*4, d*(n+1), e*(*)
+  character, allocatable :: f*(:)
+  character value*(n), oldval*(n)
+end subroutine s
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (subroutine
+    (subroutine_statement
+      name: (name)
+      parameters: (parameters
+        (identifier)))
+    (variable_declaration
+      type: (intrinsic_type)
+      declarator: (identifier))
+    (variable_declaration
+      type: (intrinsic_type)
+      declarator: (sized_declarator
+        (identifier)
+        (character_length))
+      declarator: (sized_declarator
+        (identifier)
+        (character_length
+          (identifier)))
+      declarator: (sized_declarator
+        (identifier)
+        (size
+          (number_literal))
+        (character_length))
+      declarator: (sized_declarator
+        (identifier)
+        (character_length
+          (math_expression
+            left: (identifier)
+            right: (number_literal))))
+      declarator: (sized_declarator
+        (identifier)
+        (character_length)))
+    (variable_declaration
+      type: (intrinsic_type)
+      attribute: (type_qualifier)
+      declarator: (sized_declarator
+        (identifier)
+        (character_length)))
+    (variable_declaration
+      type: (intrinsic_type)
+      declarator: (sized_declarator
+        (identifier)
+        (character_length
+          (identifier)))
+      declarator: (sized_declarator
+        (identifier)
+        (character_length
+          (identifier))))
+    (end_subroutine_statement
+      (name))))
+
+================================================================================
+Assigned GOTO without a list of labels
+================================================================================
+
+subroutine s
+  integer :: k
+  assign 10 to k
+  goto k
+  go to k, (10, 20)
+10 continue
+20 continue
+end subroutine s
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (subroutine
+    (subroutine_statement
+      name: (name))
+    (variable_declaration
+      type: (intrinsic_type)
+      declarator: (identifier))
+    (assign_statement
+      (number_literal)
+      (identifier))
+    (keyword_statement
+      (identifier))
+    (keyword_statement
+      (identifier)
+      (statement_label_reference)
+      (statement_label_reference))
+    (statement_label)
+    (keyword_statement)
+    (statement_label)
+    (keyword_statement)
+    (end_subroutine_statement
+      (name))))
+
+================================================================================
+An array named null
+================================================================================
+
+subroutine s(n)
+  integer, allocatable :: null(:)
+  integer :: n, i
+  type(node), pointer :: p, q
+  allocate(null(n), stat=i)
+  null(1) = 0
+  i = null(1) + 1
+  p => null()
+  q => null(p)
+end subroutine s
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (subroutine
+    (subroutine_statement
+      name: (name)
+      parameters: (parameters
+        (identifier)))
+    (variable_declaration
+      type: (intrinsic_type)
+      attribute: (type_qualifier)
+      declarator: (sized_declarator
+        (identifier)
+        (size
+          (extent_specifier))))
+    (variable_declaration
+      type: (intrinsic_type)
+      declarator: (identifier)
+      declarator: (identifier))
+    (variable_declaration
+      type: (derived_type
+        name: (type_name))
+      attribute: (type_qualifier)
+      declarator: (identifier)
+      declarator: (identifier))
+    (allocate_statement
+      allocation: (sized_allocation
+        (identifier)
+        (size
+          (identifier)))
+      (keyword_argument
+        name: (identifier)
+        value: (identifier)))
+    (assignment_statement
+      left: (call_expression
+        (identifier)
+        (argument_list
+          (number_literal)))
+      right: (number_literal))
+    (assignment_statement
+      left: (identifier)
+      right: (math_expression
+        left: (call_expression
+          (identifier)
+          (argument_list
+            (number_literal)))
+        right: (number_literal)))
+    (pointer_association_statement
+      (identifier)
+      (null_literal))
+    (pointer_association_statement
+      (identifier)
+      (null_literal
+        mold: (identifier)))
+    (end_subroutine_statement
+      (name))))
+
+================================================================================
+Type-bound procedure statements separated by a semicolon
+================================================================================
+
+module m
+  type t
+  contains
+    procedure, public :: plus; generic :: operator(+) => plus
+    procedure :: minus
+  end type t
+end module m
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (module
+    (module_statement
+      (name))
+    (derived_type_definition
+      (derived_type_statement
+        (type_name))
+      (derived_type_procedures
+        (contains_statement)
+        (procedure_statement
+          (procedure_kind)
+          (procedure_attribute)
+          declarator: (method_name))
+        (generic_statement
+          declarator: (binding_list
+            (binding_name
+              (operator
+                (operator_name)))
+            (method_name)))
+        (procedure_statement
+          (procedure_kind)
+          declarator: (method_name)))
+      (end_type_statement
+        (name)))
+    (end_module_statement
+      (name))))
+
+================================================================================
+A variable named intent
+================================================================================
+
+subroutine s(c_intent, intent)
+  integer, intent(in) :: c_intent
+  integer, intent(out) :: intent
+  intent = int(c_intent)
+end subroutine s
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (subroutine
+    (subroutine_statement
+      name: (name)
+      parameters: (parameters
+        (identifier)
+        (identifier)))
+    (variable_declaration
+      type: (intrinsic_type)
+      attribute: (type_qualifier)
+      declarator: (identifier))
+    (variable_declaration
+      type: (intrinsic_type)
+      attribute: (type_qualifier)
+      declarator: (identifier))
+    (assignment_statement
+      left: (identifier)
+      right: (call_expression
+        (identifier)
+        (argument_list
+          (identifier))))
+    (end_subroutine_statement
+      (name))))
+
+================================================================================
+Nested conditionals holding the else clause of an if construct
+================================================================================
+
+subroutine s(a)
+  logical :: a
+  if (a) then
+    call f()
+#if HAVE_G
+#ifdef USE_G
+  else
+    call g()
+#endif
+#endif
+  end if
+end subroutine s
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (subroutine
+    (subroutine_statement
+      name: (name)
+      parameters: (parameters
+        (identifier)))
+    (variable_declaration
+      type: (intrinsic_type)
+      declarator: (identifier))
+    (if_statement
+      (parenthesized_expression
+        (identifier))
+      (subroutine_call
+        subroutine: (identifier)
+        (argument_list))
+      (preproc_if
+        condition: (identifier)
+        (preproc_ifdef
+          name: (identifier)
+          (else_clause
+            (subroutine_call
+              subroutine: (identifier)
+              (argument_list)))))
+      (end_if_statement))
+    (end_subroutine_statement
+      (name))))
+
+================================================================================
+Function result type given by a preprocessor macro
+================================================================================
+
+module m
+contains
+  REALTYPE function f(x)
+    REALTYPE, intent(in) :: x
+    f = x
+  end function f
+  pure REALTYPE function g(x)
+    REALTYPE, intent(in) :: x
+    g = x
+  end function g
+end module m
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (module
+    (module_statement
+      (name))
+    (internal_procedures
+      (contains_statement)
+      (function
+        (function_statement
+          type: (identifier)
+          name: (name)
+          parameters: (parameters
+            (identifier)))
+        (variable_declaration
+          type: (identifier)
+          attribute: (type_qualifier)
+          declarator: (identifier))
+        (assignment_statement
+          left: (identifier)
+          right: (identifier))
+        (end_function_statement
+          (name)))
+      (function
+        (function_statement
+          (procedure_qualifier)
+          type: (identifier)
+          name: (name)
+          parameters: (parameters
+            (identifier)))
+        (variable_declaration
+          type: (identifier)
+          attribute: (type_qualifier)
+          declarator: (identifier))
+        (assignment_statement
+          left: (identifier)
+          right: (identifier))
+        (end_function_statement
+          (name))))
+    (end_module_statement
+      (name))))
+
+================================================================================
+Common blocks separated by commas, and the blank common
+================================================================================
+
+subroutine s
+  common // a, b, /c1/ x, y, /c2/ z
+  common w, /c3/ v // u
+  common / / t
+end subroutine
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (subroutine
+    (subroutine_statement
+      name: (name))
+    (common_statement
+      (identifier)
+      (identifier)
+      (variable_group
+        (name)
+        (identifier)
+        (identifier))
+      (variable_group
+        (name)
+        (identifier)))
+    (common_statement
+      (identifier)
+      (variable_group
+        (name)
+        (identifier))
+      (identifier))
+    (common_statement
+      (identifier))
+    (end_subroutine_statement)))
+
+================================================================================
+Namelist groups separated by commas
+================================================================================
+
+program p
+  namelist /g1/ a, b, /g2/ c
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (namelist_statement
+      (variable_group
+        (name)
+        (identifier)
+        (identifier))
+      (variable_group
+        (name)
+        (identifier)))
+    (end_program_statement)))
+
+================================================================================
+Alternate returns
+================================================================================
+
+subroutine s(i, *, *)
+  if (i > 0) return 1
+  return 2
+end subroutine
+
+program p
+  call s(2, *10, *20)
+10 continue
+20 continue
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (subroutine
+    (subroutine_statement
+      name: (name)
+      parameters: (parameters
+        (identifier)
+        (alternate_return_indicator)
+        (alternate_return_indicator)))
+    (if_statement
+      (parenthesized_expression
+        (relational_expression
+          left: (identifier)
+          right: (number_literal)))
+      (keyword_statement
+        (number_literal)))
+    (keyword_statement
+      (number_literal))
+    (end_subroutine_statement))
+  (program
+    (program_statement
+      (name))
+    (subroutine_call
+      subroutine: (identifier)
+      (argument_list
+        (number_literal)
+        (alternate_return_specifier
+          (statement_label_reference))
+        (alternate_return_specifier
+          (statement_label_reference))))
+    (statement_label)
+    (keyword_statement)
+    (statement_label)
+    (keyword_statement)
+    (end_program_statement)))
+
+================================================================================
+Variables named close and enum
+================================================================================
+
+program p
+  logical :: close, enum
+  close = is_close(x, y)
+  enum = 1
+  close (10)
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (variable_declaration
+      type: (intrinsic_type)
+      declarator: (identifier)
+      declarator: (identifier))
+    (assignment_statement
+      left: (identifier)
+      right: (call_expression
+        (identifier)
+        (argument_list
+          (identifier)
+          (identifier))))
+    (assignment_statement
+      left: (identifier)
+      right: (number_literal))
+    (close_statement
+      (unit_identifier
+        (number_literal)))
+    (end_program_statement)))
+
+================================================================================
+END FILE written in two words
+================================================================================
+
+program p
+  end file 10
+  END FILE (unit=10)
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (file_position_statement
+      (unit_identifier
+        (number_literal)))
+    (file_position_statement
+      (keyword_argument
+        name: (identifier)
+        value: (number_literal)))
+    (end_program_statement)))
+
+================================================================================
+PAUSE with a digit string
+================================================================================
+
+program p
+  pause 7
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (file_position_statement
+      (number_literal))
+    (end_program_statement)))
+
+================================================================================
+Scale factor with a plus sign
+================================================================================
+
+program p
+10 format (+1p, f10.3)
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (statement_label)
+    (format_statement
+      (transfer_items
+        (edit_descriptor)
+        (edit_descriptor)))
+    (end_program_statement)))
+
+================================================================================
+Renamed defined operators in a USE statement
+================================================================================
+
+program p
+  use m, only: operator(.plus.) => operator(.add.)
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (use_statement
+      (module_name)
+      (included_items
+        (use_alias
+          (local_name
+            (operator_name))
+          (operator
+            (operator_name)))))
+    (end_program_statement)))
+
+================================================================================
+IMPLICIT NONE with an empty list
+================================================================================
+
+program p
+  implicit none ()
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (implicit_statement
+      (none))
+    (end_program_statement)))
+
+================================================================================
+Label on a declaration
+================================================================================
+
+program p
+10 integer :: i
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (statement_label)
+    (variable_declaration
+      type: (intrinsic_type)
+      declarator: (identifier))
+    (end_program_statement)))
+
+================================================================================
+Preprocessor condition continued before a negation
+================================================================================
+
+program p
+#if defined(X) && \
+    !defined(Y)
+  print *, 1
+#endif
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (preproc_if
+      condition: (binary_expression
+        left: (preproc_defined
+          (identifier))
+        right: (unary_expression
+          argument: (preproc_defined
+            (identifier))))
+      (print_statement
+        (format_identifier)
+        (output_item_list
+          (number_literal))))
+    (end_program_statement)))
+
+================================================================================
+Image selector with several specifiers
+================================================================================
+
+program p
+  d(:,1)[3,3,team=t,stat=i] = 5
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (assignment_statement
+      left: (coarray_expression
+        (call_expression
+          (identifier)
+          (argument_list
+            (extent_specifier)
+            (number_literal)))
+        (coarray_index
+          (number_literal)
+          (number_literal)
+          (keyword_argument
+            name: (identifier)
+            value: (identifier))
+          (keyword_argument
+            name: (identifier)
+            value: (identifier))))
+      right: (number_literal))
+    (end_program_statement)))
+
+================================================================================
+Variables named pause, assign and rank
+================================================================================
+
+program p
+  pause = .not. pause
+  assign = .false.
+  rank(1:5, 1) = 2
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (assignment_statement
+      left: (identifier)
+      right: (logical_expression
+        argument: (identifier)))
+    (assignment_statement
+      left: (identifier)
+      right: (boolean_literal))
+    (assignment_statement
+      left: (call_expression
+        (identifier)
+        (argument_list
+          (extent_specifier
+            (number_literal)
+            (number_literal))
+          (number_literal)))
+      right: (number_literal))
+    (end_program_statement)))
+
+================================================================================
+Main program without a PROGRAM statement, starting with a declaration
+================================================================================
+
+integer i, j(4)
+i = 1
+end
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (variable_declaration
+      type: (intrinsic_type)
+      declarator: (identifier)
+      declarator: (sized_declarator
+        (identifier)
+        (size
+          (number_literal))))
+    (assignment_statement
+      left: (identifier)
+      right: (number_literal))
+    (end_program_statement)))
+
+================================================================================
+Bound procedures made private by PRIVATE in capitals
+================================================================================
+
+module m
+  type :: t
+    integer :: n
+  contains
+    PRIVATE
+    procedure :: hash => h
+  end type t
+end module m
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (module
+    (module_statement
+      (name))
+    (derived_type_definition
+      (derived_type_statement
+        (type_name))
+      (variable_declaration
+        type: (intrinsic_type)
+        declarator: (identifier))
+      (derived_type_procedures
+        (contains_statement)
+        (private_statement)
+        (procedure_statement
+          (procedure_kind)
+          declarator: (binding
+            (binding_name
+              (identifier))
+            (method_name))))
+      (end_type_statement
+        (name)))
+    (end_module_statement
+      (name))))
+
+================================================================================
+FORALL with a mask that is not an operation
+================================================================================
+
+program p
+  forall (i = 1:n, frozen(i)) a(:,i) = b(:,i)
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (forall_statement
+      (triplet_spec
+        (identifier)
+        (number_literal)
+        (identifier))
+      (call_expression
+        (identifier)
+        (argument_list
+          (identifier)))
+      (assignment_statement
+        left: (call_expression
+          (identifier)
+          (argument_list
+            (extent_specifier)
+            (identifier)))
+        right: (call_expression
+          (identifier)
+          (argument_list
+            (extent_specifier)
+            (identifier)))))
+    (end_program_statement)))
+
+================================================================================
+Comma after the length of a CHARACTER type
+================================================================================
+
+program p
+  character*2, name
+  character*(*), a, b(3)
+  character*8, intent(in) :: c
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (variable_declaration
+      type: (intrinsic_type
+        kind: (kind
+          (number_literal)))
+      declarator: (identifier))
+    (variable_declaration
+      type: (intrinsic_type
+        kind: (kind
+          (assumed_size)
+          (assumed_size)))
+      declarator: (identifier)
+      declarator: (sized_declarator
+        (identifier)
+        (size
+          (number_literal))))
+    (variable_declaration
+      type: (intrinsic_type
+        kind: (kind
+          (number_literal)))
+      attribute: (type_qualifier)
+      declarator: (identifier))
+    (end_program_statement)))
+
+================================================================================
+Comment banner after a preprocessor condition
+================================================================================
+
+program p
+#if defined(A) || defined(B)
+  !=====================
+  x = 1
+#endif
+end program
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (program
+    (program_statement
+      (name))
+    (preproc_if
+      condition: (binary_expression
+        left: (preproc_defined
+          (identifier))
+        right: (preproc_defined
+          (identifier)))
+      (comment)
+      (assignment_statement
+        left: (identifier)
+        right: (number_literal)))
+    (end_program_statement)))

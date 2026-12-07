@@ -1,0 +1,525 @@
+================================================================================
+Extend, the short spelling of extends
+================================================================================
+
+extend layout.pug
+
+block content
+  p Hello
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (extends
+    (keyword)
+    (filename))
+  (block_definition
+    (keyword)
+    (block_name)
+    (children
+      (tag
+        (tag_name)
+        (content)))))
+
+================================================================================
+Yield in an included file
+================================================================================
+
+p
+  | Before
+  yield
+  | After
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (children
+      (pipe
+        (content))
+      (yield
+        (keyword))
+      (pipe
+        (content)))))
+
+================================================================================
+Include with a block
+================================================================================
+
+html
+  include head.pug
+    script(src='/app.js')
+    script(src='/vendor.js')
+  body
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (children
+      (include
+        (keyword)
+        (filename)
+        (children
+          (tag
+            (tag_name)
+            (attributes
+              (attribute
+                (attribute_name)
+                (quoted_attribute_value
+                  (attribute_value)))))
+          (tag
+            (tag_name)
+            (attributes
+              (attribute
+                (attribute_name)
+                (quoted_attribute_value
+                  (attribute_value)))))))
+      (tag
+        (tag_name)))))
+
+================================================================================
+Tag names with a namespace, include with a filter
+================================================================================
+
+fb:user:role Someone
+svg:circle(r='5')
+include:markdown-it article.md
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (content))
+  (tag
+    (tag_name)
+    (attributes
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value)))))
+  (include
+    (keyword)
+    (filename)))
+
+================================================================================
+Doctype without a value
+================================================================================
+
+doctype
+html
+  body
+    h1 Title
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (doctype)
+  (tag
+    (tag_name)
+    (children
+      (tag
+        (tag_name)
+        (children
+          (tag
+            (tag_name)
+            (content)))))))
+
+================================================================================
+Blocks inside tags hold their indented block
+================================================================================
+
+html
+  head
+    block head
+      script(src='/a.js')
+      script(src='/b.js')
+  body
+    block content
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (children
+      (tag
+        (tag_name)
+        (children
+          (block_definition
+            (keyword)
+            (block_name)
+            (children
+              (tag
+                (tag_name)
+                (attributes
+                  (attribute
+                    (attribute_name)
+                    (quoted_attribute_value
+                      (attribute_value)))))
+              (tag
+                (tag_name)
+                (attributes
+                  (attribute
+                    (attribute_name)
+                    (quoted_attribute_value
+                      (attribute_value)))))))))
+      (tag
+        (tag_name)
+        (children
+          (block_definition
+            (keyword)
+            (block_name)))))))
+
+================================================================================
+A dash alone on its line
+================================================================================
+
+-
+ul
+  -
+    var items = [1, 2]
+  each item in items
+    li= item
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (unbuffered_code
+    (javascript))
+  (tag
+    (tag_name)
+    (children
+      (unbuffered_code
+        (javascript))
+      (each
+        (keyword)
+        (iteration_variable
+          (javascript))
+        (keyword)
+        (iteration_iterator
+          (javascript))
+        (children
+          (tag
+            (tag_name)
+            (buffered_code
+              (javascript))))))))
+
+================================================================================
+Indentation wider than 255 columns
+================================================================================
+
+div
+                                                                                                                                                                                                                                                                                                            p a
+                                                                                                                                                                                                                                                                                                              span b
+                                                                                                                                                                                                                                                                                                            p c
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (children
+      (tag
+        (tag_name)
+        (content)
+        (children
+          (tag
+            (tag_name)
+            (content))))
+      (tag
+        (tag_name)
+        (content)))))
+
+================================================================================
+Code alone in a tag interpolation
+================================================================================
+
+p Name: #[= user.name] and #[!= user.html]
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (content)
+    (buffered_code
+      (javascript))
+    (content)
+    (unescaped_buffered_code
+      (javascript))))
+
+================================================================================
+Code after a tag with a block below: the block is the tag's
+================================================================================
+
+h1.title= page.title
+  if page.editable
+    a.edit(href=page.url) Edit
+p after
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (class)
+    (buffered_code
+      (javascript))
+    (children
+      (conditional
+        (keyword)
+        (javascript)
+        (children
+          (tag
+            (tag_name)
+            (class)
+            (attributes
+              (attribute
+                (attribute_name)
+                (javascript)))
+            (content))))))
+  (tag
+    (tag_name)
+    (content)))
+
+================================================================================
+Mixin parameters: destructuring and JavaScript defaults
+================================================================================
+
+mixin card({title, body}, opts = {big: true, tone: "info"}, label = 'OK')
+  .card(class=opts.tone)= title
++card({title: 'A', body: 'B'})
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (mixin_definition
+    (keyword)
+    (mixin_name)
+    (mixin_attributes
+      (javascript)
+      (attribute_name)
+      (javascript)
+      (attribute_name)
+      (javascript))
+    (children
+      (tag
+        (class)
+        (attributes
+          (attribute
+            (attribute_name)
+            (javascript)))
+        (buffered_code
+          (javascript)))))
+  (mixin_use
+    (mixin_name)
+    (attribute
+      (javascript))))
+
+================================================================================
+Angular attribute with a template literal
+================================================================================
+
+a([href]=`/users/${id}`, (click)="open()") Profile
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (attributes
+      (attribute
+        (attribute_name)
+        (javascript))
+      (attribute
+        (attribute_name)
+        (quoted_javascript
+          (javascript))))
+    (content)))
+
+================================================================================
+Attribute value on the next line, string continued with a backslash
+================================================================================
+
+a(href=
+  url, title="one \
+  two") Link
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (attributes
+      (attribute
+        (attribute_name)
+        (javascript))
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (content)))
+
+================================================================================
+Attribute names beyond ASCII
+================================================================================
+
+p(déjà-vu="1", οnload="x") text
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (attributes
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value)))
+      (attribute
+        (attribute_name)
+        (quoted_attribute_value
+          (attribute_value))))
+    (content)))
+
+================================================================================
+An unclosed {{ is text
+================================================================================
+
+p {{ open
+p {{ value }} and {{ other
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (content))
+  (tag
+    (tag_name)
+    (javascript)
+    (content)))
+
+================================================================================
+Block expansion with each, if, a mixin call, block, include and a filter
+================================================================================
+
+ul: each item in items
+  li= item
+li: +link('/')
+div: if ok
+  p yes
+a: block extra
+p: include:code demo.js
+script: :minify
+  var x = 1
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (each
+      (keyword)
+      (iteration_variable
+        (javascript))
+      (keyword)
+      (iteration_iterator
+        (javascript))
+      (children
+        (tag
+          (tag_name)
+          (buffered_code
+            (javascript))))))
+  (tag
+    (tag_name)
+    (mixin_use
+      (mixin_name)
+      (attribute
+        (quoted_attribute_value
+          (attribute_value)))))
+  (tag
+    (tag_name)
+    (conditional
+      (keyword)
+      (javascript)
+      (children
+        (tag
+          (tag_name)
+          (content)))))
+  (tag
+    (tag_name)
+    (block_definition
+      (keyword)
+      (block_name)))
+  (tag
+    (tag_name)
+    (include
+      (keyword)
+      (filename)))
+  (tag
+    (tag_name)
+    (filter
+      (filter_name)
+      (content))))
+
+================================================================================
+Block expansion in a tag interpolation, and a ! before its bracket
+================================================================================
+
+p See #[li: a(href='#') Home] and #[q ¡Hola!]
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (content)
+    (tag
+      (tag_name)
+      (tag
+        (tag_name)
+        (attributes
+          (attribute
+            (attribute_name)
+            (quoted_attribute_value
+              (attribute_value))))
+        (content)))
+    (content)
+    (tag
+      (tag_name)
+      (content))))
+
+================================================================================
+Tagged template in an interpolation
+================================================================================
+
+h1 #{green`Hello ${name}!`}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (javascript)))
+
+================================================================================
+A backslash before an escaped interpolation
+================================================================================
+
+h1 a \#[b x] #[strong y] \\#[strong z] w\\v
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (tag
+    (tag_name)
+    (content)
+    (tag
+      (tag_name)
+      (content))
+    (content)))

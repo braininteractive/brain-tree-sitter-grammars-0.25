@@ -143,15 +143,25 @@ static void skip_whitespace(TSLexer *lexer) {
         lexer->advance(lexer, true);
 }
 
-// Skips blanks, line continuations and comment lines inside a JSON array.
-static void skip_json_space(TSLexer *lexer) {
+// How Docker reads the arguments of RUN, CMD, ENTRYPOINT, COPY, ADD and
+// VOLUME that start with `[`: it decodes them as JSON (Go's encoding/json).
+enum JsonArrayKind {
+    JSON_NONE,    // not JSON: the shell form (`[ -f x ]`, `['a']`, `["a"] # x`)
+    JSON_STRINGS, // a JSON array of strings: the exec form
+    JSON_OTHER,   // a JSON array holding something else: Docker rejects it
+};
+
+// The deepest JSON value checked; a deeper one is read as the shell form.
+#define JSON_MAX_DEPTH 64
+
+// Skips JSON blanks; across a line continuation, Docker also drops the
+// comment lines and empty lines that follow it.
+static void skip_json_space(TSLexer *lexer, int32_t escape) {
     for (;;) {
-        if (lexer->eof(lexer)) {
-            return;
-        }
-        if (iswspace(lexer->lookahead)) {
+        if (lexer->lookahead == ' ' || lexer->lookahead == '\t' ||
+            lexer->lookahead == '\r') {
             lexer->advance(lexer, false);
-        } else if (lexer->lookahead == '\\') {
+        } else if (lexer->lookahead == escape) {
             lexer->advance(lexer, false);
             while (lexer->lookahead == ' ' || lexer->lookahead == '\t' ||
                    lexer->lookahead == '\r') {
@@ -161,8 +171,19 @@ static void skip_json_space(TSLexer *lexer) {
                 return;
             }
             lexer->advance(lexer, false);
-        } else if (lexer->lookahead == '#') {
-            while (!lexer->eof(lexer) && lexer->lookahead != '\n') {
+            for (;;) {
+                while (lexer->lookahead == ' ' || lexer->lookahead == '\t' ||
+                       lexer->lookahead == '\r') {
+                    lexer->advance(lexer, false);
+                }
+                if (lexer->lookahead == '#') {
+                    while (!lexer->eof(lexer) && lexer->lookahead != '\n') {
+                        lexer->advance(lexer, false);
+                    }
+                }
+                if (lexer->lookahead != '\n') {
+                    break;
+                }
                 lexer->advance(lexer, false);
             }
         } else {
@@ -171,39 +192,160 @@ static void skip_json_space(TSLexer *lexer) {
     }
 }
 
-// Called just after a `[`: does the rest of the instruction read as a JSON
-// array of strings (`["a", "b"]`, possibly followed by a comment)? Only
-// looks ahead; the token has already been marked.
-static bool is_json_string_array(TSLexer *lexer) {
-    skip_json_space(lexer);
-    if (lexer->lookahead != ']') {
-        for (;;) {
-            if (lexer->lookahead != '"') {
-                return false;
-            }
+// At a `"`: skips a JSON string (RFC 8259: no raw control character, only
+// the JSON escapes).
+static bool skip_json_string(TSLexer *lexer) {
+    lexer->advance(lexer, false);
+    for (;;) {
+        int32_t c = lexer->lookahead;
+        if (c == '"') {
             lexer->advance(lexer, false);
-            while (lexer->lookahead != '"') {
-                if (lexer->eof(lexer)) {
-                    return false;
-                }
-                if (lexer->lookahead == '\\') {
-                    lexer->advance(lexer, false);
-                    if (lexer->eof(lexer)) {
+            return true;
+        }
+        if (lexer->eof(lexer) || c < 0x20) {
+            return false;
+        }
+        lexer->advance(lexer, false);
+        if (c == '\\') {
+            c = lexer->lookahead;
+            if (c == 'u') {
+                lexer->advance(lexer, false);
+                for (int i = 0; i < 4; i++) {
+                    if (!iswxdigit(lexer->lookahead)) {
                         return false;
                     }
+                    lexer->advance(lexer, false);
+                }
+            } else if (c == '"' || c == '\\' || c == '/' || c == 'b' ||
+                       c == 'f' || c == 'n' || c == 'r' || c == 't') {
+                lexer->advance(lexer, false);
+            } else {
+                return false;
+            }
+        }
+    }
+}
+
+static bool skip_json_digits(TSLexer *lexer) {
+    if (!iswdigit(lexer->lookahead)) {
+        return false;
+    }
+    while (iswdigit(lexer->lookahead)) {
+        lexer->advance(lexer, false);
+    }
+    return true;
+}
+
+static bool skip_json_word(TSLexer *lexer, const char *word) {
+    for (; *word; word++) {
+        if (lexer->lookahead != *word) {
+            return false;
+        }
+        lexer->advance(lexer, false);
+    }
+    return true;
+}
+
+// Skips one JSON value; false if the text is not one.
+static bool skip_json_value(TSLexer *lexer, int32_t escape, unsigned depth) {
+    int32_t c = lexer->lookahead;
+    if (c == '"') {
+        return skip_json_string(lexer);
+    }
+    if (c == '[' || c == '{') {
+        if (depth >= JSON_MAX_DEPTH) {
+            return false;
+        }
+        int32_t close = c == '[' ? ']' : '}';
+        lexer->advance(lexer, false);
+        skip_json_space(lexer, escape);
+        if (lexer->lookahead == close) {
+            lexer->advance(lexer, false);
+            return true;
+        }
+        for (;;) {
+            if (close == '}') {
+                if (lexer->lookahead != '"' || !skip_json_string(lexer)) {
+                    return false;
+                }
+                skip_json_space(lexer, escape);
+                if (lexer->lookahead != ':') {
+                    return false;
                 }
                 lexer->advance(lexer, false);
+                skip_json_space(lexer, escape);
             }
-            lexer->advance(lexer, false);
-            skip_json_space(lexer);
-            if (lexer->lookahead == ']') {
-                break;
+            if (!skip_json_value(lexer, escape, depth + 1)) {
+                return false;
+            }
+            skip_json_space(lexer, escape);
+            if (lexer->lookahead == close) {
+                lexer->advance(lexer, false);
+                return true;
             }
             if (lexer->lookahead != ',') {
                 return false;
             }
             lexer->advance(lexer, false);
-            skip_json_space(lexer);
+            skip_json_space(lexer, escape);
+        }
+    }
+    if (c == '-' || iswdigit(c)) {
+        if (c == '-') {
+            lexer->advance(lexer, false);
+        }
+        if (lexer->lookahead == '0') {
+            lexer->advance(lexer, false);
+        } else if (!skip_json_digits(lexer)) {
+            return false;
+        }
+        if (lexer->lookahead == '.') {
+            lexer->advance(lexer, false);
+            if (!skip_json_digits(lexer)) {
+                return false;
+            }
+        }
+        if (lexer->lookahead == 'e' || lexer->lookahead == 'E') {
+            lexer->advance(lexer, false);
+            if (lexer->lookahead == '+' || lexer->lookahead == '-') {
+                lexer->advance(lexer, false);
+            }
+            if (!skip_json_digits(lexer)) {
+                return false;
+            }
+        }
+        return true;
+    }
+    return skip_json_word(lexer, c == 't' ? "true" : c == 'f' ? "false" : "null");
+}
+
+// Called just after a `[`: does the rest of the instruction decode as a JSON
+// array, and of strings only? Only looks ahead; the token has already been
+// marked.
+static enum JsonArrayKind json_array_kind(TSLexer *lexer, int32_t escape) {
+    bool strings = true;
+    skip_json_space(lexer, escape);
+    if (lexer->lookahead != ']') {
+        for (;;) {
+            if (lexer->lookahead == '"') {
+                if (!skip_json_string(lexer)) {
+                    return JSON_NONE;
+                }
+            } else {
+                strings = false;
+                if (!skip_json_value(lexer, escape, 1)) {
+                    return JSON_NONE;
+                }
+            }
+            skip_json_space(lexer, escape);
+            if (lexer->lookahead == ']') {
+                break;
+            }
+            if (lexer->lookahead != ',') {
+                return JSON_NONE;
+            }
+            lexer->advance(lexer, false);
+            skip_json_space(lexer, escape);
         }
     }
     lexer->advance(lexer, false);
@@ -211,8 +353,11 @@ static bool is_json_string_array(TSLexer *lexer) {
            lexer->lookahead == '\r') {
         lexer->advance(lexer, false);
     }
-    return lexer->eof(lexer) || lexer->lookahead == '\n' ||
-           lexer->lookahead == '#';
+    // Docker has no end-of-line comments: `["a"] # x` is not JSON.
+    if (!lexer->eof(lexer) && lexer->lookahead != '\n') {
+        return JSON_NONE;
+    }
+    return strings ? JSON_STRINGS : JSON_OTHER;
 }
 
 static inline void skip_blanks(TSLexer *lexer) {
@@ -325,6 +470,17 @@ static bool scan_marker(scanner_state *state, TSLexer *lexer) {
     if (lexer->lookahead == '-') {
         stripping = true;
         lexer->advance(lexer, false);
+    } else {
+        // BuildKit allows blanks between `<<` and the word (`cat << EOF`),
+        // not between `<<-` and the word.
+        while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+            lexer->advance(lexer, false);
+        }
+    }
+
+    // A here-string (`<<<`) and a `<<` with no word after it start no heredoc.
+    if (lexer->lookahead == '<' || lexer->eof(lexer) || iswspace(lexer->lookahead)) {
+        return false;
     }
 
     int32_t quote = 0;
@@ -426,8 +582,10 @@ static bool scan_content(scanner_state *state, TSLexer *lexer,
             delim_idx++;
         }
 
-        // Check if the entire string matched.
-        if (state->heredocs[0][delim_idx] == '\0') {
+        // Check if the entire line matched: BuildKit ends a heredoc only at a
+        // line that is exactly its word (`EOFX` and `EOF ` do not end `<<EOF`).
+        if (state->heredocs[0][delim_idx] == '\0' &&
+            (lexer->eof(lexer) || lexer->lookahead == '\n' || lexer->lookahead == '\r')) {
             lexer->result_symbol = HEREDOC_END;
 
             // Shift the first heredoc off the list.
@@ -616,11 +774,14 @@ bool tree_sitter_dockerfile_external_scanner_scan(void *payload, TSLexer *lexer,
 
         // A shell-form command that starts with `[` (`RUN [ -f x ] && ...`):
         // Docker uses the JSON (exec) form only when the arguments are a
-        // valid JSON array of strings, and the shell form otherwise.
+        // valid JSON array of strings, the shell form when they are not JSON,
+        // and rejects any other JSON array.
         if (valid_symbols[SHELL_BRACKET] && lexer->lookahead == '[') {
             lexer->advance(lexer, false);
             lexer->mark_end(lexer);
-            if (is_json_string_array(lexer)) {
+            // The exec form, or a JSON array Docker rejects: `[` then
+            // starts a json_string_array.
+            if (json_array_kind(lexer, escape) != JSON_NONE) {
                 return false;
             }
             lexer->result_symbol = SHELL_BRACKET;

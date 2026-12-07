@@ -9,7 +9,8 @@
 /// <reference types="tree-sitter-cli/dsl" />
 // @ts-check
 
-const ESCAPE_SEQUENCE = token(/\\([nrt"\\]|(\r?\n))/);
+// Fork change (fork.15): `\u{…}`, up to six hex digits (just 1.36)
+const ESCAPE_SEQUENCE = token(/\\([nrt"\\]|u\{[0-9A-Fa-f]{1,6}\}|(\r?\n))/);
 // Flags to `/usr/bin/env`, anything that starts with a dash
 const SHEBANG_ENV_FLAG = token(/-\S*/);
 
@@ -37,7 +38,9 @@ function array(rule) {
     "array",
     seq(
       "[",
-      optional(field("content", seq(comma_sep1(item), optional(item)))),
+      // Fork change (fork.15): a comma may end the list (`string_list` in
+      // GRAMMAR.md); `optional(item)` took a last item without a comma instead
+      optional(field("content", seq(comma_sep1(item), optional(",")))),
       "]",
     ),
   );
@@ -80,6 +83,7 @@ export default grammar({
     //               | import
     //               | module
     //               | setting
+    //               | unexport
     _item: ($) =>
       choice(
         $.recipe,
@@ -89,20 +93,34 @@ export default grammar({
         $.import,
         $.module,
         $.setting,
+        $.unexport,
       ),
+
+    // Fork change (fork.15): attributes may come before any item (just 1.56:
+    // the conditional ones, `[windows]`, `[unix]`...; `[doc]` and `[group]` on
+    // `mod` since 1.27), not only recipes and aliases; one rule for all, so the
+    // item is told by what follows them; they are children of the item
+    _attributes: ($) => repeat1($.attribute),
 
     // alias         : 'alias' NAME ':=' NAME
     alias: ($) =>
       seq(
-        repeat($.attribute),
+        optional($._attributes),
         "alias",
         field("left", $.identifier),
         ":=",
-        field("right", $.identifier),
+        field("right", choice($.identifier, $.target)),
       ),
+
+    // Fork change (fork.15): a recipe in a submodule, `foo::bar`, as a
+    // dependency or the target of an alias (a name alone stays an identifier)
+    // target        : NAME ('::' NAME)*
+    target: ($) => seq($.identifier, repeat1(seq("::", $.identifier))),
+
     // assignment    : NAME ':=' expression _eol
     assignment: ($) =>
       seq(
+        optional($._attributes),
         field("left", $.identifier),
         ":=",
         field("right", $.expression),
@@ -110,14 +128,26 @@ export default grammar({
       ),
 
     // export        : 'export' assignment
-    export: ($) => seq("export", $.assignment),
+    export: ($) => seq(optional($._attributes), "export", $.assignment),
+
+    // Fork change (fork.15): `unexport` (just 1.29)
+    // unexport      : 'unexport' NAME eol
+    unexport: ($) =>
+      seq(
+        optional($._attributes),
+        "unexport",
+        field("name", $.identifier),
+        $._newline,
+      ),
 
     // import        : 'import' '?'? string?
-    import: ($) => seq("import", optional("?"), $.string),
+    import: ($) =>
+      seq(optional($._attributes), "import", optional("?"), $.string),
 
     // module        : 'mod' '?'? string?
     module: ($) =>
       seq(
+        optional($._attributes),
         "mod",
         optional("?"),
         field("name", $.identifier),
@@ -128,7 +158,11 @@ export default grammar({
     //               | 'set' 'export' boolean?
     //               | 'set' 'positional-arguments' boolean?
     //               | 'set' 'shell' ':=' '[' string (',' string)* ','? ']'
-    setting: ($) =>
+    // Fork change (fork.15): attributes, then the setting, a rule of its own so
+    // that its states are built once, with or without attributes
+    setting: ($) => seq(optional($._attributes), $._setting),
+
+    _setting: ($) =>
       choice(
         seq(
           "set",
@@ -139,7 +173,13 @@ export default grammar({
           ),
           $._newline,
         ),
-        seq("set", "shell", ":=", field("right", array($.string)), $._newline),
+        seq(
+          "set",
+          "shell",
+          ":=",
+          field("right", array($.string)),
+          $._newline,
+        ),
       ),
 
     // boolean       : ':=' ('true' | 'false')
@@ -154,6 +194,12 @@ export default grammar({
     _expression_inner: ($) =>
       choice(
         $.if_expression,
+        // Fork change (fork.15): the logical operators (just 1.37, with `set
+        // lists`), below the others, `||` lowest
+        //   expression : disjunct '||' expression
+        //   disjunct   : comparison '&&' disjunct
+        prec.right(-2, seq($._expression_recurse, "||", $._expression_recurse)),
+        prec.right(-1, seq($._expression_recurse, "&&", $._expression_recurse)),
         prec.left(2, seq($._expression_recurse, "+", $._expression_recurse)),
         prec.left(1, seq($._expression_recurse, "/", $._expression_recurse)),
         $.value,
@@ -181,13 +227,22 @@ export default grammar({
     // condition     : expression '==' expression
     //               | expression '!=' expression
     //               | expression '=~' expression
+    //               | expression '!~' expression
     condition: ($) =>
+      choice(
+        $._comparison,
+        // verify whether this is valid
+        $.expression,
+      ),
+
+    // Fork change (fork.15): `!~` (regex mismatch); a comparison is also an
+    // argument, as in `assert(os() == "linux", "Linux only")` (just 1.27)
+    _comparison: ($) =>
       choice(
         seq($.expression, "==", $.expression),
         seq($.expression, "!=", $.expression),
         seq($.expression, "=~", choice($.regex_literal, $.expression)),
-        // verify whether this is valid
-        $.expression,
+        seq($.expression, "!~", choice($.regex_literal, $.expression)),
       ),
 
     // Capture this special for injections
@@ -224,11 +279,16 @@ export default grammar({
 
     // sequence      : expression ',' sequence
     //               | expression ','?
-    sequence: ($) => comma_sep1($.expression),
+    // Fork change (fork.15): the last comma, and comparisons (`assert`)
+    sequence: ($) =>
+      seq(
+        comma_sep1(choice($.expression, alias($._comparison, $.condition))),
+        optional(","),
+      ),
 
     // Key=value argument for attributes like [arg("x", pattern='\d+')]
     attribute_kv_argument: ($) =>
-      seq(field("key", $.identifier), "=", field("value", $.string)),
+      seq(field("key", $.identifier), "=", field("value", $._attribute_value)),
 
     attribute: ($) =>
       seq(
@@ -242,23 +302,31 @@ export default grammar({
               field(
                 "argument",
                 comma_sep1(
-                  choice($.string, $.identifier, $.attribute_kv_argument),
+                  choice($._attribute_argument, $.attribute_kv_argument),
                 ),
               ),
               ")",
             ),
-            seq($.identifier, ":", field("argument", $.string)),
+            seq($.identifier, ":", field("argument", $._attribute_value)),
           ),
         ),
         "]",
         $._newline,
       ),
 
+    // Fork change (fork.15): an argument may be an expression (just 1.49:
+    // `[confirm("Deploy " + env + "?")]`); a lone string or name stays a
+    // `string` or an `identifier` (higher precedence than a `value`)
+    _attribute_argument: ($) =>
+      choice(prec(1, $.identifier), $._attribute_value),
+
+    _attribute_value: ($) => choice(prec(1, $.string), $.expression),
+
     // A complete recipe
     // recipe        : attribute? '@'? NAME parameter* variadic_parameters? ':' dependency* body?
     recipe: ($) =>
       seq(
-        repeat($.attribute),
+        optional($._attributes),
         $.recipe_header,
         $._newline,
         optional($.recipe_body),
@@ -267,7 +335,18 @@ export default grammar({
     recipe_header: ($) =>
       seq(
         optional("@"),
-        field("name", choice($.identifier, alias("import", $.identifier))),
+        // Fork change (fork.15): recipes named `alias`, `export` and `set`, as
+        // `import` (keywords only where an item starts)
+        field(
+          "name",
+          choice(
+            $.identifier,
+            alias("alias", $.identifier),
+            alias("export", $.identifier),
+            alias("import", $.identifier),
+            alias("set", $.identifier),
+          ),
+        ),
         optional($.parameters),
         ":",
         optional($.dependencies),
@@ -293,14 +372,22 @@ export default grammar({
 
     dependencies: ($) => repeat1(seq(optional("&&"), $.dependency)),
 
-    // dependency    : NAME
-    //               | '(' NAME expression* ')'
+    // dependency    : target
+    //               | '(' target expression* ')'
     dependency: ($) =>
-      choice(field("name", $.identifier), $.dependency_expression),
+      choice(
+        field("name", choice($.identifier, $.target)),
+        $.dependency_expression,
+      ),
 
     // contents of `(recipe expression)`
     dependency_expression: ($) =>
-      seq("(", field("name", $.identifier), repeat($.expression), ")"),
+      seq(
+        "(",
+        field("name", choice($.identifier, $.target)),
+        repeat($.expression),
+        ")",
+      ),
 
     // body          : INDENT line+ DEDENT
     recipe_body: ($) =>
@@ -345,15 +432,27 @@ export default grammar({
         $._raw_string_indented,
         $._string,
         // _raw_string, can't be written as a separate inline for osm reason
-        /'[^']*'/,
+        /[xf]?'[^']*'/,
       ),
 
-    _raw_string_indented: (_) => seq("'''", repeat(/./), "'''"),
-    _string: ($) => seq('"', repeat(choice($.escape_sequence, /[^\\"]+/)), '"'),
+    // Fork change (fork.15): an `x` (shell-expanded, just 1.27) or `f` (format,
+    // just 1.44) prefix is part of the opening quote
+    _raw_string_indented: (_) =>
+      seq(choice("'''", alias(/[xf]'''/, "'''")), repeat(/./), "'''"),
+    _string: ($) =>
+      seq(
+        choice('"', alias(/[xf]"/, '"')),
+        repeat(choice($.escape_sequence, /[^\\"]+/)),
+        '"',
+      ),
     // We need try two separate munches so neither escape sequences nor
     // potential closing quotes get eaten.
     _string_indented: ($) =>
-      seq('"""', repeat(choice($.escape_sequence, /[^\\]?[^\\"]+/)), '"""'),
+      seq(
+        choice('"""', alias(/[xf]"""/, '"""')),
+        repeat(choice($.escape_sequence, /[^\\]?[^\\"]+/)),
+        '"""',
+      ),
 
     escape_sequence: (_) => ESCAPE_SEQUENCE,
 

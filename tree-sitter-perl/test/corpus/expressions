@@ -635,3 +635,26 @@ Glob dereference *{ EXPR } (symbol-table aliasing) (GR-3 glob LHS)
       (glob
         (varname))
       (number))))
+
+================================================================================
+Readline and fileglob tokens on one line
+================================================================================
+<a><a><a></a></a></a>
+--------------------------------------------------------------------------------
+
+(source_file
+  (expression_statement
+    (relational_expression
+      left: (relational_expression
+        left: (relational_expression
+          left: (relational_expression
+            left: (readline_expression
+              (filehandle))
+            right: (bareword))
+          right: (readline_expression
+            (filehandle)))
+        right: (match_regexp
+          content: (regexp_content)
+          modifiers: (match_regexp_modifiers)))
+      right: (fileglob_expression
+        content: (string_content)))))

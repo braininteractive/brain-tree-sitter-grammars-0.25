@@ -44,6 +44,10 @@ enum TokenType {
     ARGUMENT_JAVASCRIPT,
     INTERPOLATION_JAVASCRIPT,
     PIPE_WHITESPACE,
+    EMPTY_JAVASCRIPT,
+    PARAMETER_PATTERN,
+    MUSTACHE_START,
+    PARAMETER_DEFAULT,
 };
 
 typedef struct {
@@ -69,17 +73,20 @@ static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
 
 static inline void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
 
+// Each open indentation level takes two bytes (an indentation may be wider than
+// 255 columns); the levels that do not fit in the buffer are dropped.
 unsigned tree_sitter_pug_external_scanner_serialize(void *payload,
                                                     char *buffer) {
     Scanner *scanner = (Scanner *)payload;
     size_t size = 0;
     buffer[size++] = (char)scanner->eof_newline;
 
-    int iter = 1;
-    for (; iter < scanner->indents.len &&
-           size < TREE_SITTER_SERIALIZATION_BUFFER_SIZE;
+    for (uint32_t iter = 1; iter < scanner->indents.len &&
+                            size + 2 <= TREE_SITTER_SERIALIZATION_BUFFER_SIZE;
          ++iter) {
-        buffer[size++] = (char)scanner->indents.data[iter];
+        uint16_t indent = scanner->indents.data[iter];
+        buffer[size++] = (char)(indent & 0xFF);
+        buffer[size++] = (char)(indent >> 8);
     }
 
     return size;
@@ -95,8 +102,10 @@ void tree_sitter_pug_external_scanner_deserialize(void *payload,
 
     if (length > 0) {
         scanner->eof_newline = buffer[0] != 0;
-        for (size_t i = 1; i < length; i++) {
-            VEC_PUSH(scanner->indents, (unsigned char)buffer[i]);
+        for (size_t i = 1; i + 1 < length; i += 2) {
+            uint16_t indent = (uint16_t)((unsigned char)buffer[i] |
+                                         ((unsigned char)buffer[i + 1] << 8));
+            VEC_PUSH(scanner->indents, indent);
         }
         return;
     }
@@ -139,6 +148,9 @@ static bool is_ident_char(int32_t c) {
 static bool scan_javascript(TSLexer *lexer, enum TokenType kind) {
     bool attribute = kind == ATTRIBUTE_JAVASCRIPT;
     bool interpolation = kind == INTERPOLATION_JAVASCRIPT;
+    // A mixin parameter's default or pattern is JavaScript even when it is a
+    // single string (`label = 'OK'`): no grammar rule takes it.
+    bool parameter = kind == PARAMETER_DEFAULT || kind == PARAMETER_PATTERN;
     char stack[JS_MAX_DEPTH];
     unsigned depth = 0;
     unsigned length = 0;
@@ -151,7 +163,12 @@ static bool scan_javascript(TSLexer *lexer, enum TokenType kind) {
     bool other = false;     // anything else at depth 0
     unsigned ternary = 0;   // `?` still waiting for its `:`
 
-    while (lexer->lookahead == ' ' || lexer->lookahead == '\t') skip(lexer);
+    // An attribute value or a mixin argument may start on the next line
+    // (`a(href=` then the value); an interpolation is on one line.
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t' ||
+           (!interpolation && (lexer->lookahead == '\r' || lexer->lookahead == '\n'))) {
+        skip(lexer);
+    }
 
     for (;;) {
         int32_t c = lexer->lookahead;
@@ -263,8 +280,9 @@ static bool scan_javascript(TSLexer *lexer, enum TokenType kind) {
             case '\'':
             case '"':
             case '`':
-                // A quote glued to a word (`true'`) does not open a string.
-                if (in_word) break;
+                // A quote glued to a word (`true'`) does not open a string; a
+                // backtick does (a tagged template: `` green`a ${b}` ``).
+                if (in_word && c != '`') break;
                 if (depth == 0) {
                     if (c == '`') {
                         other = true;
@@ -305,7 +323,7 @@ static bool scan_javascript(TSLexer *lexer, enum TokenType kind) {
     }
 
     lexer->mark_end(lexer);
-    if (length == 0 || (!interpolation && strings == 1 && !other)) return false;
+    if (length == 0 || (!interpolation && !parameter && strings == 1 && !other)) return false;
     lexer->result_symbol = kind;
     return true;
 }
@@ -317,6 +335,23 @@ bool tree_sitter_pug_external_scanner_scan(void *payload, TSLexer *lexer,
     // Error recovery: every token is valid.
     bool error_recovery = valid_symbols[ATTRIBUTE_JAVASCRIPT] && valid_symbols[ARGUMENT_JAVASCRIPT] &&
                           valid_symbols[INTERPOLATION_JAVASCRIPT];
+
+    // A destructuring parameter of a mixin (`{title, body}`, `[a, b] = []`):
+    // the JavaScript up to the next `,` or `)` outside brackets.
+    if (!error_recovery && valid_symbols[PARAMETER_PATTERN]) {
+        while (lexer->lookahead == ' ' || lexer->lookahead == '\t' ||
+               lexer->lookahead == '\r' || lexer->lookahead == '\n') {
+            skip(lexer);
+        }
+        if (lexer->lookahead == '{' || lexer->lookahead == '[') {
+            return scan_javascript(lexer, PARAMETER_PATTERN);
+        }
+        return false;
+    }
+    // The default value of a mixin parameter, after `=`.
+    if (!error_recovery && valid_symbols[PARAMETER_DEFAULT]) {
+        return scan_javascript(lexer, PARAMETER_DEFAULT);
+    }
     if (!error_recovery && valid_symbols[ATTRIBUTE_JAVASCRIPT]) {
         return scan_javascript(lexer, ATTRIBUTE_JAVASCRIPT);
     }
@@ -341,12 +376,42 @@ bool tree_sitter_pug_external_scanner_scan(void *payload, TSLexer *lexer,
         }
         return false;
     }
-    if (valid_symbols[NEWLINE] && lexer->get_column(lexer) > 0) {
+    // `{{` opens an interpolation only if `}}` closes it on the same line;
+    // otherwise both braces are text.
+    if (!error_recovery && valid_symbols[MUSTACHE_START] && lexer->lookahead == '{') {
+        advance(lexer);
+        if (lexer->lookahead != '{') {
+            return false;
+        }
+        advance(lexer);
+        lexer->mark_end(lexer);
+        while (!lexer->eof(lexer) && lexer->lookahead != '\n' && lexer->lookahead != '\r') {
+            bool brace = lexer->lookahead == '}';
+            advance(lexer);
+            if (brace && lexer->lookahead == '}') {
+                lexer->result_symbol = MUSTACHE_START;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // The runtime counts a column from the start of its line: asked at every
+    // position of an error recovery (where every token is valid), that took
+    // time proportional to the line each time (a 200 KB line of brackets took
+    // 51 s). Error recovery asks only at a line break, once per line, and
+    // reads no indentation.
+    if (!error_recovery && valid_symbols[NEWLINE] &&
+        (lexer->lookahead == ' ' || lexer->lookahead == '\t') &&
+        lexer->get_column(lexer) > 0) {
         while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
             skip(lexer);
         }
     }
-    if (lexer->lookahead == '\r') {
+    // The CR of a CRLF line break. At the start of a line it is a blank line,
+    // left to the indentation below (skipping it here would put the LF at
+    // column 1, where it would read as the end of a line with content).
+    if (lexer->lookahead == '\r' && lexer->get_column(lexer) > 0) {
         skip(lexer);
     }
 
@@ -356,6 +421,10 @@ bool tree_sitter_pug_external_scanner_scan(void *payload, TSLexer *lexer,
         if (valid_symbols[NEWLINE] && !scanner->eof_newline) {
             scanner->eof_newline = true;
             lexer->result_symbol = NEWLINE;
+            return true;
+        }
+        if (valid_symbols[EMPTY_JAVASCRIPT] && !error_recovery) {
+            lexer->result_symbol = EMPTY_JAVASCRIPT;
             return true;
         }
         if (valid_symbols[DEDENT] && scanner->indents.len > 1) {
@@ -377,7 +446,7 @@ bool tree_sitter_pug_external_scanner_scan(void *payload, TSLexer *lexer,
         return false;
     }
 
-    if (lexer->get_column(lexer) == 0) {
+    if (!error_recovery && lexer->get_column(lexer) == 0) {
         uint32_t indent_length = 0;
 
         // Indent tokens are zero width
@@ -402,10 +471,18 @@ bool tree_sitter_pug_external_scanner_scan(void *payload, TSLexer *lexer,
                 break;
             }
         }
+        // An indentation level is kept in 16 bits.
+        if (indent_length > UINT16_MAX) {
+            indent_length = UINT16_MAX;
+        }
         if (lexer->eof(lexer)) {
             if (valid_symbols[NEWLINE] && !scanner->eof_newline) {
                 scanner->eof_newline = true;
                 lexer->result_symbol = NEWLINE;
+                return true;
+            }
+            if (valid_symbols[EMPTY_JAVASCRIPT]) {
+                lexer->result_symbol = EMPTY_JAVASCRIPT;
                 return true;
             }
             if (valid_symbols[DEDENT] && scanner->indents.len > 1) {
@@ -420,6 +497,12 @@ bool tree_sitter_pug_external_scanner_scan(void *payload, TSLexer *lexer,
             valid_symbols[INDENT]) {
             VEC_PUSH(scanner->indents, indent_length);
             lexer->result_symbol = INDENT;
+            return true;
+        }
+        // After a `-` alone on its line: no code block below it, so its code
+        // is empty (zero width, before this line).
+        if (valid_symbols[EMPTY_JAVASCRIPT]) {
+            lexer->result_symbol = EMPTY_JAVASCRIPT;
             return true;
         }
         if (indent_length < VEC_BACK(scanner->indents) &&
