@@ -7,7 +7,9 @@
 
 enum TOKEN_TYPE {
     STATEMENT_TERMINATOR,
-    END_OF_PARAMETERS
+    END_OF_PARAMETERS,
+    DOT_FOREACH,
+    TRAILING_DOT
 };
 
 /* --- API --- */
@@ -26,14 +28,24 @@ bool tree_sitter_powershell_external_scanner_scan(void *payload, TSLexer *lexer,
 
 static void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
 
-// After a newline, is the next word (past blank lines and `#` comments) one
-// that continues the statement before it: `else`/`elseif` of an `if`, or
-// `catch`/`finally` of a `try`? Those never start a statement, so a newline
-// before them is not a statement terminator (`$x = if ($a) { 1 }<newline>else { 2 }`).
+// After a newline, does the next line continue the statement before it?
+// - A line starting with `|` or `||` continues the pipeline (PowerShell 7),
+//   past comment lines but not past a blank line.
+// - `else`/`elseif` of an `if` and `catch`/`finally` of a `try` (past blank
+//   lines and `#` comments) never start a statement, so a newline before them
+//   is not a statement terminator (`$x = if ($a) { 1 }<newline>else { 2 }`).
 static bool next_word_continues_statement(TSLexer *lexer)
 {
+    bool blank_line = false;
+    bool line_empty = true;
+    skip(lexer); // the newline that ends the statement's line
     for (;;) {
-        if (lexer->lookahead == '#') {
+        if (lexer->lookahead == '\n') {
+            if (line_empty) blank_line = true;
+            line_empty = true;
+            skip(lexer);
+        } else if (lexer->lookahead == '#') {
+            line_empty = false;
             while (lexer->lookahead != '\n' && lexer->lookahead != 0) skip(lexer);
         } else if (iswspace(lexer->lookahead)) {
             skip(lexer);
@@ -41,6 +53,7 @@ static bool next_word_continues_statement(TSLexer *lexer)
             break;
         }
     }
+    if (lexer->lookahead == '|') return !blank_line;
     static const char *const words[] = {"elseif", "else", "catch", "finally"};
     char word[8];
     unsigned n = 0;
@@ -77,7 +90,8 @@ static bool scan_statement_terminator(void *payload, TSLexer *lexer, const bool 
                 skip(lexer);
                 continue;
             }
-            if (!iswspace(lexer->lookahead)) return false;
+            // a no-break space is a blank (pwsh)
+            if (!iswspace(lexer->lookahead) && lexer->lookahead != 0xa0) return false;
             skip(lexer);
         }
     }
@@ -104,12 +118,49 @@ static bool scan_end_of_parameters(TSLexer *lexer)
     }
 }
 
+// A dot right after a command argument and before a blank or the end of
+// the line is a bare word (pwsh): `Write-Host "Done".` passes "Done" and ".".
+// `.foreach` (any case) right before `(` or `{`: the ForEach method,
+// `$a.ForEach({ $_ })` or `$a.ForEach{ $_ }`. `$a.ForEach` alone and
+// `$a.ForeachObject` are member accesses (pwsh), lexed by the parser.
+static bool scan_dot(TSLexer *lexer, const bool *valid_symbols)
+{
+    static const char word[] = "foreach";
+    lexer->advance(lexer, false); // the dot
+    if (valid_symbols[TRAILING_DOT]) {
+        switch (lexer->lookahead) {
+            case ' ': case '\t': case '\r': case '\n': case 0x00a0:
+                lexer->mark_end(lexer);
+                lexer->result_symbol = TRAILING_DOT;
+                return true;
+            default:
+                if (lexer->eof(lexer)) {
+                    lexer->mark_end(lexer);
+                    lexer->result_symbol = TRAILING_DOT;
+                    return true;
+                }
+        }
+    }
+    if (!valid_symbols[DOT_FOREACH]) return false;
+    for (unsigned i = 0; word[i] != '\0'; i++) {
+        if (towlower(lexer->lookahead) != word[i]) return false;
+        lexer->advance(lexer, false);
+    }
+    if (lexer->lookahead != '(' && lexer->lookahead != '{') return false;
+    lexer->mark_end(lexer);
+    lexer->result_symbol = DOT_FOREACH;
+    return true;
+}
+
 /* --- API Implementation --- */
 
 bool tree_sitter_powershell_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols)
 {
     if (valid_symbols[END_OF_PARAMETERS] && lexer->lookahead == '-') {
         return scan_end_of_parameters(lexer);
+    }
+    if ((valid_symbols[DOT_FOREACH] || valid_symbols[TRAILING_DOT]) && lexer->lookahead == '.') {
+        return scan_dot(lexer, valid_symbols);
     }
     return scan_statement_terminator(payload, lexer, valid_symbols);
 }

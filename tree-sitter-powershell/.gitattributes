@@ -13,3 +13,6 @@ Package.swift linguist-generated
 # Zig bindings
 build.zig linguist-generated
 build.zig.zon linguist-generated
+
+# Preserve CRLF inputs in this corpus case.
+test/corpus/fork15-crlf.txt -text whitespace=cr-at-eol

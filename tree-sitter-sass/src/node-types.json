@@ -312,6 +312,14 @@
           "named": true
         },
         {
+          "type": "if_branch",
+          "named": true
+        },
+        {
+          "type": "important",
+          "named": true
+        },
+        {
           "type": "integer_value",
           "named": true
         },
@@ -1181,6 +1189,10 @@
         },
         {
           "type": "scope_statement",
+          "named": true
+        },
+        {
+          "type": "single_line_comment",
           "named": true
         },
         {
@@ -3181,6 +3193,93 @@
     }
   },
   {
+    "type": "if_branch",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "binary_expression",
+          "named": true
+        },
+        {
+          "type": "boolean_value",
+          "named": true
+        },
+        {
+          "type": "call_expression",
+          "named": true
+        },
+        {
+          "type": "color_value",
+          "named": true
+        },
+        {
+          "type": "condition",
+          "named": true
+        },
+        {
+          "type": "css_variable",
+          "named": true
+        },
+        {
+          "type": "float_value",
+          "named": true
+        },
+        {
+          "type": "integer_value",
+          "named": true
+        },
+        {
+          "type": "list_value",
+          "named": true
+        },
+        {
+          "type": "map_value",
+          "named": true
+        },
+        {
+          "type": "nesting_value",
+          "named": true
+        },
+        {
+          "type": "null_value",
+          "named": true
+        },
+        {
+          "type": "parenthesized_value",
+          "named": true
+        },
+        {
+          "type": "plain_value",
+          "named": true
+        },
+        {
+          "type": "string_value",
+          "named": true
+        },
+        {
+          "type": "unary_expression",
+          "named": true
+        },
+        {
+          "type": "unicode_range",
+          "named": true
+        },
+        {
+          "type": "variable_module",
+          "named": true
+        },
+        {
+          "type": "variable_value",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "if_clause",
     "named": true,
     "fields": {},
@@ -3499,6 +3598,10 @@
         },
         {
           "type": "integer_value",
+          "named": true
+        },
+        {
+          "type": "interpolation",
           "named": true
         },
         {
@@ -4997,6 +5100,10 @@
           "named": true
         },
         {
+          "type": "combinator",
+          "named": true
+        },
+        {
           "type": "descendant_selector",
           "named": true
         },
@@ -5311,6 +5418,10 @@
         },
         {
           "type": "scope_statement",
+          "named": true
+        },
+        {
+          "type": "single_line_comment",
           "named": true
         },
         {
@@ -6378,6 +6489,10 @@
   },
   {
     "type": "at_keyword",
+    "named": true
+  },
+  {
+    "type": "combinator",
     "named": true
   },
   {

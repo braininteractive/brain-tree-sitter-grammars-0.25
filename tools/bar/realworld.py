@@ -332,6 +332,10 @@ SH_OTHER = re.compile(rb"\A#![^\n]*\b(php|ruby|scala|tclsh|wish|python[0-9.]*|pe
                       rb"^<\?php|^@test\s|\$\{\(", re.M)
 # templates: ERB `<%`, Go/Helm/Twig `{{ x }}`, Maven filtering `${a.b}` (bash names have no dots), `<your_value>`
 SH_TEMPLATE = re.compile(rb"<%|\{\{[ .-]|\$\{[A-Za-z_][\w-]*\.[\w.-]+\}|<your[_-][\w-]+>")
+# not the Sass dart-sass reads in a .sass file: Ruby Sass property syntax `:name value` and Sass 2 `!var = x`,
+# or SCSS (lines ending in `{`)
+SASS_RUBY_DIALECT = re.compile(rb"^[ \t]+:[a-z-]+[ \t]+\S|^[ \t]*![a-z_]\w*[ \t]*\|?\|?=", re.M)
+SASS_SCSS_BRACES = re.compile(rb"\{[ \t]*\r?$", re.M)
 CAIRO0 = re.compile(rb"^%(lang|builtins)\b|^from starkware\.\S+ import\b", re.M)  # Cairo 0, not Cairo 1+
 PROTO_MAKEFILE = re.compile(r"(^|/)(Makefile|mkfile)\.proto$")  # make/mk files named after their protobuf target
 # a JavaScript module named .graphql (GraphQL has no `import ... from`, `export const`, `module.exports`)
@@ -420,6 +424,8 @@ def categorize(label: str, path: str, data: bytes) -> str:
         return "other-format"
     if label == "tree-sitter-bash" and SH_TEMPLATE.search(data):
         return "template"
+    if label == "tree-sitter-sass" and (SASS_RUBY_DIALECT.search(data) or SASS_SCSS_BRACES.search(data)):
+        return "other-format"
     if label == "tree-sitter-cairo" and CAIRO0.search(data):
         return "other-format"
     if label == "tree-sitter-proto" and PROTO_MAKEFILE.search(path):

@@ -28,6 +28,8 @@ enum TokenType {
   LEADING_CHILD_COMBINATOR,
   LEADING_SIBLING_COMBINATOR,
   LEADING_ADJACENT_SIBLING_COMBINATOR,
+  INTERPOLATION_DASH,
+  INDENTED_SINGLE_LINE_COMMENT,
 };
 
 #define MAX_INDENT_DEPTH 100
@@ -109,7 +111,9 @@ void tree_sitter_sass_external_scanner_deserialize(void *payload,
 // a variable, or with a quote or a nested call, is left to the ordinary
 // argument rules.
 static bool scan_unquoted_url(TSLexer *lexer) {
-  while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+  // Inside the parentheses a line break is a blank (`url(` then the URL on
+  // the next line).
+  while (iswspace(lexer->lookahead)) {
     skip(lexer);
   }
   int32_t c = lexer->lookahead;
@@ -142,7 +146,7 @@ static bool scan_unquoted_url(TSLexer *lexer) {
     length++;
   }
   lexer->mark_end(lexer);
-  while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+  while (iswspace(lexer->lookahead)) {
     advance(lexer);
   }
   if (lexer->lookahead != ')' || length == 0) {
@@ -152,13 +156,65 @@ static bool scan_unquoted_url(TSLexer *lexer) {
   return true;
 }
 
+// A `//` comment at the start of a statement (the `//` consumed), with the
+// lines below it that are indented more than it (blank lines between them
+// included): Sass reads them as part of the comment. Without such lines the
+// comment is left to the `single_line_comment` token.
+static bool scan_indented_single_line_comment(TSLexer *lexer, uint32_t base) {
+  bool continued = false;
+  for (;;) {
+    while (!lexer->eof(lexer) && lexer->lookahead != '\n' && lexer->lookahead != '\r') {
+      advance(lexer);
+    }
+    if (continued) {
+      lexer->mark_end(lexer);
+    }
+    // The indentation of the next non-blank line.
+    uint32_t indent = 0;
+    for (;;) {
+      if (lexer->eof(lexer)) {
+        break;
+      }
+      if (lexer->lookahead == '\n' || lexer->lookahead == '\r') {
+        indent = 0;
+      } else if (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+        indent++;
+      } else {
+        break;
+      }
+      advance(lexer);
+    }
+    if (lexer->eof(lexer) || indent <= base) {
+      break;
+    }
+    continued = true;
+  }
+  if (!continued) {
+    return false;
+  }
+  lexer->result_symbol = INDENTED_SINGLE_LINE_COMMENT;
+  return true;
+}
+
 // A `/*` comment without its `*/`: in the indented syntax it runs over the
 // following lines indented more than it. A comment closed by `*/` is left to
-// the `comment` token.
-static bool scan_indented_comment(TSLexer *lexer) {
+// the `comment` token. A `//` comment is handled the same way where it starts
+// a statement.
+static bool scan_indented_comment(TSLexer *lexer, const bool *valid_symbols) {
   uint32_t base = lexer->get_column(lexer);
   advance(lexer);
-  if (lexer->lookahead != '*') {
+  if (lexer->lookahead == '/') {
+    if (!valid_symbols[INDENTED_SINGLE_LINE_COMMENT]) {
+      return false;
+    }
+    advance(lexer);
+    return scan_indented_single_line_comment(lexer, base);
+  }
+  // Only a comment that starts a statement runs over the lines indented below
+  // it; inside a statement (a value) a `/*` comment ends at its `*/`, over
+  // several lines if need be.
+  if (lexer->lookahead != '*' || !valid_symbols[INDENTED_COMMENT] ||
+      !valid_symbols[INDENTED_SINGLE_LINE_COMMENT]) {
     return false;
   }
   advance(lexer);
@@ -294,6 +350,8 @@ static bool colon_starts_selector(Scanner *scanner, TSLexer *lexer) {
 bool tree_sitter_sass_external_scanner_scan(void *payload, TSLexer *lexer,
                                             const bool *valid_symbols) {
   Scanner *scanner = payload;
+  // A `-` right at the start: no blank before it (see INTERPOLATION_DASH).
+  bool dash_first = lexer->lookahead == '-';
 
   if (valid_symbols[ERROR_SENTINEL]) {
     return false;
@@ -357,7 +415,18 @@ bool tree_sitter_sass_external_scanner_scan(void *payload, TSLexer *lexer,
   bool found_newline = false;
   uint16_t indent = 0;
 
-  if (valid_symbols[PSEUDO_CLASS_COLON] && lexer->lookahead == ':') {
+  // A line's indentation comes before a colon that starts it: a line right of
+  // the current block opens a block (`:where(a)` under its rule), one left of
+  // it closes blocks (`:root` after a nested rule).
+  bool indentation_first = false;
+  if (lexer->lookahead == ':' && (valid_symbols[INDENT] || valid_symbols[DEDENT])) {
+    uint32_t column = lexer->get_column(lexer);
+    uint16_t current = current_indent(scanner);
+    indentation_first = (valid_symbols[INDENT] && column > current) ||
+                        (valid_symbols[DEDENT] && scanner->stack_size > 0 && column < current);
+  }
+
+  if (valid_symbols[PSEUDO_CLASS_COLON] && lexer->lookahead == ':' && !indentation_first) {
     advance(lexer);
     if (lexer->lookahead != ':') {
       lexer->mark_end(lexer);
@@ -406,11 +475,29 @@ bool tree_sitter_sass_external_scanner_scan(void *payload, TSLexer *lexer,
     }
     if (lexer->lookahead == '/') {
       advance(lexer);
-      if (lexer->lookahead != '/') {
-        return false;
-      }
-      while (!lexer->eof(lexer) && lexer->lookahead != '\n' && lexer->lookahead != '\r') {
+      if (lexer->lookahead == '*') {
+        // `b: c; /* note */`
         advance(lexer);
+        for (;;) {
+          if (lexer->eof(lexer) || lexer->lookahead == '\n' || lexer->lookahead == '\r') {
+            return false;
+          }
+          bool star = lexer->lookahead == '*';
+          advance(lexer);
+          if (star && lexer->lookahead == '/') {
+            advance(lexer);
+            break;
+          }
+        }
+        while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
+          advance(lexer);
+        }
+      } else if (lexer->lookahead == '/') {
+        while (!lexer->eof(lexer) && lexer->lookahead != '\n' && lexer->lookahead != '\r') {
+          advance(lexer);
+        }
+      } else {
+        return false;
       }
     }
     if (lexer->eof(lexer)) {
@@ -522,12 +609,13 @@ bool tree_sitter_sass_external_scanner_scan(void *payload, TSLexer *lexer,
     }
   }
 
-  if (valid_symbols[INDENTED_COMMENT] && lexer->lookahead == '/') {
-    return scan_indented_comment(lexer);
+  if ((valid_symbols[INDENTED_COMMENT] || valid_symbols[INDENTED_SINGLE_LINE_COMMENT]) &&
+      lexer->lookahead == '/') {
+    return scan_indented_comment(lexer, valid_symbols);
   }
 
-  // `>`, `~` or `+` starting a relative selector (`> li`). A `+` directly
-  // followed by a name is the `+mixin` shorthand instead.
+  // `>`, `~` or `+` starting a relative selector (`> li`), or alone on its
+  // line. A `+` directly followed by a name is the `+mixin` shorthand instead.
   int32_t c = lexer->lookahead;
   if ((c == '>' && valid_symbols[LEADING_CHILD_COMBINATOR]) ||
       (c == '~' && valid_symbols[LEADING_SIBLING_COMBINATOR]) ||
@@ -537,7 +625,28 @@ bool tree_sitter_sass_external_scanner_scan(void *payload, TSLexer *lexer,
                                       : LEADING_ADJACENT_SIBLING_COMBINATOR;
     advance(lexer);
     lexer->mark_end(lexer);
-    return c != '+' || lexer->lookahead == ' ' || lexer->lookahead == '\t';
+    // A `+` directly followed by a name starts a statement as the `+mixin`
+    // shorthand; elsewhere (`:has(+.next)`, after a comma) it is a combinator,
+    // as it is when a blank or the end of the line follows it.
+    return c != '+' || !valid_symbols[INDENTED_SINGLE_LINE_COMMENT] || lexer->lookahead == ' ' ||
+           lexer->lookahead == '\t' || lexer->lookahead == '\n' || lexer->lookahead == '\r' ||
+           lexer->eof(lexer);
+  }
+
+  // The `-` that joins a name to an interpolation, with no blank before it:
+  // `#{$a}-#{$b}`, `-#{$vendor}-transition` (after the indentation tokens,
+  // which come first). A `-` before anything else is an operator (`#{-$a}`,
+  // `a: -#{$b}`) or starts a name.
+  if (valid_symbols[INTERPOLATION_DASH] && dash_first && lexer->lookahead == '-') {
+    advance(lexer);
+    lexer->mark_end(lexer);
+    if (lexer->lookahead == '#') {
+      advance(lexer);
+      if (lexer->lookahead == '{') {
+        lexer->result_symbol = INTERPOLATION_DASH;
+        return true;
+      }
+    }
   }
 
   return false;

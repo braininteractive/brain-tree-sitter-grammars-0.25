@@ -165,13 +165,14 @@ li + li
         (block
           (declaration
             (property_name)
-            (plain_value))
-          (rule_set
-            (selectors
-              (pseudo_class_selector
-                (class_name))
-              (class_selector
-                (class_name))))
+            (plain_value))))
+      (rule_set
+        (selectors
+          (pseudo_class_selector
+            (class_name))
+          (class_selector
+            (class_name)))
+        (block
           (declaration
             (property_name)
             (plain_value)))))))
@@ -452,9 +453,7 @@ Imports, escapes and old hacks
 
 (stylesheet
   (import_statement
-    (binary_expression
-      (plain_value)
-      (plain_value)))
+    (plain_value))
   (import_statement
     (plain_value))
   (rule_set
@@ -600,3 +599,778 @@ Indented comments
       (declaration
         (property_name)
         (plain_value)))))
+
+==============================
+Keyframe selector lists
+==============================
+
+@keyframes pulse
+  0%, 100%
+    opacity: 0
+  50%
+    opacity: 1
+
+---
+
+(stylesheet
+  (keyframes_statement
+    (at_keyword)
+    name: (keyframes_name)
+    (block
+      (keyframe_block
+        (integer_value
+          (unit))
+        (integer_value
+          (unit))
+        (block
+          (declaration
+            (property_name)
+            (integer_value))))
+      (keyframe_block
+        (integer_value
+          (unit))
+        (block
+          (declaration
+            (property_name)
+            (integer_value)))))))
+
+====================================
+A spread argument list in an include
+====================================
+
+.a
+  @include tools.border($width, $args...)
+  +shadow($args...)
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (include_statement
+        module: (module)
+        (mixin_name)
+        (arguments
+          (argument
+            (argument_value
+              (variable_value)))
+          (rest_argument
+            (variable_value))))
+      (include_statement
+        (shorthand_include)
+        (mixin_name)
+        (arguments
+          (rest_argument
+            (variable_value)))))))
+
+======================================================================
+A dash joins a name to an interpolation, any other dash is an operator
+======================================================================
+
+.a
+  bottom: calc(#{-$size} + 1px)
+  top: math.div(-$size, 2)
+  -#{$vendor}-transition: none
+  .icon-#{$name}-#{$size}
+    b: c
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (call_expression
+          (math_function
+            name: (function_name)
+            arguments: (arguments
+              (binary_expression
+                left: (plain_value
+                  (interpolation
+                    (unary_expression
+                      (variable_value))))
+                right: (integer_value
+                  (unit)))))))
+      (declaration
+        (property_name)
+        (call_expression
+          module: (module)
+          name: (function_name)
+          arguments: (arguments
+            (unary_expression
+              (variable_value))
+            (integer_value))))
+      (declaration
+        (property_name
+          (interpolation
+            (variable_value)))
+        (plain_value))
+      (rule_set
+        (selectors
+          (class_selector
+            (class_name
+              (interpolation
+                (variable_value))
+              (interpolation
+                (variable_value)))))
+        (block
+          (declaration
+            (property_name)
+            (plain_value)))))))
+
+=========================================================
+A pseudo-class line after a nested block closes the block
+=========================================================
+
+@include layer
+  html
+    a: b
+  :root
+    c: d
+
+---
+
+(stylesheet
+  (include_statement
+    (mixin_name)
+    (block
+      (rule_set
+        (selectors
+          (tag_name))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))
+      (rule_set
+        (selectors
+          (pseudo_class_selector
+            (class_name)))
+        (block
+          (declaration
+            (property_name)
+            (plain_value)))))))
+
+==============================================
+Nested properties without a value of their own
+==============================================
+
+.a
+  border:
+    top:
+      width: 2px
+    left: 0
+  font: 12px
+    family: serif
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (block
+          (declaration
+            (property_name)
+            (block
+              (declaration
+                (property_name)
+                (integer_value
+                  (unit)))))
+          (declaration
+            (property_name)
+            (integer_value))))
+      (declaration
+        (property_name)
+        (integer_value
+          (unit))
+        (block
+          (declaration
+            (property_name)
+            (plain_value)))))))
+
+
+==============================
+Import paths with an extension
+==============================
+
+@import partials/_base.sass, vendor/reset.css, theme
+@import ~kit/lib/base
+
+---
+
+(stylesheet
+  (import_statement
+    (plain_value)
+    (plain_value)
+    (plain_value))
+  (import_statement
+    (plain_value)))
+
+
+===================================================
+Indentation comes before a colon that starts a line
+===================================================
+
+.g
+  .v
+    :where(.b)
+      c: d
+  #{$prop}: #{$value}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (rule_set
+        (selectors
+          (class_selector
+            (class_name)))
+        (block
+          (rule_set
+            (selectors
+              (pseudo_class_selector
+                (class_name)
+                (arguments
+                  (class_selector
+                    (class_name)))))
+            (block
+              (declaration
+                (property_name)
+                (plain_value))))))
+      (declaration
+        (property_name
+          (interpolation
+            (variable_value)))
+        (plain_value
+          (interpolation
+            (variable_value)))))))
+
+==============================
+Important as an argument value
+==============================
+
+.a
+  border-radius: map-get($r, $k) if($important, !important, null)
+  #{$p}: $v if(index($u, $p), null, !important)
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (call_expression
+          name: (function_name)
+          arguments: (arguments
+            (variable_value)
+            (variable_value)))
+        (call_expression
+          name: (function_name)
+          arguments: (arguments
+            (variable_value)
+            (important)
+            (null_value))))
+      (declaration
+        (property_name
+          (interpolation
+            (variable_value)))
+        (variable_value)
+        (call_expression
+          name: (function_name)
+          arguments: (arguments
+            (call_expression
+              name: (function_name)
+              arguments: (arguments
+                (variable_value)
+                (variable_value)))
+            (null_value)
+            (important)))))))
+
+=================================================
+Extend lists and a blank before include arguments
+=================================================
+
+.a
+  @extend .button, .-active
+  @include body-small (bold)
+  +body-small (bold)
+  @include tools.m($a)
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (extend_statement
+        (class_selector
+          (class_name))
+        (class_selector
+          (class_name)))
+      (include_statement
+        (mixin_name)
+        (arguments
+          (argument
+            (argument_value
+              (plain_value)))))
+      (include_statement
+        (shorthand_include)
+        (mixin_name)
+        (arguments
+          (argument
+            (argument_value
+              (plain_value)))))
+      (include_statement
+        module: (module)
+        (mixin_name)
+        (arguments
+          (argument
+            (argument_value
+              (variable_value))))))))
+
+==================================================
+Silent comments take the lines indented below them
+==================================================
+
+// A note
+  read as part of the comment
+
+    and so is this line
+.card
+  color: red
+// Closes the block above
+  padding: 0
+.list // a trailing comment
+  margin: 0
+
+---
+
+(stylesheet
+  (single_line_comment)
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value))))
+  (single_line_comment)
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (single_line_comment)
+    (block
+      (declaration
+        (property_name)
+        (integer_value)))))
+
+=============================
+Arguments of var() are values
+=============================
+
+.btn
+  color: var($accent)
+  border: var(--#{$prefix}-border)
+  margin: var(var(--gap))
+  padding: var(--pad,)
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (call_expression
+          (var_function
+            name: (function_name)
+            (variable_value))))
+      (declaration
+        (property_name)
+        (call_expression
+          (var_function
+            name: (function_name)
+            (plain_value
+              (interpolation
+                (variable_value))))))
+      (declaration
+        (property_name)
+        (call_expression
+          (var_function
+            name: (function_name)
+            (call_expression
+              (var_function
+                name: (function_name)
+                (custom_property_name))))))
+      (declaration
+        (property_name)
+        (call_expression
+          (var_function
+            name: (function_name)
+            (custom_property_name)))))))
+
+======================================================
+Keyframe blocks in mixins, and statements in keyframes
+======================================================
+
+=frames($name)
+  @keyframes #{$name}
+    @content
+
++frames(fade)
+  from
+    opacity: 0
+  50%, 75.5%
+    opacity: 0.5
+
+@keyframes grow
+  @each $step in 0, 100
+    #{$step}%
+      width: $step * 1%
+
+---
+
+(stylesheet
+  (mixin_statement
+    (shorthand_mixin)
+    (name)
+    (parameters
+      (parameter
+        (variable_name)))
+    (block
+      (keyframes_statement
+        (at_keyword)
+        name: (keyframes_name
+          (interpolation
+            (variable_value)))
+        (block
+          (content_statement)))))
+  (include_statement
+    (shorthand_include)
+    (mixin_name)
+    (arguments
+      (argument
+        (argument_value
+          (plain_value))))
+    (block
+      (keyframe_block
+        (from)
+        (block
+          (declaration
+            (property_name)
+            (integer_value))))
+      (keyframe_block
+        (integer_value
+          (unit))
+        (float_value
+          (unit))
+        (block
+          (declaration
+            (property_name)
+            (float_value))))))
+  (keyframes_statement
+    (at_keyword)
+    name: (keyframes_name)
+    (block
+      (each_statement
+        (variable)
+        (integer_value)
+        (integer_value)
+        (block
+          (keyframe_block
+            (interpolation
+              (variable_value))
+            (block
+              (declaration
+                (property_name)
+                (binary_expression
+                  left: (variable_value)
+                  right: (integer_value
+                    (unit)))))))))))
+
+==============================================
+A trailing comma ends a value list at its line
+==============================================
+
+.a
+  font-family: Inter, sans-serif,
+  margin: 0
+$stack: a, b,
+@each $x in a, b,
+  .i-#{$x}
+    color: red
+.b
+  @extend .a,
+  color: blue
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value)
+        (plain_value))
+      (declaration
+        (property_name)
+        (integer_value))))
+  (declaration
+    (variable_name)
+    (plain_value)
+    (plain_value))
+  (each_statement
+    (variable)
+    (plain_value)
+    (plain_value)
+    (block
+      (rule_set
+        (selectors
+          (class_selector
+            (class_name
+              (interpolation
+                (variable_value)))))
+        (block
+          (declaration
+            (property_name)
+            (plain_value))))))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (extend_statement
+        (class_selector
+          (class_name)))
+      (declaration
+        (property_name)
+        (plain_value)))))
+
+=========================================================
+Line breaks inside parentheses and comments inside values
+=========================================================
+
+.a
+  background: url(
+    img.png
+  )
+  width: calc(1px +
+    2px)
+  border: 1px /* note
+    more */ solid
+  color: red; /* after a semicolon */
+$args: 1, 2
+.b
+  +m($args
+    ...)
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (call_expression
+          name: (function_name)
+          arguments: (arguments
+            (plain_value))))
+      (declaration
+        (property_name)
+        (call_expression
+          (math_function
+            name: (function_name)
+            arguments: (arguments
+              (binary_expression
+                left: (integer_value
+                  (unit))
+                right: (integer_value
+                  (unit)))))))
+      (declaration
+        (property_name)
+        (integer_value
+          (unit))
+        (comment)
+        (plain_value))
+      (declaration
+        (property_name)
+        (plain_value))))
+  (declaration
+    (variable_name)
+    (integer_value)
+    (integer_value))
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (include_statement
+        (shorthand_include)
+        (mixin_name)
+        (arguments
+          (rest_argument
+            (variable_value)))))))
+
+===============================================================================
+Blanks after the bang of important, a backslash before a line break in a string
+===============================================================================
+
+.a
+  color: red ! important
+  content: 'one \
+    two'
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (plain_value)
+        (important))
+      (declaration
+        (property_name)
+        (string_value
+          (escape_sequence))))))
+
+==================================
+A combinator alone above its rules
+==================================
+
+.a
+  +
+    .b
+      color: red
+  >
+    p
+      margin: 0
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (rule_set
+        (selectors
+          (combinator))
+        (block
+          (rule_set
+            (selectors
+              (class_selector
+                (class_name)))
+            (block
+              (declaration
+                (property_name)
+                (plain_value))))))
+      (rule_set
+        (selectors
+          (combinator))
+        (block
+          (rule_set
+            (selectors
+              (tag_name))
+            (block
+              (declaration
+                (property_name)
+                (integer_value)))))))))
+
+====================
+Branches of CSS if()
+====================
+
+.a
+  color: if(sass($dark): white; else: black)
+  border: if(css(a) and css(b): c; not css(d): e; else: f)
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (class_selector
+        (class_name)))
+    (block
+      (declaration
+        (property_name)
+        (call_expression
+          name: (function_name)
+          arguments: (arguments
+            (if_branch
+              (condition
+                (call_expression
+                  name: (function_name)
+                  arguments: (arguments
+                    (variable_value))))
+              (plain_value))
+            (if_branch
+              (condition
+                (plain_value))
+              (plain_value)))))
+      (declaration
+        (property_name)
+        (call_expression
+          name: (function_name)
+          arguments: (arguments
+            (if_branch
+              (condition
+                (binary_expression
+                  left: (call_expression
+                    name: (function_name)
+                    arguments: (arguments
+                      (plain_value)))
+                  right: (call_expression
+                    name: (function_name)
+                    arguments: (arguments
+                      (plain_value)))))
+              (plain_value))
+            (if_branch
+              (condition
+                (unary_expression
+                  (call_expression
+                    name: (function_name)
+                    arguments: (arguments
+                      (plain_value)))))
+              (plain_value))
+            (if_branch
+              (condition
+                (plain_value))
+              (plain_value))))))))

@@ -1,6 +1,42 @@
 # VERSIONS.md — Grammar Manifest
 
-**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.17`**, which the moving tag `latest` follows (fork.13 to fork.17: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.18`**, which the moving tag `latest` follows (fork.13 to fork.18: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+
+## fork.18 — Sass and PowerShell checked against their own parsers (2026-12-07, tag `v0.25.0-fork.18`)
+
+**Follow the newest release:** the tag `latest` always points at the newest fork tag; pin the fork tag for a fixed version.
+
+- **Sass (`tree-sitter-sass`, the indented `.sass` syntax).** Checked against sass-parser (the parser of dart-sass) in
+  eleven rounds of fresh projects (31 projects, 1,610 files: web apps, Rails and Compass-era code, Sphinx themes,
+  bundler fixtures) until two rounds in a row found nothing new, and against the indented inputs of sass-spec
+  (agreement 316 of 323 → 364 of 365).
+  - Fixes: a `//` comment that starts a statement takes the lines indented below it; a `/*` comment follows the
+    indentation rule only at a statement start; `var()` arguments are values (`var(var(--a))`, `var(--a,)`); keyframe
+    blocks anywhere, any statement inside `@keyframes`, and `#{$i}%` as a keyframe selector; a trailing comma ends a
+    value, `@each` or `@extend` list (a comma carries only a selector list onto the next line, as in dart-sass); line
+    breaks inside `url(…)` and before `...`; `! important`; a backslash-newline inside a string; a combinator alone above
+    its rules; a `+` glued to a selector in `:has(+.x)`; CSS `if()` branches; `#{-$x}` holds a `unary_expression`.
+  - node-types: additions only (new kinds `combinator` and `if_branch`; `arguments` gains `if_branch` and `important`;
+    `block` and `stylesheet` gain `single_line_comment`; `keyframe_block` gains `interpolation`; `selectors` gains
+    `combinator`).
+  - Real code: 540 of 540 valid local files parse clean, as before; 8 trees change (copies of one Bulma file, `#{-$x}`);
+    no file parses worse. Parse table 1,798 → 1,851 states; speed unchanged; `tree-sitter fuzz` passes on three seeds.
+  - Known limits are in the README (an unknown at-rule prelude that is no query, nested `(not (…))` conditions, Ruby
+    Sass syntax that dart-sass rejects too).
+
+- **PowerShell (`tree-sitter-powershell`).** Checked against PowerShell's own parser (pwsh) in 13 rounds of fresh
+  projects (73 projects, about 14,600 files) until two rounds in a row found nothing new; trees identical to pwsh's on
+  2,166 of the 2,658 local files (1,897 in fork.14).
+  - Fixes: Unicode names; bare-word forms (`--name`, `-o"x"`, `$var-glue`); quoted parts and redirections inside
+    words; typographic quotes (`‘ ’ “ ” „`) and dashes read as PowerShell reads them; binary integer literals
+    (`binary_integer_literal`); an empty file, or one with only comments, is a valid script.
+  - Incremental reparse: the tree-sitter runtime counts a peeked multi-byte character as one byte of lookahead, so an
+    edit inside a typographic quote could leave a string token reused whose end that quote decided. The string rules
+    now read the deciding character whole; `tree-sitter fuzz` passes on six seeds.
+  - node-types: additions, plus one change listed in `tools/release-accepted-changes.txt`: `program`'s children are no
+    longer required (an empty script).
+  - Real code: no file parses worse than in fork.14; 473 trees change, each explained in the README. Cost: lexer
+    instructions +6.1% against fork.14, from the Unicode character classes.
 
 ## fork.17 — Batch: `call :label` targets are label references (2026-12-07, tag `v0.25.0-fork.17`)
 

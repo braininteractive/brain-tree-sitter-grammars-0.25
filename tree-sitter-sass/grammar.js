@@ -33,12 +33,19 @@ module.exports = grammar({
     $._leading_child_combinator,
     $._leading_sibling_combinator,
     $._leading_adjacent_sibling_combinator,
+    // The `-` that joins a name to an interpolation (`#{$a}-#{$b}`,
+    // `-#{$vendor}-transition`); any other `-` is an operator or starts a name
+    // (`#{-$a}`, `-moz-box`).
+    $._interpolation_dash,
+    // A `//` comment at the start of a statement with the lines indented below
+    // it, which Sass reads as part of the comment.
+    $._indented_single_line_comment,
   ],
 
   extras: ($) => [
     // A newline is whitespace where no statement can end: inside parentheses,
-    // after a comma in a selector or value list. Elsewhere the scanner turns
-    // it into a `_newline` token first.
+    // after a comma in a selector list. Elsewhere the scanner turns it into a
+    // `_newline` token first.
     /[ \t\r\n\f]/,
     $.comment,
     $.single_line_comment,
@@ -88,6 +95,7 @@ module.exports = grammar({
         $.at_root_statement,
         $.at_rule,
         $.placeholder,
+        alias($._indented_single_line_comment, $.single_line_comment),
         $._newline,
       ),
 
@@ -104,7 +112,9 @@ module.exports = grammar({
       ),
 
     // An unquoted path: `@import utilities/color`, `@import ~bourbon/x`.
-    _import_path: (_) => token(prec(-1, /[~@a-zA-Z0-9_.\/-]+/)),
+    // A path with a `/`, `.`, `~` or `@` in it (a plain name stays a value), as
+    // long as it can be: `@import partials/_base.sass`.
+    _import_path: (_) => token(/[a-zA-Z0-9_-]*[~@.\/][~@a-zA-Z0-9_.\/-]*/),
 
     use_statement: ($) =>
       seq(
@@ -148,16 +158,21 @@ module.exports = grammar({
           alias(/@(-[a-z]+-)?keyframes/, $.at_keyword),
           field('name', alias($._plain_value_with_interpolation, $.keyframes_name)),
           $._newline,
-          optional(alias($.keyframe_block_list, $.block)),
+          // Frames and any other statement: `@content`, `+frames`, `@each`.
+          optional($.block),
         ),
       ),
 
-    keyframe_block_list: ($) =>
-      seq($._indent, repeat($.keyframe_block), $._dedent),
-
     keyframe_block: ($) =>
       seq(
-        choice($.from, $.to, $.integer_value, $.float_value),
+        // A list of selectors: `0%, 100%`, `#{$i * 10}%`.
+        sep1(',', choice(
+          $.from,
+          $.to,
+          $.integer_value,
+          $.float_value,
+          seq($.interpolation, token.immediate('%')),
+        )),
         $._newline,
         optional($.block),
       ),
@@ -254,7 +269,8 @@ module.exports = grammar({
     rest_parameter: ($) =>
       seq(alias($.variable_identifier, $.variable_name), $._spread),
 
-    _spread: (_) => alias(token.immediate('...'), '...'),
+    // Blanks (a line break inside parentheses) may come before it: `$args\n...`.
+    _spread: (_) => '...',
 
     parameter: ($) =>
       seq(
@@ -304,10 +320,18 @@ module.exports = grammar({
         ),
       ),
 
+    // A blank may come before the arguments: `@include body-small (bold)`.
     include_arguments: ($) =>
       seq(
-        token.immediate('('),
-        sep(',', alias($.include_argument, $.argument)),
+        '(',
+        optional(choice(
+          seq(
+            sep1(',', alias($.include_argument, $.argument)),
+            // A last argument list spread: `+border($width, $args...)`.
+            optional(seq(',', $.rest_argument)),
+          ),
+          $.rest_argument,
+        )),
         ')',
       ),
 
@@ -337,7 +361,10 @@ module.exports = grammar({
     extend_statement: ($) =>
       seq(
         '@extend',
-        choice($._value, $.class_selector, $.placeholder_selector, $.id_selector),
+        // A list of selectors: `@extend .button, .-active`.
+        sep1(',', choice($._value, $.class_selector, $.placeholder_selector, $.id_selector)),
+        // A trailing comma: a comma does not carry the list to the next line.
+        optional(','),
         optional($.optional_flag),
         $._newline,
       ),
@@ -369,8 +396,10 @@ module.exports = grammar({
         sep1(',', alias($.variable_identifier, $.variable)),
         'in',
         // Bare comma lists are valid iterables (`@each $a in x, y, z`)
-        // — Sass lists need no brackets in this position.
+        // — Sass lists need no brackets in this position. A comma does not
+        // carry the list to the next line (a trailing comma ends it).
         sep1(',', $._value),
+        optional(','),
         $._newline,
         optional($.block),
       ),
@@ -438,6 +467,11 @@ module.exports = grammar({
         $._block_direct_selector,
         // A trailing combinator: `:target >`.
         seq($._selector, choice('>', '~', '+')),
+        // A combinator alone, above the rules it joins to the parent: `+`
+        // over `.next` reads `& + .next`.
+        alias($._leading_child_combinator, $.combinator),
+        alias($._leading_sibling_combinator, $.combinator),
+        alias($._leading_adjacent_sibling_combinator, $.combinator),
       )),
 
     block: ($) =>
@@ -474,6 +508,11 @@ module.exports = grammar({
         $.debug_statement,
         $.content_statement,
         $.at_rule,
+        // A keyframe selector reads as one wherever it is: a mixin or its
+        // content block may hold the frames of an `@keyframes` (`+keyframes(a)`
+        // above `0%` and `100%`).
+        $.keyframe_block,
+        alias($._indented_single_line_comment, $.single_line_comment),
         $._newline,
       ),
 
@@ -682,10 +721,16 @@ module.exports = grammar({
             ':',
             $._value,
             repeat(seq(optional(','), $._value)),
+            // A trailing comma: `$list: a, b,` (a comma does not carry the
+            // value to the next line).
+            optional(','),
             repeat(choice($.default, $.global)),
             $._newline,
           ),
-          seq(
+          // A declaration rather than a pseudo-class selector when the line
+          // reads as both (`#{$name}: a`): the scanner has already taken the
+          // colon of a selector such as `a:hover` with nested rules.
+          prec.dynamic(1, seq(
             alias(
               choice(
                 $.property_name_token,
@@ -695,19 +740,29 @@ module.exports = grammar({
               $.property_name,
             ),
             ':',
-            $._value,
-            repeat(seq(optional(','), $._value)),
-            optional($.important),
-            $._newline,
-            optional($.block),
-          ),
+            choice(
+              seq(
+                $._value,
+                repeat(seq(optional(','), $._value)),
+                // `b: c, d,`
+                optional(','),
+                optional($.important),
+                $._newline,
+                optional($.block),
+              ),
+              // Nested properties without a value of their own: `font:` above
+              // `family: serif`.
+              seq($._newline, $.block),
+            ),
+          )),
         ),
       ),
 
     property_name_token: ($) =>
       $._identifier_with_interpolation,
 
-    important: (_) => '!important',
+    // CSS allows blanks after the `!`: `! important`, `!` then a line break.
+    important: (_) => token(seq('!', /[ \t\r\n\f]*/, 'important')),
     default: (_) => '!default',
     global: (_) => '!global',
 
@@ -887,16 +942,26 @@ module.exports = grammar({
     _math_function_name: (_) =>
       token(prec(1, /calc|min|max|clamp|abs|sign|round|mod|rem|sin|cos|tan|asin|acos|atan2?|pow|sqrt|hypot|log|exp/)),
 
+    // A custom property name right after `(` is the variable's name, not a
+    // value (`css_variable`).
     var_function: ($) =>
-      seq(
+      prec(1, seq(
         field('name', alias('var', $.function_name)),
         token.immediate('('),
-        alias(token(seq('--', /[a-zA-Z_-][a-zA-Z0-9_-]*/)), $.custom_property_name),
-        // `var(--color-#{$name})`.
-        repeat($.interpolation),
-        optional(seq(',', $._value, repeat(seq(optional(','), $._value)))),
+        choice(
+          seq(
+            alias(token(seq('--', /[a-zA-Z_-][a-zA-Z0-9_-]*/)), $.custom_property_name),
+            // `var(--color-#{$name})`.
+            repeat($.interpolation),
+          ),
+          // Sass reads the arguments of `var()` as values: `var($name)`,
+          // `var(--#{$name})`, `var(var(--a))`.
+          $._value,
+        ),
+        // An empty fallback: `var(--a,)`.
+        optional(seq(',', optional(seq($._value, repeat(seq(optional(','), $._value)))))),
         ')',
-      ),
+      )),
 
     string_value: ($) => choice($._single_quoted_string, $._double_quoted_string),
 
@@ -913,6 +978,8 @@ module.exports = grammar({
           choice(
             /[0-9a-fA-F]{1,6}\s?/,
             /[^0-9a-fA-F\n\r]/,
+            // A backslash before a line break continues the string.
+            /\r?\n/,
           ),
         ),
       ),
@@ -1006,11 +1073,21 @@ module.exports = grammar({
       seq(
         token.immediate('('),
         choice(
-          sep(choice(',', ';'), choice(repeat(choice($._value, '=')), $._keyword_argument)),
-          seq(sep1(choice(',', ';'), choice(repeat(choice($._value, '=')), $._keyword_argument)), ',', $.rest_argument),
+          // `!important` is a value too: `if($important, !important, null)`.
+          sep(choice(',', ';'), choice(repeat(choice($._value, '=', $.important)), $._keyword_argument, $.if_branch)),
+          seq(sep1(choice(',', ';'), choice(repeat(choice($._value, '=', $.important)), $._keyword_argument, $.if_branch)), ',', $.rest_argument),
           $.rest_argument,
         ),
         ')',
+      ),
+
+    // A branch of CSS's `if()`: `if(sass($dark): black; else: white)`,
+    // `if(not css(a) and css(b): c)`.
+    if_branch: ($) =>
+      seq(
+        alias($._value, $.condition),
+        ':',
+        repeat1($._value),
       ),
 
     // A keyword argument: `change-color($c, $lightness: 10%)`.
@@ -1082,10 +1159,8 @@ module.exports = grammar({
     interpolation: ($) => seq('#{', choice($._value, $.binary_expression), '}'),
 
     _identifier_with_interpolation: ($) =>
-      // `_interpolation_dash`: the `-` between interpolations: `#{$a}-#{$b}`.
-      prec.left(1, repeat1(choice($._identifier, $.interpolation, $._interpolation_dash))),
-
-    _interpolation_dash: (_) => token.immediate('-'),
+      // `_interpolation_dash`: the `-` before an interpolation: `#{$a}-#{$b}`.
+      prec.left(1, repeat1(choice($._identifier, $.interpolation, alias($._interpolation_dash, '-')))),
 
     _plain_value_with_interpolation: ($) =>
       repeat1(choice($._plain_value, $.interpolation)),

@@ -614,7 +614,7 @@ Restart-Thing $env:NAME,localhost
 Parameter with attached value
 ===============
 
-tool --config=c:\cfg -name="a b" -o'out dir'
+tool --config=c:\cfg -name="a b" -o'out dir' -p=value -level:3
 
 ---
 
@@ -626,11 +626,20 @@ tool --config=c:\cfg -name="a b" -o'out dir'
           (command_name)
           (command_elements
             (command_argument_sep)
-            (command_parameter)
+            (generic_token)
+            (command_argument_sep)
+            (generic_token)
+            (command_argument_sep)
+            (generic_token)
             (command_argument_sep)
             (command_parameter)
             (command_argument_sep)
-            (command_parameter)))))))
+            (command_parameter)
+            (command_argument_sep)
+            (array_literal_expression
+              (unary_expression
+                (integer_literal
+                  (decimal_integer_literal))))))))))
 
 ===============
 Switch clause with quoted pattern on one line
@@ -1342,7 +1351,7 @@ dotnet run -- --verbose
             (command_argument_sep)
             (command_parameter)
             (command_argument_sep)
-            (command_parameter)))))))
+            (generic_token)))))))
 
 ===============
 ForEach method with arguments

@@ -243,7 +243,7 @@ git clone -b this_branch --single-branch https://github.com/PowerShell/PowerShel
             (command_argument_sep)
             (generic_token)
             (command_argument_sep)
-            (command_parameter)
+            (generic_token)
             (command_argument_sep)
             (generic_token)))))))
 
