@@ -187,11 +187,13 @@ export default {
       ),
   ),
 
+  // WINDOW w1 AS (...), w2 AS (...)
   window_clause: $ => seq(
       $.keyword_window,
       $.identifier,
       $.keyword_as,
       $.window_specification,
+      repeat(seq(',', $.identifier, $.keyword_as, $.window_specification)),
   ),
 
   window_specification: $ => wrapped_in_parenthesis(
@@ -270,6 +272,7 @@ export default {
         $.invocation,
         $.object_reference,
         wrapped_in_parenthesis($.values),
+        $.json_table,
         // a parenthesized join tree (as pg_dump writes views): (a JOIN b ON ...)
         wrapped_in_parenthesis(
           seq(
@@ -292,6 +295,35 @@ export default {
         ),
       ),
     ),
+  ),
+
+  json_table: $ => seq(
+    $.keyword_json_table,
+    '(',
+    field('document', $._expression),
+    ',',
+    field('path', $._expression),
+    $._json_table_columns,
+    ')',
+  ),
+
+  _json_table_columns: $ => seq($.keyword_columns, paren_list($.json_table_column, true)),
+
+  json_table_column: $ => choice(
+    seq(field('name', $.identifier), $.keyword_for, $.keyword_ordinality),
+    seq(
+      field('name', $.identifier),
+      field('type', $._type),
+      optional($.keyword_exists),
+      $.keyword_path,
+      field('path', alias($._literal_string, $.literal)),
+      repeat(seq(
+        choice($.keyword_null, $.keyword_error, seq($.keyword_default, alias($._literal_string, $.literal))),
+        $.keyword_on,
+        choice($.keyword_empty, $.keyword_error),
+      )),
+    ),
+    seq($.keyword_nested, optional($.keyword_path), field('path', alias($._literal_string, $.literal)), $._json_table_columns),
   ),
 
   values: $ => seq(
@@ -451,38 +483,42 @@ export default {
   order_target: $ => seq(
     $._expression,
     optional(
-      seq(
-        choice(
-          $.direction,
-          seq(
-            $.keyword_using,
-            choice('<', '>', '<=', '>='),
-          ),
+      choice(
+        $.direction,
+        seq(
+          $.keyword_using,
+          choice('<', '>', '<=', '>='),
         ),
-        optional(
-          seq(
-            $.keyword_nulls,
-            choice(
-              $.keyword_first,
-              $.keyword_last,
-            ),
-          ),
+      ),
+    ),
+    // NULLS FIRST / LAST, with or without a direction
+    optional(
+      seq(
+        $.keyword_nulls,
+        choice(
+          $.keyword_first,
+          $.keyword_last,
         ),
       ),
     ),
   ),
 
+  // PostgreSQL: LIMIT ALL (no limit) ends the clause, it never starts `ALL (...)`
+  _limit_all: $ => prec('limit_all', $.keyword_all),
+
+  // PostgreSQL / SQLite: LIMIT and OFFSET take any expression
   limit: $ => seq(
     $.keyword_limit,
-    choice($.literal, $.parameter, $.keyword_all),
+    choice($._expression, $._limit_all),
     // MySQL: LIMIT offset, count
-    optional(seq(',', $.literal)),
+    optional(seq(',', $._expression)),
     optional($.offset),
   ),
 
   offset: $ => seq(
     $.keyword_offset,
-    $.literal,
+    $._expression,
+    optional(choice($.keyword_row, $.keyword_rows)),
   ),
 
   returning: $ => seq(

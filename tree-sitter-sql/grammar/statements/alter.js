@@ -102,6 +102,11 @@ export default {
       choice($.keyword_all, $.keyword_user, $.identifier),
     ),
     seq($.keyword_validate, $.keyword_constraint, $.identifier),
+    // PostgreSQL: SET (fillfactor = 70) / RESET (fillfactor)
+    seq(
+      choice($.keyword_set, $.keyword_reset),
+      paren_list(seq($.identifier, optional(seq('=', choice($.literal, $.identifier)))), true),
+    ),
     seq(
       $.keyword_rename,
       choice($.keyword_constraint, $.keyword_index, $.keyword_key),
@@ -501,7 +506,11 @@ export default {
   alter_type: $ => seq(
     $.keyword_alter,
     $.keyword_type,
-    $.identifier,
+    choice(
+      $.identifier,
+      // schema.type
+      alias($._schema_qualified_name, $.object_reference),
+    ),
     choice(
       $.change_ownership,
       $.set_schema,
@@ -560,6 +569,12 @@ export default {
     ),
   ),
 
+  _schema_qualified_name: $ => seq(
+    field('schema', $.identifier),
+    '.',
+    field('name', $.identifier),
+  ),
+
   _drop_behavior: $ => choice(
     $.keyword_cascade,
     $.keyword_restrict,
@@ -567,7 +582,8 @@ export default {
 
   rename_object: $ => seq(
     $.keyword_rename,
-    $.keyword_to,
+    // MySQL: RENAME [TO | AS] new_name
+    optional(choice($.keyword_to, $.keyword_as)),
     $.object_reference,
   ),
 

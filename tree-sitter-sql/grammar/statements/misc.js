@@ -18,7 +18,15 @@ export default {
     $.execute_statement,
     $.deallocate_statement,
     $.flush_statement,
+    $.analyze_statement,
   ),
+
+  // PostgreSQL / SQLite: ANALYZE [VERBOSE] [table [(columns)] [, ...]]
+  analyze_statement: $ => prec.right(seq(
+    $.keyword_analyze,
+    optional($.keyword_verbose),
+    optional(comma_list(seq($.object_reference, optional(paren_list($.identifier, true))), true)),
+  )),
 
   // MySQL: FLUSH PRIVILEGES / FLUSH TABLES t
   flush_statement: $ => prec.right(seq(
@@ -348,11 +356,7 @@ export default {
   ),
 
   _delimited_procedure: $ => seq(
-    $.keyword_create,
-    optional($._or_replace),
-    optional(seq($.keyword_definer, '=', $._account)),
-    $.keyword_procedure,
-    optional($._if_not_exists),
+    $._create_procedure_head,
     $.object_reference,
     optional($.function_arguments),
     repeat($._function_characteristic),
@@ -360,11 +364,7 @@ export default {
   ),
 
   _delimited_function: $ => seq(
-    $.keyword_create,
-    optional($._or_replace),
-    optional(seq($.keyword_definer, '=', $._account)),
-    $.keyword_function,
-    optional($._if_not_exists),
+    $._create_function_head,
     $.object_reference,
     $.function_arguments,
     $.keyword_returns,

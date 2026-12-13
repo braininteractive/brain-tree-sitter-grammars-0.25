@@ -1,18 +1,25 @@
 export default {
 
   create_procedure: $ => prec.right(seq(
-    $.keyword_create,
-    optional($._or_replace),
-    // mariadb/mysql
-    optional(seq($.keyword_definer, '=', $._account)),
-    $.keyword_procedure,
-    optional($._if_not_exists),
+    $._create_procedure_head,
     $.object_reference,
     optional($.function_arguments),
     repeat($._function_characteristic),
     $.procedure_body,
     repeat($._function_characteristic),
   )),
+
+  // CREATE [OR REPLACE] [DEFINER = user] PROCEDURE [IF NOT EXISTS]: one hidden rule (shared
+  // with the MySQL routine after `DELIMITER x`), so its optional words do not multiply the
+  // states of the rest of the statement
+  _create_procedure_head: $ => seq(
+    $.keyword_create,
+    optional($._or_replace),
+    // mariadb/mysql
+    optional(seq($.keyword_definer, '=', $._account)),
+    $.keyword_procedure,
+    optional($._if_not_exists),
+  ),
 
   procedure_body: $ => choice(
     // BEGIN ATOMIC block (SQL standard)

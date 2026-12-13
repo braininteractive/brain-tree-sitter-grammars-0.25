@@ -251,8 +251,10 @@ module.exports = function defineGrammar(dialect) {
         )),
       ),
 
+      // As in the JavaScript grammar (fork.21 there), a call may be the target of `=`
+      // (`f() = 1`): tsc parses it and reports the target only when checking.
       assignment_expression: $ => prec.right('assign', seq(
-        field('left', choice($.parenthesized_expression, $._lhs_expression)),
+        field('left', choice($.parenthesized_expression, $._lhs_expression, $.call_expression)),
         '=',
         field('right', $.expression),
       )),
@@ -349,6 +351,7 @@ module.exports = function defineGrammar(dialect) {
           field('left', choice(
             $._lhs_expression,
             $.parenthesized_expression,
+            $.call_expression,
           )),
           seq(
             field('kind', 'var'),
@@ -369,8 +372,19 @@ module.exports = function defineGrammar(dialect) {
               $._destructuring_pattern,
             )),
           ),
+          // `for (using of of)` is not a declaration (ECMAScript: [lookahead ≠ using of]; tsc:
+          // nextTokenIsBindingIdentifierOrStartOfDestructuringOnSameLineDisallowOf): `using` is the
+          // left-hand side there. `await using of` declares `of`.
           seq(
-            optional('await'),
+            field('kind', 'using'),
+            field('left', choice(
+              $.identifier,
+              alias('as', $.identifier),
+              $._destructuring_pattern,
+            )),
+          ),
+          seq(
+            'await',
             field('kind', 'using'),
             field('left', choice(
               $.identifier,
@@ -446,7 +460,9 @@ module.exports = function defineGrammar(dialect) {
           $.import_require_clause,
           field('source', $.string),
         ),
-        optional($.import_attribute),
+        // As in the JavaScript grammar: `with` attributes may start on the next line (tsc too;
+        // `assert` may not, as in tsc).
+        optional(choice($.import_attribute, $._import_attribute_follows)),
         // As in the JavaScript grammar: no expression ends an import, so a line starting with a
         // template, a regex or a sign is the next statement.
         $._declaration_semicolon,

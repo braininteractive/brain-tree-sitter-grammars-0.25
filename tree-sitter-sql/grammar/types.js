@@ -36,7 +36,8 @@ export default {
         $.nvarchar,
         $.numeric,
         $.keyword_string,
-        $.keyword_text,
+        // MySQL: TEXT(n)
+        seq($.keyword_text, optional(wrapped_in_parenthesis(field('size', alias($._natural_number, $.literal))))),
 
         $.keyword_uuid,
 

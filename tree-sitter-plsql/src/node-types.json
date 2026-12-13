@@ -88,6 +88,46 @@
     }
   },
   {
+    "type": "aggregate_clause",
+    "named": true,
+    "fields": {
+      "implementation_type": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_aggregate",
+          "named": true
+        },
+        {
+          "type": "kw_using",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "alter_attribute_definition",
     "named": true,
     "fields": {},
@@ -315,6 +355,236 @@
         },
         {
           "type": "reuse_settings",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "alter_index",
+    "named": true,
+    "fields": {
+      "index_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "tablespace": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "kw_alter",
+          "named": true
+        },
+        {
+          "type": "kw_cache",
+          "named": true
+        },
+        {
+          "type": "kw_coalesce",
+          "named": true
+        },
+        {
+          "type": "kw_compile",
+          "named": true
+        },
+        {
+          "type": "kw_compress",
+          "named": true
+        },
+        {
+          "type": "kw_compute",
+          "named": true
+        },
+        {
+          "type": "kw_creation",
+          "named": true
+        },
+        {
+          "type": "kw_deferred",
+          "named": true
+        },
+        {
+          "type": "kw_disable",
+          "named": true
+        },
+        {
+          "type": "kw_enable",
+          "named": true
+        },
+        {
+          "type": "kw_heap",
+          "named": true
+        },
+        {
+          "type": "kw_immediate",
+          "named": true
+        },
+        {
+          "type": "kw_index",
+          "named": true
+        },
+        {
+          "type": "kw_initrans",
+          "named": true
+        },
+        {
+          "type": "kw_invisible",
+          "named": true
+        },
+        {
+          "type": "kw_local",
+          "named": true
+        },
+        {
+          "type": "kw_logging",
+          "named": true
+        },
+        {
+          "type": "kw_maxtrans",
+          "named": true
+        },
+        {
+          "type": "kw_monitoring",
+          "named": true
+        },
+        {
+          "type": "kw_movement",
+          "named": true
+        },
+        {
+          "type": "kw_nocache",
+          "named": true
+        },
+        {
+          "type": "kw_nocompress",
+          "named": true
+        },
+        {
+          "type": "kw_nologging",
+          "named": true
+        },
+        {
+          "type": "kw_nomonitoring",
+          "named": true
+        },
+        {
+          "type": "kw_noparallel",
+          "named": true
+        },
+        {
+          "type": "kw_nosort",
+          "named": true
+        },
+        {
+          "type": "kw_online",
+          "named": true
+        },
+        {
+          "type": "kw_organization",
+          "named": true
+        },
+        {
+          "type": "kw_parallel",
+          "named": true
+        },
+        {
+          "type": "kw_partition",
+          "named": true
+        },
+        {
+          "type": "kw_pctfree",
+          "named": true
+        },
+        {
+          "type": "kw_pctused",
+          "named": true
+        },
+        {
+          "type": "kw_rebuild",
+          "named": true
+        },
+        {
+          "type": "kw_rename",
+          "named": true
+        },
+        {
+          "type": "kw_reverse",
+          "named": true
+        },
+        {
+          "type": "kw_row",
+          "named": true
+        },
+        {
+          "type": "kw_segment",
+          "named": true
+        },
+        {
+          "type": "kw_statistics",
+          "named": true
+        },
+        {
+          "type": "kw_subpartition",
+          "named": true
+        },
+        {
+          "type": "kw_tablespace",
+          "named": true
+        },
+        {
+          "type": "kw_to",
+          "named": true
+        },
+        {
+          "type": "kw_unusable",
+          "named": true
+        },
+        {
+          "type": "kw_usage",
+          "named": true
+        },
+        {
+          "type": "kw_visible",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "storage_clause",
           "named": true
         }
       ]
@@ -587,6 +857,484 @@
     }
   },
   {
+    "type": "alter_sequence",
+    "named": true,
+    "fields": {
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "sequence_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_alter",
+          "named": true
+        },
+        {
+          "type": "kw_by",
+          "named": true
+        },
+        {
+          "type": "kw_cache",
+          "named": true
+        },
+        {
+          "type": "kw_cycle",
+          "named": true
+        },
+        {
+          "type": "kw_increment",
+          "named": true
+        },
+        {
+          "type": "kw_keep",
+          "named": true
+        },
+        {
+          "type": "kw_maxvalue",
+          "named": true
+        },
+        {
+          "type": "kw_minvalue",
+          "named": true
+        },
+        {
+          "type": "kw_nocache",
+          "named": true
+        },
+        {
+          "type": "kw_nocycle",
+          "named": true
+        },
+        {
+          "type": "kw_nokeep",
+          "named": true
+        },
+        {
+          "type": "kw_nomaxvalue",
+          "named": true
+        },
+        {
+          "type": "kw_nominvalue",
+          "named": true
+        },
+        {
+          "type": "kw_noorder",
+          "named": true
+        },
+        {
+          "type": "kw_order",
+          "named": true
+        },
+        {
+          "type": "kw_sequence",
+          "named": true
+        },
+        {
+          "type": "kw_start",
+          "named": true
+        },
+        {
+          "type": "kw_with",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "alter_session",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "kw_alter",
+          "named": true
+        },
+        {
+          "type": "kw_session",
+          "named": true
+        },
+        {
+          "type": "kw_set",
+          "named": true
+        },
+        {
+          "type": "literal_string",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "alter_system",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "kw_alter",
+          "named": true
+        },
+        {
+          "type": "kw_system",
+          "named": true
+        },
+        {
+          "type": "literal_string",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "alter_table",
+    "named": true,
+    "fields": {
+      "constraint_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "table_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "tablespace": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "column_definition",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "kw_add",
+          "named": true
+        },
+        {
+          "type": "kw_all",
+          "named": true
+        },
+        {
+          "type": "kw_alter",
+          "named": true
+        },
+        {
+          "type": "kw_cache",
+          "named": true
+        },
+        {
+          "type": "kw_cascade",
+          "named": true
+        },
+        {
+          "type": "kw_column",
+          "named": true
+        },
+        {
+          "type": "kw_compress",
+          "named": true
+        },
+        {
+          "type": "kw_compute",
+          "named": true
+        },
+        {
+          "type": "kw_constraint",
+          "named": true
+        },
+        {
+          "type": "kw_constraints",
+          "named": true
+        },
+        {
+          "type": "kw_creation",
+          "named": true
+        },
+        {
+          "type": "kw_deferrable",
+          "named": true
+        },
+        {
+          "type": "kw_deferred",
+          "named": true
+        },
+        {
+          "type": "kw_disable",
+          "named": true
+        },
+        {
+          "type": "kw_drop",
+          "named": true
+        },
+        {
+          "type": "kw_enable",
+          "named": true
+        },
+        {
+          "type": "kw_heap",
+          "named": true
+        },
+        {
+          "type": "kw_immediate",
+          "named": true
+        },
+        {
+          "type": "kw_index",
+          "named": true
+        },
+        {
+          "type": "kw_initially",
+          "named": true
+        },
+        {
+          "type": "kw_initrans",
+          "named": true
+        },
+        {
+          "type": "kw_invisible",
+          "named": true
+        },
+        {
+          "type": "kw_key",
+          "named": true
+        },
+        {
+          "type": "kw_local",
+          "named": true
+        },
+        {
+          "type": "kw_logging",
+          "named": true
+        },
+        {
+          "type": "kw_maxtrans",
+          "named": true
+        },
+        {
+          "type": "kw_modify",
+          "named": true
+        },
+        {
+          "type": "kw_monitoring",
+          "named": true
+        },
+        {
+          "type": "kw_movement",
+          "named": true
+        },
+        {
+          "type": "kw_nocache",
+          "named": true
+        },
+        {
+          "type": "kw_nocompress",
+          "named": true
+        },
+        {
+          "type": "kw_nologging",
+          "named": true
+        },
+        {
+          "type": "kw_nomonitoring",
+          "named": true
+        },
+        {
+          "type": "kw_noparallel",
+          "named": true
+        },
+        {
+          "type": "kw_norely",
+          "named": true
+        },
+        {
+          "type": "kw_nosort",
+          "named": true
+        },
+        {
+          "type": "kw_not",
+          "named": true
+        },
+        {
+          "type": "kw_novalidate",
+          "named": true
+        },
+        {
+          "type": "kw_online",
+          "named": true
+        },
+        {
+          "type": "kw_organization",
+          "named": true
+        },
+        {
+          "type": "kw_parallel",
+          "named": true
+        },
+        {
+          "type": "kw_pctfree",
+          "named": true
+        },
+        {
+          "type": "kw_pctused",
+          "named": true
+        },
+        {
+          "type": "kw_primary",
+          "named": true
+        },
+        {
+          "type": "kw_rely",
+          "named": true
+        },
+        {
+          "type": "kw_rename",
+          "named": true
+        },
+        {
+          "type": "kw_reverse",
+          "named": true
+        },
+        {
+          "type": "kw_row",
+          "named": true
+        },
+        {
+          "type": "kw_segment",
+          "named": true
+        },
+        {
+          "type": "kw_statistics",
+          "named": true
+        },
+        {
+          "type": "kw_table",
+          "named": true
+        },
+        {
+          "type": "kw_tablespace",
+          "named": true
+        },
+        {
+          "type": "kw_to",
+          "named": true
+        },
+        {
+          "type": "kw_triggers",
+          "named": true
+        },
+        {
+          "type": "kw_unique",
+          "named": true
+        },
+        {
+          "type": "kw_validate",
+          "named": true
+        },
+        {
+          "type": "kw_visible",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "out_of_line_constraint",
+          "named": true
+        },
+        {
+          "type": "storage_clause",
+          "named": true
+        },
+        {
+          "type": "using_index_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "alter_trigger",
     "named": true,
     "fields": {
@@ -830,6 +1578,156 @@
     }
   },
   {
+    "type": "analytic_function",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "keep_clause",
+          "named": true
+        },
+        {
+          "type": "over_clause",
+          "named": true
+        },
+        {
+          "type": "ref_call",
+          "named": true
+        },
+        {
+          "type": "within_group_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "analyze_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "identifier_list_repeat",
+          "named": true
+        },
+        {
+          "type": "kw_all",
+          "named": true
+        },
+        {
+          "type": "kw_analyze",
+          "named": true
+        },
+        {
+          "type": "kw_cluster",
+          "named": true
+        },
+        {
+          "type": "kw_compute",
+          "named": true
+        },
+        {
+          "type": "kw_delete",
+          "named": true
+        },
+        {
+          "type": "kw_estimate",
+          "named": true
+        },
+        {
+          "type": "kw_for",
+          "named": true
+        },
+        {
+          "type": "kw_index",
+          "named": true
+        },
+        {
+          "type": "kw_into",
+          "named": true
+        },
+        {
+          "type": "kw_list",
+          "named": true
+        },
+        {
+          "type": "kw_null",
+          "named": true
+        },
+        {
+          "type": "kw_partition",
+          "named": true
+        },
+        {
+          "type": "kw_percent",
+          "named": true
+        },
+        {
+          "type": "kw_rows",
+          "named": true
+        },
+        {
+          "type": "kw_sample",
+          "named": true
+        },
+        {
+          "type": "kw_set",
+          "named": true
+        },
+        {
+          "type": "kw_size",
+          "named": true
+        },
+        {
+          "type": "kw_statistics",
+          "named": true
+        },
+        {
+          "type": "kw_subpartition",
+          "named": true
+        },
+        {
+          "type": "kw_system",
+          "named": true
+        },
+        {
+          "type": "kw_table",
+          "named": true
+        },
+        {
+          "type": "kw_to",
+          "named": true
+        },
+        {
+          "type": "kw_update",
+          "named": true
+        },
+        {
+          "type": "kw_validate",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "referenced_element",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "assignment_statement",
     "named": true,
     "fields": {},
@@ -850,6 +1748,10 @@
           "named": true
         },
         {
+          "type": "ref_call",
+          "named": true
+        },
+        {
           "type": "referenced_element",
           "named": true
         }
@@ -864,6 +1766,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
         {
           "type": "kw_end",
           "named": true
@@ -1046,6 +1952,33 @@
     }
   },
   {
+    "type": "call_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_call",
+          "named": true
+        },
+        {
+          "type": "kw_into",
+          "named": true
+        },
+        {
+          "type": "placeholder",
+          "named": true
+        },
+        {
+          "type": "ref_call",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "case_statement",
     "named": true,
     "fields": {},
@@ -1087,6 +2020,129 @@
         },
         {
           "type": "statement",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "cast_expression",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "bulk_collect_into",
+          "named": true
+        },
+        {
+          "type": "datatype",
+          "named": true
+        },
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "group_by_clause",
+          "named": true
+        },
+        {
+          "type": "having_clause",
+          "named": true
+        },
+        {
+          "type": "hierachical_query_clause",
+          "named": true
+        },
+        {
+          "type": "into_clause",
+          "named": true
+        },
+        {
+          "type": "kw_all",
+          "named": true
+        },
+        {
+          "type": "kw_as",
+          "named": true
+        },
+        {
+          "type": "kw_cast",
+          "named": true
+        },
+        {
+          "type": "kw_conversion",
+          "named": true
+        },
+        {
+          "type": "kw_default",
+          "named": true
+        },
+        {
+          "type": "kw_distinct",
+          "named": true
+        },
+        {
+          "type": "kw_error",
+          "named": true
+        },
+        {
+          "type": "kw_from",
+          "named": true
+        },
+        {
+          "type": "kw_intersect",
+          "named": true
+        },
+        {
+          "type": "kw_minus",
+          "named": true
+        },
+        {
+          "type": "kw_multiset",
+          "named": true
+        },
+        {
+          "type": "kw_on",
+          "named": true
+        },
+        {
+          "type": "kw_select",
+          "named": true
+        },
+        {
+          "type": "kw_union",
+          "named": true
+        },
+        {
+          "type": "kw_unique",
+          "named": true
+        },
+        {
+          "type": "order_by_clause",
+          "named": true
+        },
+        {
+          "type": "row_limiting_clause",
+          "named": true
+        },
+        {
+          "type": "select_list",
+          "named": true
+        },
+        {
+          "type": "table_list",
+          "named": true
+        },
+        {
+          "type": "where_clause",
+          "named": true
+        },
+        {
+          "type": "with_clause",
           "named": true
         }
       ]
@@ -1162,6 +2218,131 @@
     }
   },
   {
+    "type": "column_definition",
+    "named": true,
+    "fields": {
+      "column_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "datatype": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "datatype",
+            "named": true
+          }
+        ]
+      },
+      "default": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "expression",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "identity_clause",
+          "named": true
+        },
+        {
+          "type": "inline_constraint",
+          "named": true
+        },
+        {
+          "type": "kw_default",
+          "named": true
+        },
+        {
+          "type": "kw_invisible",
+          "named": true
+        },
+        {
+          "type": "kw_null",
+          "named": true
+        },
+        {
+          "type": "kw_on",
+          "named": true
+        },
+        {
+          "type": "kw_sort",
+          "named": true
+        },
+        {
+          "type": "kw_visible",
+          "named": true
+        },
+        {
+          "type": "virtual_column_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "comment_on",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_column",
+          "named": true
+        },
+        {
+          "type": "kw_comment",
+          "named": true
+        },
+        {
+          "type": "kw_is",
+          "named": true
+        },
+        {
+          "type": "kw_materialized",
+          "named": true
+        },
+        {
+          "type": "kw_on",
+          "named": true
+        },
+        {
+          "type": "kw_table",
+          "named": true
+        },
+        {
+          "type": "kw_view",
+          "named": true
+        },
+        {
+          "type": "literal_string",
+          "named": true
+        },
+        {
+          "type": "referenced_element",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "compiler_parameter_clause",
     "named": true,
     "fields": {
@@ -1188,7 +2369,15 @@
             "named": false
           },
           {
+            "type": "datetime_literal",
+            "named": true
+          },
+          {
             "type": "float",
+            "named": true
+          },
+          {
+            "type": "interval_literal",
             "named": true
           },
           {
@@ -1243,6 +2432,44 @@
     }
   },
   {
+    "type": "create_directory",
+    "named": true,
+    "fields": {
+      "directory_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "create_obj",
+          "named": true
+        },
+        {
+          "type": "kw_as",
+          "named": true
+        },
+        {
+          "type": "kw_directory",
+          "named": true
+        },
+        {
+          "type": "literal_string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "create_function",
     "named": true,
     "fields": {
@@ -1272,6 +2499,14 @@
       "required": true,
       "types": [
         {
+          "type": "accessible_by_clause",
+          "named": true
+        },
+        {
+          "type": "aggregate_clause",
+          "named": true
+        },
+        {
           "type": "body",
           "named": true
         },
@@ -1292,6 +2527,10 @@
           "named": true
         },
         {
+          "type": "default_collation_clause",
+          "named": true
+        },
+        {
           "type": "end_obj_named",
           "named": true
         },
@@ -1305,6 +2544,10 @@
         },
         {
           "type": "function_definition",
+          "named": true
+        },
+        {
+          "type": "invoker_rights_clause",
           "named": true
         },
         {
@@ -1348,7 +2591,15 @@
           "named": true
         },
         {
+          "type": "parallel_enable_clause",
+          "named": true
+        },
+        {
           "type": "parameter_declaration",
+          "named": true
+        },
+        {
+          "type": "pragma_declaration",
           "named": true
         },
         {
@@ -1360,11 +2611,19 @@
           "named": true
         },
         {
+          "type": "result_cache_clause",
+          "named": true
+        },
+        {
           "type": "return_declaration",
           "named": true
         },
         {
           "type": "sharing_clause",
+          "named": true
+        },
+        {
+          "type": "sql_macro_clause",
           "named": true
         },
         {
@@ -1376,11 +2635,798 @@
           "named": true
         },
         {
+          "type": "type_definition_ref_cursor",
+          "named": true
+        },
+        {
           "type": "type_definition_ref_cursor_return",
           "named": true
         },
         {
           "type": "type_definition_sub",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "create_index",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "create_index_body",
+          "named": true
+        },
+        {
+          "type": "kw_create",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "create_index_body",
+    "named": true,
+    "fields": {
+      "index_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "schema_name": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "table_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "tablespace": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "kw_asc",
+          "named": true
+        },
+        {
+          "type": "kw_bitmap",
+          "named": true
+        },
+        {
+          "type": "kw_cache",
+          "named": true
+        },
+        {
+          "type": "kw_compress",
+          "named": true
+        },
+        {
+          "type": "kw_compute",
+          "named": true
+        },
+        {
+          "type": "kw_creation",
+          "named": true
+        },
+        {
+          "type": "kw_deferred",
+          "named": true
+        },
+        {
+          "type": "kw_desc",
+          "named": true
+        },
+        {
+          "type": "kw_disable",
+          "named": true
+        },
+        {
+          "type": "kw_enable",
+          "named": true
+        },
+        {
+          "type": "kw_heap",
+          "named": true
+        },
+        {
+          "type": "kw_immediate",
+          "named": true
+        },
+        {
+          "type": "kw_index",
+          "named": true
+        },
+        {
+          "type": "kw_initrans",
+          "named": true
+        },
+        {
+          "type": "kw_invisible",
+          "named": true
+        },
+        {
+          "type": "kw_local",
+          "named": true
+        },
+        {
+          "type": "kw_logging",
+          "named": true
+        },
+        {
+          "type": "kw_maxtrans",
+          "named": true
+        },
+        {
+          "type": "kw_monitoring",
+          "named": true
+        },
+        {
+          "type": "kw_movement",
+          "named": true
+        },
+        {
+          "type": "kw_nocache",
+          "named": true
+        },
+        {
+          "type": "kw_nocompress",
+          "named": true
+        },
+        {
+          "type": "kw_nologging",
+          "named": true
+        },
+        {
+          "type": "kw_nomonitoring",
+          "named": true
+        },
+        {
+          "type": "kw_noparallel",
+          "named": true
+        },
+        {
+          "type": "kw_nosort",
+          "named": true
+        },
+        {
+          "type": "kw_on",
+          "named": true
+        },
+        {
+          "type": "kw_online",
+          "named": true
+        },
+        {
+          "type": "kw_organization",
+          "named": true
+        },
+        {
+          "type": "kw_parallel",
+          "named": true
+        },
+        {
+          "type": "kw_pctfree",
+          "named": true
+        },
+        {
+          "type": "kw_pctused",
+          "named": true
+        },
+        {
+          "type": "kw_reverse",
+          "named": true
+        },
+        {
+          "type": "kw_row",
+          "named": true
+        },
+        {
+          "type": "kw_segment",
+          "named": true
+        },
+        {
+          "type": "kw_statistics",
+          "named": true
+        },
+        {
+          "type": "kw_tablespace",
+          "named": true
+        },
+        {
+          "type": "kw_unique",
+          "named": true
+        },
+        {
+          "type": "kw_visible",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "storage_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "create_materialized_view",
+    "named": true,
+    "fields": {
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "tablespace": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "view_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "kw_as",
+          "named": true
+        },
+        {
+          "type": "kw_build",
+          "named": true
+        },
+        {
+          "type": "kw_cache",
+          "named": true
+        },
+        {
+          "type": "kw_commit",
+          "named": true
+        },
+        {
+          "type": "kw_complete",
+          "named": true
+        },
+        {
+          "type": "kw_compress",
+          "named": true
+        },
+        {
+          "type": "kw_compute",
+          "named": true
+        },
+        {
+          "type": "kw_create",
+          "named": true
+        },
+        {
+          "type": "kw_creation",
+          "named": true
+        },
+        {
+          "type": "kw_deferred",
+          "named": true
+        },
+        {
+          "type": "kw_demand",
+          "named": true
+        },
+        {
+          "type": "kw_disable",
+          "named": true
+        },
+        {
+          "type": "kw_enable",
+          "named": true
+        },
+        {
+          "type": "kw_fast",
+          "named": true
+        },
+        {
+          "type": "kw_force",
+          "named": true
+        },
+        {
+          "type": "kw_heap",
+          "named": true
+        },
+        {
+          "type": "kw_immediate",
+          "named": true
+        },
+        {
+          "type": "kw_index",
+          "named": true
+        },
+        {
+          "type": "kw_initrans",
+          "named": true
+        },
+        {
+          "type": "kw_invisible",
+          "named": true
+        },
+        {
+          "type": "kw_key",
+          "named": true
+        },
+        {
+          "type": "kw_local",
+          "named": true
+        },
+        {
+          "type": "kw_logging",
+          "named": true
+        },
+        {
+          "type": "kw_materialized",
+          "named": true
+        },
+        {
+          "type": "kw_maxtrans",
+          "named": true
+        },
+        {
+          "type": "kw_monitoring",
+          "named": true
+        },
+        {
+          "type": "kw_movement",
+          "named": true
+        },
+        {
+          "type": "kw_never",
+          "named": true
+        },
+        {
+          "type": "kw_nocache",
+          "named": true
+        },
+        {
+          "type": "kw_nocompress",
+          "named": true
+        },
+        {
+          "type": "kw_nologging",
+          "named": true
+        },
+        {
+          "type": "kw_nomonitoring",
+          "named": true
+        },
+        {
+          "type": "kw_noparallel",
+          "named": true
+        },
+        {
+          "type": "kw_nosort",
+          "named": true
+        },
+        {
+          "type": "kw_on",
+          "named": true
+        },
+        {
+          "type": "kw_online",
+          "named": true
+        },
+        {
+          "type": "kw_organization",
+          "named": true
+        },
+        {
+          "type": "kw_parallel",
+          "named": true
+        },
+        {
+          "type": "kw_pctfree",
+          "named": true
+        },
+        {
+          "type": "kw_pctused",
+          "named": true
+        },
+        {
+          "type": "kw_prebuilt",
+          "named": true
+        },
+        {
+          "type": "kw_primary",
+          "named": true
+        },
+        {
+          "type": "kw_query",
+          "named": true
+        },
+        {
+          "type": "kw_refresh",
+          "named": true
+        },
+        {
+          "type": "kw_reverse",
+          "named": true
+        },
+        {
+          "type": "kw_rewrite",
+          "named": true
+        },
+        {
+          "type": "kw_row",
+          "named": true
+        },
+        {
+          "type": "kw_rowid",
+          "named": true
+        },
+        {
+          "type": "kw_segment",
+          "named": true
+        },
+        {
+          "type": "kw_statistics",
+          "named": true
+        },
+        {
+          "type": "kw_table",
+          "named": true
+        },
+        {
+          "type": "kw_tablespace",
+          "named": true
+        },
+        {
+          "type": "kw_view",
+          "named": true
+        },
+        {
+          "type": "kw_visible",
+          "named": true
+        },
+        {
+          "type": "kw_with",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "sql_statement_select",
+          "named": true
+        },
+        {
+          "type": "storage_clause",
+          "named": true
+        },
+        {
+          "type": "using_index_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "create_materialized_view_log",
+    "named": true,
+    "fields": {
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "table_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "tablespace": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "kw_cache",
+          "named": true
+        },
+        {
+          "type": "kw_commit",
+          "named": true
+        },
+        {
+          "type": "kw_compress",
+          "named": true
+        },
+        {
+          "type": "kw_compute",
+          "named": true
+        },
+        {
+          "type": "kw_create",
+          "named": true
+        },
+        {
+          "type": "kw_creation",
+          "named": true
+        },
+        {
+          "type": "kw_deferred",
+          "named": true
+        },
+        {
+          "type": "kw_disable",
+          "named": true
+        },
+        {
+          "type": "kw_enable",
+          "named": true
+        },
+        {
+          "type": "kw_excluding",
+          "named": true
+        },
+        {
+          "type": "kw_heap",
+          "named": true
+        },
+        {
+          "type": "kw_id",
+          "named": true
+        },
+        {
+          "type": "kw_immediate",
+          "named": true
+        },
+        {
+          "type": "kw_including",
+          "named": true
+        },
+        {
+          "type": "kw_index",
+          "named": true
+        },
+        {
+          "type": "kw_initrans",
+          "named": true
+        },
+        {
+          "type": "kw_invisible",
+          "named": true
+        },
+        {
+          "type": "kw_key",
+          "named": true
+        },
+        {
+          "type": "kw_local",
+          "named": true
+        },
+        {
+          "type": "kw_log",
+          "named": true
+        },
+        {
+          "type": "kw_logging",
+          "named": true
+        },
+        {
+          "type": "kw_materialized",
+          "named": true
+        },
+        {
+          "type": "kw_maxtrans",
+          "named": true
+        },
+        {
+          "type": "kw_monitoring",
+          "named": true
+        },
+        {
+          "type": "kw_movement",
+          "named": true
+        },
+        {
+          "type": "kw_new",
+          "named": true
+        },
+        {
+          "type": "kw_nocache",
+          "named": true
+        },
+        {
+          "type": "kw_nocompress",
+          "named": true
+        },
+        {
+          "type": "kw_nologging",
+          "named": true
+        },
+        {
+          "type": "kw_nomonitoring",
+          "named": true
+        },
+        {
+          "type": "kw_noparallel",
+          "named": true
+        },
+        {
+          "type": "kw_nosort",
+          "named": true
+        },
+        {
+          "type": "kw_object",
+          "named": true
+        },
+        {
+          "type": "kw_on",
+          "named": true
+        },
+        {
+          "type": "kw_online",
+          "named": true
+        },
+        {
+          "type": "kw_organization",
+          "named": true
+        },
+        {
+          "type": "kw_parallel",
+          "named": true
+        },
+        {
+          "type": "kw_pctfree",
+          "named": true
+        },
+        {
+          "type": "kw_pctused",
+          "named": true
+        },
+        {
+          "type": "kw_primary",
+          "named": true
+        },
+        {
+          "type": "kw_reverse",
+          "named": true
+        },
+        {
+          "type": "kw_row",
+          "named": true
+        },
+        {
+          "type": "kw_rowid",
+          "named": true
+        },
+        {
+          "type": "kw_scn",
+          "named": true
+        },
+        {
+          "type": "kw_segment",
+          "named": true
+        },
+        {
+          "type": "kw_sequence",
+          "named": true
+        },
+        {
+          "type": "kw_statistics",
+          "named": true
+        },
+        {
+          "type": "kw_tablespace",
+          "named": true
+        },
+        {
+          "type": "kw_values",
+          "named": true
+        },
+        {
+          "type": "kw_view",
+          "named": true
+        },
+        {
+          "type": "kw_visible",
+          "named": true
+        },
+        {
+          "type": "kw_with",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "storage_clause",
           "named": true
         }
       ]
@@ -1495,6 +3541,10 @@
           "named": true
         },
         {
+          "type": "pragma_declaration",
+          "named": true
+        },
+        {
           "type": "procedure_declaration",
           "named": true
         },
@@ -1508,6 +3558,10 @@
         },
         {
           "type": "type_definition_record",
+          "named": true
+        },
+        {
+          "type": "type_definition_ref_cursor",
           "named": true
         },
         {
@@ -1550,6 +3604,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "body",
+          "named": true
+        },
         {
           "type": "create_obj",
           "named": true
@@ -1607,6 +3665,10 @@
           "named": true
         },
         {
+          "type": "pragma_declaration",
+          "named": true
+        },
+        {
           "type": "procedure_declaration",
           "named": true
         },
@@ -1624,6 +3686,10 @@
         },
         {
           "type": "type_definition_record",
+          "named": true
+        },
+        {
+          "type": "type_definition_ref_cursor",
           "named": true
         },
         {
@@ -1743,6 +3809,10 @@
           "named": true
         },
         {
+          "type": "pragma_declaration",
+          "named": true
+        },
+        {
           "type": "procedure_declaration",
           "named": true
         },
@@ -1763,11 +3833,499 @@
           "named": true
         },
         {
+          "type": "type_definition_ref_cursor",
+          "named": true
+        },
+        {
           "type": "type_definition_ref_cursor_return",
           "named": true
         },
         {
           "type": "type_definition_sub",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "create_sequence",
+    "named": true,
+    "fields": {
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "sequence_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_by",
+          "named": true
+        },
+        {
+          "type": "kw_cache",
+          "named": true
+        },
+        {
+          "type": "kw_create",
+          "named": true
+        },
+        {
+          "type": "kw_cycle",
+          "named": true
+        },
+        {
+          "type": "kw_increment",
+          "named": true
+        },
+        {
+          "type": "kw_keep",
+          "named": true
+        },
+        {
+          "type": "kw_maxvalue",
+          "named": true
+        },
+        {
+          "type": "kw_minvalue",
+          "named": true
+        },
+        {
+          "type": "kw_nocache",
+          "named": true
+        },
+        {
+          "type": "kw_nocycle",
+          "named": true
+        },
+        {
+          "type": "kw_nokeep",
+          "named": true
+        },
+        {
+          "type": "kw_nomaxvalue",
+          "named": true
+        },
+        {
+          "type": "kw_nominvalue",
+          "named": true
+        },
+        {
+          "type": "kw_noorder",
+          "named": true
+        },
+        {
+          "type": "kw_order",
+          "named": true
+        },
+        {
+          "type": "kw_sequence",
+          "named": true
+        },
+        {
+          "type": "kw_start",
+          "named": true
+        },
+        {
+          "type": "kw_with",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "create_synonym",
+    "named": true,
+    "fields": {
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "synonym_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "create_obj",
+          "named": true
+        },
+        {
+          "type": "kw_for",
+          "named": true
+        },
+        {
+          "type": "kw_public",
+          "named": true
+        },
+        {
+          "type": "kw_synonym",
+          "named": true
+        },
+        {
+          "type": "referenced_element",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "create_table",
+    "named": true,
+    "fields": {
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "table_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "tablespace": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_as",
+          "named": true
+        },
+        {
+          "type": "kw_cache",
+          "named": true
+        },
+        {
+          "type": "kw_commit",
+          "named": true
+        },
+        {
+          "type": "kw_compress",
+          "named": true
+        },
+        {
+          "type": "kw_compute",
+          "named": true
+        },
+        {
+          "type": "kw_create",
+          "named": true
+        },
+        {
+          "type": "kw_creation",
+          "named": true
+        },
+        {
+          "type": "kw_deferred",
+          "named": true
+        },
+        {
+          "type": "kw_delete",
+          "named": true
+        },
+        {
+          "type": "kw_disable",
+          "named": true
+        },
+        {
+          "type": "kw_enable",
+          "named": true
+        },
+        {
+          "type": "kw_global",
+          "named": true
+        },
+        {
+          "type": "kw_heap",
+          "named": true
+        },
+        {
+          "type": "kw_immediate",
+          "named": true
+        },
+        {
+          "type": "kw_index",
+          "named": true
+        },
+        {
+          "type": "kw_initrans",
+          "named": true
+        },
+        {
+          "type": "kw_invisible",
+          "named": true
+        },
+        {
+          "type": "kw_local",
+          "named": true
+        },
+        {
+          "type": "kw_logging",
+          "named": true
+        },
+        {
+          "type": "kw_maxtrans",
+          "named": true
+        },
+        {
+          "type": "kw_monitoring",
+          "named": true
+        },
+        {
+          "type": "kw_movement",
+          "named": true
+        },
+        {
+          "type": "kw_nocache",
+          "named": true
+        },
+        {
+          "type": "kw_nocompress",
+          "named": true
+        },
+        {
+          "type": "kw_nologging",
+          "named": true
+        },
+        {
+          "type": "kw_nomonitoring",
+          "named": true
+        },
+        {
+          "type": "kw_noparallel",
+          "named": true
+        },
+        {
+          "type": "kw_nosort",
+          "named": true
+        },
+        {
+          "type": "kw_on",
+          "named": true
+        },
+        {
+          "type": "kw_online",
+          "named": true
+        },
+        {
+          "type": "kw_organization",
+          "named": true
+        },
+        {
+          "type": "kw_parallel",
+          "named": true
+        },
+        {
+          "type": "kw_pctfree",
+          "named": true
+        },
+        {
+          "type": "kw_pctused",
+          "named": true
+        },
+        {
+          "type": "kw_preserve",
+          "named": true
+        },
+        {
+          "type": "kw_private",
+          "named": true
+        },
+        {
+          "type": "kw_reverse",
+          "named": true
+        },
+        {
+          "type": "kw_row",
+          "named": true
+        },
+        {
+          "type": "kw_rows",
+          "named": true
+        },
+        {
+          "type": "kw_segment",
+          "named": true
+        },
+        {
+          "type": "kw_statistics",
+          "named": true
+        },
+        {
+          "type": "kw_table",
+          "named": true
+        },
+        {
+          "type": "kw_tablespace",
+          "named": true
+        },
+        {
+          "type": "kw_temporary",
+          "named": true
+        },
+        {
+          "type": "kw_visible",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "relational_properties",
+          "named": true
+        },
+        {
+          "type": "sql_statement_select",
+          "named": true
+        },
+        {
+          "type": "storage_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "create_tablespace",
+    "named": true,
+    "fields": {
+      "tablespace_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "file_specification",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "kw_bigfile",
+          "named": true
+        },
+        {
+          "type": "kw_create",
+          "named": true
+        },
+        {
+          "type": "kw_datafile",
+          "named": true
+        },
+        {
+          "type": "kw_default",
+          "named": true
+        },
+        {
+          "type": "kw_logging",
+          "named": true
+        },
+        {
+          "type": "kw_nologging",
+          "named": true
+        },
+        {
+          "type": "kw_online",
+          "named": true
+        },
+        {
+          "type": "kw_smallfile",
+          "named": true
+        },
+        {
+          "type": "kw_tablespace",
+          "named": true
+        },
+        {
+          "type": "kw_tempfile",
+          "named": true
+        },
+        {
+          "type": "kw_temporary",
+          "named": true
+        },
+        {
+          "type": "kw_undo",
+          "named": true
+        },
+        {
+          "type": "size_clause",
+          "named": true
+        },
+        {
+          "type": "storage_clause",
           "named": true
         }
       ]
@@ -2111,6 +4669,10 @@
           "named": true
         },
         {
+          "type": "pragma_declaration",
+          "named": true
+        },
+        {
           "type": "procedure_declaration",
           "named": true
         },
@@ -2140,6 +4702,10 @@
         },
         {
           "type": "type_definition_record",
+          "named": true
+        },
+        {
+          "type": "type_definition_ref_cursor",
           "named": true
         },
         {
@@ -2348,6 +4914,220 @@
         },
         {
           "type": "sharing_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "create_user",
+    "named": true,
+    "fields": {
+      "user_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "kw_account",
+          "named": true
+        },
+        {
+          "type": "kw_all",
+          "named": true
+        },
+        {
+          "type": "kw_alter",
+          "named": true
+        },
+        {
+          "type": "kw_by",
+          "named": true
+        },
+        {
+          "type": "kw_create",
+          "named": true
+        },
+        {
+          "type": "kw_default",
+          "named": true
+        },
+        {
+          "type": "kw_except",
+          "named": true
+        },
+        {
+          "type": "kw_expire",
+          "named": true
+        },
+        {
+          "type": "kw_externally",
+          "named": true
+        },
+        {
+          "type": "kw_globally",
+          "named": true
+        },
+        {
+          "type": "kw_identified",
+          "named": true
+        },
+        {
+          "type": "kw_lock",
+          "named": true
+        },
+        {
+          "type": "kw_none",
+          "named": true
+        },
+        {
+          "type": "kw_on",
+          "named": true
+        },
+        {
+          "type": "kw_password",
+          "named": true
+        },
+        {
+          "type": "kw_profile",
+          "named": true
+        },
+        {
+          "type": "kw_quota",
+          "named": true
+        },
+        {
+          "type": "kw_role",
+          "named": true
+        },
+        {
+          "type": "kw_tablespace",
+          "named": true
+        },
+        {
+          "type": "kw_temporary",
+          "named": true
+        },
+        {
+          "type": "kw_unlimited",
+          "named": true
+        },
+        {
+          "type": "kw_unlock",
+          "named": true
+        },
+        {
+          "type": "kw_user",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "create_view",
+    "named": true,
+    "fields": {
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "view_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "create_obj",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "kw_as",
+          "named": true
+        },
+        {
+          "type": "kw_check",
+          "named": true
+        },
+        {
+          "type": "kw_constraint",
+          "named": true
+        },
+        {
+          "type": "kw_editionable",
+          "named": true
+        },
+        {
+          "type": "kw_force",
+          "named": true
+        },
+        {
+          "type": "kw_no",
+          "named": true
+        },
+        {
+          "type": "kw_noneditionable",
+          "named": true
+        },
+        {
+          "type": "kw_only",
+          "named": true
+        },
+        {
+          "type": "kw_option",
+          "named": true
+        },
+        {
+          "type": "kw_read",
+          "named": true
+        },
+        {
+          "type": "kw_view",
+          "named": true
+        },
+        {
+          "type": "kw_with",
+          "named": true
+        },
+        {
+          "type": "sql_statement_select",
           "named": true
         }
       ]
@@ -2781,6 +5561,29 @@
     }
   },
   {
+    "type": "datetime_literal",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_date",
+          "named": true
+        },
+        {
+          "type": "kw_timestamp",
+          "named": true
+        },
+        {
+          "type": "literal_string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "default_collation_clause",
     "named": true,
     "fields": {},
@@ -2906,11 +5709,45 @@
           "named": true
         },
         {
+          "type": "kw_or",
+          "named": true
+        },
+        {
           "type": "kw_update",
           "named": true
         },
         {
           "type": "referenced_element",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "drop_directory",
+    "named": true,
+    "fields": {
+      "directory_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_directory",
+          "named": true
+        },
+        {
+          "type": "kw_drop",
           "named": true
         }
       ]
@@ -2940,6 +5777,54 @@
     }
   },
   {
+    "type": "drop_index",
+    "named": true,
+    "fields": {
+      "index_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_drop",
+          "named": true
+        },
+        {
+          "type": "kw_force",
+          "named": true
+        },
+        {
+          "type": "kw_index",
+          "named": true
+        },
+        {
+          "type": "kw_online",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "drop_library",
     "named": true,
     "fields": {},
@@ -2957,6 +5842,66 @@
         },
         {
           "type": "kw_library",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "drop_materialized_view",
+    "named": true,
+    "fields": {
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "view_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_drop",
+          "named": true
+        },
+        {
+          "type": "kw_log",
+          "named": true
+        },
+        {
+          "type": "kw_materialized",
+          "named": true
+        },
+        {
+          "type": "kw_on",
+          "named": true
+        },
+        {
+          "type": "kw_preserve",
+          "named": true
+        },
+        {
+          "type": "kw_table",
+          "named": true
+        },
+        {
+          "type": "kw_view",
           "named": true
         }
       ]
@@ -3007,6 +5952,204 @@
         },
         {
           "type": "referenced_element",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "drop_sequence",
+    "named": true,
+    "fields": {
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "sequence_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_drop",
+          "named": true
+        },
+        {
+          "type": "kw_sequence",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "drop_synonym",
+    "named": true,
+    "fields": {
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "synonym_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_drop",
+          "named": true
+        },
+        {
+          "type": "kw_force",
+          "named": true
+        },
+        {
+          "type": "kw_public",
+          "named": true
+        },
+        {
+          "type": "kw_synonym",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "drop_table",
+    "named": true,
+    "fields": {
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "table_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_cascade",
+          "named": true
+        },
+        {
+          "type": "kw_constraints",
+          "named": true
+        },
+        {
+          "type": "kw_drop",
+          "named": true
+        },
+        {
+          "type": "kw_purge",
+          "named": true
+        },
+        {
+          "type": "kw_table",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "drop_tablespace",
+    "named": true,
+    "fields": {
+      "tablespace_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_and",
+          "named": true
+        },
+        {
+          "type": "kw_cascade",
+          "named": true
+        },
+        {
+          "type": "kw_constraints",
+          "named": true
+        },
+        {
+          "type": "kw_contents",
+          "named": true
+        },
+        {
+          "type": "kw_datafiles",
+          "named": true
+        },
+        {
+          "type": "kw_drop",
+          "named": true
+        },
+        {
+          "type": "kw_including",
+          "named": true
+        },
+        {
+          "type": "kw_keep",
+          "named": true
+        },
+        {
+          "type": "kw_tablespace",
           "named": true
         }
       ]
@@ -3094,6 +6237,88 @@
     }
   },
   {
+    "type": "drop_user",
+    "named": true,
+    "fields": {
+      "user_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_cascade",
+          "named": true
+        },
+        {
+          "type": "kw_drop",
+          "named": true
+        },
+        {
+          "type": "kw_user",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "drop_view",
+    "named": true,
+    "fields": {
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "view_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_cascade",
+          "named": true
+        },
+        {
+          "type": "kw_constraints",
+          "named": true
+        },
+        {
+          "type": "kw_drop",
+          "named": true
+        },
+        {
+          "type": "kw_view",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "element_spec",
     "named": true,
     "fields": {},
@@ -3140,11 +6365,39 @@
       "required": true,
       "types": [
         {
+          "type": "body",
+          "named": true
+        },
+        {
+          "type": "cursor_declaration",
+          "named": true
+        },
+        {
+          "type": "cursor_definition",
+          "named": true
+        },
+        {
           "type": "element_spec_is_as_call_spec",
           "named": true
         },
         {
+          "type": "exception_declaration",
+          "named": true
+        },
+        {
+          "type": "function_declaration",
+          "named": true
+        },
+        {
+          "type": "function_definition",
+          "named": true
+        },
+        {
           "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "item_declaration",
           "named": true
         },
         {
@@ -3172,6 +6425,14 @@
           "named": true
         },
         {
+          "type": "kw_is",
+          "named": true
+        },
+        {
+          "type": "kw_nocopy",
+          "named": true
+        },
+        {
           "type": "kw_out",
           "named": true
         },
@@ -3189,6 +6450,38 @@
         },
         {
           "type": "parameter_declaration_element",
+          "named": true
+        },
+        {
+          "type": "pragma_declaration",
+          "named": true
+        },
+        {
+          "type": "procedure_declaration",
+          "named": true
+        },
+        {
+          "type": "procedure_definition",
+          "named": true
+        },
+        {
+          "type": "type_definition_collection",
+          "named": true
+        },
+        {
+          "type": "type_definition_record",
+          "named": true
+        },
+        {
+          "type": "type_definition_ref_cursor",
+          "named": true
+        },
+        {
+          "type": "type_definition_ref_cursor_return",
+          "named": true
+        },
+        {
+          "type": "type_definition_sub",
           "named": true
         }
       ]
@@ -3214,7 +6507,55 @@
       "required": true,
       "types": [
         {
+          "type": "accessible_by_clause",
+          "named": true
+        },
+        {
+          "type": "body",
+          "named": true
+        },
+        {
+          "type": "cursor_declaration",
+          "named": true
+        },
+        {
+          "type": "cursor_definition",
+          "named": true
+        },
+        {
+          "type": "default_collation_clause",
+          "named": true
+        },
+        {
           "type": "element_spec_is_as_call_spec",
+          "named": true
+        },
+        {
+          "type": "exception_declaration",
+          "named": true
+        },
+        {
+          "type": "function_declaration",
+          "named": true
+        },
+        {
+          "type": "function_definition",
+          "named": true
+        },
+        {
+          "type": "invoker_rights_clause",
+          "named": true
+        },
+        {
+          "type": "item_declaration",
+          "named": true
+        },
+        {
+          "type": "kw_as",
+          "named": true
+        },
+        {
+          "type": "kw_deterministic",
           "named": true
         },
         {
@@ -3222,11 +6563,71 @@
           "named": true
         },
         {
+          "type": "kw_is",
+          "named": true
+        },
+        {
+          "type": "kw_parallel_enable",
+          "named": true
+        },
+        {
+          "type": "kw_pipelined",
+          "named": true
+        },
+        {
+          "type": "kw_result_cache",
+          "named": true
+        },
+        {
+          "type": "parallel_enable_clause",
+          "named": true
+        },
+        {
           "type": "parameter_declaration",
           "named": true
         },
         {
+          "type": "pragma_declaration",
+          "named": true
+        },
+        {
+          "type": "procedure_declaration",
+          "named": true
+        },
+        {
+          "type": "procedure_definition",
+          "named": true
+        },
+        {
+          "type": "result_cache_clause",
+          "named": true
+        },
+        {
           "type": "return_declaration",
+          "named": true
+        },
+        {
+          "type": "sql_macro_clause",
+          "named": true
+        },
+        {
+          "type": "type_definition_collection",
+          "named": true
+        },
+        {
+          "type": "type_definition_record",
+          "named": true
+        },
+        {
+          "type": "type_definition_ref_cursor",
+          "named": true
+        },
+        {
+          "type": "type_definition_ref_cursor_return",
+          "named": true
+        },
+        {
+          "type": "type_definition_sub",
           "named": true
         }
       ]
@@ -3365,7 +6766,18 @@
   {
     "type": "end_obj",
     "named": true,
-    "fields": {},
+    "fields": {
+      "label": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": false,
       "required": true,
@@ -3575,6 +6987,69 @@
     }
   },
   {
+    "type": "explain_plan",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "kw_explain",
+          "named": true
+        },
+        {
+          "type": "kw_for",
+          "named": true
+        },
+        {
+          "type": "kw_into",
+          "named": true
+        },
+        {
+          "type": "kw_plan",
+          "named": true
+        },
+        {
+          "type": "kw_set",
+          "named": true
+        },
+        {
+          "type": "literal_string",
+          "named": true
+        },
+        {
+          "type": "referenced_element",
+          "named": true
+        },
+        {
+          "type": "sql_statement_delete",
+          "named": true
+        },
+        {
+          "type": "sql_statement_insert",
+          "named": true
+        },
+        {
+          "type": "sql_statement_merge",
+          "named": true
+        },
+        {
+          "type": "sql_statement_select",
+          "named": true
+        },
+        {
+          "type": "sql_statement_update",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "expression",
     "named": true,
     "fields": {},
@@ -3582,6 +7057,18 @@
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "analytic_function",
+          "named": true
+        },
+        {
+          "type": "cast_expression",
+          "named": true
+        },
+        {
+          "type": "datetime_literal",
+          "named": true
+        },
         {
           "type": "expression",
           "named": true
@@ -3595,6 +7082,10 @@
           "named": true
         },
         {
+          "type": "extract_expression",
+          "named": true
+        },
+        {
           "type": "float",
           "named": true
         },
@@ -3603,7 +7094,23 @@
           "named": true
         },
         {
+          "type": "inquiry_directive",
+          "named": true
+        },
+        {
+          "type": "interval_literal",
+          "named": true
+        },
+        {
+          "type": "kw_all",
+          "named": true
+        },
+        {
           "type": "kw_and",
+          "named": true
+        },
+        {
+          "type": "kw_any",
           "named": true
         },
         {
@@ -3612,6 +7119,14 @@
         },
         {
           "type": "kw_deleting",
+          "named": true
+        },
+        {
+          "type": "kw_escape",
+          "named": true
+        },
+        {
+          "type": "kw_exists",
           "named": true
         },
         {
@@ -3639,6 +7154,18 @@
           "named": true
         },
         {
+          "type": "kw_json",
+          "named": true
+        },
+        {
+          "type": "kw_keys",
+          "named": true
+        },
+        {
+          "type": "kw_lax",
+          "named": true
+        },
+        {
           "type": "kw_like",
           "named": true
         },
@@ -3663,11 +7190,31 @@
           "named": true
         },
         {
+          "type": "kw_some",
+          "named": true
+        },
+        {
+          "type": "kw_strict",
+          "named": true
+        },
+        {
           "type": "kw_true",
           "named": true
         },
         {
+          "type": "kw_unique",
+          "named": true
+        },
+        {
           "type": "kw_updating",
+          "named": true
+        },
+        {
+          "type": "kw_with",
+          "named": true
+        },
+        {
+          "type": "kw_without",
           "named": true
         },
         {
@@ -3679,7 +7226,15 @@
           "named": true
         },
         {
+          "type": "new_expression",
+          "named": true
+        },
+        {
           "type": "number",
+          "named": true
+        },
+        {
+          "type": "outer_join_sign",
           "named": true
         },
         {
@@ -3696,6 +7251,18 @@
         },
         {
           "type": "referenced_element_point_method_call",
+          "named": true
+        },
+        {
+          "type": "subquery_expression",
+          "named": true
+        },
+        {
+          "type": "treat_expression",
+          "named": true
+        },
+        {
+          "type": "unary_expression",
           "named": true
         }
       ]
@@ -3911,6 +7478,44 @@
     }
   },
   {
+    "type": "extract_expression",
+    "named": true,
+    "fields": {
+      "unit": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "kw_day",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "kw_extract",
+          "named": true
+        },
+        {
+          "type": "kw_from",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "fetch_statement",
     "named": true,
     "fields": {},
@@ -3936,6 +7541,10 @@
         },
         {
           "type": "kw_fetch",
+          "named": true
+        },
+        {
+          "type": "ref_call",
           "named": true
         },
         {
@@ -3977,6 +7586,108 @@
     }
   },
   {
+    "type": "file_specification",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_autoextend",
+          "named": true
+        },
+        {
+          "type": "kw_maxsize",
+          "named": true
+        },
+        {
+          "type": "kw_next",
+          "named": true
+        },
+        {
+          "type": "kw_off",
+          "named": true
+        },
+        {
+          "type": "kw_on",
+          "named": true
+        },
+        {
+          "type": "kw_reuse",
+          "named": true
+        },
+        {
+          "type": "kw_size",
+          "named": true
+        },
+        {
+          "type": "kw_unlimited",
+          "named": true
+        },
+        {
+          "type": "literal_string",
+          "named": true
+        },
+        {
+          "type": "size_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "flashback_query_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "kw_and",
+          "named": true
+        },
+        {
+          "type": "kw_as",
+          "named": true
+        },
+        {
+          "type": "kw_between",
+          "named": true
+        },
+        {
+          "type": "kw_maxvalue",
+          "named": true
+        },
+        {
+          "type": "kw_minvalue",
+          "named": true
+        },
+        {
+          "type": "kw_of",
+          "named": true
+        },
+        {
+          "type": "kw_scn",
+          "named": true
+        },
+        {
+          "type": "kw_timestamp",
+          "named": true
+        },
+        {
+          "type": "kw_versions",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "for_loop_statement",
     "named": true,
     "fields": {},
@@ -3984,6 +7695,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
         {
           "type": "iterator",
           "named": true
@@ -4020,6 +7735,10 @@
       "required": true,
       "types": [
         {
+          "type": "for_update_clause_extension",
+          "named": true
+        },
+        {
           "type": "for_update_clause_of",
           "named": true
         },
@@ -4029,6 +7748,37 @@
         },
         {
           "type": "kw_update",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "for_update_clause_extension",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_locked",
+          "named": true
+        },
+        {
+          "type": "kw_nowait",
+          "named": true
+        },
+        {
+          "type": "kw_skip",
+          "named": true
+        },
+        {
+          "type": "kw_wait",
+          "named": true
+        },
+        {
+          "type": "number",
           "named": true
         }
       ]
@@ -4048,6 +7798,197 @@
         },
         {
           "type": "referenced_element",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "forall_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "analytic_function",
+          "named": true
+        },
+        {
+          "type": "cast_expression",
+          "named": true
+        },
+        {
+          "type": "datetime_literal",
+          "named": true
+        },
+        {
+          "type": "execute_immediate",
+          "named": true
+        },
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "expression_base_case_search",
+          "named": true
+        },
+        {
+          "type": "expression_base_case_simple",
+          "named": true
+        },
+        {
+          "type": "extract_expression",
+          "named": true
+        },
+        {
+          "type": "float",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "inquiry_directive",
+          "named": true
+        },
+        {
+          "type": "interval_literal",
+          "named": true
+        },
+        {
+          "type": "kw_and",
+          "named": true
+        },
+        {
+          "type": "kw_between",
+          "named": true
+        },
+        {
+          "type": "kw_by",
+          "named": true
+        },
+        {
+          "type": "kw_exceptions",
+          "named": true
+        },
+        {
+          "type": "kw_false",
+          "named": true
+        },
+        {
+          "type": "kw_forall",
+          "named": true
+        },
+        {
+          "type": "kw_found",
+          "named": true
+        },
+        {
+          "type": "kw_in",
+          "named": true
+        },
+        {
+          "type": "kw_indices",
+          "named": true
+        },
+        {
+          "type": "kw_isopen",
+          "named": true
+        },
+        {
+          "type": "kw_notfound",
+          "named": true
+        },
+        {
+          "type": "kw_null",
+          "named": true
+        },
+        {
+          "type": "kw_of",
+          "named": true
+        },
+        {
+          "type": "kw_rowcount",
+          "named": true
+        },
+        {
+          "type": "kw_save",
+          "named": true
+        },
+        {
+          "type": "kw_true",
+          "named": true
+        },
+        {
+          "type": "kw_values",
+          "named": true
+        },
+        {
+          "type": "literal_list_repeat_min",
+          "named": true
+        },
+        {
+          "type": "literal_string",
+          "named": true
+        },
+        {
+          "type": "new_expression",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "outer_join_sign",
+          "named": true
+        },
+        {
+          "type": "placeholder",
+          "named": true
+        },
+        {
+          "type": "ref_call",
+          "named": true
+        },
+        {
+          "type": "referenced_element",
+          "named": true
+        },
+        {
+          "type": "referenced_element_point_method_call",
+          "named": true
+        },
+        {
+          "type": "sql_statement_delete",
+          "named": true
+        },
+        {
+          "type": "sql_statement_insert",
+          "named": true
+        },
+        {
+          "type": "sql_statement_merge",
+          "named": true
+        },
+        {
+          "type": "sql_statement_update",
+          "named": true
+        },
+        {
+          "type": "subquery_expression",
+          "named": true
+        },
+        {
+          "type": "treat_expression",
+          "named": true
+        },
+        {
+          "type": "unary_expression",
           "named": true
         }
       ]
@@ -4105,6 +8046,10 @@
           "named": true
         },
         {
+          "type": "inheritance_clause",
+          "named": true
+        },
+        {
           "type": "invoker_rights_clause",
           "named": true
         },
@@ -4129,7 +8074,15 @@
           "named": true
         },
         {
+          "type": "kw_member",
+          "named": true
+        },
+        {
           "type": "kw_pipelined",
+          "named": true
+        },
+        {
+          "type": "kw_static",
           "named": true
         },
         {
@@ -4138,6 +8091,10 @@
         },
         {
           "type": "parameter_declaration",
+          "named": true
+        },
+        {
+          "type": "pragma_declaration",
           "named": true
         },
         {
@@ -4162,6 +8119,10 @@
         },
         {
           "type": "type_definition_record",
+          "named": true
+        },
+        {
+          "type": "type_definition_ref_cursor",
           "named": true
         },
         {
@@ -4195,6 +8156,18 @@
       "required": true,
       "types": [
         {
+          "type": "accessible_by_clause",
+          "named": true
+        },
+        {
+          "type": "default_collation_clause",
+          "named": true
+        },
+        {
+          "type": "invoker_rights_clause",
+          "named": true
+        },
+        {
           "type": "kw_deterministic",
           "named": true
         },
@@ -4215,11 +8188,23 @@
           "named": true
         },
         {
+          "type": "parallel_enable_clause",
+          "named": true
+        },
+        {
           "type": "parameter_declaration",
           "named": true
         },
         {
+          "type": "result_cache_clause",
+          "named": true
+        },
+        {
           "type": "return_declaration",
+          "named": true
+        },
+        {
+          "type": "sql_macro_clause",
           "named": true
         }
       ]
@@ -4245,6 +8230,10 @@
       "required": true,
       "types": [
         {
+          "type": "accessible_by_clause",
+          "named": true
+        },
+        {
           "type": "body",
           "named": true
         },
@@ -4261,6 +8250,10 @@
           "named": true
         },
         {
+          "type": "default_collation_clause",
+          "named": true
+        },
+        {
           "type": "exception_declaration",
           "named": true
         },
@@ -4270,6 +8263,10 @@
         },
         {
           "type": "function_definition",
+          "named": true
+        },
+        {
+          "type": "invoker_rights_clause",
           "named": true
         },
         {
@@ -4305,7 +8302,15 @@
           "named": true
         },
         {
+          "type": "parallel_enable_clause",
+          "named": true
+        },
+        {
           "type": "parameter_declaration",
+          "named": true
+        },
+        {
+          "type": "pragma_declaration",
           "named": true
         },
         {
@@ -4317,7 +8322,15 @@
           "named": true
         },
         {
+          "type": "result_cache_clause",
+          "named": true
+        },
+        {
           "type": "return_declaration",
+          "named": true
+        },
+        {
+          "type": "sql_macro_clause",
           "named": true
         },
         {
@@ -4326,6 +8339,10 @@
         },
         {
           "type": "type_definition_record",
+          "named": true
+        },
+        {
+          "type": "type_definition_ref_cursor",
           "named": true
         },
         {
@@ -4348,11 +8365,62 @@
       "required": true,
       "types": [
         {
+          "type": "identifier",
+          "named": true
+        },
+        {
           "type": "kw_goto",
           "named": true
         },
         {
           "type": "label",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "grant_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "kw_admin",
+          "named": true
+        },
+        {
+          "type": "kw_grant",
+          "named": true
+        },
+        {
+          "type": "kw_on",
+          "named": true
+        },
+        {
+          "type": "kw_option",
+          "named": true
+        },
+        {
+          "type": "kw_to",
+          "named": true
+        },
+        {
+          "type": "kw_with",
+          "named": true
+        },
+        {
+          "type": "privilege",
+          "named": true
+        },
+        {
+          "type": "referenced_element",
           "named": true
         }
       ]
@@ -4438,7 +8506,18 @@
   {
     "type": "host_variable",
     "named": true,
-    "fields": {},
+    "fields": {
+      "field": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": false,
       "required": true,
@@ -4465,6 +8544,113 @@
       "types": [
         {
           "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "identity_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_always",
+          "named": true
+        },
+        {
+          "type": "kw_as",
+          "named": true
+        },
+        {
+          "type": "kw_by",
+          "named": true
+        },
+        {
+          "type": "kw_cache",
+          "named": true
+        },
+        {
+          "type": "kw_cycle",
+          "named": true
+        },
+        {
+          "type": "kw_default",
+          "named": true
+        },
+        {
+          "type": "kw_generated",
+          "named": true
+        },
+        {
+          "type": "kw_identity",
+          "named": true
+        },
+        {
+          "type": "kw_increment",
+          "named": true
+        },
+        {
+          "type": "kw_keep",
+          "named": true
+        },
+        {
+          "type": "kw_maxvalue",
+          "named": true
+        },
+        {
+          "type": "kw_minvalue",
+          "named": true
+        },
+        {
+          "type": "kw_nocache",
+          "named": true
+        },
+        {
+          "type": "kw_nocycle",
+          "named": true
+        },
+        {
+          "type": "kw_nokeep",
+          "named": true
+        },
+        {
+          "type": "kw_nomaxvalue",
+          "named": true
+        },
+        {
+          "type": "kw_nominvalue",
+          "named": true
+        },
+        {
+          "type": "kw_noorder",
+          "named": true
+        },
+        {
+          "type": "kw_null",
+          "named": true
+        },
+        {
+          "type": "kw_on",
+          "named": true
+        },
+        {
+          "type": "kw_order",
+          "named": true
+        },
+        {
+          "type": "kw_start",
+          "named": true
+        },
+        {
+          "type": "kw_with",
+          "named": true
+        },
+        {
+          "type": "number",
           "named": true
         }
       ]
@@ -4556,6 +8742,159 @@
     }
   },
   {
+    "type": "inline_constraint",
+    "named": true,
+    "fields": {
+      "constraint_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "kw_check",
+          "named": true
+        },
+        {
+          "type": "kw_constraint",
+          "named": true
+        },
+        {
+          "type": "kw_deferrable",
+          "named": true
+        },
+        {
+          "type": "kw_deferred",
+          "named": true
+        },
+        {
+          "type": "kw_disable",
+          "named": true
+        },
+        {
+          "type": "kw_enable",
+          "named": true
+        },
+        {
+          "type": "kw_immediate",
+          "named": true
+        },
+        {
+          "type": "kw_initially",
+          "named": true
+        },
+        {
+          "type": "kw_key",
+          "named": true
+        },
+        {
+          "type": "kw_norely",
+          "named": true
+        },
+        {
+          "type": "kw_not",
+          "named": true
+        },
+        {
+          "type": "kw_novalidate",
+          "named": true
+        },
+        {
+          "type": "kw_null",
+          "named": true
+        },
+        {
+          "type": "kw_primary",
+          "named": true
+        },
+        {
+          "type": "kw_rely",
+          "named": true
+        },
+        {
+          "type": "kw_unique",
+          "named": true
+        },
+        {
+          "type": "kw_validate",
+          "named": true
+        },
+        {
+          "type": "references_clause",
+          "named": true
+        },
+        {
+          "type": "using_index_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "interval_literal",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_day",
+          "named": true
+        },
+        {
+          "type": "kw_hour",
+          "named": true
+        },
+        {
+          "type": "kw_interval",
+          "named": true
+        },
+        {
+          "type": "kw_minute",
+          "named": true
+        },
+        {
+          "type": "kw_month",
+          "named": true
+        },
+        {
+          "type": "kw_second",
+          "named": true
+        },
+        {
+          "type": "kw_to",
+          "named": true
+        },
+        {
+          "type": "kw_year",
+          "named": true
+        },
+        {
+          "type": "literal_string",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "into_clause",
     "named": true,
     "fields": {},
@@ -4565,6 +8904,10 @@
       "types": [
         {
           "type": "kw_into",
+          "named": true
+        },
+        {
+          "type": "placeholder",
           "named": true
         },
         {
@@ -4762,7 +9105,7 @@
     },
     "children": {
       "multiple": true,
-      "required": false,
+      "required": true,
       "types": [
         {
           "type": "bulk_collect_into",
@@ -4770,6 +9113,10 @@
         },
         {
           "type": "expression",
+          "named": true
+        },
+        {
+          "type": "flashback_query_clause",
           "named": true
         },
         {
@@ -5001,6 +9348,14 @@
           "named": true
         },
         {
+          "type": "pivot_clause",
+          "named": true
+        },
+        {
+          "type": "ref_call",
+          "named": true
+        },
+        {
           "type": "referenced_element",
           "named": true
         },
@@ -5017,7 +9372,19 @@
           "named": true
         },
         {
+          "type": "subquery_expression",
+          "named": true
+        },
+        {
+          "type": "table_collection_expression",
+          "named": true
+        },
+        {
           "type": "table_list",
+          "named": true
+        },
+        {
+          "type": "unpivot_clause",
           "named": true
         },
         {
@@ -5026,6 +9393,37 @@
         },
         {
           "type": "with_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "keep_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_dense_rank",
+          "named": true
+        },
+        {
+          "type": "kw_first",
+          "named": true
+        },
+        {
+          "type": "kw_keep",
+          "named": true
+        },
+        {
+          "type": "kw_last",
+          "named": true
+        },
+        {
+          "type": "order_by_clause",
           "named": true
         }
       ]
@@ -5073,6 +9471,49 @@
     }
   },
   {
+    "type": "literal_list_repeat",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "datetime_literal",
+          "named": true
+        },
+        {
+          "type": "float",
+          "named": true
+        },
+        {
+          "type": "interval_literal",
+          "named": true
+        },
+        {
+          "type": "kw_false",
+          "named": true
+        },
+        {
+          "type": "kw_null",
+          "named": true
+        },
+        {
+          "type": "kw_true",
+          "named": true
+        },
+        {
+          "type": "literal_string",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "literal_list_repeat_min",
     "named": true,
     "fields": {},
@@ -5081,7 +9522,19 @@
       "required": true,
       "types": [
         {
+          "type": "datetime_literal",
+          "named": true
+        },
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
           "type": "float",
+          "named": true
+        },
+        {
+          "type": "interval_literal",
           "named": true
         },
         {
@@ -5199,6 +9652,356 @@
     }
   },
   {
+    "type": "multi_table_element",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "bulk_collect_into",
+          "named": true
+        },
+        {
+          "type": "float",
+          "named": true
+        },
+        {
+          "type": "group_by_clause",
+          "named": true
+        },
+        {
+          "type": "having_clause",
+          "named": true
+        },
+        {
+          "type": "hierachical_query_clause",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "identifier_list_repeat",
+          "named": true
+        },
+        {
+          "type": "into_clause",
+          "named": true
+        },
+        {
+          "type": "kw_access",
+          "named": true
+        },
+        {
+          "type": "kw_all",
+          "named": true
+        },
+        {
+          "type": "kw_badfile",
+          "named": true
+        },
+        {
+          "type": "kw_block",
+          "named": true
+        },
+        {
+          "type": "kw_check",
+          "named": true
+        },
+        {
+          "type": "kw_constraint",
+          "named": true
+        },
+        {
+          "type": "kw_default",
+          "named": true
+        },
+        {
+          "type": "kw_directory",
+          "named": true
+        },
+        {
+          "type": "kw_discardfile",
+          "named": true
+        },
+        {
+          "type": "kw_distinct",
+          "named": true
+        },
+        {
+          "type": "kw_external",
+          "named": true
+        },
+        {
+          "type": "kw_for",
+          "named": true
+        },
+        {
+          "type": "kw_from",
+          "named": true
+        },
+        {
+          "type": "kw_hierarchies",
+          "named": true
+        },
+        {
+          "type": "kw_intersect",
+          "named": true
+        },
+        {
+          "type": "kw_into",
+          "named": true
+        },
+        {
+          "type": "kw_lateral",
+          "named": true
+        },
+        {
+          "type": "kw_limit",
+          "named": true
+        },
+        {
+          "type": "kw_location",
+          "named": true
+        },
+        {
+          "type": "kw_logfile",
+          "named": true
+        },
+        {
+          "type": "kw_minus",
+          "named": true
+        },
+        {
+          "type": "kw_modify",
+          "named": true
+        },
+        {
+          "type": "kw_only",
+          "named": true
+        },
+        {
+          "type": "kw_option",
+          "named": true
+        },
+        {
+          "type": "kw_parameters",
+          "named": true
+        },
+        {
+          "type": "kw_partition",
+          "named": true
+        },
+        {
+          "type": "kw_read",
+          "named": true
+        },
+        {
+          "type": "kw_reject",
+          "named": true
+        },
+        {
+          "type": "kw_sample",
+          "named": true
+        },
+        {
+          "type": "kw_seed",
+          "named": true
+        },
+        {
+          "type": "kw_select",
+          "named": true
+        },
+        {
+          "type": "kw_subpartition",
+          "named": true
+        },
+        {
+          "type": "kw_union",
+          "named": true
+        },
+        {
+          "type": "kw_unique",
+          "named": true
+        },
+        {
+          "type": "kw_unlimited",
+          "named": true
+        },
+        {
+          "type": "kw_with",
+          "named": true
+        },
+        {
+          "type": "literal_string",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "order_by_clause",
+          "named": true
+        },
+        {
+          "type": "referenced_element",
+          "named": true
+        },
+        {
+          "type": "referenced_element_repeat",
+          "named": true
+        },
+        {
+          "type": "row_limiting_clause",
+          "named": true
+        },
+        {
+          "type": "select_list",
+          "named": true
+        },
+        {
+          "type": "subquery_expression",
+          "named": true
+        },
+        {
+          "type": "table_collection_expression",
+          "named": true
+        },
+        {
+          "type": "table_list",
+          "named": true
+        },
+        {
+          "type": "values_clause",
+          "named": true
+        },
+        {
+          "type": "where_clause",
+          "named": true
+        },
+        {
+          "type": "with_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "multi_table_insert",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "bulk_collect_into",
+          "named": true
+        },
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "group_by_clause",
+          "named": true
+        },
+        {
+          "type": "having_clause",
+          "named": true
+        },
+        {
+          "type": "hierachical_query_clause",
+          "named": true
+        },
+        {
+          "type": "into_clause",
+          "named": true
+        },
+        {
+          "type": "kw_all",
+          "named": true
+        },
+        {
+          "type": "kw_distinct",
+          "named": true
+        },
+        {
+          "type": "kw_else",
+          "named": true
+        },
+        {
+          "type": "kw_first",
+          "named": true
+        },
+        {
+          "type": "kw_from",
+          "named": true
+        },
+        {
+          "type": "kw_intersect",
+          "named": true
+        },
+        {
+          "type": "kw_minus",
+          "named": true
+        },
+        {
+          "type": "kw_select",
+          "named": true
+        },
+        {
+          "type": "kw_then",
+          "named": true
+        },
+        {
+          "type": "kw_union",
+          "named": true
+        },
+        {
+          "type": "kw_unique",
+          "named": true
+        },
+        {
+          "type": "kw_when",
+          "named": true
+        },
+        {
+          "type": "multi_table_element",
+          "named": true
+        },
+        {
+          "type": "order_by_clause",
+          "named": true
+        },
+        {
+          "type": "row_limiting_clause",
+          "named": true
+        },
+        {
+          "type": "select_list",
+          "named": true
+        },
+        {
+          "type": "table_list",
+          "named": true
+        },
+        {
+          "type": "where_clause",
+          "named": true
+        },
+        {
+          "type": "with_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "name_name",
     "named": true,
     "fields": {},
@@ -5208,6 +10011,25 @@
       "types": [
         {
           "type": "kw_name",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "new_expression",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_new",
+          "named": true
+        },
+        {
+          "type": "ref_call",
           "named": true
         }
       ]
@@ -5241,6 +10063,10 @@
           "named": true
         },
         {
+          "type": "expression",
+          "named": true
+        },
+        {
           "type": "host_variable",
           "named": true
         },
@@ -5262,6 +10088,10 @@
         },
         {
           "type": "kw_using",
+          "named": true
+        },
+        {
+          "type": "ref_call",
           "named": true
         },
         {
@@ -5361,6 +10191,112 @@
     }
   },
   {
+    "type": "out_of_line_constraint",
+    "named": true,
+    "fields": {
+      "constraint_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "kw_check",
+          "named": true
+        },
+        {
+          "type": "kw_constraint",
+          "named": true
+        },
+        {
+          "type": "kw_deferrable",
+          "named": true
+        },
+        {
+          "type": "kw_deferred",
+          "named": true
+        },
+        {
+          "type": "kw_disable",
+          "named": true
+        },
+        {
+          "type": "kw_enable",
+          "named": true
+        },
+        {
+          "type": "kw_foreign",
+          "named": true
+        },
+        {
+          "type": "kw_immediate",
+          "named": true
+        },
+        {
+          "type": "kw_initially",
+          "named": true
+        },
+        {
+          "type": "kw_key",
+          "named": true
+        },
+        {
+          "type": "kw_norely",
+          "named": true
+        },
+        {
+          "type": "kw_not",
+          "named": true
+        },
+        {
+          "type": "kw_novalidate",
+          "named": true
+        },
+        {
+          "type": "kw_primary",
+          "named": true
+        },
+        {
+          "type": "kw_rely",
+          "named": true
+        },
+        {
+          "type": "kw_unique",
+          "named": true
+        },
+        {
+          "type": "kw_validate",
+          "named": true
+        },
+        {
+          "type": "references_clause",
+          "named": true
+        },
+        {
+          "type": "using_index_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "outer_join_type",
     "named": true,
     "fields": {},
@@ -5388,6 +10324,37 @@
     }
   },
   {
+    "type": "over_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "kw_over",
+          "named": true
+        },
+        {
+          "type": "order_by_clause",
+          "named": true
+        },
+        {
+          "type": "query_partition_clause",
+          "named": true
+        },
+        {
+          "type": "windowing_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "parallel_enable_clause",
     "named": true,
     "fields": {},
@@ -5397,6 +10364,10 @@
       "types": [
         {
           "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "identifier_list_repeat",
           "named": true
         },
         {
@@ -5442,6 +10413,18 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "kw_all",
+          "named": true
+        },
+        {
+          "type": "kw_distinct",
+          "named": true
+        },
+        {
+          "type": "kw_unique",
+          "named": true
+        },
         {
           "type": "parameter_element",
           "named": true
@@ -5495,6 +10478,10 @@
         {
           "type": "kw_out",
           "named": true
+        },
+        {
+          "type": "kw_self",
+          "named": true
         }
       ]
     }
@@ -5507,6 +10494,42 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "kw_both",
+          "named": true
+        },
+        {
+          "type": "kw_conversion",
+          "named": true
+        },
+        {
+          "type": "kw_default",
+          "named": true
+        },
+        {
+          "type": "kw_error",
+          "named": true
+        },
+        {
+          "type": "kw_from",
+          "named": true
+        },
+        {
+          "type": "kw_leading",
+          "named": true
+        },
+        {
+          "type": "kw_on",
+          "named": true
+        },
+        {
+          "type": "kw_trailing",
+          "named": true
+        },
         {
           "type": "parameter_name",
           "named": true
@@ -5542,11 +10565,23 @@
       "required": true,
       "types": [
         {
+          "type": "datetime_literal",
+          "named": true
+        },
+        {
           "type": "expression",
           "named": true
         },
         {
           "type": "float",
+          "named": true
+        },
+        {
+          "type": "interval_literal",
+          "named": true
+        },
+        {
+          "type": "kw_asterisk",
           "named": true
         },
         {
@@ -5585,6 +10620,10 @@
       "required": true,
       "types": [
         {
+          "type": "expression",
+          "named": true
+        },
+        {
           "type": "kw_pipe",
           "named": true
         },
@@ -5594,6 +10633,140 @@
         },
         {
           "type": "referenced_element",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "pivot_clause",
+    "named": true,
+    "fields": {
+      "alias": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "bulk_collect_into",
+          "named": true
+        },
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "group_by_clause",
+          "named": true
+        },
+        {
+          "type": "having_clause",
+          "named": true
+        },
+        {
+          "type": "hierachical_query_clause",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "identifier_list_repeat",
+          "named": true
+        },
+        {
+          "type": "into_clause",
+          "named": true
+        },
+        {
+          "type": "kw_all",
+          "named": true
+        },
+        {
+          "type": "kw_any",
+          "named": true
+        },
+        {
+          "type": "kw_as",
+          "named": true
+        },
+        {
+          "type": "kw_distinct",
+          "named": true
+        },
+        {
+          "type": "kw_for",
+          "named": true
+        },
+        {
+          "type": "kw_from",
+          "named": true
+        },
+        {
+          "type": "kw_in",
+          "named": true
+        },
+        {
+          "type": "kw_intersect",
+          "named": true
+        },
+        {
+          "type": "kw_minus",
+          "named": true
+        },
+        {
+          "type": "kw_pivot",
+          "named": true
+        },
+        {
+          "type": "kw_select",
+          "named": true
+        },
+        {
+          "type": "kw_union",
+          "named": true
+        },
+        {
+          "type": "kw_unique",
+          "named": true
+        },
+        {
+          "type": "kw_xml",
+          "named": true
+        },
+        {
+          "type": "order_by_clause",
+          "named": true
+        },
+        {
+          "type": "row_limiting_clause",
+          "named": true
+        },
+        {
+          "type": "select_list",
+          "named": true
+        },
+        {
+          "type": "table_list",
+          "named": true
+        },
+        {
+          "type": "where_clause",
+          "named": true
+        },
+        {
+          "type": "with_clause",
           "named": true
         }
       ]
@@ -5667,6 +10840,10 @@
           "named": true
         },
         {
+          "type": "pragma_declaration",
+          "named": true
+        },
+        {
           "type": "procedure_declaration",
           "named": true
         },
@@ -5687,11 +10864,60 @@
           "named": true
         },
         {
+          "type": "type_definition_ref_cursor",
+          "named": true
+        },
+        {
           "type": "type_definition_ref_cursor_return",
           "named": true
         },
         {
           "type": "type_definition_sub",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "pragma_declaration",
+    "named": true,
+    "fields": {
+      "pragma_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_pragma",
+          "named": true
+        },
+        {
+          "type": "parameter",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "privilege",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
           "named": true
         }
       ]
@@ -5745,6 +10971,10 @@
           "named": true
         },
         {
+          "type": "inheritance_clause",
+          "named": true
+        },
+        {
           "type": "item_declaration",
           "named": true
         },
@@ -5757,11 +10987,23 @@
           "named": true
         },
         {
+          "type": "kw_member",
+          "named": true
+        },
+        {
           "type": "kw_procedure",
           "named": true
         },
         {
+          "type": "kw_static",
+          "named": true
+        },
+        {
           "type": "parameter_declaration",
+          "named": true
+        },
+        {
+          "type": "pragma_declaration",
           "named": true
         },
         {
@@ -5778,6 +11020,10 @@
         },
         {
           "type": "type_definition_record",
+          "named": true
+        },
+        {
+          "type": "type_definition_ref_cursor",
           "named": true
         },
         {
@@ -5913,6 +11159,10 @@
           "named": true
         },
         {
+          "type": "pragma_declaration",
+          "named": true
+        },
+        {
           "type": "procedure_declaration",
           "named": true
         },
@@ -5929,11 +11179,38 @@
           "named": true
         },
         {
+          "type": "type_definition_ref_cursor",
+          "named": true
+        },
+        {
           "type": "type_definition_ref_cursor_return",
           "named": true
         },
         {
           "type": "type_definition_sub",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "query_partition_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "kw_by",
+          "named": true
+        },
+        {
+          "type": "kw_partition",
           "named": true
         }
       ]
@@ -6112,6 +11389,85 @@
     }
   },
   {
+    "type": "references_clause",
+    "named": true,
+    "fields": {
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "table_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "kw_cascade",
+          "named": true
+        },
+        {
+          "type": "kw_delete",
+          "named": true
+        },
+        {
+          "type": "kw_null",
+          "named": true
+        },
+        {
+          "type": "kw_on",
+          "named": true
+        },
+        {
+          "type": "kw_references",
+          "named": true
+        },
+        {
+          "type": "kw_set",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "relational_properties",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "column_definition",
+          "named": true
+        },
+        {
+          "type": "out_of_line_constraint",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "result_cache_clause",
     "named": true,
     "fields": {},
@@ -6186,6 +11542,41 @@
         },
         {
           "type": "kw_settings",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "revoke_statement",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "kw_from",
+          "named": true
+        },
+        {
+          "type": "kw_on",
+          "named": true
+        },
+        {
+          "type": "kw_revoke",
+          "named": true
+        },
+        {
+          "type": "privilege",
+          "named": true
+        },
+        {
+          "type": "referenced_element",
           "named": true
         }
       ]
@@ -6586,6 +11977,14 @@
           "named": true
         },
         {
+          "type": "subquery_expression",
+          "named": true
+        },
+        {
+          "type": "table_collection_expression",
+          "named": true
+        },
+        {
           "type": "table_list",
           "named": true
         },
@@ -6605,6 +12004,25 @@
     }
   },
   {
+    "type": "size_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "size_unit",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "source_file",
     "named": true,
     "root": true,
@@ -6615,6 +12033,10 @@
       "types": [
         {
           "type": "alter_function",
+          "named": true
+        },
+        {
+          "type": "alter_index",
           "named": true
         },
         {
@@ -6630,6 +12052,22 @@
           "named": true
         },
         {
+          "type": "alter_sequence",
+          "named": true
+        },
+        {
+          "type": "alter_session",
+          "named": true
+        },
+        {
+          "type": "alter_system",
+          "named": true
+        },
+        {
+          "type": "alter_table",
+          "named": true
+        },
+        {
           "type": "alter_trigger",
           "named": true
         },
@@ -6638,7 +12076,31 @@
           "named": true
         },
         {
+          "type": "analyze_statement",
+          "named": true
+        },
+        {
+          "type": "comment_on",
+          "named": true
+        },
+        {
+          "type": "create_directory",
+          "named": true
+        },
+        {
           "type": "create_function",
+          "named": true
+        },
+        {
+          "type": "create_index",
+          "named": true
+        },
+        {
+          "type": "create_materialized_view",
+          "named": true
+        },
+        {
+          "type": "create_materialized_view_log",
           "named": true
         },
         {
@@ -6654,6 +12116,22 @@
           "named": true
         },
         {
+          "type": "create_sequence",
+          "named": true
+        },
+        {
+          "type": "create_synonym",
+          "named": true
+        },
+        {
+          "type": "create_table",
+          "named": true
+        },
+        {
+          "type": "create_tablespace",
+          "named": true
+        },
+        {
           "type": "create_trigger",
           "named": true
         },
@@ -6666,11 +12144,31 @@
           "named": true
         },
         {
+          "type": "create_user",
+          "named": true
+        },
+        {
+          "type": "create_view",
+          "named": true
+        },
+        {
+          "type": "drop_directory",
+          "named": true
+        },
+        {
           "type": "drop_function",
           "named": true
         },
         {
+          "type": "drop_index",
+          "named": true
+        },
+        {
           "type": "drop_library",
+          "named": true
+        },
+        {
+          "type": "drop_materialized_view",
           "named": true
         },
         {
@@ -6679,6 +12177,22 @@
         },
         {
           "type": "drop_procedure",
+          "named": true
+        },
+        {
+          "type": "drop_sequence",
+          "named": true
+        },
+        {
+          "type": "drop_synonym",
+          "named": true
+        },
+        {
+          "type": "drop_table",
+          "named": true
+        },
+        {
+          "type": "drop_tablespace",
           "named": true
         },
         {
@@ -6694,7 +12208,62 @@
           "named": true
         },
         {
+          "type": "drop_user",
+          "named": true
+        },
+        {
+          "type": "drop_view",
+          "named": true
+        },
+        {
+          "type": "explain_plan",
+          "named": true
+        },
+        {
+          "type": "grant_statement",
+          "named": true
+        },
+        {
+          "type": "revoke_statement",
+          "named": true
+        },
+        {
+          "type": "sqlplus_command",
+          "named": true
+        },
+        {
           "type": "statement",
+          "named": true
+        },
+        {
+          "type": "truncate_table",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "sql_macro_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_scalar",
+          "named": true
+        },
+        {
+          "type": "kw_sql_macro",
+          "named": true
+        },
+        {
+          "type": "kw_table",
+          "named": true
+        },
+        {
+          "type": "kw_type",
           "named": true
         }
       ]
@@ -6780,6 +12349,10 @@
         },
         {
           "type": "expression",
+          "named": true
+        },
+        {
+          "type": "flashback_query_clause",
           "named": true
         },
         {
@@ -6995,6 +12568,14 @@
           "named": true
         },
         {
+          "type": "pivot_clause",
+          "named": true
+        },
+        {
+          "type": "ref_call",
+          "named": true
+        },
+        {
           "type": "referenced_element",
           "named": true
         },
@@ -7011,7 +12592,19 @@
           "named": true
         },
         {
+          "type": "subquery_expression",
+          "named": true
+        },
+        {
+          "type": "table_collection_expression",
+          "named": true
+        },
+        {
           "type": "table_list",
+          "named": true
+        },
+        {
+          "type": "unpivot_clause",
           "named": true
         },
         {
@@ -7035,6 +12628,10 @@
       "types": [
         {
           "type": "kw_insert",
+          "named": true
+        },
+        {
+          "type": "multi_table_insert",
           "named": true
         },
         {
@@ -7110,7 +12707,28 @@
   {
     "type": "sql_statement_merge",
     "named": true,
-    "fields": {},
+    "fields": {
+      "alias": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "source_alias": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
       "required": true,
@@ -7268,6 +12886,10 @@
         },
         {
           "type": "kw_comment",
+          "named": true
+        },
+        {
+          "type": "kw_force",
           "named": true
         },
         {
@@ -7498,6 +13120,10 @@
           "named": true
         },
         {
+          "type": "flashback_query_clause",
+          "named": true
+        },
+        {
           "type": "float",
           "named": true
         },
@@ -7710,6 +13336,14 @@
           "named": true
         },
         {
+          "type": "pivot_clause",
+          "named": true
+        },
+        {
+          "type": "ref_call",
+          "named": true
+        },
+        {
           "type": "referenced_element",
           "named": true
         },
@@ -7726,7 +13360,19 @@
           "named": true
         },
         {
+          "type": "subquery_expression",
+          "named": true
+        },
+        {
+          "type": "table_collection_expression",
+          "named": true
+        },
+        {
           "type": "table_list",
+          "named": true
+        },
+        {
+          "type": "unpivot_clause",
           "named": true
         },
         {
@@ -7761,6 +13407,10 @@
           "named": true
         },
         {
+          "type": "call_statement",
+          "named": true
+        },
+        {
           "type": "case_statement",
           "named": true
         },
@@ -7786,6 +13436,10 @@
         },
         {
           "type": "for_loop_statement",
+          "named": true
+        },
+        {
+          "type": "forall_statement",
           "named": true
         },
         {
@@ -7888,6 +13542,69 @@
     }
   },
   {
+    "type": "storage_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_storage",
+          "named": true
+        },
+        {
+          "type": "storage_option",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "storage_option",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "size": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "size_clause",
+            "named": true
+          }
+        ]
+      },
+      "value": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "kw_default",
+            "named": true
+          },
+          {
+            "type": "kw_null",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "streaming_clause",
     "named": true,
     "fields": {},
@@ -7913,6 +13630,188 @@
         },
         {
           "type": "kw_order",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "subquery_expression",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "bulk_collect_into",
+          "named": true
+        },
+        {
+          "type": "group_by_clause",
+          "named": true
+        },
+        {
+          "type": "having_clause",
+          "named": true
+        },
+        {
+          "type": "hierachical_query_clause",
+          "named": true
+        },
+        {
+          "type": "into_clause",
+          "named": true
+        },
+        {
+          "type": "kw_all",
+          "named": true
+        },
+        {
+          "type": "kw_distinct",
+          "named": true
+        },
+        {
+          "type": "kw_from",
+          "named": true
+        },
+        {
+          "type": "kw_intersect",
+          "named": true
+        },
+        {
+          "type": "kw_minus",
+          "named": true
+        },
+        {
+          "type": "kw_select",
+          "named": true
+        },
+        {
+          "type": "kw_union",
+          "named": true
+        },
+        {
+          "type": "kw_unique",
+          "named": true
+        },
+        {
+          "type": "order_by_clause",
+          "named": true
+        },
+        {
+          "type": "row_limiting_clause",
+          "named": true
+        },
+        {
+          "type": "select_list",
+          "named": true
+        },
+        {
+          "type": "table_list",
+          "named": true
+        },
+        {
+          "type": "where_clause",
+          "named": true
+        },
+        {
+          "type": "with_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "table_collection_expression",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "bulk_collect_into",
+          "named": true
+        },
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "group_by_clause",
+          "named": true
+        },
+        {
+          "type": "having_clause",
+          "named": true
+        },
+        {
+          "type": "hierachical_query_clause",
+          "named": true
+        },
+        {
+          "type": "into_clause",
+          "named": true
+        },
+        {
+          "type": "kw_all",
+          "named": true
+        },
+        {
+          "type": "kw_distinct",
+          "named": true
+        },
+        {
+          "type": "kw_from",
+          "named": true
+        },
+        {
+          "type": "kw_intersect",
+          "named": true
+        },
+        {
+          "type": "kw_minus",
+          "named": true
+        },
+        {
+          "type": "kw_select",
+          "named": true
+        },
+        {
+          "type": "kw_table",
+          "named": true
+        },
+        {
+          "type": "kw_union",
+          "named": true
+        },
+        {
+          "type": "kw_unique",
+          "named": true
+        },
+        {
+          "type": "order_by_clause",
+          "named": true
+        },
+        {
+          "type": "row_limiting_clause",
+          "named": true
+        },
+        {
+          "type": "select_list",
+          "named": true
+        },
+        {
+          "type": "table_list",
+          "named": true
+        },
+        {
+          "type": "where_clause",
+          "named": true
+        },
+        {
+          "type": "with_clause",
           "named": true
         }
       ]
@@ -7950,7 +13849,7 @@
     },
     "children": {
       "multiple": true,
-      "required": false,
+      "required": true,
       "types": [
         {
           "type": "bulk_collect_into",
@@ -7958,6 +13857,10 @@
         },
         {
           "type": "expression",
+          "named": true
+        },
+        {
+          "type": "flashback_query_clause",
           "named": true
         },
         {
@@ -8201,6 +14104,14 @@
           "named": true
         },
         {
+          "type": "pivot_clause",
+          "named": true
+        },
+        {
+          "type": "ref_call",
+          "named": true
+        },
+        {
           "type": "referenced_element",
           "named": true
         },
@@ -8217,7 +14128,19 @@
           "named": true
         },
         {
+          "type": "subquery_expression",
+          "named": true
+        },
+        {
+          "type": "table_collection_expression",
+          "named": true
+        },
+        {
           "type": "table_list",
+          "named": true
+        },
+        {
+          "type": "unpivot_clause",
           "named": true
         },
         {
@@ -8226,6 +14149,93 @@
         },
         {
           "type": "with_clause",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "treat_expression",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "datatype",
+          "named": true
+        },
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "kw_as",
+          "named": true
+        },
+        {
+          "type": "kw_ref",
+          "named": true
+        },
+        {
+          "type": "kw_treat",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "truncate_table",
+    "named": true,
+    "fields": {
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "table_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_cascade",
+          "named": true
+        },
+        {
+          "type": "kw_drop",
+          "named": true
+        },
+        {
+          "type": "kw_reuse",
+          "named": true
+        },
+        {
+          "type": "kw_storage",
+          "named": true
+        },
+        {
+          "type": "kw_table",
+          "named": true
+        },
+        {
+          "type": "kw_truncate",
           "named": true
         }
       ]
@@ -8472,6 +14482,48 @@
     }
   },
   {
+    "type": "type_definition_ref_cursor",
+    "named": true,
+    "fields": {
+      "ref_cursor_name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_cursor",
+          "named": true
+        },
+        {
+          "type": "kw_is",
+          "named": true
+        },
+        {
+          "type": "kw_ref",
+          "named": true
+        },
+        {
+          "type": "kw_type",
+          "named": true
+        },
+        {
+          "type": "type_definition_ref_cursor_return",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "type_definition_ref_cursor_return",
     "named": true,
     "fields": {},
@@ -8623,6 +14675,259 @@
     }
   },
   {
+    "type": "unary_expression",
+    "named": true,
+    "fields": {
+      "operand": {
+        "multiple": true,
+        "required": true,
+        "types": [
+          {
+            "type": "%",
+            "named": false
+          },
+          {
+            "type": "(",
+            "named": false
+          },
+          {
+            "type": ")",
+            "named": false
+          },
+          {
+            "type": "+",
+            "named": false
+          },
+          {
+            "type": "-",
+            "named": false
+          },
+          {
+            "type": "analytic_function",
+            "named": true
+          },
+          {
+            "type": "cast_expression",
+            "named": true
+          },
+          {
+            "type": "datetime_literal",
+            "named": true
+          },
+          {
+            "type": "expression",
+            "named": true
+          },
+          {
+            "type": "expression_base_case_search",
+            "named": true
+          },
+          {
+            "type": "expression_base_case_simple",
+            "named": true
+          },
+          {
+            "type": "extract_expression",
+            "named": true
+          },
+          {
+            "type": "float",
+            "named": true
+          },
+          {
+            "type": "inquiry_directive",
+            "named": true
+          },
+          {
+            "type": "interval_literal",
+            "named": true
+          },
+          {
+            "type": "kw_false",
+            "named": true
+          },
+          {
+            "type": "kw_found",
+            "named": true
+          },
+          {
+            "type": "kw_isopen",
+            "named": true
+          },
+          {
+            "type": "kw_notfound",
+            "named": true
+          },
+          {
+            "type": "kw_null",
+            "named": true
+          },
+          {
+            "type": "kw_rowcount",
+            "named": true
+          },
+          {
+            "type": "kw_true",
+            "named": true
+          },
+          {
+            "type": "literal_list_repeat_min",
+            "named": true
+          },
+          {
+            "type": "literal_string",
+            "named": true
+          },
+          {
+            "type": "new_expression",
+            "named": true
+          },
+          {
+            "type": "number",
+            "named": true
+          },
+          {
+            "type": "outer_join_sign",
+            "named": true
+          },
+          {
+            "type": "placeholder",
+            "named": true
+          },
+          {
+            "type": "ref_call",
+            "named": true
+          },
+          {
+            "type": "referenced_element",
+            "named": true
+          },
+          {
+            "type": "referenced_element_point_method_call",
+            "named": true
+          },
+          {
+            "type": "subquery_expression",
+            "named": true
+          },
+          {
+            "type": "treat_expression",
+            "named": true
+          },
+          {
+            "type": "unary_expression",
+            "named": true
+          }
+        ]
+      },
+      "operator": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "+",
+            "named": false
+          },
+          {
+            "type": "-",
+            "named": false
+          },
+          {
+            "type": "kw_connect_by_root",
+            "named": true
+          },
+          {
+            "type": "kw_prior",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "unpivot_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "datetime_literal",
+          "named": true
+        },
+        {
+          "type": "float",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "identifier_list_repeat",
+          "named": true
+        },
+        {
+          "type": "interval_literal",
+          "named": true
+        },
+        {
+          "type": "kw_as",
+          "named": true
+        },
+        {
+          "type": "kw_exclude",
+          "named": true
+        },
+        {
+          "type": "kw_false",
+          "named": true
+        },
+        {
+          "type": "kw_for",
+          "named": true
+        },
+        {
+          "type": "kw_in",
+          "named": true
+        },
+        {
+          "type": "kw_include",
+          "named": true
+        },
+        {
+          "type": "kw_null",
+          "named": true
+        },
+        {
+          "type": "kw_nulls",
+          "named": true
+        },
+        {
+          "type": "kw_true",
+          "named": true
+        },
+        {
+          "type": "kw_unpivot",
+          "named": true
+        },
+        {
+          "type": "literal_list_repeat",
+          "named": true
+        },
+        {
+          "type": "literal_string",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "update_set_clause",
     "named": true,
     "fields": {},
@@ -8670,7 +14975,205 @@
           "named": true
         },
         {
+          "type": "referenced_element",
+          "named": true
+        },
+        {
           "type": "sql_statement_select",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "using_index_clause",
+    "named": true,
+    "fields": {
+      "index_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "schema_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "tablespace": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "create_index_body",
+          "named": true
+        },
+        {
+          "type": "kw_cache",
+          "named": true
+        },
+        {
+          "type": "kw_compress",
+          "named": true
+        },
+        {
+          "type": "kw_compute",
+          "named": true
+        },
+        {
+          "type": "kw_creation",
+          "named": true
+        },
+        {
+          "type": "kw_deferred",
+          "named": true
+        },
+        {
+          "type": "kw_disable",
+          "named": true
+        },
+        {
+          "type": "kw_enable",
+          "named": true
+        },
+        {
+          "type": "kw_heap",
+          "named": true
+        },
+        {
+          "type": "kw_immediate",
+          "named": true
+        },
+        {
+          "type": "kw_index",
+          "named": true
+        },
+        {
+          "type": "kw_initrans",
+          "named": true
+        },
+        {
+          "type": "kw_invisible",
+          "named": true
+        },
+        {
+          "type": "kw_local",
+          "named": true
+        },
+        {
+          "type": "kw_logging",
+          "named": true
+        },
+        {
+          "type": "kw_maxtrans",
+          "named": true
+        },
+        {
+          "type": "kw_monitoring",
+          "named": true
+        },
+        {
+          "type": "kw_movement",
+          "named": true
+        },
+        {
+          "type": "kw_nocache",
+          "named": true
+        },
+        {
+          "type": "kw_nocompress",
+          "named": true
+        },
+        {
+          "type": "kw_nologging",
+          "named": true
+        },
+        {
+          "type": "kw_nomonitoring",
+          "named": true
+        },
+        {
+          "type": "kw_noparallel",
+          "named": true
+        },
+        {
+          "type": "kw_nosort",
+          "named": true
+        },
+        {
+          "type": "kw_online",
+          "named": true
+        },
+        {
+          "type": "kw_organization",
+          "named": true
+        },
+        {
+          "type": "kw_parallel",
+          "named": true
+        },
+        {
+          "type": "kw_pctfree",
+          "named": true
+        },
+        {
+          "type": "kw_pctused",
+          "named": true
+        },
+        {
+          "type": "kw_reverse",
+          "named": true
+        },
+        {
+          "type": "kw_row",
+          "named": true
+        },
+        {
+          "type": "kw_segment",
+          "named": true
+        },
+        {
+          "type": "kw_statistics",
+          "named": true
+        },
+        {
+          "type": "kw_tablespace",
+          "named": true
+        },
+        {
+          "type": "kw_using",
+          "named": true
+        },
+        {
+          "type": "kw_visible",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "storage_clause",
           "named": true
         }
       ]
@@ -8690,6 +15193,45 @@
         },
         {
           "type": "kw_values",
+          "named": true
+        },
+        {
+          "type": "ref_call",
+          "named": true
+        },
+        {
+          "type": "referenced_element",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "virtual_column_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "kw_always",
+          "named": true
+        },
+        {
+          "type": "kw_as",
+          "named": true
+        },
+        {
+          "type": "kw_generated",
+          "named": true
+        },
+        {
+          "type": "kw_virtual",
           "named": true
         }
       ]
@@ -8727,6 +15269,10 @@
           "named": true
         },
         {
+          "type": "identifier",
+          "named": true
+        },
+        {
           "type": "kw_end",
           "named": true
         },
@@ -8744,6 +15290,193 @@
         },
         {
           "type": "statement",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "windowing_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "analytic_function",
+          "named": true
+        },
+        {
+          "type": "cast_expression",
+          "named": true
+        },
+        {
+          "type": "datetime_literal",
+          "named": true
+        },
+        {
+          "type": "expression",
+          "named": true
+        },
+        {
+          "type": "expression_base_case_search",
+          "named": true
+        },
+        {
+          "type": "expression_base_case_simple",
+          "named": true
+        },
+        {
+          "type": "extract_expression",
+          "named": true
+        },
+        {
+          "type": "float",
+          "named": true
+        },
+        {
+          "type": "inquiry_directive",
+          "named": true
+        },
+        {
+          "type": "interval_literal",
+          "named": true
+        },
+        {
+          "type": "kw_and",
+          "named": true
+        },
+        {
+          "type": "kw_between",
+          "named": true
+        },
+        {
+          "type": "kw_current",
+          "named": true
+        },
+        {
+          "type": "kw_exclude",
+          "named": true
+        },
+        {
+          "type": "kw_false",
+          "named": true
+        },
+        {
+          "type": "kw_following",
+          "named": true
+        },
+        {
+          "type": "kw_found",
+          "named": true
+        },
+        {
+          "type": "kw_group",
+          "named": true
+        },
+        {
+          "type": "kw_groups",
+          "named": true
+        },
+        {
+          "type": "kw_isopen",
+          "named": true
+        },
+        {
+          "type": "kw_no",
+          "named": true
+        },
+        {
+          "type": "kw_notfound",
+          "named": true
+        },
+        {
+          "type": "kw_null",
+          "named": true
+        },
+        {
+          "type": "kw_others",
+          "named": true
+        },
+        {
+          "type": "kw_preceding",
+          "named": true
+        },
+        {
+          "type": "kw_range",
+          "named": true
+        },
+        {
+          "type": "kw_row",
+          "named": true
+        },
+        {
+          "type": "kw_rowcount",
+          "named": true
+        },
+        {
+          "type": "kw_rows",
+          "named": true
+        },
+        {
+          "type": "kw_ties",
+          "named": true
+        },
+        {
+          "type": "kw_true",
+          "named": true
+        },
+        {
+          "type": "kw_unbounded",
+          "named": true
+        },
+        {
+          "type": "literal_list_repeat_min",
+          "named": true
+        },
+        {
+          "type": "literal_string",
+          "named": true
+        },
+        {
+          "type": "new_expression",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "outer_join_sign",
+          "named": true
+        },
+        {
+          "type": "placeholder",
+          "named": true
+        },
+        {
+          "type": "ref_call",
+          "named": true
+        },
+        {
+          "type": "referenced_element",
+          "named": true
+        },
+        {
+          "type": "referenced_element_point_method_call",
+          "named": true
+        },
+        {
+          "type": "subquery_expression",
+          "named": true
+        },
+        {
+          "type": "treat_expression",
+          "named": true
+        },
+        {
+          "type": "unary_expression",
           "named": true
         }
       ]
@@ -8788,6 +15521,10 @@
         },
         {
           "type": "function_declaration",
+          "named": true
+        },
+        {
+          "type": "function_definition",
           "named": true
         },
         {
@@ -8959,6 +15696,10 @@
           "named": true
         },
         {
+          "type": "procedure_definition",
+          "named": true
+        },
+        {
           "type": "referenced_element",
           "named": true
         },
@@ -9003,6 +15744,29 @@
         },
         {
           "type": "kw_with",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "within_group_clause",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "kw_group",
+          "named": true
+        },
+        {
+          "type": "kw_within",
+          "named": true
+        },
+        {
+          "type": "order_by_clause",
           "named": true
         }
       ]
@@ -9127,7 +15891,16 @@
     "extra": true
   },
   {
+    "type": "error_directive",
+    "named": true,
+    "extra": true
+  },
+  {
     "type": "float",
+    "named": true
+  },
+  {
+    "type": "inquiry_directive",
     "named": true
   },
   {
@@ -9139,7 +15912,15 @@
     "named": true
   },
   {
+    "type": "kw_account",
+    "named": true
+  },
+  {
     "type": "kw_add",
+    "named": true
+  },
+  {
+    "type": "kw_admin",
     "named": true
   },
   {
@@ -9160,6 +15941,10 @@
   },
   {
     "type": "kw_alter",
+    "named": true
+  },
+  {
+    "type": "kw_always",
     "named": true
   },
   {
@@ -9227,6 +16012,10 @@
     "named": true
   },
   {
+    "type": "kw_autoextend",
+    "named": true
+  },
+  {
     "type": "kw_badfile",
     "named": true
   },
@@ -9251,6 +16040,10 @@
     "named": true
   },
   {
+    "type": "kw_bigfile",
+    "named": true
+  },
+  {
     "type": "kw_binary_double",
     "named": true
   },
@@ -9260,6 +16053,10 @@
   },
   {
     "type": "kw_binary_integer",
+    "named": true
+  },
+  {
+    "type": "kw_bitmap",
     "named": true
   },
   {
@@ -9279,7 +16076,15 @@
     "named": true
   },
   {
+    "type": "kw_both",
+    "named": true
+  },
+  {
     "type": "kw_breadth",
+    "named": true
+  },
+  {
+    "type": "kw_build",
     "named": true
   },
   {
@@ -9299,11 +16104,23 @@
     "named": true
   },
   {
+    "type": "kw_cache",
+    "named": true
+  },
+  {
+    "type": "kw_call",
+    "named": true
+  },
+  {
     "type": "kw_cascade",
     "named": true
   },
   {
     "type": "kw_case",
+    "named": true
+  },
+  {
+    "type": "kw_cast",
     "named": true
   },
   {
@@ -9343,11 +16160,19 @@
     "named": true
   },
   {
+    "type": "kw_coalesce",
+    "named": true
+  },
+  {
     "type": "kw_collation",
     "named": true
   },
   {
     "type": "kw_collect",
+    "named": true
+  },
+  {
+    "type": "kw_column",
     "named": true
   },
   {
@@ -9367,11 +16192,27 @@
     "named": true
   },
   {
+    "type": "kw_complete",
+    "named": true
+  },
+  {
     "type": "kw_compound",
     "named": true
   },
   {
+    "type": "kw_compress",
+    "named": true
+  },
+  {
+    "type": "kw_compute",
+    "named": true
+  },
+  {
     "type": "kw_connect",
+    "named": true
+  },
+  {
+    "type": "kw_connect_by_root",
     "named": true
   },
   {
@@ -9380,6 +16221,10 @@
   },
   {
     "type": "kw_constraint",
+    "named": true
+  },
+  {
+    "type": "kw_constraints",
     "named": true
   },
   {
@@ -9395,11 +16240,19 @@
     "named": true
   },
   {
+    "type": "kw_contents",
+    "named": true
+  },
+  {
     "type": "kw_context",
     "named": true
   },
   {
     "type": "kw_continue",
+    "named": true
+  },
+  {
+    "type": "kw_conversion",
     "named": true
   },
   {
@@ -9415,11 +16268,19 @@
     "named": true
   },
   {
+    "type": "kw_creation",
+    "named": true
+  },
+  {
     "type": "kw_cross",
     "named": true
   },
   {
     "type": "kw_crossedition",
+    "named": true
+  },
+  {
+    "type": "kw_current",
     "named": true
   },
   {
@@ -9440,6 +16301,14 @@
   },
   {
     "type": "kw_database",
+    "named": true
+  },
+  {
+    "type": "kw_datafile",
+    "named": true
+  },
+  {
+    "type": "kw_datafiles",
     "named": true
   },
   {
@@ -9487,6 +16356,14 @@
     "named": true
   },
   {
+    "type": "kw_deferrable",
+    "named": true
+  },
+  {
+    "type": "kw_deferred",
+    "named": true
+  },
+  {
     "type": "kw_definer",
     "named": true
   },
@@ -9496,6 +16373,14 @@
   },
   {
     "type": "kw_deleting",
+    "named": true
+  },
+  {
+    "type": "kw_demand",
+    "named": true
+  },
+  {
+    "type": "kw_dense_rank",
     "named": true
   },
   {
@@ -9571,7 +16456,23 @@
     "named": true
   },
   {
+    "type": "kw_error",
+    "named": true
+  },
+  {
     "type": "kw_errors",
+    "named": true
+  },
+  {
+    "type": "kw_escape",
+    "named": true
+  },
+  {
+    "type": "kw_estimate",
+    "named": true
+  },
+  {
+    "type": "kw_except",
     "named": true
   },
   {
@@ -9580,6 +16481,14 @@
   },
   {
     "type": "kw_exceptions",
+    "named": true
+  },
+  {
+    "type": "kw_exclude",
+    "named": true
+  },
+  {
+    "type": "kw_excluding",
     "named": true
   },
   {
@@ -9595,6 +16504,14 @@
     "named": true
   },
   {
+    "type": "kw_expire",
+    "named": true
+  },
+  {
+    "type": "kw_explain",
+    "named": true
+  },
+  {
     "type": "kw_extend",
     "named": true
   },
@@ -9603,11 +16520,23 @@
     "named": true
   },
   {
+    "type": "kw_externally",
+    "named": true
+  },
+  {
+    "type": "kw_extract",
+    "named": true
+  },
+  {
     "type": "kw_fact",
     "named": true
   },
   {
     "type": "kw_false",
+    "named": true
+  },
+  {
+    "type": "kw_fast",
     "named": true
   },
   {
@@ -9631,6 +16560,10 @@
     "named": true
   },
   {
+    "type": "kw_following",
+    "named": true
+  },
+  {
     "type": "kw_follows",
     "named": true
   },
@@ -9639,7 +16572,15 @@
     "named": true
   },
   {
+    "type": "kw_forall",
+    "named": true
+  },
+  {
     "type": "kw_force",
+    "named": true
+  },
+  {
+    "type": "kw_foreign",
     "named": true
   },
   {
@@ -9663,6 +16604,18 @@
     "named": true
   },
   {
+    "type": "kw_generated",
+    "named": true
+  },
+  {
+    "type": "kw_global",
+    "named": true
+  },
+  {
+    "type": "kw_globally",
+    "named": true
+  },
+  {
     "type": "kw_goto",
     "named": true
   },
@@ -9675,6 +16628,10 @@
     "named": true
   },
   {
+    "type": "kw_groups",
+    "named": true
+  },
+  {
     "type": "kw_hash",
     "named": true
   },
@@ -9683,7 +16640,27 @@
     "named": true
   },
   {
+    "type": "kw_heap",
+    "named": true
+  },
+  {
     "type": "kw_hierarchies",
+    "named": true
+  },
+  {
+    "type": "kw_hour",
+    "named": true
+  },
+  {
+    "type": "kw_id",
+    "named": true
+  },
+  {
+    "type": "kw_identified",
+    "named": true
+  },
+  {
+    "type": "kw_identity",
     "named": true
   },
   {
@@ -9703,7 +16680,15 @@
     "named": true
   },
   {
+    "type": "kw_include",
+    "named": true
+  },
+  {
     "type": "kw_including",
+    "named": true
+  },
+  {
+    "type": "kw_increment",
     "named": true
   },
   {
@@ -9716,6 +16701,14 @@
   },
   {
     "type": "kw_indices",
+    "named": true
+  },
+  {
+    "type": "kw_initially",
+    "named": true
+  },
+  {
+    "type": "kw_initrans",
     "named": true
   },
   {
@@ -9763,6 +16756,10 @@
     "named": true
   },
   {
+    "type": "kw_invisible",
+    "named": true
+  },
+  {
     "type": "kw_is",
     "named": true
   },
@@ -9780,6 +16777,10 @@
   },
   {
     "type": "kw_join",
+    "named": true
+  },
+  {
+    "type": "kw_json",
     "named": true
   },
   {
@@ -9803,6 +16804,18 @@
     "named": true
   },
   {
+    "type": "kw_keep",
+    "named": true
+  },
+  {
+    "type": "kw_key",
+    "named": true
+  },
+  {
+    "type": "kw_keys",
+    "named": true
+  },
+  {
     "type": "kw_language",
     "named": true
   },
@@ -9812,6 +16825,14 @@
   },
   {
     "type": "kw_lateral",
+    "named": true
+  },
+  {
+    "type": "kw_lax",
+    "named": true
+  },
+  {
+    "type": "kw_leading",
     "named": true
   },
   {
@@ -9839,6 +16860,10 @@
     "named": true
   },
   {
+    "type": "kw_list",
+    "named": true
+  },
+  {
     "type": "kw_local",
     "named": true
   },
@@ -9851,11 +16876,19 @@
     "named": true
   },
   {
+    "type": "kw_locked",
+    "named": true
+  },
+  {
     "type": "kw_log",
     "named": true
   },
   {
     "type": "kw_logfile",
+    "named": true
+  },
+  {
+    "type": "kw_logging",
     "named": true
   },
   {
@@ -9883,7 +16916,23 @@
     "named": true
   },
   {
+    "type": "kw_materialized",
+    "named": true
+  },
+  {
     "type": "kw_maxlen",
+    "named": true
+  },
+  {
+    "type": "kw_maxsize",
+    "named": true
+  },
+  {
+    "type": "kw_maxtrans",
+    "named": true
+  },
+  {
+    "type": "kw_maxvalue",
     "named": true
   },
   {
@@ -9911,6 +16960,14 @@
     "named": true
   },
   {
+    "type": "kw_minute",
+    "named": true
+  },
+  {
+    "type": "kw_minvalue",
+    "named": true
+  },
+  {
     "type": "kw_mode",
     "named": true
   },
@@ -9919,7 +16976,19 @@
     "named": true
   },
   {
+    "type": "kw_monitoring",
+    "named": true
+  },
+  {
     "type": "kw_month",
+    "named": true
+  },
+  {
+    "type": "kw_movement",
+    "named": true
+  },
+  {
+    "type": "kw_multiset",
     "named": true
   },
   {
@@ -9951,6 +17020,10 @@
     "named": true
   },
   {
+    "type": "kw_never",
+    "named": true
+  },
+  {
     "type": "kw_new",
     "named": true
   },
@@ -9959,7 +17032,19 @@
     "named": true
   },
   {
+    "type": "kw_no",
+    "named": true
+  },
+  {
     "type": "kw_noaudit",
+    "named": true
+  },
+  {
+    "type": "kw_nocache",
+    "named": true
+  },
+  {
+    "type": "kw_nocompress",
     "named": true
   },
   {
@@ -9971,6 +17056,26 @@
     "named": true
   },
   {
+    "type": "kw_nokeep",
+    "named": true
+  },
+  {
+    "type": "kw_nologging",
+    "named": true
+  },
+  {
+    "type": "kw_nomaxvalue",
+    "named": true
+  },
+  {
+    "type": "kw_nominvalue",
+    "named": true
+  },
+  {
+    "type": "kw_nomonitoring",
+    "named": true
+  },
+  {
     "type": "kw_none",
     "named": true
   },
@@ -9979,11 +17084,31 @@
     "named": true
   },
   {
+    "type": "kw_noorder",
+    "named": true
+  },
+  {
+    "type": "kw_noparallel",
+    "named": true
+  },
+  {
+    "type": "kw_norely",
+    "named": true
+  },
+  {
+    "type": "kw_nosort",
+    "named": true
+  },
+  {
     "type": "kw_not",
     "named": true
   },
   {
     "type": "kw_notfound",
+    "named": true
+  },
+  {
+    "type": "kw_novalidate",
     "named": true
   },
   {
@@ -10019,6 +17144,10 @@
     "named": true
   },
   {
+    "type": "kw_off",
+    "named": true
+  },
+  {
     "type": "kw_offset",
     "named": true
   },
@@ -10032,6 +17161,10 @@
   },
   {
     "type": "kw_on",
+    "named": true
+  },
+  {
+    "type": "kw_online",
     "named": true
   },
   {
@@ -10055,6 +17188,10 @@
     "named": true
   },
   {
+    "type": "kw_organization",
+    "named": true
+  },
+  {
     "type": "kw_others",
     "named": true
   },
@@ -10067,6 +17204,10 @@
     "named": true
   },
   {
+    "type": "kw_over",
+    "named": true
+  },
+  {
     "type": "kw_overriding",
     "named": true
   },
@@ -10076,6 +17217,10 @@
   },
   {
     "type": "kw_pairs",
+    "named": true
+  },
+  {
+    "type": "kw_parallel",
     "named": true
   },
   {
@@ -10095,6 +17240,18 @@
     "named": true
   },
   {
+    "type": "kw_password",
+    "named": true
+  },
+  {
+    "type": "kw_pctfree",
+    "named": true
+  },
+  {
+    "type": "kw_pctused",
+    "named": true
+  },
+  {
     "type": "kw_percent",
     "named": true
   },
@@ -10108,6 +17265,14 @@
   },
   {
     "type": "kw_pipelined",
+    "named": true
+  },
+  {
+    "type": "kw_pivot",
+    "named": true
+  },
+  {
+    "type": "kw_plan",
     "named": true
   },
   {
@@ -10127,7 +17292,19 @@
     "named": true
   },
   {
+    "type": "kw_pragma",
+    "named": true
+  },
+  {
+    "type": "kw_prebuilt",
+    "named": true
+  },
+  {
     "type": "kw_precedes",
+    "named": true
+  },
+  {
+    "type": "kw_preceding",
     "named": true
   },
   {
@@ -10135,11 +17312,43 @@
     "named": true
   },
   {
+    "type": "kw_preserve",
+    "named": true
+  },
+  {
+    "type": "kw_primary",
+    "named": true
+  },
+  {
     "type": "kw_prior",
     "named": true
   },
   {
+    "type": "kw_private",
+    "named": true
+  },
+  {
     "type": "kw_procedure",
+    "named": true
+  },
+  {
+    "type": "kw_profile",
+    "named": true
+  },
+  {
+    "type": "kw_public",
+    "named": true
+  },
+  {
+    "type": "kw_purge",
+    "named": true
+  },
+  {
+    "type": "kw_query",
+    "named": true
+  },
+  {
+    "type": "kw_quota",
     "named": true
   },
   {
@@ -10163,7 +17372,15 @@
     "named": true
   },
   {
+    "type": "kw_rebuild",
+    "named": true
+  },
+  {
     "type": "kw_record",
+    "named": true
+  },
+  {
+    "type": "kw_ref",
     "named": true
   },
   {
@@ -10171,7 +17388,15 @@
     "named": true
   },
   {
+    "type": "kw_references",
+    "named": true
+  },
+  {
     "type": "kw_referencing",
+    "named": true
+  },
+  {
+    "type": "kw_refresh",
     "named": true
   },
   {
@@ -10180,6 +17405,10 @@
   },
   {
     "type": "kw_relies_on",
+    "named": true
+  },
+  {
+    "type": "kw_rely",
     "named": true
   },
   {
@@ -10227,7 +17456,15 @@
     "named": true
   },
   {
+    "type": "kw_rewrite",
+    "named": true
+  },
+  {
     "type": "kw_right",
+    "named": true
+  },
+  {
+    "type": "kw_role",
     "named": true
   },
   {
@@ -10255,11 +17492,23 @@
     "named": true
   },
   {
+    "type": "kw_save",
+    "named": true
+  },
+  {
     "type": "kw_savepoint",
     "named": true
   },
   {
+    "type": "kw_scalar",
+    "named": true
+  },
+  {
     "type": "kw_schema",
+    "named": true
+  },
+  {
+    "type": "kw_scn",
     "named": true
   },
   {
@@ -10299,11 +17548,19 @@
     "named": true
   },
   {
+    "type": "kw_sequence",
+    "named": true
+  },
+  {
     "type": "kw_serializable",
     "named": true
   },
   {
     "type": "kw_servererror",
+    "named": true
+  },
+  {
+    "type": "kw_session",
     "named": true
   },
   {
@@ -10343,11 +17600,35 @@
     "named": true
   },
   {
+    "type": "kw_size",
+    "named": true
+  },
+  {
+    "type": "kw_skip",
+    "named": true
+  },
+  {
+    "type": "kw_smallfile",
+    "named": true
+  },
+  {
     "type": "kw_smallint",
     "named": true
   },
   {
+    "type": "kw_some",
+    "named": true
+  },
+  {
+    "type": "kw_sort",
+    "named": true
+  },
+  {
     "type": "kw_specification",
+    "named": true
+  },
+  {
+    "type": "kw_sql_macro",
     "named": true
   },
   {
@@ -10368,6 +17649,14 @@
   },
   {
     "type": "kw_statistics",
+    "named": true
+  },
+  {
+    "type": "kw_storage",
+    "named": true
+  },
+  {
+    "type": "kw_strict",
     "named": true
   },
   {
@@ -10395,7 +17684,15 @@
     "named": true
   },
   {
+    "type": "kw_synonym",
+    "named": true
+  },
+  {
     "type": "kw_sys",
+    "named": true
+  },
+  {
+    "type": "kw_system",
     "named": true
   },
   {
@@ -10403,7 +17700,19 @@
     "named": true
   },
   {
+    "type": "kw_tablespace",
+    "named": true
+  },
+  {
     "type": "kw_tdo",
+    "named": true
+  },
+  {
+    "type": "kw_tempfile",
+    "named": true
+  },
+  {
+    "type": "kw_temporary",
     "named": true
   },
   {
@@ -10427,11 +17736,23 @@
     "named": true
   },
   {
+    "type": "kw_trailing",
+    "named": true
+  },
+  {
     "type": "kw_transaction",
     "named": true
   },
   {
+    "type": "kw_treat",
+    "named": true
+  },
+  {
     "type": "kw_trigger",
+    "named": true
+  },
+  {
+    "type": "kw_triggers",
     "named": true
   },
   {
@@ -10451,7 +17772,15 @@
     "named": true
   },
   {
+    "type": "kw_unbounded",
+    "named": true
+  },
+  {
     "type": "kw_under",
+    "named": true
+  },
+  {
+    "type": "kw_undo",
     "named": true
   },
   {
@@ -10467,7 +17796,19 @@
     "named": true
   },
   {
+    "type": "kw_unlock",
+    "named": true
+  },
+  {
+    "type": "kw_unpivot",
+    "named": true
+  },
+  {
     "type": "kw_unplug",
+    "named": true
+  },
+  {
+    "type": "kw_unusable",
     "named": true
   },
   {
@@ -10487,7 +17828,15 @@
     "named": true
   },
   {
+    "type": "kw_usage",
+    "named": true
+  },
+  {
     "type": "kw_use",
+    "named": true
+  },
+  {
+    "type": "kw_user",
     "named": true
   },
   {
@@ -10527,7 +17876,19 @@
     "named": true
   },
   {
+    "type": "kw_versions",
+    "named": true
+  },
+  {
     "type": "kw_view",
+    "named": true
+  },
+  {
+    "type": "kw_virtual",
+    "named": true
+  },
+  {
+    "type": "kw_visible",
     "named": true
   },
   {
@@ -10551,11 +17912,23 @@
     "named": true
   },
   {
+    "type": "kw_within",
+    "named": true
+  },
+  {
+    "type": "kw_without",
+    "named": true
+  },
+  {
     "type": "kw_work",
     "named": true
   },
   {
     "type": "kw_write",
+    "named": true
+  },
+  {
+    "type": "kw_xml",
     "named": true
   },
   {
@@ -10572,6 +17945,23 @@
   },
   {
     "type": "number",
+    "named": true
+  },
+  {
+    "type": "outer_join_sign",
+    "named": true
+  },
+  {
+    "type": "selection_directive",
+    "named": true,
+    "extra": true
+  },
+  {
+    "type": "size_unit",
+    "named": true
+  },
+  {
+    "type": "sqlplus_command",
     "named": true
   },
   {

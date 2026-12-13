@@ -1,0 +1,1909 @@
+================================================================================
+Data types: synonyms, bracketed names, MAX and user-defined types
+================================================================================
+
+CREATE TABLE [dbo].[t] (
+  [id] [int] IDENTITY(1,1) NOT NULL,
+  n INTEGER,
+  price DOUBLE PRECISION NOT NULL,
+  body [nvarchar](max) NULL,
+  code dbo.CodeType,
+  amount decimal(18, 2)
+)
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_table
+          (create_)
+          (table_)
+          (table_name
+            (id_)
+            (id_))
+          (column_def_table_constraints
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (id_))
+                (column_definition_element
+                  (identity_)
+                  (decimal_)
+                  (decimal_))
+                (column_definition_element
+                  (not_)
+                  (null_))))
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (id_))))
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (double_)
+                  (precision_))
+                (column_definition_element
+                  (not_)
+                  (null_))))
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (id_)
+                  (max_))
+                (column_definition_element
+                  (null_))))
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (id_)
+                  (id_))))
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (decimalty_)
+                  (decimal_)
+                  (decimal_))))))))))
+
+================================================================================
+Double-quoted identifiers
+================================================================================
+
+DROP TABLE "db"."dbo"."geo";
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (drop_statement
+          (drop_)
+          (table_)
+          (table_name
+            (id_)
+            (id_)
+            (id_)))))))
+
+================================================================================
+CREATE TABLE with constraint options, filegroups and a trailing comma
+================================================================================
+
+CREATE TABLE [dbo].[users](
+  [id] [uniqueidentifier] NOT NULL FOREIGN KEY REFERENCES dbo.accounts(id) ON DELETE CASCADE,
+  [full_name] AS (first + ' ' + last) PERSISTED,
+  CONSTRAINT [PK_users] PRIMARY KEY CLUSTERED ([id] ASC)
+    WITH (PAD_INDEX = OFF, IGNORE_DUP_KEY = OFF) ON [PRIMARY],
+) ON [PRIMARY] TEXTIMAGE_ON [PRIMARY]
+GO
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_table
+          (create_)
+          (table_)
+          (table_name
+            (id_)
+            (id_))
+          (column_def_table_constraints
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (id_))
+                (column_definition_element
+                  (not_)
+                  (null_))
+                (column_definition_element
+                  (foreign_)
+                  (key_)
+                  (references_)
+                  (table_name
+                    (id_)
+                    (id_))
+                  (column_name_list
+                    (id_))
+                  (referential_action
+                    (on_)))))
+            (column_def_table_constraint
+              (computed_column_definition
+                (id_)
+                (AS)
+                (expression
+                  (bracket_expression
+                    (expression
+                      (binary_expression
+                        (expression
+                          (binary_expression
+                            (expression
+                              (full_column_name
+                                (id_)))
+                            (expression
+                              (primitive_expression
+                                (primitive_constant
+                                  (string_lit))))))
+                        (expression
+                          (full_column_name
+                            (id_)))))))))
+            (column_def_table_constraint
+              (table_constraint
+                (constraint_)
+                (id_)
+                (primary_)
+                (key_)
+                (clustered_)
+                (column_name_list_with_order
+                  (id_)
+                  (asc_))
+                (with_table_options
+                  (WITH)
+                  (index_option
+                    (id_)
+                    (off_))
+                  (index_option
+                    (id_)
+                    (off_)))
+                (on_filegroup
+                  (on_)
+                  (id_)))))
+          (on_filegroup
+            (on_)
+            (id_))
+          (id_))))
+    (go_statement)))
+
+================================================================================
+ALTER TABLE: ALTER COLUMN, checked constraints, defaults
+================================================================================
+
+ALTER TABLE [dbo].[contacts] ALTER COLUMN [email] [varchar](128) COLLATE Latin1_General_CI_AI NOT NULL
+ALTER TABLE [dbo].[orders] WITH CHECK ADD CONSTRAINT [FK_orders_users] FOREIGN KEY ([user_id]) REFERENCES [dbo].[users] ([id])
+ALTER TABLE [dbo].[orders] CHECK CONSTRAINT [FK_orders_users]
+ALTER TABLE [dbo].[orders] ADD CONSTRAINT [DF_orders_qty] DEFAULT ((0)) FOR [qty]
+ALTER TABLE [dbo].[orders] SET (LOCK_ESCALATION = TABLE)
+GO
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (alter_table
+          (alter_)
+          (table_)
+          (table_name
+            (id_)
+            (id_))
+          (alter_)
+          (column_)
+          (id_)
+          (data_type
+            (id_)
+            (decimal_))
+          (collation_
+            (id_))
+          (not_)
+          (null_))))
+    (sql_clauses
+      (ddl_clause
+        (alter_table
+          (alter_)
+          (table_)
+          (table_name
+            (id_)
+            (id_))
+          (WITH)
+          (check_)
+          (add_)
+          (column_def_table_constraints
+            (column_def_table_constraint
+              (table_constraint
+                (constraint_)
+                (id_)
+                (foreign_)
+                (key_)
+                (column_name_list
+                  (id_))
+                (references_)
+                (table_name
+                  (id_)
+                  (id_))
+                (column_name_list
+                  (id_))))))))
+    (sql_clauses
+      (ddl_clause
+        (alter_table
+          (alter_)
+          (table_)
+          (table_name
+            (id_)
+            (id_))
+          (check_)
+          (constraint_)
+          (id_))))
+    (sql_clauses
+      (ddl_clause
+        (alter_table
+          (alter_)
+          (table_)
+          (table_name
+            (id_)
+            (id_))
+          (add_)
+          (column_def_table_constraints
+            (column_def_table_constraint
+              (table_constraint
+                (constraint_)
+                (id_)
+                (default)
+                (expression
+                  (bracket_expression
+                    (expression
+                      (bracket_expression
+                        (expression
+                          (primitive_expression
+                            (primitive_constant
+                              (decimal_))))))))
+                (for_)
+                (id_)))))))
+    (sql_clauses
+      (ddl_clause
+        (alter_table
+          (alter_)
+          (table_)
+          (table_name
+            (id_)
+            (id_))
+          (set_)
+          (index_option
+            (id_)
+            (table_)))))
+    (go_statement)))
+
+================================================================================
+CREATE INDEX with options and filegroup, DROP INDEX ON
+================================================================================
+
+CREATE UNIQUE NONCLUSTERED INDEX [IX_users_name] ON [dbo].[users] ([name] ASC)
+  WITH (STATISTICS_NORECOMPUTE = OFF, ONLINE = OFF) ON [PRIMARY]
+DROP INDEX [IX_users_name] ON [dbo].[users]
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_index
+          (create_)
+          (unique_)
+          (nonclustered_)
+          (index_)
+          (id_)
+          (on_)
+          (table_name
+            (id_)
+            (id_))
+          (column_name_list_with_order
+            (id_)
+            (asc_))
+          (with_table_options
+            (WITH)
+            (index_option
+              (id_)
+              (off_))
+            (index_option
+              (id_)
+              (off_)))
+          (on_filegroup
+            (on_)
+            (id_)))))
+    (sql_clauses
+      (ddl_clause
+        (drop_statement
+          (drop_)
+          (index_)
+          (table_name
+            (id_))
+          (on_)
+          (table_name
+            (id_)
+            (id_)))))))
+
+================================================================================
+SET option lists, IDENTITY_INSERT and valued options
+================================================================================
+
+SET ANSI_NULLS, QUOTED_IDENTIFIER ON
+SET IDENTITY_INSERT [dbo].[users] ON
+SET DATEFORMAT ymd
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (another_statement
+        (set_statement
+          (set_)
+          (set_special
+            (id_)
+            (id_)
+            (on_)))))
+    (sql_clauses
+      (another_statement
+        (set_statement
+          (set_)
+          (set_special
+            (identity_insert_)
+            (table_name
+              (id_)
+              (id_))
+            (on_)))))
+    (sql_clauses
+      (another_statement
+        (set_statement
+          (set_)
+          (set_special
+            (id_)
+            (id_)))))))
+
+================================================================================
+Cursors
+================================================================================
+
+DECLARE c1 CURSOR LOCAL FORWARD_ONLY FOR SELECT name FROM users
+OPEN c1
+FETCH NEXT FROM c1 INTO @name
+CLOSE c1
+DEALLOCATE c1
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (another_statement
+        (declare_statement
+          (declare_cursor
+            (declare_)
+            (cursor_name
+              (id_))
+            (cursor_)
+            (cursor_option)
+            (cursor_option)
+            (for_)
+            (select_statement_standalone
+              (select_statement
+                (query_expression
+                  (query_specification
+                    (select)
+                    (select_list
+                      (select_list_elem
+                        (expression_elem
+                          (expression
+                            (full_column_name
+                              (id_))))))
+                    (from_)
+                    (table_sources
+                      (table_source
+                        (table_source_item
+                          (full_table_name
+                            (id_)))))))))))))
+    (sql_clauses
+      (another_statement
+        (cursor_statement
+          (cursor_name
+            (id_)))))
+    (sql_clauses
+      (another_statement
+        (cursor_statement
+          (fetch_cursor
+            (from_)
+            (cursor_name
+              (id_))
+            (into_)
+            (LOCAL_ID_)))))
+    (sql_clauses
+      (another_statement
+        (cursor_statement
+          (cursor_name
+            (id_)))))
+    (sql_clauses
+      (another_statement
+        (cursor_statement
+          (cursor_name
+            (id_)))))))
+
+================================================================================
+CREATE FUNCTION: scalar and inline table-valued
+================================================================================
+
+CREATE OR ALTER FUNCTION dbo.add_one(@x INT)
+RETURNS INT
+AS
+BEGIN
+  RETURN @x + 1
+END
+GO
+CREATE FUNCTION dbo.active_users()
+RETURNS TABLE
+AS
+RETURN (SELECT id FROM users WHERE active = 1)
+GO
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_function
+          (create_)
+          (or_)
+          (alter_)
+          (func_proc_name_schema
+            (id_)
+            (id_))
+          (procedure_param
+            (LOCAL_ID_)
+            (data_type
+              (int_)))
+          (returns_)
+          (data_type
+            (int_))
+          (AS)
+          (block_statement
+            (begin_)
+            (sql_clauses
+              (cfl_statement
+                (return_statement
+                  (expression
+                    (binary_expression
+                      (expression
+                        (primitive_expression
+                          (LOCAL_ID_)))
+                      (expression
+                        (primitive_expression
+                          (primitive_constant
+                            (decimal_)))))))))
+            (end_)))))
+    (go_statement))
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_function
+          (create_)
+          (func_proc_name_schema
+            (id_)
+            (id_))
+          (returns_)
+          (table_)
+          (AS)
+          (select_statement_standalone
+            (select_statement
+              (query_expression
+                (query_expression
+                  (query_specification
+                    (select)
+                    (select_list
+                      (select_list_elem
+                        (expression_elem
+                          (expression
+                            (full_column_name
+                              (id_))))))
+                    (from_)
+                    (table_sources
+                      (table_source
+                        (table_source_item
+                          (full_table_name
+                            (id_)))))
+                    (where_clause
+                      (search_condition
+                        (predicate
+                          (expression
+                            (full_column_name
+                              (id_)))
+                          (comparison_operator)
+                          (expression
+                            (primitive_expression
+                              (primitive_constant
+                                (decimal_)))))))))))))))
+    (go_statement)))
+
+================================================================================
+CREATE TRIGGER
+================================================================================
+
+CREATE TRIGGER trg_users_upd ON dbo.users AFTER INSERT, UPDATE
+AS
+  UPDATE users SET updated = 1
+GO
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_trigger
+          (create_)
+          (trigger_)
+          (func_proc_name_schema
+            (id_))
+          (on_)
+          (table_name
+            (id_)
+            (id_))
+          (trigger_event)
+          (trigger_event)
+          (AS)
+          (sql_clauses
+            (dml_clause
+              (update_statement
+                (full_table_name
+                  (id_))
+                (set_)
+                (update_elem
+                  (full_column_name
+                    (id_))
+                  (expression
+                    (primitive_expression
+                      (primitive_constant
+                        (decimal_)))))))))))
+    (go_statement)))
+
+================================================================================
+CREATE DATABASE, SCHEMA, LOGIN and USER; DROP TRIGGER
+================================================================================
+
+CREATE DATABASE shop;
+CREATE SCHEMA sales AUTHORIZATION dbo;
+CREATE LOGIN app WITH PASSWORD = 'secret', CHECK_POLICY = OFF;
+CREATE USER app FOR LOGIN app WITH DEFAULT_SCHEMA = sales;
+DROP TRIGGER trg_users_upd;
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_database
+          (create_)
+          (database_)
+          (id_))))
+    (sql_clauses
+      (ddl_clause
+        (create_schema
+          (create_)
+          (schema_)
+          (id_)
+          (id_))))
+    (sql_clauses
+      (ddl_clause
+        (create_login
+          (create_)
+          (id_)
+          (WITH)
+          (login_option
+            (string_lit))
+          (login_option
+            (index_option
+              (id_)
+              (off_))))))
+    (sql_clauses
+      (ddl_clause
+        (create_user
+          (create_)
+          (id_)
+          (for_)
+          (id_)
+          (WITH)
+          (index_option
+            (id_)
+            (id_)))))
+    (sql_clauses
+      (ddl_clause
+        (drop_statement
+          (drop_)
+          (trigger_)
+          (table_name
+            (id_)))))))
+
+================================================================================
+Column constraints after REFERENCES: NOT NULL and NOT FOR REPLICATION
+================================================================================
+
+CREATE TABLE child (
+  parent_id INT REFERENCES parent(id) NOT NULL,
+  other_id INT FOREIGN KEY REFERENCES other(id) NOT FOR REPLICATION NULL
+)
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_table
+          (create_)
+          (table_)
+          (table_name
+            (id_))
+          (column_def_table_constraints
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (int_))
+                (column_definition_element
+                  (references_)
+                  (table_name
+                    (id_))
+                  (column_name_list
+                    (id_)))
+                (column_definition_element
+                  (not_)
+                  (null_))))
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (int_))
+                (column_definition_element
+                  (foreign_)
+                  (key_)
+                  (references_)
+                  (table_name
+                    (id_))
+                  (column_name_list
+                    (id_)))
+                (column_definition_element
+                  (not_for_replication
+                    (not_)
+                    (for_)))
+                (column_definition_element
+                  (null_))))))))))
+
+================================================================================
+ALTER DATABASE SET options, MODIFY NAME and COLLATE
+================================================================================
+
+ALTER DATABASE app SET COMPATIBILITY_LEVEL = 150, READ_COMMITTED_SNAPSHOT OFF
+ALTER DATABASE CURRENT SET SINGLE_USER WITH ROLLBACK IMMEDIATE
+ALTER DATABASE app SET QUERY_STORE = ON (OPERATION_MODE = READ_WRITE)
+ALTER DATABASE app MODIFY NAME = app2
+ALTER DATABASE app2 COLLATE Latin1_General_CI_AS
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (alter_database
+          (alter_)
+          (database_)
+          (id_)
+          (set_)
+          (database_option
+            (id_)
+            (constant))
+          (database_option
+            (id_)
+            (off_)))))
+    (sql_clauses
+      (ddl_clause
+        (alter_database
+          (alter_)
+          (database_)
+          (set_)
+          (database_option
+            (id_))
+          (WITH))))
+    (sql_clauses
+      (ddl_clause
+        (alter_database
+          (alter_)
+          (database_)
+          (id_)
+          (set_)
+          (database_option
+            (id_)
+            (on_)
+            (database_option
+              (id_)
+              (id_))))))
+    (sql_clauses
+      (ddl_clause
+        (alter_database
+          (alter_)
+          (database_)
+          (id_)
+          (id_))))
+    (sql_clauses
+      (ddl_clause
+        (alter_database
+          (alter_)
+          (database_)
+          (id_)
+          (collation_
+            (id_)))))))
+
+================================================================================
+User-defined types and CLR assemblies
+================================================================================
+
+CREATE TYPE dbo.PostalCode FROM varchar(10) NOT NULL;
+CREATE TYPE dbo.IdList AS TABLE (Id int NOT NULL PRIMARY KEY, Label nvarchar(50) NULL);
+DROP TYPE dbo.PostalCode;
+CREATE ASSEMBLY TextUtils AUTHORIZATION dbo FROM 0x4D5A90 WITH PERMISSION_SET = SAFE;
+ALTER ASSEMBLY TextUtils WITH PERMISSION_SET = EXTERNAL_ACCESS;
+DROP ASSEMBLY TextUtils;
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_type
+          (create_)
+          (table_name
+            (id_)
+            (id_))
+          (from_)
+          (data_type
+            (varchar_)
+            (decimal_))
+          (not_)
+          (null_))))
+    (sql_clauses
+      (ddl_clause
+        (create_type
+          (create_)
+          (table_name
+            (id_)
+            (id_))
+          (AS)
+          (table_)
+          (column_def_table_constraints
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (int_))
+                (column_definition_element
+                  (not_)
+                  (null_))
+                (column_definition_element
+                  (primary_)
+                  (key_))))
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (nvarchar_)
+                  (decimal_))
+                (column_definition_element
+                  (null_))))))))
+    (sql_clauses
+      (ddl_clause
+        (drop_statement
+          (drop_)
+          (table_name
+            (id_)
+            (id_)))))
+    (sql_clauses
+      (ddl_clause
+        (create_assembly
+          (create_)
+          (id_)
+          (id_)
+          (from_)
+          (binary)
+          (assembly_permission_set
+            (WITH)
+            (id_)))))
+    (sql_clauses
+      (ddl_clause
+        (alter_assembly
+          (alter_)
+          (id_)
+          (assembly_permission_set
+            (WITH)
+            (id_)))))
+    (sql_clauses
+      (ddl_clause
+        (drop_statement
+          (drop_)
+          (table_name
+            (id_)))))))
+
+================================================================================
+CREATE ROLE
+================================================================================
+
+CREATE ROLE report_readers
+GO
+CREATE ROLE app_writers AUTHORIZATION dbo;
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_role
+          (create_)
+          (id_))))
+    (go_statement))
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_role
+          (create_)
+          (id_)
+          (id_))))))
+
+================================================================================
+Synonyms and sequences
+================================================================================
+
+CREATE SYNONYM dbo.emp_remote FOR hr_server.hr.dbo.emp;
+CREATE SEQUENCE dbo.order_no AS BIGINT START WITH 1000 INCREMENT BY 1 NO CYCLE CACHE 50;
+ALTER SEQUENCE dbo.order_no RESTART WITH 1;
+SELECT NEXT VALUE FOR dbo.order_no;
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_synonym
+          (create_)
+          (full_table_name
+            (id_)
+            (id_))
+          (for_)
+          (full_table_name
+            (id_)
+            (id_)
+            (id_)
+            (id_)))))
+    (sql_clauses
+      (ddl_clause
+        (create_sequence
+          (create_)
+          (full_table_name
+            (id_)
+            (id_))
+          (AS)
+          (data_type
+            (bigint_))
+          (WITH)
+          (decimal_)
+          (by_)
+          (decimal_)
+          (decimal_))))
+    (sql_clauses
+      (ddl_clause
+        (create_sequence
+          (alter_)
+          (full_table_name
+            (id_)
+            (id_))
+          (WITH)
+          (decimal_))))
+    (sql_clauses
+      (dml_clause
+        (select_statement_standalone
+          (select_statement
+            (query_expression
+              (query_specification
+                (select)
+                (select_list
+                  (select_list_elem
+                    (expression_elem
+                      (expression
+                        (function_call
+                          (built_in_functions
+                            (next_value_for_)
+                            (table_name
+                              (id_)
+                              (id_))))))))))))))))
+
+================================================================================
+Azure Synapse table options, temporal tables and masked columns
+================================================================================
+
+CREATE TABLE dbo.sales (id INT NOT NULL, amount MONEY)
+WITH (DISTRIBUTION = HASH(id), CLUSTERED COLUMNSTORE INDEX);
+CREATE TABLE dbo.dim (id INT) WITH (DISTRIBUTION = REPLICATE, HEAP, PARTITION (id RANGE RIGHT FOR VALUES (10, 20)));
+CREATE TABLE dbo.emp (
+  id INT PRIMARY KEY,
+  email VARCHAR(100) MASKED WITH (FUNCTION = 'email()') NULL,
+  valid_from DATETIME2 GENERATED ALWAYS AS ROW START HIDDEN NOT NULL,
+  valid_to DATETIME2 GENERATED ALWAYS AS ROW END NOT NULL,
+  PERIOD FOR SYSTEM_TIME (valid_from, valid_to)
+) WITH (SYSTEM_VERSIONING = ON (HISTORY_TABLE = dbo.emp_history));
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_table
+          (create_)
+          (table_)
+          (table_name
+            (id_)
+            (id_))
+          (column_def_table_constraints
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (int_))
+                (column_definition_element
+                  (not_)
+                  (null_))))
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (moneyty_)))))
+          (with_table_options
+            (WITH)
+            (column_name_list
+              (id_))
+            (clustered_)
+            (index_)))))
+    (sql_clauses
+      (ddl_clause
+        (create_table
+          (create_)
+          (table_)
+          (table_name
+            (id_)
+            (id_))
+          (column_def_table_constraints
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (int_)))))
+          (with_table_options
+            (WITH)
+            (id_)
+            (id_)
+            (for_)
+            (expression_list_
+              (expression
+                (primitive_expression
+                  (primitive_constant
+                    (decimal_))))
+              (expression
+                (primitive_expression
+                  (primitive_constant
+                    (decimal_)))))))))
+    (sql_clauses
+      (ddl_clause
+        (create_table
+          (create_)
+          (table_)
+          (table_name
+            (id_)
+            (id_))
+          (column_def_table_constraints
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (int_))
+                (column_definition_element
+                  (primary_)
+                  (key_))))
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (varchar_)
+                  (decimal_))
+                (column_definition_element
+                  (WITH)
+                  (string_lit))
+                (column_definition_element
+                  (null_))))
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (datetime2_))
+                (column_definition_element
+                  (AS))
+                (column_definition_element
+                  (not_)
+                  (null_))))
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (datetime2_))
+                (column_definition_element
+                  (AS))
+                (column_definition_element
+                  (not_)
+                  (null_))))
+            (column_def_table_constraint
+              (period_for_system_time
+                (for_)
+                (id_)
+                (id_))))
+          (with_table_options
+            (WITH)
+            (on_)
+            (full_table_name
+              (id_)
+              (id_))))))))
+
+================================================================================
+Columnstore indexes, more DROP kinds and parameter attributes
+================================================================================
+
+CREATE CLUSTERED COLUMNSTORE INDEX cix_sales ON dbo.sales;
+DROP TRIGGER IF EXISTS trg_audit ON ALL SERVER;
+DROP PARTITION SCHEME ps_years;
+DROP XML SCHEMA COLLECTION dbo.orders_xsd;
+DROP STATISTICS dbo.sales.st_amount;
+ALTER DATABASE app SET CHANGE_TRACKING = ON (CHANGE_RETENTION = 2 DAYS, AUTO_CLEANUP = ON);
+GO
+CREATE PROCEDURE dbo.load @rows dbo.row_type READONLY, @note VARCHAR(MAX) NULL AS SELECT 1;
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_index
+          (create_)
+          (clustered_)
+          (index_)
+          (id_)
+          (on_)
+          (table_name
+            (id_)
+            (id_)))))
+    (sql_clauses
+      (ddl_clause
+        (drop_statement
+          (drop_)
+          (trigger_)
+          (if_)
+          (exists_)
+          (table_name
+            (id_))
+          (on_)
+          (all_))))
+    (sql_clauses
+      (ddl_clause
+        (drop_statement
+          (drop_)
+          (table_name
+            (id_)))))
+    (sql_clauses
+      (ddl_clause
+        (drop_statement
+          (drop_)
+          (table_name
+            (id_)
+            (id_)))))
+    (sql_clauses
+      (ddl_clause
+        (drop_statement
+          (drop_)
+          (table_name
+            (id_)
+            (id_)
+            (id_)))))
+    (sql_clauses
+      (ddl_clause
+        (alter_database
+          (alter_)
+          (database_)
+          (id_)
+          (set_)
+          (database_option
+            (id_)
+            (on_)
+            (database_option
+              (id_)
+              (constant))
+            (database_option
+              (id_)
+              (on_))))))
+    (go_statement))
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_procedure
+          (create_)
+          (proc_)
+          (func_proc_name_schema
+            (id_)
+            (id_))
+          (procedure_params
+            (procedure_param
+              (LOCAL_ID_)
+              (data_type
+                (id_)
+                (id_))
+              (readonly_))
+            (procedure_param
+              (LOCAL_ID_)
+              (data_type
+                (varchar_)
+                (max_))
+              (null_)))
+          (AS)
+          (sql_clauses
+            (dml_clause
+              (select_statement_standalone
+                (select_statement
+                  (query_expression
+                    (query_specification
+                      (select)
+                      (select_list
+                        (select_list_elem
+                          (expression_elem
+                            (expression
+                              (primitive_expression
+                                (primitive_constant
+                                  (decimal_))))))))))))))))))
+
+================================================================================
+Partitioning, statistics, XML schema collections and security policies
+================================================================================
+
+CREATE PARTITION FUNCTION pf_years (DATE) AS RANGE RIGHT FOR VALUES ('2024-01-01', '2025-01-01');
+CREATE PARTITION SCHEME ps_years AS PARTITION pf_years ALL TO ([PRIMARY]);
+CREATE STATISTICS st_price ON dbo.items (price) WHERE qty > 100 WITH FULLSCAN;
+CREATE XML SCHEMA COLLECTION dbo.orders_xsd AS N'<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"/>';
+CREATE PRIMARY XML INDEX px_doc ON dbo.docs (body);
+CREATE XML INDEX sx_doc ON dbo.docs (body) USING XML INDEX px_doc FOR PATH;
+CREATE SECURITY POLICY dbo.rls ADD FILTER PREDICATE dbo.fn_rls(owner_id) ON dbo.items WITH (STATE = ON);
+DROP RULE IF EXISTS dbo.r_positive;
+ALTER TABLE dbo.items ENABLE CHANGE_TRACKING WITH (TRACK_COLUMNS_UPDATED = ON);
+ALTER DATABASE dw MODIFY (SERVICE_OBJECTIVE = 'DW1000');
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_partition_function
+          (create_)
+          (id_)
+          (data_type
+            (date_))
+          (AS)
+          (for_)
+          (expression_list_
+            (expression
+              (primitive_expression
+                (primitive_constant
+                  (string_lit))))
+            (expression
+              (primitive_expression
+                (primitive_constant
+                  (string_lit))))))))
+    (sql_clauses
+      (ddl_clause
+        (create_partition_scheme
+          (create_)
+          (id_)
+          (AS)
+          (id_)
+          (all_)
+          (id_))))
+    (sql_clauses
+      (ddl_clause
+        (create_statistics
+          (create_)
+          (id_)
+          (on_)
+          (table_name
+            (id_)
+            (id_))
+          (column_name_list
+            (id_))
+          (where_clause
+            (search_condition
+              (predicate
+                (expression
+                  (full_column_name
+                    (id_)))
+                (comparison_operator)
+                (expression
+                  (primitive_expression
+                    (primitive_constant
+                      (decimal_)))))))
+          (WITH)
+          (update_statistics_option
+            (id_)))))
+    (sql_clauses
+      (ddl_clause
+        (create_xml_schema_collection
+          (create_)
+          (full_table_name
+            (id_)
+            (id_))
+          (AS)
+          (expression
+            (primitive_expression
+              (primitive_constant
+                (string_lit)))))))
+    (sql_clauses
+      (ddl_clause
+        (create_index
+          (create_)
+          (index_)
+          (id_)
+          (on_)
+          (table_name
+            (id_)
+            (id_))
+          (column_name_list_with_order
+            (id_)))))
+    (sql_clauses
+      (ddl_clause
+        (create_index
+          (create_)
+          (index_)
+          (id_)
+          (on_)
+          (table_name
+            (id_)
+            (id_))
+          (column_name_list_with_order
+            (id_))
+          (index_)
+          (id_)
+          (for_))))
+    (sql_clauses
+      (ddl_clause
+        (create_security_policy
+          (create_)
+          (full_table_name
+            (id_)
+            (id_))
+          (security_predicate
+            (add_)
+            (function_call
+              (scalar_function_name
+                (func_proc_name_database_schema
+                  (func_proc_name_schema
+                    (id_)
+                    (id_))))
+              (expression_list_
+                (expression
+                  (full_column_name
+                    (id_)))))
+            (on_)
+            (full_table_name
+              (id_)
+              (id_)))
+          (with_table_options
+            (WITH)
+            (index_option
+              (id_)
+              (on_))))))
+    (sql_clauses
+      (ddl_clause
+        (drop_statement
+          (drop_)
+          (if_)
+          (exists_)
+          (table_name
+            (id_)
+            (id_)))))
+    (sql_clauses
+      (ddl_clause
+        (alter_table
+          (alter_)
+          (table_)
+          (table_name
+            (id_)
+            (id_))
+          (with_table_options
+            (WITH)
+            (index_option
+              (id_)
+              (on_))))))
+    (sql_clauses
+      (ddl_clause
+        (alter_database
+          (alter_)
+          (database_)
+          (id_)
+          (database_option
+            (id_)
+            (constant)))))))
+
+================================================================================
+CREATE TABLE AS SELECT
+================================================================================
+
+CREATE TABLE #stage WITH (DISTRIBUTION = HASH(id), LOCATION = USER_DB) AS SELECT id, name FROM dbo.src;
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_table
+          (create_)
+          (table_)
+          (table_name
+            (id_))
+          (with_table_options
+            (WITH)
+            (column_name_list
+              (id_))
+            (index_option
+              (id_)
+              (id_)))
+          (AS)
+          (select_statement_standalone
+            (select_statement
+              (query_expression
+                (query_specification
+                  (select)
+                  (select_list
+                    (select_list_elem
+                      (expression_elem
+                        (expression
+                          (full_column_name
+                            (id_)))))
+                    (select_list_elem
+                      (expression_elem
+                        (expression
+                          (full_column_name
+                            (id_))))))
+                  (from_)
+                  (table_sources
+                    (table_source
+                      (table_source_item
+                        (full_table_name
+                          (id_)
+                          (id_))))))))))))))
+
+================================================================================
+Extended Events sessions
+================================================================================
+
+CREATE EVENT SESSION [slow_calls] ON SERVER
+ADD EVENT sqlserver.rpc_completed (
+  SET collect_statement = (1)
+  ACTION (sqlserver.sql_text, sqlserver.database_name)
+  WHERE ([duration] > (500000))),
+ADD EVENT sqlserver.sql_batch_completed
+ADD TARGET package0.event_file (SET filename = N'slow.xel', max_file_size = (50))
+WITH (MAX_MEMORY = 4096 KB, STARTUP_STATE = ON);
+ALTER EVENT SESSION [slow_calls] ON SERVER STATE = START;
+DROP EVENT SESSION [slow_calls] ON SERVER;
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (event_session
+          (create_)
+          (id_)
+          (on_)
+          (add_)
+          (event_name
+            (id_)
+            (id_))
+          (set_)
+          (event_setting
+            (id_)
+            (constant))
+          (event_name
+            (id_)
+            (id_))
+          (event_name
+            (id_)
+            (id_))
+          (event_predicate
+            (event_predicate
+              (expression
+                (full_column_name
+                  (id_)))
+              (comparison_operator)
+              (expression
+                (bracket_expression
+                  (expression
+                    (primitive_expression
+                      (primitive_constant
+                        (decimal_))))))))
+          (add_)
+          (event_name
+            (id_)
+            (id_))
+          (add_)
+          (event_name
+            (id_)
+            (id_))
+          (set_)
+          (event_setting
+            (id_)
+            (constant))
+          (event_setting
+            (id_)
+            (constant))
+          (WITH)
+          (event_setting
+            (id_)
+            (constant))
+          (event_setting
+            (id_)
+            (on_)))))
+    (sql_clauses
+      (ddl_clause
+        (event_session
+          (alter_)
+          (id_)
+          (on_))))
+    (sql_clauses
+      (ddl_clause
+        (drop_statement
+          (drop_)
+          (table_name
+            (id_))
+          (on_))))))
+
+================================================================================
+Memory-optimized tables, natively compiled procedures and logon triggers
+================================================================================
+
+CREATE TABLE dbo.cart (
+  id INT NOT NULL PRIMARY KEY NONCLUSTERED HASH (id) WITH (BUCKET_COUNT = 1024),
+  qty INT,
+  INDEX ix_qty NONCLUSTERED HASH (qty) WITH (BUCKET_COUNT = 128),
+  INDEX cci CLUSTERED COLUMNSTORE
+) WITH (MEMORY_OPTIMIZED = ON);
+GO
+CREATE PROCEDURE dbo.add_item WITH NATIVE_COMPILATION, SCHEMABINDING, EXECUTE AS OWNER AS
+BEGIN ATOMIC WITH (TRANSACTION ISOLATION LEVEL = SNAPSHOT, LANGUAGE = N'us_english')
+  SELECT 1;
+END;
+GO
+CREATE TRIGGER trg_logon ON ALL SERVER WITH EXECUTE AS N'sa' FOR LOGON AS
+BEGIN
+  PRINT 'logon';
+END;
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_table
+          (create_)
+          (table_)
+          (table_name
+            (id_)
+            (id_))
+          (column_def_table_constraints
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (int_))
+                (column_definition_element
+                  (not_)
+                  (null_))
+                (column_definition_element
+                  (primary_)
+                  (key_)
+                  (nonclustered_)
+                  (column_name_list_with_order
+                    (id_))
+                  (with_table_options
+                    (WITH)
+                    (index_option
+                      (id_)
+                      (decimal_))))))
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (int_))))
+            (column_def_table_constraint
+              (table_index
+                (index_)
+                (id_)
+                (nonclustered_)
+                (column_name_list_with_order
+                  (id_))
+                (with_table_options
+                  (WITH)
+                  (index_option
+                    (id_)
+                    (decimal_)))))
+            (column_def_table_constraint
+              (table_index
+                (index_)
+                (id_)
+                (clustered_))))
+          (with_table_options
+            (WITH)
+            (index_option
+              (id_)
+              (on_))))))
+    (go_statement))
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_procedure
+          (create_)
+          (proc_)
+          (func_proc_name_schema
+            (id_)
+            (id_))
+          (WITH)
+          (procedure_option)
+          (procedure_option)
+          (procedure_option
+            (AS))
+          (AS)
+          (sql_clauses
+            (cfl_statement
+              (block_statement
+                (begin_)
+                (WITH)
+                (transaction_)
+                (id_)
+                (index_option
+                  (id_)
+                  (string_lit))
+                (sql_clauses
+                  (dml_clause
+                    (select_statement_standalone
+                      (select_statement
+                        (query_expression
+                          (query_specification
+                            (select)
+                            (select_list
+                              (select_list_elem
+                                (expression_elem
+                                  (expression
+                                    (primitive_expression
+                                      (primitive_constant
+                                        (decimal_)))))))))))))
+                (end_)))))))
+    (go_statement))
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_trigger
+          (create_)
+          (trigger_)
+          (func_proc_name_schema
+            (id_))
+          (on_)
+          (all_)
+          (WITH)
+          (AS)
+          (string_lit)
+          (for_)
+          (trigger_event
+            (id_))
+          (AS)
+          (sql_clauses
+            (cfl_statement
+              (block_statement
+                (begin_)
+                (sql_clauses
+                  (cfl_statement
+                    (print_statement
+                      (expression
+                        (primitive_expression
+                          (primitive_constant
+                            (string_lit)))))))
+                (end_)))))))))
+
+================================================================================
+ALTER TABLE ADD with several columns and table types with options
+================================================================================
+
+ALTER TABLE dbo.product ADD kind AS JSON_VALUE(data, '$.kind'), cost AS CAST(JSON_VALUE(data, '$.cost') AS FLOAT);
+ALTER TABLE dbo.t ADD a INT, b INT NULL;
+CREATE TYPE dbo.id_list AS TABLE (id INT NOT NULL, PRIMARY KEY NONCLUSTERED (id ASC)) WITH (MEMORY_OPTIMIZED = ON);
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (alter_table
+          (alter_)
+          (table_)
+          (table_name
+            (id_)
+            (id_))
+          (add_)
+          (column_def_table_constraints
+            (column_def_table_constraint
+              (computed_column_definition
+                (id_)
+                (AS)
+                (expression
+                  (function_call
+                    (scalar_function_name
+                      (func_proc_name_database_schema
+                        (func_proc_name_schema
+                          (id_))))
+                    (expression_list_
+                      (expression
+                        (full_column_name
+                          (id_)))
+                      (expression
+                        (primitive_expression
+                          (primitive_constant
+                            (string_lit)))))))))
+            (column_def_table_constraint
+              (computed_column_definition
+                (id_)
+                (AS)
+                (expression
+                  (function_call
+                    (conversion_functions
+                      (cast_)
+                      (expression
+                        (function_call
+                          (scalar_function_name
+                            (func_proc_name_database_schema
+                              (func_proc_name_schema
+                                (id_))))
+                          (expression_list_
+                            (expression
+                              (full_column_name
+                                (id_)))
+                            (expression
+                              (primitive_expression
+                                (primitive_constant
+                                  (string_lit)))))))
+                      (AS)
+                      (data_type
+                        (floatty_)))))))))))
+    (sql_clauses
+      (ddl_clause
+        (alter_table
+          (alter_)
+          (table_)
+          (table_name
+            (id_)
+            (id_))
+          (add_)
+          (column_def_table_constraints
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (int_))))
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (int_))
+                (column_definition_element
+                  (null_))))))))
+    (sql_clauses
+      (ddl_clause
+        (create_type
+          (create_)
+          (table_name
+            (id_)
+            (id_))
+          (AS)
+          (table_)
+          (column_def_table_constraints
+            (column_def_table_constraint
+              (column_definition
+                (id_)
+                (data_type
+                  (int_))
+                (column_definition_element
+                  (not_)
+                  (null_))))
+            (column_def_table_constraint
+              (table_constraint
+                (primary_)
+                (key_)
+                (nonclustered_)
+                (column_name_list_with_order
+                  (id_)
+                  (asc_)))))
+          (with_table_options
+            (WITH)
+            (index_option
+              (id_)
+              (on_))))))))
+
+================================================================================
+Full-text catalogs and indexes, master keys and scoped credentials
+================================================================================
+
+CREATE FULLTEXT CATALOG ft_main AS DEFAULT;
+CREATE FULLTEXT INDEX ON dbo.docs (title LANGUAGE 1033, body) KEY INDEX pk_docs ON ft_main;
+CREATE MASTER KEY ENCRYPTION BY PASSWORD = 'secret';
+CREATE DATABASE SCOPED CREDENTIAL api_cred WITH IDENTITY = 'HTTPEndpointHeaders', SECRET = '{}';
+DROP DATABASE SCOPED CREDENTIAL api_cred;
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_fulltext_catalog
+          (create_)
+          (id_)
+          (AS)
+          (default))))
+    (sql_clauses
+      (ddl_clause
+        (create_fulltext_index
+          (create_)
+          (index_)
+          (on_)
+          (table_name
+            (id_)
+            (id_))
+          (fulltext_column
+            (id_)
+            (decimal_))
+          (fulltext_column
+            (id_))
+          (index_)
+          (id_)
+          (on_)
+          (id_))))
+    (sql_clauses
+      (ddl_clause
+        (create_master_key
+          (create_)
+          (by_)
+          (string_lit))))
+    (sql_clauses
+      (ddl_clause
+        (create_database_scoped_credential
+          (create_)
+          (database_)
+          (id_)
+          (WITH)
+          (index_option
+            (id_)
+            (string_lit))
+          (index_option
+            (id_)
+            (string_lit)))))
+    (sql_clauses
+      (ddl_clause
+        (drop_statement
+          (drop_)
+          (database_)
+          (table_name
+            (id_)))))))
+
+================================================================================
+External data sources, file formats and models
+================================================================================
+
+CREATE EXTERNAL DATA SOURCE ds_blob WITH (LOCATION = 'https://example.blob.core.windows.net/c', CREDENTIAL = blob_cred);
+CREATE EXTERNAL FILE FORMAT csv WITH (FORMAT_TYPE = DELIMITEDTEXT, FORMAT_OPTIONS (FIELD_TERMINATOR = '|'));
+CREATE EXTERNAL MODEL ada2 WITH (LOCATION = 'https://example.openai.azure.com', API_FORMAT = 'Azure OpenAI', MODEL_TYPE = EMBEDDINGS);
+ALTER FULLTEXT INDEX ON dbo.docs ENABLE;
+
+--------------------------------------------------------------------------------
+
+(tsql_file
+  (batch
+    (sql_clauses
+      (ddl_clause
+        (create_external_object
+          (create_)
+          (source_)
+          (full_table_name
+            (id_))
+          (WITH)
+          (external_option
+            (id_)
+            (constant))
+          (external_option
+            (id_)
+            (id_)))))
+    (sql_clauses
+      (ddl_clause
+        (create_external_object
+          (create_)
+          (full_table_name
+            (id_))
+          (WITH)
+          (external_option
+            (id_)
+            (id_))
+          (external_option
+            (id_)
+            (external_option
+              (id_)
+              (constant))))))
+    (sql_clauses
+      (ddl_clause
+        (create_external_object
+          (create_)
+          (full_table_name
+            (id_))
+          (WITH)
+          (external_option
+            (id_)
+            (constant))
+          (external_option
+            (id_)
+            (constant))
+          (external_option
+            (id_)
+            (id_)))))
+    (sql_clauses
+      (ddl_clause
+        (alter_fulltext_index
+          (alter_)
+          (index_)
+          (on_)
+          (table_name
+            (id_)
+            (id_)))))))

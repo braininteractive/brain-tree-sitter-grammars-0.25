@@ -19,7 +19,9 @@ module.exports = {
       ,optional($.over_clause))
 
     ,seq($.approx_count_distinct_,parens($.expression))
-    ,seq($.string_agg_,parens($.expression,token(','), $.seperator)) //TODO move to String functions
+    ,seq($.string_agg_,parens($.expression,token(','), $.seperator) //TODO move to String functions
+      //WITHIN GROUP ( ORDER BY order_by_expression [ ,...n ] )
+      ,optional(seq($.within_group_, parens($.order_by_, $.order_by_expression, repeat(seq(token(','), $.order_by_expression))))))
     ,seq(
       field('cnt', choice($.count_, $.count_big_))
       ,parens(choice($.asterisk, $.all_distinct_expression))
@@ -37,7 +39,7 @@ module.exports = {
 
   grouping_: $ => token(/GROUPING/i),
   grouping_id_: $ => token(/GROUPING_ID/i),
-  order_by_: $ => token(/ORDER BY/i),
+  order_by_: $ => token(/ORDER\s+BY/i),
   approx_percentile_cont_: $ => token(/APPROX_PERCENTILE_CONT/i),
   approx_percentile_disc_: $ => token(/APPROX_PERCENTILE_DISC/i),
   within_group_: $ => token(/WITHIN GROUP/i),

@@ -156,6 +156,10 @@
         "named": true
       },
       {
+        "type": "parenthesized_expression",
+        "named": true
+      },
+      {
         "type": "rest_pattern",
         "named": true
       },
@@ -874,6 +878,10 @@
             "named": true
           },
           {
+            "type": "call_expression",
+            "named": true
+          },
+          {
             "type": "identifier",
             "named": true
           },
@@ -949,6 +957,10 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "call_expression",
+            "named": true
+          },
           {
             "type": "identifier",
             "named": true
@@ -2049,7 +2061,19 @@
         "required": false,
         "types": [
           {
+            "type": "class",
+            "named": true
+          },
+          {
             "type": "expression",
+            "named": true
+          },
+          {
+            "type": "function_expression",
+            "named": true
+          },
+          {
+            "type": "generator_function",
             "named": true
           }
         ]
@@ -2224,6 +2248,10 @@
         "types": [
           {
             "type": "array_pattern",
+            "named": true
+          },
+          {
+            "type": "call_expression",
             "named": true
           },
           {
@@ -4542,6 +4570,10 @@
         },
         {
           "type": "object_pattern",
+          "named": true
+        },
+        {
+          "type": "parenthesized_expression",
           "named": true
         },
         {

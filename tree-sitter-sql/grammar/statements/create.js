@@ -20,6 +20,8 @@ export default {
       $.create_extension,
       $.create_trigger,
       $.create_policy,
+      $.create_domain,
+      $.create_publication,
       prec.left(seq(
         $.create_schema,
         repeat($._create_statement),
@@ -247,11 +249,7 @@ export default {
 
   create_view: $ => prec.right(
     seq(
-      $.keyword_create,
-      optional($._or_replace),
-      optional($._temporary),
-      optional($.keyword_recursive),
-      $.keyword_view,
+      $._create_view_head,
       optional($._if_not_exists),
       $.object_reference,
       optional(paren_list($.identifier)),
@@ -270,6 +268,20 @@ export default {
         ),
       ),
     ),
+  ),
+
+  // CREATE [OR REPLACE] [TEMP] [RECURSIVE] [MySQL view options] VIEW: one hidden rule, so the
+  // optional words before VIEW do not multiply the states of the rest of the statement
+  _create_view_head: $ => seq(
+    $.keyword_create,
+    optional($._or_replace),
+    optional($._temporary),
+    optional($.keyword_recursive),
+    // MySQL: ALGORITHM = TEMPTABLE DEFINER = 'u'@'h' SQL SECURITY INVOKER
+    optional(seq($.keyword_algorithm, '=', $.identifier)),
+    optional(seq($.keyword_definer, '=', $._account)),
+    optional(seq($.keyword_sql, $.keyword_security, choice($.keyword_definer, $.keyword_invoker))),
+    $.keyword_view,
   ),
 
   create_materialized_view: $ => prec.right(
@@ -353,7 +365,10 @@ export default {
     $.index_fields,
   ),
 
-  create_index: $ => prec.right(seq(
+  // CREATE [UNIQUE] INDEX [CONCURRENTLY] [[IF NOT EXISTS] name] ON [ONLY] t [USING method]:
+  // one hidden rule, so its optional words do not multiply the states of the clauses after
+  // the column list
+  _create_index_head: $ => seq(
     $.keyword_create,
     optional(choice($.keyword_unique, $.keyword_fulltext, $.keyword_spatial)),
     $.keyword_index,
@@ -366,25 +381,27 @@ export default {
     ),
     $.keyword_on,
     optional($.keyword_only),
-    seq(
-      $.object_reference,
-      optional(
-        seq(
-          $.keyword_using,
-          choice(
-            $.keyword_btree,
-            $.keyword_hash,
-            $.keyword_gist,
-            $.keyword_spgist,
-            $.keyword_gin,
-            $.keyword_brin,
-            // pgvector and other access methods: hnsw, ivfflat
-            $.identifier
-          ),
+    $.object_reference,
+    optional(
+      seq(
+        $.keyword_using,
+        choice(
+          $.keyword_btree,
+          $.keyword_hash,
+          $.keyword_gist,
+          $.keyword_spgist,
+          $.keyword_gin,
+          $.keyword_brin,
+          // pgvector and other access methods: hnsw, ivfflat
+          $.identifier
         ),
       ),
-      $.index_fields
     ),
+  ),
+
+  create_index: $ => prec.right(seq(
+    $._create_index_head,
+    $.index_fields,
     optional($.covering_columns),
     // PostgreSQL: WITH (fillfactor = 70)
     optional($.storage_parameters),
@@ -592,10 +609,46 @@ export default {
           // mariadb
           optional(seq(choice($.keyword_follows, $.keyword_precedes), $.identifier)),
         ),
-        seq($.keyword_when, wrapped_in_parenthesis($._expression)),
+        // PostgreSQL: WHEN (condition); SQLite: WHEN condition (the whole
+        // expression, e.g. `WHEN a NOT IN (...)`)
+        prec.right(seq($.keyword_when, $._expression)),
       ),
     ),
   ),
+
+  // PostgreSQL: CREATE DOMAIN d [AS] type [COLLATE c] [DEFAULT e] [constraints]
+  create_domain: $ => prec.right(seq(
+    $.keyword_create,
+    $.keyword_domain,
+    $.object_reference,
+    optional($.keyword_as),
+    choice($._type, $._parametric_custom_type),
+    repeat(
+      choice(
+        seq($.keyword_collate, $.identifier),
+        $._default_expression,
+        seq($.keyword_constraint, $.identifier),
+        $.keyword_null,
+        $._not_null,
+        $._check_constraint,
+      ),
+    ),
+  )),
+
+  // PostgreSQL: CREATE PUBLICATION p [FOR ALL TABLES | FOR TABLE t, ...] [WITH (...)]
+  create_publication: $ => prec.right(seq(
+    $.keyword_create,
+    $.keyword_publication,
+    $.identifier,
+    optional(seq(
+      $.keyword_for,
+      choice(
+        seq($.keyword_all, $.keyword_tables),
+        seq($.keyword_table, comma_list($.object_reference, true)),
+      ),
+    )),
+    optional($.storage_parameters),
+  )),
 
   _create_trigger_event: $ => choice(
     $.keyword_insert,

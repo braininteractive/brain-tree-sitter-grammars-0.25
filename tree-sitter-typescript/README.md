@@ -9,10 +9,12 @@
 >
 > **Base grammar:** generated against this repository's `tree-sitter-javascript` fork (upstream
 > tree-sitter-javascript `58404d8cf191d69f2674a8fd507bd5776f46cb11`, 0.25.0, plus that fork's changes),
-> not npm's `tree-sitter-javascript@0.23.1`. To regenerate: `npm install`, replace
-> `node_modules/tree-sitter-javascript` with a copy of `../tree-sitter-javascript`, then run
-> `tree-sitter generate` in `typescript/` and `tsx/`. Upstream master does not generate against
-> tree-sitter-javascript 0.25 at all (unresolved `using` conflict).
+> not npm's `tree-sitter-javascript@0.23.1`. To regenerate, run `NODE_PATH=../.. tree-sitter generate`
+> (tree-sitter CLI 0.25.10) in `typescript/` and in `tsx/`: with no `node_modules/` here or above,
+> `require('tree-sitter-javascript/grammar')` in `common/define-grammar.js` then resolves to this
+> repository's `../tree-sitter-javascript/grammar.js`, and the output is the committed `src/` byte for
+> byte (a `node_modules/tree-sitter-javascript` would take precedence over `NODE_PATH`). Upstream master
+> does not generate against tree-sitter-javascript 0.25 at all (unresolved `using` conflict).
 >
 > **Changes vs upstream** (`common/define-grammar.js` unless noted). Both `node-types.json` files are
 > additive-only against tree-sitter-typescript 0.23.2 (new kind `using_declaration`; `for_in_statement`
@@ -75,9 +77,9 @@
 >   Exported C symbols: `tree_sitter_typescript`, `tree_sitter_tsx` and their
 >   `*_external_scanner_*` functions only.
 >
-> **Tests:** upstream corpus **112/112**, unmodified (+ 60 fork cases: 26 in `test/corpus/modern_syntax.txt`,
-> one of them TSX, 10 in `realworld.txt`, 24 in `cross_check.txt` = 172/172; all but one typescript-only case
-> also pass with the TSX parser). Smoke set `test/corpus_smoke/`:
+> **Tests:** upstream corpus **112/112**, unmodified (+ 71 fork cases: 26 in `test/corpus/modern_syntax.txt`,
+> one of them TSX, 10 in `realworld.txt`, 34 in `cross_check.txt`, 1 in `nul_character.txt` = 183/183; all but
+> one typescript-only case also pass with the TSX parser). Smoke set `test/corpus_smoke/`:
 > **30 synthetic TypeScript 5.9 files**: 15 TypeScript (13 `.ts`, 2 `.d.ts`; one file per recent
 > release 4.9-5.9 plus everyday code) and 15 TSX (components, custom hooks, context + reducer,
 > `forwardRef` / `useImperativeHandle`, generic and polymorphic components, controlled forms,
@@ -163,6 +165,34 @@
 > the 2,026 that tsc accepts all match it now (fork.14: none did), and of the 10 Babel error fixtures that
 > tsc rejects, 6 get tsc's tree (`a<b>.c`, `+a! ** b`) and 4 (`new a?.b()`) are read differently. Corpus
 > cases `test/corpus/cross_check.txt` (24).
+>
+> **fork.22 (the JavaScript fork's fork.20 and fork.21 fixes):** regenerated against the JavaScript fork
+> of fork.21, whose grammar changes come through `grammar(JavaScript, ...)`; the rules redefined here
+> (`assignment_expression`, `_for_header`, `import_statement`) and this grammar's own scanner
+> (`common/scanner.h`) take the same changes. Each form below gets no parse diagnostic from the TypeScript
+> 6.0.3 parser (`createSourceFile(...).parseDiagnostics`) in `.ts` and `.tsx`, and its tree now matches
+> tsc's (fork.21: ERROR): a parenthesized target in a destructuring assignment (`[(a)] = t`,
+> `({ a: (o!.b) } = x)`); `yield` as a parameter, binding, label or arrow parameter (as an operand it
+> stays a `yield_expression`, as in the JavaScript fork); a NUL byte inside a
+> string (string contents are scanned externally); a block comment holding a line break ends a statement,
+> and a member of an interface or an object type (`a /*` + line break + `*/ b`); a call as the target of
+> `=`, a compound assignment or a for-in/of head (`f() = 1`; tsc reports it only when checking); `with`
+> import attributes on the line after the specifier (`assert` there starts the next statement, as in
+> tsc); `let` + line break + a name or a pattern is a declaration; `export default function <T>(x: T) {}`
+> / `class {}` ends at its `}`, so another statement may follow on the line; `for (async of => 1;;)` and
+> `for (using of of)` (`using` is the left side; `for (await using of of x)` declares `of`); `await /=/g`
+> (a regex operand). Not taken: `<!--` after an expression (JavaScript fork.20), as tsc has no HTML-like
+> comments (`1 <!-- c` is `1 < !--c` for tsc). Taken with a difference from tsc: `07.x` is a member
+> access of `07` and `08.5` one number, the trees tsc builds, though tsc reports these legacy literals
+> (TS1121, TS1489); `export * from "m"` + line break + `with { ... }` keeps the attributes as ECMAScript
+> does, where tsc (for exports only) reads a `with` statement and reports it. node-types additive, as in
+> the JavaScript fork (`call_expression` as `left` of `assignment_expression`,
+> `augmented_assignment_expression` and `for_in_statement`; `parenthesized_expression` in `pattern` and
+> `rest_pattern`). Parse states: typescript 7,767 → 7,934 (+2.2%), tsx 7,983 → 8,150 (+2.1%). Cases:
+> `test/corpus/cross_check.txt` (10, "(fork.22)") and `test/corpus/nul_character.txt`. Real code,
+> 3,000-file samples against fork.21: `.ts` 0 regressions, 2 fixed (`[(a satisfies any)] = b`), no clean
+> tree changed; `.tsx` 0 regressions, no tree changed. `tree-sitter fuzz` (seed 1, both parsers): 0
+> failures.
 >
 > **Known gaps** (snippets in `test/corpus_gaps/`, not read by the smoke test), all pre-existing
 > upstream, each < 0.03% of files: arbitrary expressions inside `@( ... )` (`@(list[0])`); a type

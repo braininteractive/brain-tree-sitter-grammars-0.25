@@ -4,7 +4,16 @@ const { parens, parensComma } = require('../utils.js');
 module.exports = {
   conversion_functions: $ => choice(
     seq($.cast_,parens($.expression, $.AS, $.data_type))
-
+    //TRY_CAST ( expression AS data_type )
+    ,seq($.try_cast_, parens(field('expression', $.expression), $.AS, field('type', $.data_type)))
+    //CONVERT ( data_type , expression [ , style ] ), TRY_CONVERT likewise
+    ,seq(choice($.convert_, $.try_convert_), parens(
+      field('type', $.data_type), token(','), field('expression', $.expression)
+      ,optional(seq(token(','), field('style', $.expression)))))
+    //PARSE ( string_value AS data_type [ USING culture ] ), TRY_PARSE likewise
+    ,seq(choice($.parse_, $.try_parse_), parens(
+      field('expression', $.expression), $.AS, field('type', $.data_type)
+      ,optional(seq(token(/USING/i), field('culture', $.expression)))))
   ),
 
   /*

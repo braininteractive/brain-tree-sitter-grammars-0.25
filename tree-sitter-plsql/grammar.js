@@ -17,6 +17,54 @@ function caseInsensitive(word) {
         .join('')
 }
 
+// fork: SQL*Plus accepts a command or a SET variable cut anywhere between its shortest
+// abbreviation and its full name: abbrev('ACC', 'EPT') is ACC(E(P(T)?)?)? (ACC, ACCE, ACCEP, ACCEPT)
+function abbrev(min, rest = '') {
+    return min + rest.split('').reduceRight((tail, c) => `(${c}${tail})?`, '')
+}
+
+// the rest of a SQL*Plus command line; a line ending in ` -` continues on the next one
+const SQLPLUS_REST = '([^\\r\\n]*[ \\t]-[ \\t]*\\r?\\n)*[^\\r\\n]*'
+
+// SQL*Plus User's Guide and Reference, "SQL*Plus Command Reference" (ORADEBUG: SYSDBA tool)
+const SQLPLUS_COMMANDS = [
+    abbrev('ACC', 'EPT'), abbrev('A', 'PPEND'), 'ARCHIVE[ \\t]+LOG', abbrev('ATTR', 'IBUTE'),
+    abbrev('BRE', 'AK'), abbrev('BTI', 'TLE'), abbrev('C', 'HANGE'), abbrev('CL', 'EAR'),
+    abbrev('COL', 'UMN'), abbrev('COMP', 'UTE'), abbrev('CONN', 'ECT'), 'COPY', abbrev('DEF', 'INE'),
+    'DEL', abbrev('DESC', 'RIBE'), abbrev('DISC', 'ONNECT'), abbrev('ED', 'IT'), abbrev('EXEC', 'UTE'),
+    'EXIT', 'QUIT', 'GET', 'HELP', abbrev('HIST', 'ORY'), abbrev('HO', 'ST'), abbrev('I', 'NPUT'),
+    abbrev('L', 'IST'), abbrev('PASSW', 'ORD'), abbrev('PAU', 'SE'), abbrev('PRI', 'NT'),
+    abbrev('PRO', 'MPT'), 'RECOVER', abbrev('REM', 'ARK'), abbrev('REPF', 'OOTER'),
+    abbrev('REPH', 'EADER'), abbrev('R', 'UN'), abbrev('SAV', 'E'), abbrev('SHO', 'W'), 'SHUTDOWN',
+    abbrev('SPO', 'OL'), abbrev('STA', 'RT'), 'STARTUP', 'STORE', abbrev('TIMI', 'NG'),
+    abbrev('TTI', 'TLE'), abbrev('UNDEF', 'INE'), abbrev('VAR', 'IABLE'), 'WHENEVER', 'XQUERY',
+    'ORADEBUG',
+].join('|')
+
+// SQL*Plus "SET System Variable Summary", with the obsolete variables it still accepts
+// (BUFFER, CLOSECURSOR, DOCUMENT, MAXDATA, SCAN, SPACE, TRUNCATE)
+const SQLPLUS_SET_VARIABLES = [
+    abbrev('APPI', 'NFO'), abbrev('ARRAY', 'SIZE'), abbrev('AUTO', 'COMMIT'), abbrev('AUTOP', 'RINT'),
+    'AUTORECOVERY', abbrev('AUTOT', 'RACE'), abbrev('BLO', 'CKTERMINATOR'), abbrev('CMDS', 'EP'),
+    abbrev('COLINVI', 'SIBLE'), 'COLSEP', abbrev('COM', 'PATIBILITY'), abbrev('CON', 'CAT'),
+    abbrev('COPYC', 'OMMIT'), 'COPYTYPECHECK', abbrev('DEF', 'INE'), abbrev('DESC', 'RIBE'), 'ECHO',
+    abbrev('EDITF', 'ILE'), abbrev('EMB', 'EDDED'), 'ERRORDETAILS', abbrev('ERRORL', 'OGGING'),
+    abbrev('ESC', 'APE'), 'ESCCHAR', abbrev('EXITC', 'OMMIT'), abbrev('FEED', 'BACK'), 'FLAGGER',
+    abbrev('FLU', 'SH'), abbrev('HEA', 'DING'), abbrev('HEADS', 'EP'), abbrev('HIST', 'ORY'),
+    'INSTANCE', 'JSONPRINT', abbrev('LIN', 'ESIZE'), abbrev('LOBOF', 'FSET'), 'LOBPREFETCH',
+    'LOGSOURCE', 'LONG', abbrev('LONGC', 'HUNKSIZE'), abbrev('MARK', 'UP'), abbrev('NEWP', 'AGE'),
+    'NULL', abbrev('NUMF', 'ORMAT'), abbrev('NUM', 'WIDTH'), abbrev('PAGES', 'IZE'), abbrev('PAU', 'SE'),
+    'RECSEP', 'RECSEPCHAR', 'ROWLIMIT', 'ROWPREFETCH', 'SECUREDCOL', 'SECURELITERALS',
+    abbrev('SERVEROUT', 'PUT'), abbrev('SHIFT', 'INOUT'), abbrev('SHOW', 'MODE'),
+    abbrev('SQLBL', 'ANKLINES'), abbrev('SQLC', 'ASE'), abbrev('SQLCO', 'NTINUE'), abbrev('SQLN', 'UMBER'),
+    abbrev('SQLPLUSCOMPAT', 'IBILITY'), abbrev('SQLPRE', 'FIX'), abbrev('SQLP', 'ROMPT'),
+    abbrev('SQLT', 'ERMINATOR'), abbrev('STATEMENTC', 'ACHE'), 'STATUSBAR', abbrev('SUF', 'FIX'), 'TAB',
+    abbrev('TERM', 'OUT'), abbrev('TI', 'ME'), abbrev('TIMI', 'NG'), abbrev('TRIM', 'OUT'),
+    abbrev('TRIMS', 'POOL'), abbrev('UND', 'ERLINE'), abbrev('VER', 'IFY'), abbrev('WRA', 'P'), 'XQUERY',
+    'SQLFORMAT', abbrev('BUF', 'FER'), abbrev('CLOSECUR', 'SOR'), abbrev('DOC', 'UMENT'),
+    abbrev('MAXD', 'ATA'), 'SCAN', 'SPACE', abbrev('TRU', 'NCATE'),
+].join('|')
+
 const ASSIGNMENT = ':='
 const ASSOCIATION = '=>'
 const CONCAT = '||'
@@ -50,30 +98,673 @@ const REMOTE = '@'
 
 module.exports = grammar({
     name: 'plsql',
+    // Keywords are matched against whole words: `if_x`, `loop_count` and
+    // `end_date` are identifiers, not a keyword followed by `_x`.
+    word: $ => $._unquoted_identifier,
+    // fork: SQL*Plus runs its buffer on a line that holds only `/` and stores it on a line
+    // that holds only `.`; after a statement without its `;` such a line ends the statement
+    // (src/scanner.c checks the line)
+    externals: $ => [
+        $._slash_line,
+        $._period_line,
+    ],
     conflicts: $ => [
-        [$._subquery_element],
-        [$._conditional_predicate],
         [$._query_partiion_clause],
         [$._outer_join_clause],
         [$._query_table_expression_ref_element],
-        [$.referenced_element_point_method_call],
+        // `PRIMARY KEY NOT NULL` / `PRIMARY KEY NOT DEFERRABLE`
+        [$.inline_constraint],
     ],
     extras: $ => [
         $.comment_sl,
         $.comment_ml,
+        // fork: conditional compilation ($IF ... $THEN, $ELSIF ... $THEN, $ELSE, $END,
+        // $ERROR ... $END); the code of every branch is parsed
+        $.selection_directive,
+        $.error_directive,
         /[\s\f\uFEFF\u2060\u200B]|\\\r?\n/,
     ],
     rules: {
-        source_file: $ => repeat($._element),
+        // A script; its last SQL statement may omit the `;` (SQL*Plus and
+        // JDBC script runners accept it).
+        source_file: $ => seq(
+            repeat($._element),
+            optional(choice(
+                $._sql_ddl_statement,
+                alias($._unterminated_statement, $.statement),
+            )),
+        ),
         _element: $ => choice(
             $._ddl_statement,
-            $.statement,
+            seq($._sql_ddl_statement, $._sql_terminator),
+            // SQL*Plus runs the block or statement again on a `/` line
+            seq($.statement, optional(DIVISON)),
+
+            // fork: `/` runs the SQL*Plus buffer after a command line too (PAUSE, `.`)
+            seq($.sqlplus_command, optional(DIVISON)),
+        ),
+        _unterminated_statement: $ => seq(
+            optional($.label),
+            $._statement_element,
         ),
         _ddl_statement: $ => choice(
              $._alter_statement,
              $._create_statement,
              $._drop_statement,
         ),
+        // Oracle SQL DDL and DCL (fork)
+        _sql_ddl_statement: $ => choice(
+            // fork: ANALYZE, ALTER INDEX, materialized views (and their logs), tablespaces
+            $.analyze_statement,
+            $.alter_index,
+            $.create_materialized_view,
+            $.create_materialized_view_log,
+            $.drop_materialized_view,
+            $.create_tablespace,
+            $.drop_tablespace,
+            $.create_table,
+            $.create_sequence,
+            $.create_index,
+            $.create_view,
+            $.create_synonym,
+            $.create_directory,
+            $.create_user,
+            $.alter_table,
+            $.alter_sequence,
+            $.alter_session,
+            $.alter_system,
+            $.explain_plan,
+            $.drop_table,
+            $.drop_sequence,
+            $.drop_index,
+            $.drop_view,
+            $.drop_synonym,
+            $.drop_directory,
+            $.drop_user,
+            $.truncate_table,
+            $.comment_on,
+            $.grant_statement,
+            $.revoke_statement,
+        ),
+        // ---------------------------------------------------------------------
+        // Oracle SQL DDL, DCL and SQL*Plus commands (fork; rule names follow
+        // grammars-v4 PlSqlParser.g4). A SQL statement ends with `;`; a `/` line
+        // after it (SQL*Plus: run the buffer) belongs to the statement.
+        // ---------------------------------------------------------------------
+        _sql_terminator: $ => choice(
+            seq(SEMICOLON, optional(DIVISON)),
+            alias($._slash_line, DIVISON),
+            alias($._period_line, POINT),
+        ),
+        _column_list: $ => seq(
+            BRACKET_LEFT,
+            $.identifier,
+            repeat(seq(COMMA, $.identifier)),
+            BRACKET_RIGHT,
+        ),
+        _signed_number: $ => seq(optional(MINUS), $.number),
+        // CREATE [GLOBAL TEMPORARY] TABLE t (columns, constraints) [attributes] [AS select]
+        create_table: $ => seq(
+            $.kw_create,
+            optional(seq(choice($.kw_global, $.kw_private), $.kw_temporary)),
+            $.kw_table,
+            optional($._schema),
+            field("table_name", $.identifier),
+            optional($.relational_properties),
+            optional(seq($.kw_on, $.kw_commit, choice($.kw_delete, $.kw_preserve), $.kw_rows)),
+            repeat($._table_attribute),
+            optional(seq($.kw_as, $.sql_statement_select)),
+        ),
+        relational_properties: $ => seq(
+            BRACKET_LEFT,
+            choice($.column_definition, $.out_of_line_constraint),
+            repeat(seq(COMMA, choice($.column_definition, $.out_of_line_constraint))),
+            BRACKET_RIGHT,
+        ),
+        column_definition: $ => prec.right(seq(
+            field("column_name", $.identifier),
+            optional(field("datatype", $.datatype)),
+            optional($.kw_sort),
+            optional(choice($.kw_visible, $.kw_invisible)),
+            optional(seq($.kw_default, optional(seq($.kw_on, $.kw_null)), field("default", $.expression))),
+            optional($.identity_clause),
+            optional($.virtual_column_clause),
+            repeat($.inline_constraint),
+        )),
+        // GENERATED {ALWAYS | BY DEFAULT [ON NULL]} AS IDENTITY [(options)]
+        identity_clause: $ => seq(
+            $.kw_generated,
+            optional(choice($.kw_always, seq($.kw_by, $.kw_default, optional(seq($.kw_on, $.kw_null))))),
+            $.kw_as,
+            $.kw_identity,
+            optional(seq(BRACKET_LEFT, repeat1($._sequence_option), BRACKET_RIGHT)),
+        ),
+        // [GENERATED ALWAYS] AS (expression) [VIRTUAL]
+        virtual_column_clause: $ => seq(
+            optional(seq($.kw_generated, $.kw_always)),
+            $.kw_as,
+            BRACKET_LEFT,
+            $.expression,
+            BRACKET_RIGHT,
+            optional($.kw_virtual),
+        ),
+        inline_constraint: $ => prec.dynamic(1, seq(
+            optional(seq($.kw_constraint, field("constraint_name", $.identifier))),
+            choice(
+                seq(optional($.kw_not), $.kw_null),
+                $.kw_unique,
+                seq($.kw_primary, $.kw_key),
+                $.references_clause,
+                seq($.kw_check, BRACKET_LEFT, $._condition, BRACKET_RIGHT),
+            ),
+            repeat($._constraint_state),
+        )),
+        out_of_line_constraint: $ => prec.right(seq(
+            optional(seq($.kw_constraint, field("constraint_name", $.identifier))),
+            choice(
+                seq($.kw_unique, $._column_list),
+                seq($.kw_primary, $.kw_key, $._column_list),
+                seq($.kw_foreign, $.kw_key, $._column_list, $.references_clause),
+                seq($.kw_check, BRACKET_LEFT, $._condition, BRACKET_RIGHT),
+            ),
+            repeat($._constraint_state),
+        )),
+        references_clause: $ => prec.right(seq(
+            $.kw_references,
+            optional($._schema),
+            field("table_name", $.identifier),
+            optional($._column_list),
+            optional(seq($.kw_on, $.kw_delete, choice($.kw_cascade, seq($.kw_set, $.kw_null)))),
+        )),
+        _constraint_state: $ => choice(
+            seq(optional($.kw_not), $.kw_deferrable),
+            seq($.kw_initially, choice($.kw_immediate, $.kw_deferred)),
+            $.kw_rely,
+            $.kw_norely,
+            $.kw_enable,
+            $.kw_disable,
+            $.kw_validate,
+            $.kw_novalidate,
+            $.using_index_clause,
+        ),
+        using_index_clause: $ => prec.right(seq(
+            $.kw_using,
+            $.kw_index,
+            optional(choice(
+                seq(optional($._schema), field("index_name", $.identifier)),
+                seq(BRACKET_LEFT, $.create_index_body, BRACKET_RIGHT),
+            )),
+            repeat($._table_attribute),
+        )),
+        // physical attributes, storage and other table / index properties
+        _table_attribute: $ => choice(
+            seq($.kw_tablespace, field("tablespace", $.identifier)),
+            seq(choice($.kw_pctfree, $.kw_pctused, $.kw_initrans, $.kw_maxtrans), $.number),
+            $.storage_clause,
+            $.kw_logging,
+            $.kw_nologging,
+            prec.right(seq($.kw_compress, optional($.number))),
+            $.kw_nocompress,
+            $.kw_cache,
+            $.kw_nocache,
+            prec.right(seq($.kw_parallel, optional($.number))),
+            $.kw_noparallel,
+            $.kw_monitoring,
+            $.kw_nomonitoring,
+            seq($.kw_organization, choice($.kw_heap, $.kw_index)),
+            seq(choice($.kw_enable, $.kw_disable), $.kw_row, $.kw_movement),
+            seq($.kw_segment, $.kw_creation, choice($.kw_immediate, $.kw_deferred)),
+            seq($.kw_compute, $.kw_statistics),
+            $.kw_online,
+            $.kw_reverse,
+            $.kw_nosort,
+            $.kw_local,
+            $.kw_visible,
+            $.kw_invisible,
+        ),
+        // STORAGE (INITIAL 64K NEXT 1M MAXEXTENTS UNLIMITED FREELIST GROUPS 1 BUFFER_POOL DEFAULT)
+        storage_clause: $ => seq(
+            $.kw_storage,
+            BRACKET_LEFT,
+            repeat1($.storage_option),
+            BRACKET_RIGHT,
+        ),
+        // an option name, then a word (UNLIMITED, KEEP, DEFAULT), a size (64K) or both (FREELIST GROUPS 1)
+        storage_option: $ => prec.right(seq(
+            field("name", $.identifier),
+            optional(field("value", choice($.identifier, $.kw_default, $.kw_null))),
+            optional(field("size", $.size_clause)),
+        )),
+        // integer [K | M | G | T | P | E]
+        size_clause: $ => prec.right(seq($.number, optional($.size_unit))),
+        size_unit: _ => token(prec(1, /[kKmMgGtTpPeE]/)),
+        drop_table: $ => seq(
+            $.kw_drop,
+            $.kw_table,
+            optional($._schema),
+            field("table_name", $.identifier),
+            optional(seq($.kw_cascade, $.kw_constraints)),
+            optional($.kw_purge),
+        ),
+        truncate_table: $ => seq(
+            $.kw_truncate,
+            $.kw_table,
+            optional($._schema),
+            field("table_name", $.identifier),
+            optional(seq(choice($.kw_drop, $.kw_reuse), $.kw_storage)),
+            optional($.kw_cascade),
+        ),
+        alter_table: $ => seq(
+            $.kw_alter,
+            $.kw_table,
+            optional($._schema),
+            field("table_name", $.identifier),
+            choice(
+                seq($.kw_add, choice(
+                    $.column_definition,
+                    $.out_of_line_constraint,
+                    seq(BRACKET_LEFT, choice($.column_definition, $.out_of_line_constraint),
+                        repeat(seq(COMMA, choice($.column_definition, $.out_of_line_constraint))), BRACKET_RIGHT),
+                )),
+                seq($.kw_modify, choice(
+                    $.column_definition,
+                    seq(BRACKET_LEFT, $.column_definition, repeat(seq(COMMA, $.column_definition)), BRACKET_RIGHT),
+                    seq($.kw_constraint, field("constraint_name", $.identifier), repeat1($._constraint_state)),
+                    seq($.kw_primary, $.kw_key, repeat1($._constraint_state)),
+                )),
+                seq($.kw_drop, choice(
+                    seq($.kw_column, $.identifier),
+                    $._column_list,
+                    seq($.kw_constraint, field("constraint_name", $.identifier)),
+                    seq($.kw_primary, $.kw_key),
+                    seq($.kw_unique, $._column_list),
+                ), optional(seq($.kw_cascade, optional($.kw_constraints)))),
+                seq($.kw_rename, choice(
+                    seq(choice($.kw_column, $.kw_constraint), $.identifier, $.kw_to, $.identifier),
+                    seq($.kw_to, $.identifier),
+                )),
+                seq(choice($.kw_enable, $.kw_disable), repeat($._constraint_state),
+                    choice(seq($.kw_constraint, field("constraint_name", $.identifier)), seq($.kw_primary, $.kw_key), seq($.kw_all, $.kw_triggers))),
+                repeat1($._table_attribute),
+            ),
+        ),
+        // ANALYZE {TABLE | INDEX | CLUSTER} name [PARTITION (p)]
+        //   {COMPUTE | ESTIMATE | DELETE} [SYSTEM] STATISTICS [FOR ...] [SAMPLE n {ROWS | PERCENT}]
+        //   | VALIDATE {STRUCTURE [CASCADE] [ONLINE | OFFLINE] | REF UPDATE [SET DANGLING TO NULL]} [INTO t]
+        //   | LIST CHAINED ROWS [INTO t]
+        analyze_statement: $ => seq(
+            $.kw_analyze,
+            choice($.kw_table, $.kw_index, $.kw_cluster),
+            $.referenced_element,
+            optional($._partition_extension_clause),
+            choice(
+                seq(
+                    choice($.kw_compute, $.kw_estimate, $.kw_delete),
+                    optional($.kw_system),
+                    $.kw_statistics,
+                    repeat(choice(
+                        // FOR TABLE, FOR ALL [INDEXED | LOCAL] COLUMNS | INDEXES [SIZE n], FOR COLUMNS c [SIZE n], ...
+                        seq($.kw_for, repeat1(choice($.kw_table, $.kw_all, $.identifier, seq($.kw_size, $.number), COMMA))),
+                        seq($.kw_sample, $.number, choice($.kw_rows, $.kw_percent)),
+                    )),
+                ),
+                seq($.kw_validate, repeat1(choice($.kw_update, $.kw_set, $.kw_to, $.kw_null, $.identifier))),
+                seq($.kw_list, $.identifier, $.kw_rows),
+            ),
+            optional(seq($.kw_into, $.referenced_element)),
+        ),
+        // ALTER INDEX i {REBUILD [PARTITION p] [attributes] | RENAME TO j | UNUSABLE | COALESCE | COMPILE
+        //   | ENABLE | DISABLE | {MONITORING | NOMONITORING} USAGE | attributes (VISIBLE, PARALLEL 4, ...)}
+        alter_index: $ => seq(
+            $.kw_alter,
+            $.kw_index,
+            optional($._schema),
+            field("index_name", $.identifier),
+            choice(
+                seq($.kw_rebuild, optional(seq(choice($.kw_partition, $.kw_subpartition), $.identifier)),
+                    repeat($._table_attribute)),
+                seq($.kw_rename, $.kw_to, $.identifier),
+                $.kw_unusable,
+                $.kw_coalesce,
+                $.kw_compile,
+                $.kw_enable,
+                $.kw_disable,
+                seq(choice($.kw_monitoring, $.kw_nomonitoring), $.kw_usage),
+                repeat1($._table_attribute),
+            ),
+        ),
+        // CREATE MATERIALIZED VIEW mv [(columns)] [attributes] [BUILD ...] [REFRESH ... | NEVER REFRESH]
+        //   [{ENABLE | DISABLE} QUERY REWRITE] AS subquery
+        create_materialized_view: $ => seq(
+            $.kw_create,
+            $.kw_materialized,
+            $.kw_view,
+            optional($._schema),
+            field("view_name", $.identifier),
+            optional($._column_list),
+            repeat(choice(
+                $._table_attribute,
+                seq($.kw_build, choice($.kw_immediate, $.kw_deferred)),
+                seq($.kw_on, $.kw_prebuilt, $.kw_table),
+                $.using_index_clause,
+                $._mview_refresh_clause,
+                seq(choice($.kw_enable, $.kw_disable), $.kw_query, $.kw_rewrite),
+            )),
+            $.kw_as,
+            $.sql_statement_select,
+        ),
+        // REFRESH [FAST | COMPLETE | FORCE] [ON {DEMAND | COMMIT}] [START WITH d] [NEXT d] [WITH {PRIMARY KEY | ROWID}]
+        _mview_refresh_clause: $ => prec.right(choice(
+            seq($.kw_never, $.kw_refresh),
+            seq($.kw_refresh, repeat(choice(
+                $.kw_fast,
+                $.kw_complete,
+                $.kw_force,
+                seq($.kw_on, choice($.kw_demand, $.kw_commit)),
+                seq($.kw_with, choice(seq($.kw_primary, $.kw_key), $.kw_rowid)),
+            ))),
+        )),
+        // CREATE MATERIALIZED VIEW LOG ON t [attributes] [WITH {PRIMARY KEY | ROWID | SEQUENCE | (columns)}, ...]
+        //   [{INCLUDING | EXCLUDING} NEW VALUES]
+        create_materialized_view_log: $ => seq(
+            $.kw_create,
+            $.kw_materialized,
+            $.kw_view,
+            $.kw_log,
+            $.kw_on,
+            optional($._schema),
+            field("table_name", $.identifier),
+            repeat(choice(
+                $._table_attribute,
+                // WITH {OBJECT ID | PRIMARY KEY | ROWID | SEQUENCE | COMMIT SCN}, ... [(columns)] | WITH (columns)
+                seq($.kw_with, choice(
+                    seq($._mview_log_with_item, repeat(seq(COMMA, $._mview_log_with_item)), optional($._column_list)),
+                    $._column_list,
+                )),
+                seq(choice($.kw_including, $.kw_excluding), $.kw_new, $.kw_values),
+            )),
+        ),
+        _mview_log_with_item: $ => choice(
+            seq($.kw_object, $.kw_id),
+            seq($.kw_primary, $.kw_key),
+            $.kw_rowid,
+            $.kw_sequence,
+            seq($.kw_commit, $.kw_scn),
+        ),
+        drop_materialized_view: $ => seq(
+            $.kw_drop,
+            $.kw_materialized,
+            $.kw_view,
+            optional($.kw_log),
+            optional($.kw_on),
+            optional($._schema),
+            field("view_name", $.identifier),
+            optional(seq($.kw_preserve, $.kw_table)),
+        ),
+        // CREATE [BIGFILE | SMALLFILE] [TEMPORARY | UNDO] TABLESPACE ts {DATAFILE | TEMPFILE} 'f' [SIZE n] [REUSE]
+        //   [AUTOEXTEND {OFF | ON [NEXT n] [MAXSIZE {UNLIMITED | n}]}], ... [attributes]
+        create_tablespace: $ => seq(
+            $.kw_create,
+            optional(choice($.kw_bigfile, $.kw_smallfile)),
+            optional(choice($.kw_temporary, $.kw_undo)),
+            $.kw_tablespace,
+            field("tablespace_name", $.identifier),
+            optional(seq(
+                choice($.kw_datafile, $.kw_tempfile),
+                $.file_specification,
+                repeat(seq(COMMA, $.file_specification)),
+            )),
+            // LOGGING, ONLINE, EXTENT MANAGEMENT LOCAL UNIFORM SIZE 1M, SEGMENT SPACE MANAGEMENT AUTO, BLOCKSIZE 8K, ...
+            repeat(choice($.identifier, $.size_clause, $.storage_clause, $.kw_default, $.kw_online, $.kw_logging, $.kw_nologging)),
+        ),
+        file_specification: $ => prec.right(seq(
+            $.literal_string,
+            repeat(choice(
+                seq($.kw_size, $.size_clause),
+                $.kw_reuse,
+                seq($.kw_autoextend, choice(
+                    $.kw_off,
+                    seq($.kw_on, optional(seq($.kw_next, $.size_clause)),
+                        optional(seq($.kw_maxsize, choice($.kw_unlimited, $.size_clause)))),
+                )),
+            )),
+        )),
+        drop_tablespace: $ => seq(
+            $.kw_drop,
+            $.kw_tablespace,
+            field("tablespace_name", $.identifier),
+            optional(seq($.kw_including, $.kw_contents, optional(seq(choice($.kw_and, $.kw_keep), $.kw_datafiles)),
+                optional(seq($.kw_cascade, $.kw_constraints)))),
+        ),
+        // CREATE SEQUENCE s [INCREMENT BY n] [START WITH n] [MAXVALUE n | NOMAXVALUE] ...
+        create_sequence: $ => seq(
+            $.kw_create,
+            $.kw_sequence,
+            optional($._schema),
+            field("sequence_name", $.identifier),
+            repeat($._sequence_option),
+        ),
+        alter_sequence: $ => seq(
+            $.kw_alter,
+            $.kw_sequence,
+            optional($._schema),
+            field("sequence_name", $.identifier),
+            repeat1($._sequence_option),
+        ),
+        drop_sequence: $ => seq(
+            $.kw_drop,
+            $.kw_sequence,
+            optional($._schema),
+            field("sequence_name", $.identifier),
+        ),
+        _sequence_option: $ => choice(
+            seq($.kw_increment, $.kw_by, $._signed_number),
+            seq($.kw_start, $.kw_with, $._signed_number),
+            seq(choice($.kw_maxvalue, $.kw_minvalue, $.kw_cache), $._signed_number),
+            $.kw_nomaxvalue,
+            $.kw_nominvalue,
+            $.kw_cycle,
+            $.kw_nocycle,
+            $.kw_nocache,
+            $.kw_order,
+            $.kw_noorder,
+            $.kw_keep,
+            $.kw_nokeep,
+        ),
+        // CREATE [UNIQUE | BITMAP] INDEX i ON t (expr [ASC | DESC], ...) [attributes]
+        create_index: $ => seq(
+            $.kw_create,
+            $.create_index_body,
+        ),
+        create_index_body: $ => prec.right(seq(
+            optional(choice($.kw_unique, $.kw_bitmap)),
+            $.kw_index,
+            optional($._schema),
+            field("index_name", $.identifier),
+            $.kw_on,
+            optional($._schema),
+            field("table_name", $.identifier),
+            BRACKET_LEFT,
+            $._index_expression,
+            repeat(seq(COMMA, $._index_expression)),
+            BRACKET_RIGHT,
+            repeat($._table_attribute),
+        )),
+        _index_expression: $ => seq($.expression, optional(choice($.kw_asc, $.kw_desc))),
+        drop_index: $ => seq(
+            $.kw_drop,
+            $.kw_index,
+            optional($._schema),
+            field("index_name", $.identifier),
+            optional($.kw_force),
+            optional($.kw_online),
+        ),
+        // CREATE [OR REPLACE] [[NO] FORCE] VIEW v [(columns)] AS select [WITH READ ONLY | WITH CHECK OPTION]
+        create_view: $ => seq(
+            $.create_obj,
+            optional(seq(optional($.kw_no), $.kw_force)),
+            optional($._editionable_noneditionable),
+            $.kw_view,
+            optional($._schema),
+            field("view_name", $.identifier),
+            optional($._column_list),
+            $.kw_as,
+            $.sql_statement_select,
+            optional(seq($.kw_with, choice(seq($.kw_read, $.kw_only), seq($.kw_check, $.kw_option)),
+                optional(seq($.kw_constraint, $.identifier)))),
+        ),
+        drop_view: $ => seq(
+            $.kw_drop,
+            $.kw_view,
+            optional($._schema),
+            field("view_name", $.identifier),
+            optional(seq($.kw_cascade, $.kw_constraints)),
+        ),
+        // CREATE [OR REPLACE] [PUBLIC] SYNONYM s FOR [schema.]object[@dblink]
+        create_synonym: $ => seq(
+            $.create_obj,
+            optional($.kw_public),
+            $.kw_synonym,
+            optional($._schema),
+            field("synonym_name", $.identifier),
+            $.kw_for,
+            $.referenced_element,
+        ),
+        // CREATE [OR REPLACE] DIRECTORY d AS 'path'
+        create_directory: $ => seq(
+            $.create_obj,
+            $.kw_directory,
+            field("directory_name", $.identifier),
+            $.kw_as,
+            $.literal_string,
+        ),
+        drop_directory: $ => seq(
+            $.kw_drop,
+            $.kw_directory,
+            field("directory_name", $.identifier),
+        ),
+        drop_synonym: $ => seq(
+            $.kw_drop,
+            optional($.kw_public),
+            $.kw_synonym,
+            optional($._schema),
+            field("synonym_name", $.identifier),
+            optional($.kw_force),
+        ),
+        // COMMENT ON {TABLE t | COLUMN t.c | MATERIALIZED VIEW v} IS 'text'
+        comment_on: $ => seq(
+            $.kw_comment,
+            $.kw_on,
+            choice(
+                seq($.kw_table, $.referenced_element),
+                seq($.kw_column, $.referenced_element),
+                seq($.kw_materialized, $.kw_view, $.referenced_element),
+            ),
+            $.kw_is,
+            $.literal_string,
+        ),
+        // GRANT privilege, ... [ON object] TO grantee, ... [WITH {GRANT | ADMIN} OPTION]
+        grant_statement: $ => seq(
+            $.kw_grant,
+            $.privilege,
+            repeat(seq(COMMA, $.privilege)),
+            optional(seq($.kw_on, $.referenced_element)),
+            $.kw_to,
+            $.identifier,
+            repeat(seq(COMMA, $.identifier)),
+            optional(seq($.kw_with, choice($.kw_grant, $.kw_admin), $.kw_option)),
+        ),
+        revoke_statement: $ => seq(
+            $.kw_revoke,
+            $.privilege,
+            repeat(seq(COMMA, $.privilege)),
+            optional(seq($.kw_on, $.referenced_element)),
+            $.kw_from,
+            $.identifier,
+            repeat(seq(COMMA, $.identifier)),
+        ),
+        // a system privilege, object privilege or role: one or more words
+        privilege: $ => repeat1($.identifier),
+        // ALTER SESSION SET parameter = value ...; ALTER SESSION ENABLE PARALLEL DML,
+        // FORCE PARALLEL QUERY PARALLEL 4, CLOSE DATABASE LINK l, ... (words)
+        alter_session: $ => seq(
+            $.kw_alter,
+            $.kw_session,
+            choice(
+                seq(
+                    $.kw_set,
+                    repeat1(choice(
+                        seq($.identifier, EQUAL, choice($.identifier, $.literal_string, $._signed_number)),
+                        // EVENTS 'trace name ...'
+                        seq($.identifier, $.literal_string),
+                    )),
+                ),
+                repeat1(choice($.identifier, $.number)),
+            ),
+        ),
+        // ALTER SYSTEM SET p = v [, v] [SCOPE = SPFILE] [SID = '*'], FLUSH SHARED_POOL, CHECKPOINT,
+        // KILL SESSION 'sid,serial#' IMMEDIATE, ARCHIVE LOG CURRENT, ... (words, values, `=` and `,`)
+        alter_system: $ => seq(
+            $.kw_alter,
+            $.kw_system,
+            repeat1(choice($.identifier, $.literal_string, $._signed_number, EQUAL, COMMA)),
+        ),
+        // EXPLAIN PLAN [SET STATEMENT_ID = 'x'] [INTO t] FOR statement
+        explain_plan: $ => seq(
+            $.kw_explain,
+            $.kw_plan,
+            optional(seq($.kw_set, $.identifier, EQUAL, $.literal_string)),
+            optional(seq($.kw_into, $.referenced_element)),
+            $.kw_for,
+            choice(
+                $.sql_statement_select,
+                $.sql_statement_insert,
+                $.sql_statement_update,
+                $.sql_statement_delete,
+                $.sql_statement_merge,
+            ),
+        ),
+        // CREATE USER u IDENTIFIED BY password [DEFAULT TABLESPACE t] [QUOTA ...] ...
+        create_user: $ => seq(
+            choice($.kw_create, $.kw_alter),
+            $.kw_user,
+            field("user_name", $.identifier),
+            repeat1($._user_attribute),
+        ),
+        _user_attribute: $ => choice(
+            seq($.kw_identified, $.kw_by, $.identifier),
+            seq($.kw_identified, choice($.kw_externally, $.kw_globally)),
+            seq(optional(choice($.kw_default, $.kw_temporary)), $.kw_tablespace, $.identifier),
+            seq($.kw_quota, choice(seq($.number, optional($.identifier)), $.kw_unlimited), $.kw_on, $.identifier),
+            seq($.kw_profile, $.identifier),
+            seq($.kw_account, choice($.kw_lock, $.kw_unlock)),
+            seq($.kw_password, $.kw_expire),
+            seq($.kw_default, $.kw_role, choice(
+                seq($.identifier, repeat(seq(COMMA, $.identifier))),
+                seq($.kw_all, optional(seq($.kw_except, $.identifier, repeat(seq(COMMA, $.identifier))))),
+                $.kw_none,
+            )),
+        ),
+        drop_user: $ => seq(
+            $.kw_drop,
+            $.kw_user,
+            field("user_name", $.identifier),
+            optional($.kw_cascade),
+        ),
+        // SQL*Plus: one line, no terminator (SET SERVEROUTPUT ON, PROMPT text,
+        // SPOOL file, @script, EXIT, WHENEVER SQLERROR EXIT, DEFINE x = y, ...)
+        sqlplus_command: $ => token(choice(
+            /@@?[^\s@][^\r\n]*/,
+            // fork: every command of the SQL*Plus reference, abbreviated down to its
+            // shortest form (SPO, SHO, TIMI); a line ending in ` -` continues on the next one.
+            // No precedence over names: `SAVEPOINT` and `REMOVE_x` are not SAV[E] and REM[ARK]
+            new RegExp(`(${SQLPLUS_COMMANDS})(;|[ \\t]${SQLPLUS_REST})?`, 'i'),
+            // SET takes a variable and a value: SET CONSTRAINTS and SET ROLE stay SQL statements
+            new RegExp(`SET[ \\t]+(${SQLPLUS_SET_VARIABLES})[ \\t;]${SQLPLUS_REST}`, 'i'),
+            // HOST shorthand (`!ls`); a `.` line ends a block in the buffer without running it
+            /![^\r\n]*/,
+            /\.[ \t]*/,
+        )),
         _drop_statement: $ => choice(
             $.drop_function,
             $.drop_procedure,
@@ -185,8 +876,12 @@ module.exports = grammar({
                 $._object_base_type_def,
                 $._object_subtype_def,
             ),
-            $.end_obj_named,
-            optional(DIVISON),
+            // fork: a type specification ends with `;` and/or a `/` line (not END)
+            choice(
+                $.end_obj_named,
+                seq(SEMICOLON, optional(DIVISON)),
+                DIVISON,
+            ),
         ),
         create_type_body: $ => seq(
             $.create_obj,
@@ -198,7 +893,8 @@ module.exports = grammar({
             optional($.sharing_clause),
             $._is_as,
             choice($._subprog_decl_in_type, $.element_spec_map_order_function_spec),
-            repeat(seq(COMMA,choice($._subprog_decl_in_type, $.element_spec_map_order_function_spec))),
+            // fork: members follow each other (each ends with its own END;)
+            repeat(seq(optional(COMMA),choice($._subprog_decl_in_type, $.element_spec_map_order_function_spec))),
             $.end_obj_named,
             optional(DIVISON),
         ),
@@ -212,10 +908,16 @@ module.exports = grammar({
             $.return_declaration,
             optional($.sharing_clause),
             repeat($._function_properties),
-            $._is_as,
             choice(
-                seq($.call_spec_ext, $.end_obj_named),
-                seq(repeat($._declare_section_element),$.body),
+                seq(
+                    $._is_as,
+                    choice(
+                        seq($.call_spec_ext, $.end_obj_named),
+                        seq(repeat($._declare_section_element),$.body),
+                    ),
+                ),
+                // fork: a user-defined aggregate has no body (... AGGREGATE USING impl_type;)
+                seq($.aggregate_clause, SEMICOLON),
             ),
             optional(DIVISON),
         ),
@@ -258,7 +960,11 @@ module.exports = grammar({
             optional($.sharing_clause),
             $._is_as,
             repeat1($._declare_section_element),
-            $.end_obj_named,
+            choice(
+                $.end_obj_named,
+                // fork: the initialization part (BEGIN ... [EXCEPTION ...] END name;)
+                $.body,
+            ),
             optional(DIVISON),
         ),
         _package_property_element: $ => choice(
@@ -441,9 +1147,10 @@ module.exports = grammar({
             $.element_spec_constructor_spec,
         ),
         proc_decl_in_type: $ => seq(
+            optional($._method_kind),
             $.kw_procedure,
             field("prc_name", $.identifier),
-            $.parameter_declaration,
+            optional($.parameter_declaration),
             $._is_as,
             choice(
                 $.call_spec_ext,
@@ -451,9 +1158,10 @@ module.exports = grammar({
             ),
         ),
         func_decl_in_type: $ => seq(
+            optional($._method_kind),
             $.kw_function,
             field("fnc_name", $.identifier),
-            $.parameter_declaration,
+            optional($.parameter_declaration),
             $.return_declaration,
             repeat(
                 choice(
@@ -471,8 +1179,14 @@ module.exports = grammar({
                 seq(repeat($._declare_section_element),$.body),
             ),
         ),
+        // fork: [OVERRIDING] [NOT] FINAL ... MEMBER | STATIC, before a method of a type body
+        _method_kind: $ => seq(
+            repeat($.inheritance_clause),
+            choice($.kw_member, $.kw_static),
+        ),
         element_spec: $ => seq(
-            optional($.inheritance_clause),
+            // fork: OVERRIDING FINAL MEMBER ...
+            repeat($.inheritance_clause),
             repeat1(
                 choice(
                     $.element_spec_subprogram_spec,
@@ -490,20 +1204,28 @@ module.exports = grammar({
             optional(
                 seq(
                     BRACKET_LEFT,
-                    optional(
+                    choice(
                         seq(
                             $.kw_self,
                             $.kw_in,
                             $.kw_out,
+                            optional($.kw_nocopy),
                             $.identifier,
-                            COMMA,
+                            repeat(
+                                seq(
+                                    COMMA,
+                                    $.parameter_declaration_element,
+                                ),
+                            ),
                         ),
-                    ),
-                    $.parameter_declaration_element,
-                    repeat(
                         seq(
-                            COMMA,
                             $.parameter_declaration_element,
+                            repeat(
+                                seq(
+                                    COMMA,
+                                    $.parameter_declaration_element,
+                                ),
+                            ),
                         ),
                     ),
                     BRACKET_RIGHT,
@@ -514,7 +1236,11 @@ module.exports = grammar({
             $.kw_as,
             $.kw_result,
             optional(
-                $.element_spec_is_as_call_spec,
+                choice(
+                    $.element_spec_is_as_call_spec,
+                    // fork: the constructor of a type body
+                    seq($._is_as, repeat($._declare_section_element), $.body),
+                ),
             )
         ),
         element_spec_map_order_function_spec: $ => seq(
@@ -538,15 +1264,22 @@ module.exports = grammar({
         element_spec_procedure_spec: $ => seq(
             $.kw_procedure,
             field("prc_name", $.identifier),
-            $.parameter_declaration,
+            optional($.parameter_declaration),
             optional($.element_spec_is_as_call_spec),
         ),
         element_spec_function_spec: $ => seq(
             $.kw_function,
             field("fnc_name", $.identifier),
-            $.parameter_declaration,
+            optional($.parameter_declaration),
             $.return_declaration,
-            optional($.element_spec_is_as_call_spec),
+            repeat($._function_properties),
+            optional(
+                choice(
+                    $.element_spec_is_as_call_spec,
+                    // fork: MAP / ORDER MEMBER FUNCTION of a type body
+                    seq($._is_as, repeat($._declare_section_element), $.body),
+                ),
+            ),
         ),
         element_spec_is_as_call_spec: $ => seq(
             $._is_as,
@@ -744,7 +1477,8 @@ module.exports = grammar({
             ),
             $.kw_on,
             choice(
-                seq($.identifier,POINT,$.kw_schema),
+                // fork: ON SCHEMA is the trigger owner's schema; ON s.SCHEMA names it
+                seq(optional(seq($.identifier,POINT)),$.kw_schema),
                 seq(optional($.kw_pluggable),$.kw_database),
             ),
             optional($._trigger_ordering_clause),
@@ -755,17 +1489,18 @@ module.exports = grammar({
             $._database_event,
             repeat(seq($.kw_or,$._database_event)),
         ),
+        // fork: the timing (BEFORE / AFTER) precedes the event list, once (AFTER LOGON ON DATABASE)
         _database_event: $ => choice(
-            seq($.kw_after,$.kw_startup),
-            seq($.kw_before,$.kw_shutdown),
-            seq($.kw_after,$.kw_db_role_change),
-            seq($.kw_after,$.kw_servererror),
-            seq($.kw_after,$.kw_logon),
-            seq($.kw_before,$.kw_logoff),
-            seq($.kw_after,$.kw_suspend),
-            seq($.kw_after,$.kw_clone),
-            seq($.kw_before,$.kw_unplug),
-            seq(choice($.kw_after,$.kw_before),$.kw_set,$.kw_container),
+            $.kw_startup,
+            $.kw_shutdown,
+            $.kw_db_role_change,
+            $.kw_servererror,
+            $.kw_logon,
+            $.kw_logoff,
+            $.kw_suspend,
+            $.kw_clone,
+            $.kw_unplug,
+            seq($.kw_set,$.kw_container),
         ),
         _ddl_event_list_or: $ => seq(
             $._ddl_event,
@@ -832,7 +1567,8 @@ module.exports = grammar({
             choice($.kw_statement,seq($.kw_each,$.kw_row)),
         ),
         _trigger_body: $ => choice(
-            $.plsql_block,
+            // BEGIN ... END [name];
+            seq($.plsql_block, SEMICOLON),
             // TODO CALL
         ),
         _before_after_instead_of: $ => choice(
@@ -879,7 +1615,10 @@ module.exports = grammar({
         ),
         dml_event_clause: $ => seq(
             choice($.kw_delete, $.kw_insert, $.kw_update),
-            optional(seq($.kw_of,$._identifier_list)),
+            // fork: UPDATE OF a, b (the columns have no parentheses)
+            optional(seq($.kw_of,$.identifier_list_repeat)),
+            // fork: BEFORE INSERT OR UPDATE OF a, b OR DELETE ON t
+            repeat(seq($.kw_or, choice($.kw_delete, $.kw_insert, $.kw_update), optional(seq($.kw_of,$.identifier_list_repeat)))),
             $.kw_on,
             $.referenced_element,
         ),
@@ -909,13 +1648,15 @@ module.exports = grammar({
             $.kw_under,
             $.referenced_element,
             optional($.type_attribute_datatype_element_spec),
-            optional($.inheritance_clause),
+            // fork: NOT FINAL NOT INSTANTIABLE
+            repeat($.inheritance_clause),
 
         ),
         _object_type_def: $ => seq(
             $.kw_object,
             optional($.type_attribute_datatype_element_spec),
-            optional($.inheritance_clause),
+            // fork: NOT FINAL NOT INSTANTIABLE
+            repeat($.inheritance_clause),
 
         ),
         result_cache_clause: $ => seq(
@@ -1025,6 +1766,8 @@ module.exports = grammar({
         ),
         end_obj: $ => seq(
             $.kw_end,
+            // END label; (a labeled or named block)
+            optional(field("label", $.identifier)),
         ),
         end_obj_named: $ => seq(
             $.kw_end,
@@ -1042,6 +1785,14 @@ module.exports = grammar({
             $.cursor_declaration,
             $.item_declaration,
             $.exception_declaration,
+            $.pragma_declaration,
+        ),
+        // PRAGMA AUTONOMOUS_TRANSACTION; PRAGMA EXCEPTION_INIT(e, -1418); ...
+        pragma_declaration: $ => seq(
+            $.kw_pragma,
+            field("pragma_name", $.identifier),
+            optional($.parameter),
+            SEMICOLON,
         ),
         _item_list_ext: $ => choice(
             $.function_definition,
@@ -1105,6 +1856,53 @@ module.exports = grammar({
             $.kw_pipelined,
             $.kw_parallel_enable,
             $.kw_result_cache,
+            // fork: the other function properties (CREATE FUNCTION, 19c): AUTHID, ACCESSIBLE BY,
+            // DEFAULT COLLATION, PARALLEL_ENABLE (PARTITION ...), RESULT_CACHE RELIES_ON (...),
+            // SQL_MACRO (AGGREGATE USING type ends a standalone CREATE FUNCTION instead of a body)
+            $.invoker_rights_clause,
+            $.accessible_by_clause,
+            $.default_collation_clause,
+            alias($._parallel_enable_partition, $.parallel_enable_clause),
+            alias($._result_cache_relies_on, $.result_cache_clause),
+            $.sql_macro_clause,
+        ),
+        _parallel_enable_partition: $ => seq(
+            $.kw_parallel_enable,
+            BRACKET_LEFT,
+            $.kw_partition,
+            $.identifier,
+            $.kw_by,
+            choice(
+                $.kw_any,
+                seq($.kw_value, BRACKET_LEFT, $.identifier, BRACKET_RIGHT),
+                seq(choice($.kw_hash, $.kw_range), BRACKET_LEFT, $.identifier_list_repeat, BRACKET_RIGHT,
+                    optional($.streaming_clause)),
+            ),
+            BRACKET_RIGHT,
+        ),
+        _result_cache_relies_on: $ => seq(
+            $.kw_result_cache,
+            $.kw_relies_on,
+            BRACKET_LEFT,
+            optional($.identifier_list_repeat),
+            BRACKET_RIGHT,
+        ),
+        // AGGREGATE USING [schema.]implementation_type
+        aggregate_clause: $ => seq(
+            $.kw_aggregate,
+            $.kw_using,
+            optional($._schema),
+            field("implementation_type", $.identifier),
+        ),
+        // SQL_MACRO [( [TYPE =>] {SCALAR | TABLE} )]
+        sql_macro_clause: $ => seq(
+            $.kw_sql_macro,
+            optional(seq(
+                BRACKET_LEFT,
+                optional(seq($.kw_type, ASSOCIATION)),
+                choice($.kw_scalar, $.kw_table),
+                BRACKET_RIGHT,
+            )),
         ),
         exception_declaration: $ => seq(
             $.identifier,
@@ -1139,7 +1937,8 @@ module.exports = grammar({
         statement: $ => seq(
             optional($.label),
             $._statement_element,
-            SEMICOLON,
+            // fork: or a SQL*Plus `/` line (SELECT ... then `/`) or `.` line
+            choice(SEMICOLON, alias($._slash_line, DIVISON), alias($._period_line, POINT)),
         ),
         _statement_element: $ => choice(
             prec(8,$.assignment_statement),
@@ -1153,8 +1952,7 @@ module.exports = grammar({
             $.exit_statement,
             $.fetch_statement,
             $.for_loop_statement,
-            // TODO
-            // $._forall_statement,
+            $.forall_statement,
             $.goto_statement,
             $.null_statement,
             $.open_statement,
@@ -1177,6 +1975,8 @@ module.exports = grammar({
             $.referenced_element,
             $.host_variable,
             $.collection_variable,
+            // fork: l(i) := x; r.h(0) := 1; a(i).name := x;
+            $.ref_call,
         ),
         collection_variable: $ => seq(
             $.referenced_element,
@@ -1195,7 +1995,8 @@ module.exports = grammar({
             repeat1($.statement),
             $.kw_end,
             $.kw_loop,
-            optional($.label),
+            // fork: END LOOP outer (the label name without << >>)
+            optional(choice($.label, $.identifier)),
         ),
         case_statement: $ => choice(
            $._simple_case_statement,
@@ -1215,7 +2016,8 @@ module.exports = grammar({
         ),
         _simple_case_statement: $ => seq(
             $.kw_case,
-            $.referenced_element,
+            // fork: the selector is any expression (CASE f(x) WHEN ...); a name keeps its upstream shape
+            choice(prec(10, $.referenced_element), $.expression),
             repeat1(
                 seq($.kw_when, $.expression, $.kw_then, repeat1($.statement)),
             ),
@@ -1254,19 +2056,23 @@ module.exports = grammar({
         ),
         raise_statement: $ => seq(
             $.kw_raise,
-            $.referenced_element,
+            // RAISE; re-raises the current exception (in a handler)
+            optional($.referenced_element),
         ),
         pipe_row_statement: $ => seq(
             $.kw_pipe,
             $.kw_row,
             BRACKET_LEFT,
-            $.referenced_element,
+            // fork: any expression (PIPE ROW (l_tab(i)), PIPE ROW (t_row(a, b))); a name keeps its upstream shape
+            choice(prec(10, $.referenced_element), $.expression),
             BRACKET_RIGHT,
         ),
         null_statement: $ => seq(
             $.kw_null,
         ),
         _sql_statements: $ => choice(
+            // fork: CALL routine(args) [INTO :x]
+            $.call_statement,
             $.sql_statement_commit,
             $.sql_statement_rollback,
             $.sql_statement_savepoint,
@@ -1286,10 +2092,15 @@ module.exports = grammar({
             $.kw_in,
             repeat1($.identifier),
             $.kw_mode,
-            choice(
+            optional(choice(
                 $.kw_nowait,
                 seq($.kw_wait,$.number),
-            ),
+            )),
+        ),
+        call_statement: $ => seq(
+            $.kw_call,
+            $.ref_call,
+            optional(seq($.kw_into, $.placeholder)),
         ),
         sql_statement_rollback: $ => seq(
             $.kw_rollback,
@@ -1298,6 +2109,8 @@ module.exports = grammar({
                 choice(
                     seq($.kw_to,optional($.kw_savepoint),$.identifier),
                     seq($.kw_comment,$.literal_string),
+                    // fork: ROLLBACK FORCE 'local_tran_id' (an in-doubt distributed transaction)
+                    seq($.kw_force,$.literal_string),
                 ),
             ),
         ),
@@ -1312,6 +2125,9 @@ module.exports = grammar({
                             optional(choice($.kw_immediate,$.kw_batch))),
                         ),
                     ),
+                    // fork: COMMIT WRITE [WAIT | NOWAIT] [IMMEDIATE | BATCH] without a COMMENT
+                    seq($.kw_write,optional(choice($.kw_wait,$.kw_nowait)),
+                        optional(choice($.kw_immediate,$.kw_batch))),
                 ),
             ),
         ),
@@ -1338,7 +2154,28 @@ module.exports = grammar({
             repeat1($.statement),
             $.kw_end,
             $.kw_loop,
-            optional($.label),
+            // fork: END LOOP outer (the label name without << >>)
+            optional(choice($.label, $.identifier)),
+        ),
+        // FORALL i IN 1 .. n | INDICES OF c [BETWEEN a AND b] | VALUES OF c [SAVE EXCEPTIONS] dml
+        forall_statement: $ => seq(
+            $.kw_forall,
+            $.identifier,
+            $.kw_in,
+            choice(
+                $._iteration_stepped_control,
+                seq($.kw_indices, $.kw_of, $.referenced_element,
+                    optional(seq($.kw_between, $._comparison_operand, $.kw_and, $._comparison_operand))),
+                seq($.kw_values, $.kw_of, $.referenced_element),
+            ),
+            optional(seq($.kw_save, $.kw_exceptions)),
+            choice(
+                $.sql_statement_insert,
+                $.sql_statement_update,
+                $.sql_statement_delete,
+                $.sql_statement_merge,
+                $.execute_immediate,
+            ),
         ),
         for_loop_statement: $ => seq(
             $.kw_for,
@@ -1347,7 +2184,8 @@ module.exports = grammar({
             repeat1($.statement),
             $.kw_end,
             $.kw_loop,
-            optional($.label),
+            // fork: END LOOP outer (the label name without << >>)
+            optional(choice($.label, $.identifier)),
         ),
         iterator: $ => seq(
             $._iterand_decl,
@@ -1375,11 +2213,13 @@ module.exports = grammar({
             $._xy_of_control,
         ),
         _iteration_stepped_control: $ => seq(
-            choice($.number,$.referenced_element),
+            $._iteration_bound,
             RANGE,
-            choice($.number,$.referenced_element),
+            $._iteration_bound,
             optional(seq($.kw_by,$._literal_number)),
         ),
+        // fork: a bound is any expression (f(x), n - 1); a number or a name keeps its upstream shape
+        _iteration_bound: $ => choice(prec(10, $.number), prec(10, $.referenced_element), $.expression),
         _xy_of_control: $ => seq(
             choice($.kw_indices,$.kw_values,$.kw_pairs),
             $.kw_of,
@@ -1409,7 +2249,8 @@ module.exports = grammar({
         ),
         goto_statement: $ => seq(
             $.kw_goto,
-            $.label,
+            // fork: GOTO takes the label's name (GOTO done; ... <<done>>)
+            choice($.label, $.identifier),
         ),
         open_statement: $ => seq(
             $.kw_open,
@@ -1420,7 +2261,8 @@ module.exports = grammar({
             $.kw_open,
             $._assignment_statement_target,
             $.kw_for,
-            $.sql_statement_select,
+            // fork: OPEN c FOR l_sql (a dynamic query string)
+            choice($.sql_statement_select, $.expression),
             optional($._using_clause),
         ),
         execute_immediate: $ => seq(
@@ -1468,12 +2310,13 @@ module.exports = grammar({
             ),
         ),
         _using_clause_element: $ => seq(
-            choice(
+            // fork: the mode is optional (IN by default) and a bind argument is any expression
+            optional(choice(
                 $.kw_in,
                 $.kw_out,
                 seq($.kw_in,$.kw_out),
-            ),
-            $.referenced_element,
+            )),
+            choice(prec(10, $.referenced_element), $.expression),
         ),
         // cursor_for_loop_statement: $ => seq(
         //     $.kw_for,
@@ -1524,6 +2367,8 @@ module.exports = grammar({
         ),
         _type_definition: $ => choice(
             $.type_definition_sub,
+            // fork: TYPE c IS REF CURSOR [RETURN t%ROWTYPE] (upstream named only its RETURN part)
+            $.type_definition_ref_cursor,
             $.type_definition_ref_cursor_return,
             $.type_definition_record,
             $.type_definition_collection,
@@ -1578,6 +2423,8 @@ module.exports = grammar({
           $.kw_binary_integer,
           $.kw_long,
           $._referenced_datatypes,
+          // fork: a subtype of one of those: INDEX BY t_key
+          $.referenced_element,
           seq(
             choice(
               $.kw_varchar2,
@@ -1648,6 +2495,14 @@ module.exports = grammar({
         _is_null_or_is_not_null: $ => choice(
             $._is_null,
             $._is_not_null,
+            // fork: IS [NOT] JSON [STRICT | LAX] [WITH | WITHOUT UNIQUE KEYS]
+            prec.right(seq(
+                $.kw_is,
+                optional($.kw_not),
+                $.kw_json,
+                optional(choice($.kw_strict, $.kw_lax)),
+                optional(seq(choice($.kw_with, $.kw_without), $.kw_unique, $.kw_keys)),
+            )),
         ),
         _is_null: $ => seq(
             $.kw_is,
@@ -1670,7 +2525,6 @@ module.exports = grammar({
             prec(4,$._expression_base_elements),
             prec(3,$._expression_base_operator_not_boolean),
             prec(2,$._expression_base_boolean),
-            prec(1,$._expression_base_case),
         ),
         _expression_base_elements: $ => choice(
             prec(8,$.ref_call),
@@ -1680,15 +2534,155 @@ module.exports = grammar({
             prec(4,$._literal),
             prec(3,$._literal_list_multi),
             prec(2,$.placeholder),
+            $.subquery_expression,
+            // fork: $$PLSQL_UNIT, $$PLSQL_LINE, ...
+            $.inquiry_directive,
+            // fork: NEW t(...), TREAT(x AS t), EXTRACT(DAY FROM x)
+            $.new_expression,
+            $.treat_expression,
+            $.extract_expression,
+            // fork: a CASE expression is an operand ('a' || CASE ... END); CAST(x AS t);
+            // a sign before any operand (-x, -(a * b)); a number keeps its signed-literal shape
+            $._expression_base_case,
+            $.cast_expression,
+            $.unary_expression,
+            // fork: f(x) OVER (...), LISTAGG(x) WITHIN GROUP (ORDER BY x), MAX(x) KEEP (...)
+            $.analytic_function,
+            // fork: Oracle outer join operator: WHERE a.id = b.id(+)
+            seq(prec(5,$.referenced_element), $.outer_join_sign),
+            // fork: TIMESTAMP and INTERVAL are not reserved words: they name columns too
+            // (dba_objects.timestamp, dba_jobs.interval); a trigger's WHEN condition names the
+            // new row without a colon (WHEN (new.status = 'X'))
+            alias($._keyword_column, $.referenced_element),
         ),
+        _keyword_column: $ => choice(
+            field("ref_name", choice(
+                alias($.kw_timestamp, $.identifier),
+                alias($.kw_interval, $.identifier),
+            )),
+            seq(
+                field("ref_name_parent", alias($.kw_new, $.identifier)),
+                POINT,
+                field("ref_name", $.identifier),
+            ),
+        ),
+        // fork: analytic and ordered-set aggregate calls (rule names follow grammars-v4 PlSqlParser.g4)
+        analytic_function: $ => seq(
+            $.ref_call,
+            choice(
+                $.over_clause,
+                seq(choice($.within_group_clause, $.keep_clause), optional($.over_clause)),
+            ),
+        ),
+        over_clause: $ => seq(
+            $.kw_over,
+            choice(
+                // a window named in a WINDOW clause
+                $.identifier,
+                seq(
+                    BRACKET_LEFT,
+                    optional(alias($._query_partiion_clause, $.query_partition_clause)),
+                    optional(seq($.order_by_clause, optional($.windowing_clause))),
+                    BRACKET_RIGHT,
+                ),
+            ),
+        ),
+        // ROWS | RANGE | GROUPS {BETWEEN bound AND bound | bound} [EXCLUDE ...]
+        windowing_clause: $ => seq(
+            choice($.kw_rows, $.kw_range, $.kw_groups),
+            choice(
+                seq($.kw_between, $._window_bound, $.kw_and, $._window_bound),
+                $._window_bound,
+            ),
+            optional(seq(
+                $.kw_exclude,
+                choice(seq($.kw_current, $.kw_row), $.kw_group, $.kw_ties, seq($.kw_no, $.kw_others)),
+            )),
+        ),
+        _window_bound: $ => choice(
+            seq($.kw_unbounded, choice($.kw_preceding, $.kw_following)),
+            seq($.kw_current, $.kw_row),
+            seq($._comparison_operand, choice($.kw_preceding, $.kw_following)),
+        ),
+        within_group_clause: $ => seq(
+            $.kw_within,
+            $.kw_group,
+            BRACKET_LEFT,
+            $.order_by_clause,
+            BRACKET_RIGHT,
+        ),
+        keep_clause: $ => seq(
+            $.kw_keep,
+            BRACKET_LEFT,
+            $.kw_dense_rank,
+            choice($.kw_first, $.kw_last),
+            $.order_by_clause,
+            BRACKET_RIGHT,
+        ),
+        outer_join_sign: _ => token(seq('(', /\s*/, '+', /\s*/, ')')),
+        cast_expression: $ => seq(
+            $.kw_cast,
+            BRACKET_LEFT,
+            choice(
+                $.expression,
+                seq($.kw_multiset, BRACKET_LEFT, $._subquery, BRACKET_RIGHT),
+            ),
+            $.kw_as,
+            $.datatype,
+            optional($._default_on_conversion_error),
+            BRACKET_RIGHT,
+        ),
+        // fork: hierarchical queries: CONNECT BY PRIOR id = parent_id, CONNECT_BY_ROOT name
+        unary_expression: $ => prec(-1, seq(
+            field("operator", choice(PLUS, MINUS, $.kw_prior, $.kw_connect_by_root)),
+            field("operand", $._expression_operand),
+        )),
+        new_expression: $ => seq($.kw_new, $.ref_call),
+        treat_expression: $ => seq(
+            $.kw_treat,
+            BRACKET_LEFT,
+            $.expression,
+            $.kw_as,
+            optional($.kw_ref),
+            $.datatype,
+            BRACKET_RIGHT,
+        ),
+        extract_expression: $ => seq(
+            $.kw_extract,
+            BRACKET_LEFT,
+            choice(
+                seq(field("unit", choice($.identifier, $.kw_day)), $.kw_from, $.expression),
+                // fork: EXTRACT(xmltype, xpath [, namespaces]), the XML function
+                seq($.expression, repeat1(seq(COMMA, $.expression))),
+            ),
+            BRACKET_RIGHT,
+        ),
+        inquiry_directive: _ => token(seq('$$', /[A-Za-z_][A-Za-z0-9_$#]*/)),
+        // `((SELECT ...))`: the inner parentheses belong to the query
+        subquery_expression: $ => prec(-1, seq(
+            BRACKET_LEFT,
+            $._subquery,
+            BRACKET_RIGHT,
+        )),
         _expression_base_operator_not_boolean: $ => seq(
-            $._expression_base_elements,
+            $._expression_operand,
             repeat1(
                 seq(
                     $._expression_operator_not_boolean,
-                    $._expression_base_elements,
+                    $._expression_operand,
                 ),
             ),
+        ),
+        // fork: an operand may be parenthesized: 1 + (2 / 10), (a) - 2
+        _expression_operand: $ => choice(
+            $._expression_base_elements,
+            alias($._parenthesized_expression, $.expression),
+        ),
+        _parenthesized_expression: $ => seq(BRACKET_LEFT, $.expression, BRACKET_RIGHT),
+        // fork: a comparison operand may be an operator chain: a + 1 > b * 2
+        _comparison_operand: $ => choice(
+            $._expression_operand,
+            $._expression_base_operator_not_boolean,
         ),
         _expression_base_case: $ => choice(
            $.expression_base_case_search,
@@ -1706,7 +2700,8 @@ module.exports = grammar({
         ),
         expression_base_case_simple: $ => seq(
             $.kw_case,
-            $.referenced_element,
+            // fork: the selector is any expression (CASE f(x) WHEN ...); a name keeps its upstream shape
+            choice(prec(10, $.referenced_element), $.expression),
             repeat1(
                 seq($.kw_when, $.expression, $.kw_then, $.expression),
             ),
@@ -1724,7 +2719,7 @@ module.exports = grammar({
         ),
         _expression_base_boolean_elements: $ => choice(
             seq(
-                $._expression_base_elements,
+                $._comparison_operand,
                 choice(
                     $._expression_base_boolean_operator,
                     $._expression_base_boolean_between,
@@ -1736,6 +2731,10 @@ module.exports = grammar({
             $._conditional_predicate,
             $.ref_call,
             $.referenced_element,
+            // fork: [NOT] EXISTS (SELECT ...)
+            seq($.kw_exists, $.subquery_expression),
+            // fork: (a = 1) AND (b = 2), NOT (a = 1); `(a) NOT IN (...)` keeps `(a)` an operand
+            prec(-1, alias($._parenthesized_expression, $.expression)),
         ),
         _expression_base_boolean_repeat: $ => seq(
             choice(
@@ -1746,21 +2745,29 @@ module.exports = grammar({
         ),
         _expression_base_boolean_operator: $ => seq(
             $._expression_operator_boolean,
-            $._expression_base_elements
+            choice(
+                $._comparison_operand,
+                // fork: a quantified comparison: x > ALL (SELECT ...), x = ANY (1, 2), x <> SOME (...)
+                seq(choice($.kw_any, $.kw_some, $.kw_all), $.expression),
+            ),
         ),
         _expression_base_boolean_in: $ => seq(
             optional($.kw_not),
             $.kw_in,
             $.expression,
         ),
-        _expression_base_boolean_like: $ => seq(
+        // fork: the pattern is any operand (LIKE UPPER(p), LIKE p || '%'), with an ESCAPE
+        // character; a lone name or string keeps its upstream shape
+        _expression_base_boolean_like: $ => prec(10, seq(
             optional($.kw_not),
             $.kw_like,
             choice(
                 $.identifier,
                 $.literal_string,
+                $._comparison_operand,
             ),
-        ),
+            optional(seq($.kw_escape, $.literal_string)),
+        )),
         _expression_base_boolean_between: $ => seq(
             optional($.kw_not),
             $.kw_between,
@@ -1899,7 +2906,8 @@ module.exports = grammar({
         ),
         _long_and_raw_datatypes_raw: $ => seq(
             $.kw_raw,
-            $._size,
+            // fork: a PL/SQL parameter or return type has no size
+            optional($._size),
         ),
         _datetime_datatypes: $ => choice(
             $._datetime_datatypes_keyword,
@@ -2017,6 +3025,9 @@ module.exports = grammar({
                 $.kw_anydata,
                 $.kw_anytype,
                 $.kw_anydataset,
+                // fork: any type of the SYS schema (sys.odcivarchar2list, sys.owa.vc_arr),
+                // or the type of one of its columns (sys.v_$mystat.sid%TYPE)
+                seq($.referenced_element, optional(choice($.kw_datatype_type, $.kw_datatype_rowtype))),
             ),
         ),
         _supplied_datatypes_xml_types: $ => choice(
@@ -2038,16 +3049,31 @@ module.exports = grammar({
         _other_datatypes: $ => choice(
             $.exception_declaration,
         ),
-        ref_call: $ => seq(
+        // fork: right-associative: a `(` after a call continues it (g(i)(j))
+        ref_call: $ => prec.right(seq(
             prec(5,$.referenced_element),
-            $.parameter,
-            repeat(seq(POINT,$.referenced_element,optional($.parameter))),
-        ),
+            $._arguments,
+            repeat(seq(POINT,$.referenced_element,optional($._arguments))),
+        )),
+        // fork: f() takes no argument; g(i)(j) is an element of a nested collection
+        _arguments: $ => prec.right(repeat1(choice($.parameter, $._empty_parameter))),
+        _empty_parameter: _ => seq(BRACKET_LEFT, BRACKET_RIGHT),
         parameter_declaration: $ => seq(
             BRACKET_LEFT,
-            $.parameter_declaration_element,
+            choice(
+                $.parameter_declaration_element,
+                // fork: an object type method's SELF parameter (SELF IN OUT NOCOPY t)
+                alias($._self_parameter_declaration, $.parameter_declaration_element),
+            ),
             repeat(seq(COMMA,$.parameter_declaration_element)),
             BRACKET_RIGHT,
+        ),
+        _self_parameter_declaration: $ => seq(
+            $.kw_self,
+            choice(
+                $._parameter_declaration_element_in,
+                $._parameter_declaration_element_in_out_or_out,
+            ),
         ),
         parameter_declaration_element: $ => seq(
             $.identifier,
@@ -2076,6 +3102,8 @@ module.exports = grammar({
         ),
         parameter: $ => seq(
             BRACKET_LEFT,
+            // fork: an aggregate's set quantifier: COUNT(DISTINCT x), SUM(ALL x), LISTAGG(DISTINCT x, ',')
+            optional(choice($.kw_distinct, $.kw_unique, $.kw_all)),
             $.parameter_element,
             repeat(seq(COMMA, $.parameter_element)),
             BRACKET_RIGHT,
@@ -2084,7 +3112,24 @@ module.exports = grammar({
             choice(
                 $._parameter_element_positional,
                 $._parameter_element_named,
+                $._parameter_element_from,
+                // fork: TO_NUMBER(x DEFAULT 0 ON CONVERSION ERROR, 'fmt') (12.2)
+                seq($.parameter_value, $._default_on_conversion_error),
             ),
+        ),
+        _default_on_conversion_error: $ => seq(
+            $.kw_default,
+            $.expression,
+            $.kw_on,
+            $.kw_conversion,
+            $.kw_error,
+        ),
+        // fork: TRIM([LEADING | TRAILING | BOTH] [c] FROM s)
+        _parameter_element_from: $ => seq(
+            optional(choice($.kw_leading, $.kw_trailing, $.kw_both)),
+            optional($.parameter_value),
+            $.kw_from,
+            $.parameter_value,
         ),
         _parameter_element_positional: $ => seq(
             $.parameter_value,
@@ -2101,6 +3146,8 @@ module.exports = grammar({
             prec(4,$.referenced_element),
             prec(3,$._literal),
             $.expression,
+            // COUNT(*)
+            $.kw_asterisk,
         ),
         _index: $ => prec(1,seq(
             BRACKET_LEFT,
@@ -2172,10 +3219,12 @@ module.exports = grammar({
             DOUBLE_POINT,
             $.identifier,
         ),
-        host_variable: $ => seq(
+        host_variable: $ => prec.right(seq(
             DOUBLE_POINT,
             $.identifier,
-        ),
+            // trigger row fields: :NEW.col, :OLD."col"
+            repeat(seq(POINT, field("field", $.identifier))),
+        )),
         identifier: $ => choice(
             $._unquoted_identifier,
             $._quoted_identifier
@@ -2219,16 +3268,33 @@ module.exports = grammar({
             ),
         ),
         literal_list_repeat_min: $ => seq(
-            $._literal,
+            $._list_element,
             repeat1(
-                seq(COMMA, $._literal),
+                seq(COMMA, $._list_element),
             ),
         ),
+        // fork: a list element may be any expression; a literal keeps its upstream shape
+        _list_element: $ => choice(prec(10, $._literal), $.expression),
         _literal: $ => prec(2,choice(
             $._literal_number,
             $.literal_string,
             $._literal_boolean,
+            // fork: DATE '2009-08-08', TIMESTAMP '2009-08-08 10:00:00'
+            $.datetime_literal,
+            $.interval_literal,
         )),
+        // fork: INTERVAL '1' DAY, INTERVAL '1-6' YEAR TO MONTH, INTERVAL '90' MINUTE(3)
+        interval_literal: $ => seq(
+            $.kw_interval,
+            $.literal_string,
+            $._interval_unit,
+            optional(seq($.kw_to, $._interval_unit)),
+        ),
+        _interval_unit: $ => seq(
+            choice($.kw_year, $.kw_month, $.kw_day, $.kw_hour, $.kw_minute, $.kw_second),
+            optional(seq(BRACKET_LEFT, $.number, optional(seq(COMMA, $.number)), BRACKET_RIGHT)),
+        ),
+        datetime_literal: $ => seq(choice($.kw_date, $.kw_timestamp), $.literal_string),
         _literal_boolean: $ => choice(
             $.kw_true,
             $.kw_false,
@@ -2243,10 +3309,44 @@ module.exports = grammar({
         ),
         literal_string: $ => choice(
             $._single_quote_string,
+            // fork: alternative quoting q'[...]', q'{...}', q'(...)', q'<...>', q'!...!', ... and N'...'
+            $._q_quote_string,
+            $._national_string,
         ),
-        _single_quote_string: $ => /'([^']''|''[^']|[^'])*'/,
+        _q_quote_string: _ => token(seq(
+            /[nN]?[qQ]'/,
+            choice(
+                /\[([^\]]|\][^'])*\]/,
+                /\{([^}]|\}[^'])*\}/,
+                /\(([^)]|\)[^'])*\)/,
+                /<([^>]|>[^'])*>/,
+                /!([^!]|![^'])*!/,
+                /#([^#]|#[^'])*#/,
+                /\|([^|]|\|[^'])*\|/,
+                /~([^~]|~[^'])*~/,
+                /\^([^^]|\^[^'])*\^/,
+                // fork: any other delimiter character closes the string too (q'\...\', q'/.../')
+                /\\([^\\]|\\[^'])*\\/,
+                /\/([^\/]|\/[^'])*\//,
+                /"([^"]|"[^'])*"/,
+                /@([^@]|@[^'])*@/,
+                /%([^%]|%[^'])*%/,
+                /\*([^*]|\*[^'])*\*/,
+                /\+([^+]|\+[^'])*\+/,
+                /=([^=]|=[^'])*=/,
+                /:([^:]|:[^'])*:/,
+                /\$([^$]|\$[^'])*\$/,
+                /\?([^?]|\?[^'])*\?/,
+                /`([^`]|`[^'])*`/,
+            ),
+            "'",
+        )),
+        _national_string: _ => /[nN]'([^']|'')*'/,
+        // fork: '' is an escaped quote ('it''s', '''', '\''')
+        _single_quote_string: $ => /'([^']|'')*'/,
         number: $ => /\d+/,
-        float: $ => /\d*[.]\d+/,
+        // fork: 1.5E-10, 2e3, 2.5d, 1f
+        float: $ => /\d*[.]\d+([eE][+-]?\d+)?[dDfF]?|\d+[eE][+-]?\d+[dDfF]?|\d+[dDfF]/,
         comment_ml: $ => token(
             seq("/*", /[^*]*\*+([^/*][^*]*\*+)*/, "/")
         ),
@@ -2257,10 +3357,14 @@ module.exports = grammar({
             $.kw_merge,
             $.kw_into,
             $.referenced_element,
+            // fork: MERGE INTO t a USING (SELECT ...) b ON (...)
+            optional(field("alias", $.identifier)),
             $.kw_using,
             choice(
-                $.referenced_element,
+                seq($.referenced_element, optional(field("source_alias", $.identifier))),
                 $._subquery,
+                // fork: USING (SELECT ...) s
+                seq(BRACKET_LEFT, $._subquery, BRACKET_RIGHT, field("source_alias", $.identifier)),
             ),
             $.kw_on,
             BRACKET_LEFT,
@@ -2273,7 +3377,7 @@ module.exports = grammar({
             $.kw_insert,
             choice(
                 $.single_table_insert,
-                // $.multi_table_insert,
+                $.multi_table_insert,
             ),
         ),
         single_table_insert: $ => seq(
@@ -2287,6 +3391,26 @@ module.exports = grammar({
             ),
             optional($._error_logging_clause),
         ),
+        // INSERT ALL INTO t1 ... INTO t2 ... subquery;
+        // INSERT {ALL | FIRST} WHEN c THEN INTO ... [ELSE INTO ...] subquery
+        multi_table_insert: $ => seq(
+            choice(
+                seq($.kw_all, repeat1($.multi_table_element)),
+                seq(
+                    optional(choice($.kw_all, $.kw_first)),
+                    repeat1(seq($.kw_when, $.expression, $.kw_then, repeat1($.multi_table_element))),
+                    optional(seq($.kw_else, repeat1($.multi_table_element))),
+                ),
+            ),
+            $._subquery,
+        ),
+        multi_table_element: $ => prec.right(seq(
+            $.kw_into,
+            $._query_table_expression,
+            optional($.identifier),
+            optional($._identifier_list),
+            optional($.values_clause),
+        )),
         sql_statement_update: $ => seq(
             $.kw_update,
             choice(
@@ -2309,9 +3433,17 @@ module.exports = grammar({
             $._update_set_clause_select,
         ),
         _update_set_clause_column: $ => seq(
-            $.identifier,
+            // fork: a qualified column: SET t.v = 1
+            choice($.identifier, alias($._qualified_column, $.referenced_element)),
             EQUAL,
             choice($.expression,$.kw_default),
+        ),
+        // the fields of a referenced_element (t.v, s.t.v)
+        _qualified_column: $ => seq(
+            field("ref_name_parent", $.identifier),
+            POINT,
+            field("ref_name", $.identifier),
+            repeat(seq(POINT, $.identifier)),
         ),
         _update_set_clause_select: $ => seq(
             $._identifier_list,
@@ -2353,7 +3485,8 @@ module.exports = grammar({
         _subquery_element: $ => choice(
             // prec(4,seq($._query_block,SEMICOLON)),
             prec(3,seq($._query_block)),
-            repeat1($._subquery_element_union_intersect_minus),
+            // fork: q1 UNION [ALL] q2 MINUS q3 ... (the operator list had no first query)
+            prec.left(seq($._subquery_element, $._subquery_element_union_intersect_minus)),
             seq(BRACKET_LEFT, $._subquery, BRACKET_RIGHT),
         ),
         _query_block: $ => seq(
@@ -2382,7 +3515,11 @@ module.exports = grammar({
         ),
         into_clause: $ => seq(
             $.kw_into,
-            $.referenced_element_repeat,
+            choice(
+                $.referenced_element_repeat,
+                // trigger row fields and bind variables: INTO :NEW.id
+                seq($.placeholder, repeat(seq(COMMA, $.placeholder))),
+            ),
         ),
         select_list: $ => seq(
             $.select_list_element,
@@ -2390,7 +3527,8 @@ module.exports = grammar({
         ),
         select_list_element: $ => choice(
             $.kw_asterisk,
-            seq($.referenced_element,POINT,$.kw_asterisk),
+            // t.* (one token, so that `t` ends the reference before it)
+            seq($.referenced_element,alias(token(seq(POINT,MULTIPLICATION)),$.kw_asterisk)),
             seq($.expression, optional($.kw_as),optional($.identifier)),
         ),
         where_clause: $ => seq(
@@ -2481,15 +3619,82 @@ module.exports = grammar({
         _table_reference: $ => seq(
             choice(
                 $._query_table_expression,
+                // fork: a table function without TABLE() (Oracle 12.2+): FROM dbms_xplan.display()
+                $.ref_call,
                 $._container_clause,
                 $._shards_clause,
             ),
+            // fork: AS OF / VERSIONS BETWEEN (flashback query), then PIVOT or UNPIVOT
+            optional($.flashback_query_clause),
+            optional(choice($.pivot_clause, $.unpivot_clause)),
             optional(field("alias",$.identifier)),
+        ),
+        // AS OF {SCN | TIMESTAMP} expr | VERSIONS BETWEEN {SCN | TIMESTAMP} {expr | MINVALUE} AND {expr | MAXVALUE}
+        flashback_query_clause: $ => choice(
+            seq($.kw_as, $.kw_of, choice($.kw_scn, $.kw_timestamp), $.expression),
+            seq(
+                $.kw_versions, $.kw_between, choice($.kw_scn, $.kw_timestamp),
+                choice($.kw_minvalue, $.expression), $.kw_and, choice($.kw_maxvalue, $.expression),
+            ),
+        ),
+        // PIVOT [XML] (aggregate [[AS] alias], ... FOR {column | (columns)} IN ({expr [[AS] alias], ... | subquery | ANY}))
+        pivot_clause: $ => seq(
+            $.kw_pivot,
+            optional($.kw_xml),
+            BRACKET_LEFT,
+            $._pivot_element,
+            repeat(seq(COMMA, $._pivot_element)),
+            $._pivot_for_clause,
+            $.kw_in,
+            BRACKET_LEFT,
+            choice(
+                seq($._pivot_element, repeat(seq(COMMA, $._pivot_element))),
+                $._subquery,
+                seq($.kw_any, repeat(seq(COMMA, $.kw_any))),
+            ),
+            BRACKET_RIGHT,
+            BRACKET_RIGHT,
+        ),
+        _pivot_element: $ => seq(
+            $.expression,
+            optional(seq(optional($.kw_as), field("alias", $.identifier))),
+        ),
+        _pivot_for_clause: $ => seq(
+            $.kw_for,
+            choice($.identifier, $._identifier_list),
+        ),
+        // UNPIVOT [{INCLUDE | EXCLUDE} NULLS] ({column | (columns)} FOR ... IN ({column | (columns)} [AS literal], ...))
+        unpivot_clause: $ => seq(
+            $.kw_unpivot,
+            optional(seq(choice($.kw_include, $.kw_exclude), $.kw_nulls)),
+            BRACKET_LEFT,
+            choice($.identifier, $._identifier_list),
+            $._pivot_for_clause,
+            $.kw_in,
+            BRACKET_LEFT,
+            $._unpivot_in_element,
+            repeat(seq(COMMA, $._unpivot_in_element)),
+            BRACKET_RIGHT,
+            BRACKET_RIGHT,
+        ),
+        _unpivot_in_element: $ => seq(
+            choice($.identifier, $._identifier_list),
+            optional(seq($.kw_as, choice($._literal, $._literal_list))),
         ),
         _query_table_expression: $ => choice(
             $._query_table_expression_ref_element,
             $._query_table_expression_lateral,
-            // $._table_collection_expression,
+            // inline view: FROM (SELECT ...) alias
+            $.subquery_expression,
+            // fork: FROM TABLE(f(x)) t
+            $.table_collection_expression,
+        ),
+        table_collection_expression: $ => seq(
+            $.kw_table,
+            BRACKET_LEFT,
+            // fork: TABLE(SELECT ...) unnests the collection a subquery returns
+            choice($.expression, $._subquery),
+            BRACKET_RIGHT,
         ),
         _query_table_expression_ref_element: $ => seq(
             $.referenced_element,
@@ -2617,14 +3822,20 @@ module.exports = grammar({
                 choice(
                     $.function_declaration,
                     $.procedure_declaration,
+                    // fork: 12c PL/SQL declarations (WITH FUNCTION f(x) RETURN t IS BEGIN ... END; SELECT ...)
+                    $.function_definition,
+                    $.procedure_definition,
                 ),
             ),
-            repeat(
-                choice(
-                    $._subquery_factoring_clause,
-                    $._subav_factoring_clause,
-                ),
-            ),
+            // fork: the factoring clauses are separated by commas (WITH a AS (...), b AS (...))
+            optional(seq(
+                $._factoring_clause,
+                repeat(seq(COMMA, $._factoring_clause)),
+            )),
+        ),
+        _factoring_clause: $ => choice(
+            $._subquery_factoring_clause,
+            $._subav_factoring_clause,
         ),
         _subquery_restriction_clause: $ => seq(
             $.kw_with,
@@ -2761,14 +3972,14 @@ module.exports = grammar({
             ),
           ),
         ),
-        _subquery_element_union_intersect_minus: $ => seq(
+        _subquery_element_union_intersect_minus: $ => prec.left(seq(
           choice(
             seq($.kw_union,optional($.kw_all)),
             $.kw_intersect,
             $.kw_minus,
           ),
           $._subquery_element,
-        ),
+        )),
         order_by_clause: $ => seq(
           $.kw_order,
           optional($.kw_siblings),
@@ -2806,10 +4017,24 @@ module.exports = grammar({
         ),
         values_clause: $ => seq(
           $.kw_values,
+          choice(
+            seq(
             BRACKET_LEFT,
             $.expression,
             repeat(seq(COMMA,$.expression)),
             BRACKET_RIGHT,
+            // fork: several rows (Oracle 23ai): VALUES (1, 'a'), (2, 'b')
+            repeat(seq(
+                COMMA,
+                BRACKET_LEFT,
+                $.expression,
+                repeat(seq(COMMA,$.expression)),
+                BRACKET_RIGHT,
+            )),
+            ),
+            // fork: a PL/SQL record: INSERT INTO t VALUES r, VALUES l(i)
+            prec.right(choice($.referenced_element, $.ref_call)),
+          ),
         ),
         merge_update_clause: $ => seq(
           $.kw_when,
@@ -2840,6 +4065,7 @@ module.exports = grammar({
           optional(
             $.for_update_clause_of,
           ),
+          optional($.for_update_clause_extension),
         ),
         for_update_clause_of: $ => seq(
           $.kw_of,
@@ -3208,6 +4434,127 @@ module.exports = grammar({
         kw_validate: _ => reservedWord("validate"),
         kw_pragma: _ => reservedWord("pragma"),
         kw_asterisk: _ => reservedWord("*"),
+        // fork: Oracle DDL / DCL keywords
+        kw_treat: _ => reservedWord("treat"),
+        kw_extract: _ => reservedWord("extract"),
+        kw_cast: _ => reservedWord("cast"),
+        kw_escape: _ => reservedWord("escape"),
+        kw_multiset: _ => reservedWord("multiset"),
+        kw_leading: _ => reservedWord("leading"),
+        kw_trailing: _ => reservedWord("trailing"),
+        kw_both: _ => reservedWord("both"),
+        // $IF condition $THEN, $ELSIF condition $THEN, $ELSE, $END
+        selection_directive: _ => token(choice(
+            seq(new RegExp('\\$' + caseInsensitive('if')), /([^$]|\$\$)*/, new RegExp('\\$' + caseInsensitive('then'))),
+            seq(new RegExp('\\$' + caseInsensitive('elsif')), /([^$]|\$\$)*/, new RegExp('\\$' + caseInsensitive('then'))),
+            new RegExp('\\$' + caseInsensitive('else')),
+            new RegExp('\\$' + caseInsensitive('end')),
+        )),
+        // $ERROR message $END
+        error_directive: _ => token(seq(
+            new RegExp('\\$' + caseInsensitive('error')),
+            /([^$]|\$\$)*/,
+            new RegExp('\\$' + caseInsensitive('end')),
+        )),
+        kw_except: _ => reservedWord("except"),
+        kw_role: _ => reservedWord("role"),
+        kw_account: _ => reservedWord("account"),
+        kw_admin: _ => reservedWord("admin"),
+        kw_always: _ => reservedWord("always"),
+        kw_bitmap: _ => reservedWord("bitmap"),
+        kw_cache: _ => reservedWord("cache"),
+        kw_column: _ => reservedWord("column"),
+        kw_compress: _ => reservedWord("compress"),
+        kw_constraints: _ => reservedWord("constraints"),
+        kw_creation: _ => reservedWord("creation"),
+        kw_deferrable: _ => reservedWord("deferrable"),
+        kw_deferred: _ => reservedWord("deferred"),
+        kw_expire: _ => reservedWord("expire"),
+        kw_externally: _ => reservedWord("externally"),
+        kw_foreign: _ => reservedWord("foreign"),
+        kw_generated: _ => reservedWord("generated"),
+        kw_global: _ => reservedWord("global"),
+        kw_globally: _ => reservedWord("globally"),
+        kw_heap: _ => reservedWord("heap"),
+        kw_identified: _ => reservedWord("identified"),
+        kw_identity: _ => reservedWord("identity"),
+        kw_increment: _ => reservedWord("increment"),
+        kw_initially: _ => reservedWord("initially"),
+        kw_initrans: _ => reservedWord("initrans"),
+        kw_invisible: _ => reservedWord("invisible"),
+        kw_keep: _ => reservedWord("keep"),
+        kw_conversion: _ => reservedWord("conversion"),
+        kw_error: _ => reservedWord("error"),
+        kw_over: _ => reservedWord("over"),
+        kw_within: _ => reservedWord("within"),
+        kw_groups: _ => reservedWord("groups"),
+        kw_exclude: _ => reservedWord("exclude"),
+        kw_current: _ => reservedWord("current"),
+        kw_unbounded: _ => reservedWord("unbounded"),
+        kw_preceding: _ => reservedWord("preceding"),
+        kw_following: _ => reservedWord("following"),
+        kw_dense_rank: _ => reservedWord("dense_rank"),
+        kw_connect_by_root: _ => reservedWord("connect_by_root"),
+        kw_hour: _ => reservedWord("hour"),
+        kw_forall: _ => reservedWord("forall"),
+        kw_save: _ => reservedWord("save"),
+        kw_system: _ => reservedWord("system"),
+        kw_explain: _ => reservedWord("explain"),
+        kw_plan: _ => reservedWord("plan"),
+        kw_json: _ => reservedWord("json"),
+        kw_strict: _ => reservedWord("strict"),
+        kw_lax: _ => reservedWord("lax"),
+        kw_without: _ => reservedWord("without"),
+        kw_keys: _ => reservedWord("keys"),
+        kw_key: _ => reservedWord("key"),
+        kw_logging: _ => reservedWord("logging"),
+        kw_materialized: _ => reservedWord("materialized"),
+        kw_maxtrans: _ => reservedWord("maxtrans"),
+        kw_maxvalue: _ => reservedWord("maxvalue"),
+        kw_minvalue: _ => reservedWord("minvalue"),
+        kw_monitoring: _ => reservedWord("monitoring"),
+        kw_movement: _ => reservedWord("movement"),
+        kw_no: _ => reservedWord("no"),
+        kw_nocache: _ => reservedWord("nocache"),
+        kw_nocompress: _ => reservedWord("nocompress"),
+        kw_nokeep: _ => reservedWord("nokeep"),
+        kw_nologging: _ => reservedWord("nologging"),
+        kw_nomaxvalue: _ => reservedWord("nomaxvalue"),
+        kw_nominvalue: _ => reservedWord("nominvalue"),
+        kw_nomonitoring: _ => reservedWord("nomonitoring"),
+        kw_noorder: _ => reservedWord("noorder"),
+        kw_noparallel: _ => reservedWord("noparallel"),
+        kw_norely: _ => reservedWord("norely"),
+        kw_nosort: _ => reservedWord("nosort"),
+        kw_novalidate: _ => reservedWord("novalidate"),
+        kw_online: _ => reservedWord("online"),
+        kw_organization: _ => reservedWord("organization"),
+        kw_parallel: _ => reservedWord("parallel"),
+        kw_password: _ => reservedWord("password"),
+        kw_pctfree: _ => reservedWord("pctfree"),
+        kw_pctused: _ => reservedWord("pctused"),
+        kw_preserve: _ => reservedWord("preserve"),
+        kw_primary: _ => reservedWord("primary"),
+        kw_private: _ => reservedWord("private"),
+        kw_profile: _ => reservedWord("profile"),
+        kw_public: _ => reservedWord("public"),
+        kw_purge: _ => reservedWord("purge"),
+        kw_quota: _ => reservedWord("quota"),
+        kw_references: _ => reservedWord("references"),
+        kw_rely: _ => reservedWord("rely"),
+        kw_sequence: _ => reservedWord("sequence"),
+        kw_session: _ => reservedWord("session"),
+        kw_sort: _ => reservedWord("sort"),
+        kw_storage: _ => reservedWord("storage"),
+        kw_synonym: _ => reservedWord("synonym"),
+        kw_tablespace: _ => reservedWord("tablespace"),
+        kw_temporary: _ => reservedWord("temporary"),
+        kw_triggers: _ => reservedWord("triggers"),
+        kw_unlock: _ => reservedWord("unlock"),
+        kw_user: _ => reservedWord("user"),
+        kw_virtual: _ => reservedWord("virtual"),
+        kw_visible: _ => reservedWord("visible"),
+        kw_compute: _ => reservedWord("compute"),
         kw_pivot: _ => reservedWord("pivot"),
         kw_xml: _ => reservedWord("xml"),
         kw_commit: _ => reservedWord("commit"),
@@ -3224,6 +4571,42 @@ module.exports = grammar({
         kw_mode: _ => reservedWord("mode"),
         kw_errors: _ => reservedWord("errors"),
         kw_log: _ => reservedWord("log"),
+        kw_some: _ => reservedWord("some"),
+        kw_sql_macro: _ => reservedWord("sql_macro"),
+        kw_scalar: _ => reservedWord("scalar"),
+        kw_estimate: _ => reservedWord("estimate"),
+        kw_size: _ => reservedWord("size"),
+        kw_list: _ => reservedWord("list"),
+        kw_rebuild: _ => reservedWord("rebuild"),
+        kw_unusable: _ => reservedWord("unusable"),
+        kw_coalesce: _ => reservedWord("coalesce"),
+        kw_usage: _ => reservedWord("usage"),
+        kw_build: _ => reservedWord("build"),
+        kw_prebuilt: _ => reservedWord("prebuilt"),
+        kw_query: _ => reservedWord("query"),
+        kw_rewrite: _ => reservedWord("rewrite"),
+        kw_never: _ => reservedWord("never"),
+        kw_refresh: _ => reservedWord("refresh"),
+        kw_fast: _ => reservedWord("fast"),
+        kw_complete: _ => reservedWord("complete"),
+        kw_demand: _ => reservedWord("demand"),
+        kw_excluding: _ => reservedWord("excluding"),
+        kw_bigfile: _ => reservedWord("bigfile"),
+        kw_smallfile: _ => reservedWord("smallfile"),
+        kw_undo: _ => reservedWord("undo"),
+        kw_datafile: _ => reservedWord("datafile"),
+        kw_tempfile: _ => reservedWord("tempfile"),
+        kw_autoextend: _ => reservedWord("autoextend"),
+        kw_off: _ => reservedWord("off"),
+        kw_maxsize: _ => reservedWord("maxsize"),
+        kw_contents: _ => reservedWord("contents"),
+        kw_datafiles: _ => reservedWord("datafiles"),
+        kw_call: _ => reservedWord("call"),
+        kw_scn: _ => reservedWord("scn"),
+        kw_id: _ => reservedWord("id"),
+        kw_versions: _ => reservedWord("versions"),
+        kw_unpivot: _ => reservedWord("unpivot"),
+        kw_include: _ => reservedWord("include"),
     },
 });
 

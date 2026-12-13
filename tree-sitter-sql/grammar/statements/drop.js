@@ -18,8 +18,26 @@ export default {
       $.drop_procedure,
       $.drop_trigger,
       $.drop_policy,
+      $.drop_domain,
+      $.drop_publication,
     ),
   ),
+
+  drop_domain: $ => prec.right(seq(
+    $.keyword_drop,
+    $.keyword_domain,
+    optional($._if_exists),
+    comma_list($.object_reference, true),
+    optional($._drop_behavior),
+  )),
+
+  drop_publication: $ => prec.right(seq(
+    $.keyword_drop,
+    $.keyword_publication,
+    optional($._if_exists),
+    comma_list($.identifier, true),
+    optional($._drop_behavior),
+  )),
 
   drop_policy: $ => prec.right(seq(
     $.keyword_drop,

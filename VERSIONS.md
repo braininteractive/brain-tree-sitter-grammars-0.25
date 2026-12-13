@@ -1,6 +1,40 @@
 # VERSIONS.md — Grammar Manifest
 
-**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.21`**, which the moving tag `latest` follows (fork.13 to fork.21: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.22`**, which the moving tag `latest` follows (fork.13 to fork.22: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+
+## fork.22 — TypeScript gets the JavaScript fixes; SQL, PL/SQL and T-SQL (2026-12-13, tag `v0.25.0-fork.22`)
+
+**Follow the newest release:** the tag `latest` always points at the newest fork tag; pin the fork tag for a fixed version.
+
+- **TypeScript and TSX (`tree-sitter-typescript`).** The JavaScript fixes of fork.21 come to both parsers wherever
+  the TypeScript compiler's own parser (6.0.3, `parseDiagnostics`) accepts the form: a parenthesized destructuring
+  target, `yield` as a name, a NUL byte in a string, a block comment holding a line break, a call as an assignment
+  target, import attributes on the next line, `let` + line break + a pattern, `export default function(){}` followed by
+  a statement, `for (async of => 1;;)`, `for (using of of);`, `07.x` (the tree TypeScript builds, which also warns about
+  the octal literal) and `await /=/g`. `<!--` is not a comment in TypeScript (it reads `1 <!-- c` as `1 < !--c`), so
+  that fix stays JavaScript-only. The README gives the generation command (`NODE_PATH=../.. tree-sitter generate`).
+  node-types: additions only, as in JavaScript. Parse states +2.2% (TypeScript) and +2.1% (TSX).
+- **SQL (`tree-sitter-sql`).** MySQL stored programs: routine bodies (`BEGIN … END`, which fork.21 kept as one unparsed
+  node) are parsed statement by statement: `DECLARE` (variables, conditions, cursors, handlers), `IF` / `CASE`, labeled
+  `LOOP` / `WHILE` / `REPEAT`, `LEAVE`, `ITERATE`, `RETURN`, `OPEN` / `FETCH` / `CLOSE`, `SIGNAL`; MySQL
+  `JSON_TABLE` and `CAST(x AS SIGNED|UNSIGNED)`. `INTO`, `INTERSECT` and `NOT` are reserved words, as in PostgreSQL,
+  MySQL and SQLite. Parse states −3.6%; node-types additions only.
+  - Real code against fork.21: 186 files fixed. 26 valid MySQL files that were clean only because their routine body
+    was one unparsed node now show an error inside that body, from two forms not supported yet (README Known gaps): a
+    trailing `SELECT … WHERE … INTO var`, and `IF((SELECT …) > 0)`.
+- **PL/SQL (`tree-sitter-plsql`).** Oracle queries, DDL, PL/SQL and SQL*Plus: `WITH` lists and `WITH FUNCTION`,
+  `COUNT(DISTINCT x)`, `> ALL` / `= ANY`, `AS OF` and `VERSIONS BETWEEN`, `PIVOT` / `UNPIVOT`, `TABLE(subquery)`,
+  materialized views and their logs, tablespaces, `ANALYZE`, package initialization parts, system triggers, function
+  properties (`AUTHID`, `PARALLEL_ENABLE`, `RESULT_CACHE`, `SQL_MACRO`), SQL*Plus command abbreviations and a SQL*Plus
+  scanner for `/` and `.` lines. Real code against fork.21: 1,446 → 3,877 of 10,748 files clean, no file parses worse.
+  Parse states +20% (approved budget); the whole corpus parses faster (90 s → 63 s). node-types: additions only.
+- **T-SQL (`tree-sitter-tsql`).** Reworked for size (22,944 → 16,028 states, parser.c 41.7 → 41.4 MiB) and extended: real
+  code against fork.21, 3,538 → 4,870 of 10,748 files clean, 1,327 fixed; the 5 files that now show an error are not
+  T-SQL (PostgreSQL, MySQL dumps). node-types: additions only.
+
+**Checks:** corpus tests, `cargo test`, generation from `grammar.js` byte for byte, `tree-sitter fuzz` on one seed, and
+real code against fork.21 (TypeScript and TSX on a 3,000-file sample; the three SQL grammars on all 10,748 local
+`.sql` files).
 
 ## fork.21 — reported Bash, JavaScript, PHP and Rust faults and requests (2026-12-13, tag `v0.25.0-fork.21`)
 

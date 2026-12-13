@@ -13,6 +13,34 @@
 > digits/spaces); added a synthetic smoke-test corpus (`test/corpus_smoke/`),
 > a known-gaps corpus (`test/corpus_known_gaps/`) and `tests/smoke.rs`; upstream's
 > 252 corpus tests still pass (expectations regenerated where new named nodes appear).
+> **fork.22:** real-code coverage (additive node types only; new cases in
+> `test/corpus/fork_*.txt`). New `src/scanner.c` for nested `/* /* */ */` comments.
+> Grammar: cursors, `CREATE FUNCTION`/`TRIGGER`, `CREATE DATABASE`/`SCHEMA`/`USER`/`LOGIN`/
+> `ROLE`/`TYPE` (`FROM type`, `AS TABLE`)/`ASSEMBLY`, `ALTER ROLE`/`DATABASE`/`INDEX`/`ASSEMBLY`,
+> `ALTER COLUMN`, `TRUNCATE`, `UPDATE STATISTICS`, `GRANT`/`DENY`/`REVOKE`, `EXECUTE AS`/
+> `REVERT`, `BACKUP`/`RESTORE`, `DBCC`, `RECONFIGURE`, `CHECKPOINT`, `KILL`, `WAITFOR`,
+> `GOTO`/labels, `SET` options, empty statements, `APPLY`, `PIVOT`/`UNPIVOT`, table-valued
+> functions and `OPENJSON ... WITH`, `VALUES` derived tables, `FOR XML/JSON/BROWSE`,
+> `OPTION (...)`, `OFFSET ... FETCH`, `ALL`/`SOME`/`ANY`, `WITH XMLNAMESPACES`, XML methods
+> (`.value()`, `.modify()` in `UPDATE` and `SET`), index and join hints, `OUTPUT [INTO]`,
+> `COLLATE`, CTEs before DML, computed columns, inline indexes, table options and
+> filegroups, `"quoted"` identifiers and `]]` escapes, `IIF`, `AT TIME ZONE`, ranking
+> function names as identifiers, CLR static methods (`geography::Point(1, 2, 4326)`,
+> `s.Type::Method()`), `EXEC ('a' + 'b' + @c)`. Fixes: `GO` after a select-list alias,
+> `GROUP BY`/`ORDER BY` split across lines, `RETURN (expr)`, `((SELECT ...) > 0)` and
+> parenthesized set operations as derived tables, `SELECT dbo.f(1)` / `dbo.f(@a) + 1` (GLR
+> with `udt_elem`), `db.dbo.t`, quadratic time on long batches (a 9 MB script: minutes →
+> 0.5 s). Keywords are extracted through `word` (an identifier token whose letters cover every
+> case-insensitive keyword match, `K` → U+212A included), so keywords are matched only where
+> the grammar expects them: parse table 22.9k → 16.0k states, 32.7k → 25.7k of the 65.5k
+> 16-bit action slots, `parser.c` 41.7 → 41.4 MiB. Real-world corpus (all 10,748 `.sql`
+> files): 3,538 → 4,870 clean (32.9% → 45.3%; T-SQL files 54 → 150 of 159), 1,327 fixed.
+> The 5 files that now report errors are not T-SQL: a PostgreSQL script (`TRUNCATE
+> messages;` without `TABLE`, which fork.21 misread as a procedure call) and 4 copies of a
+> 9 MB MySQL dump (46k backtick-quoted column lists): fork.21 gave up with one error over the
+> whole file in 1.5 s; fork.22 recovers at every statement, linear at about 0.8 MB/s (12 s).
+> Corpus 252 → 314 tests.
+> **Licence:** upstream BSD-2-Clause, kept unchanged in LICENSE.
 > **Rebase policy:** this fork extends the grammar significantly; if upstream moves,
 > changes will be merged manually rather than rebased mechanically.
 > **Upstream PR:** pending (link will be added here once opened).
@@ -59,25 +87,21 @@ the same antlr `TSqlParser.g4` rule names the upstream is derived from:
 Samples for the biggest gaps live in `test/corpus_known_gaps/` (with their own
 README) and are excluded from the smoke test:
 
-- Cursors (`DECLARE CURSOR`, `OPEN`, `FETCH`, `CLOSE`, `DEALLOCATE`)
-- `CREATE FUNCTION` (all forms) and `CREATE TRIGGER`
-- `PIVOT`/`UNPIVOT`, `CROSS/OUTER APPLY`, table-valued functions in `FROM`
-- `OUTPUT` clause on DML; `ORDER BY ... OFFSET ... FETCH`
-- `WAITFOR`, `GOTO`/labels
-- `GRANT`/`REVOKE`/`DENY` and other security statements
-- `ALTER TABLE ... ALTER COLUMN` (only ADD/DROP are supported)
-- `ALL`/`SOME`/`ANY` comparison predicates
-- `FOR XML/JSON`, `OPTION (...)` query hints
-- `BULK INSERT`, `OPENROWSET`/`OPENQUERY`, linked-server `AT DATA_SOURCE`
-- Full-text predicates (`CONTAINS`, `FREETEXT`)
-- Computed columns, filegroup/partition options in `CREATE TABLE`
-- XML/UDT method calls beyond upstream's `udt_elem`, `WITHIN GROUP`,
-  `AT TIME ZONE`
-- Reserved/builtin keywords (e.g. `RANK`, `LEFT`) cannot be used as plain
+- Server and security objects: `ALTER LOGIN`, `CREATE CERTIFICATE`, application
+  roles, Service Broker (`CREATE QUEUE`/`SERVICE`), `ALTER DATABASE SCOPED
+  CONFIGURATION`, `ALTER SERVER CONFIGURATION`, `CREATE DATABASE ... WITH` options,
+  `BACKUP ... MIRROR TO`
+- CLR procedures and functions (`AS EXTERNAL NAME`)
+- `GROUPING SETS`, SQL Server 2025 vector indexes and `TOP ... WITH APPROXIMATE`
+- Table hints without `WITH`: `FROM t (NOLOCK)` parses, but as a call `t(NOLOCK)`;
+  nested joins (`a JOIN b JOIN c ON ... ON ...`)
+- `OPENROWSET(BULK ...)`, linked-server `AT DATA_SOURCE`
+- UDT methods on variables (`@x.ToString()`) and on a static call's result
+  (`T::m().p`)
+- Some reserved/builtin keywords (e.g. `LEFT`) cannot be used as plain
   identifiers/aliases; `GO` inside identifiers-only contexts is always a batch
   separator
-- Collation names are single identifiers only; `EXECUTE AS` statement (only the
-  procedure option form is parsed)
+- Collation names are single identifiers only
 
 ## Developing
 

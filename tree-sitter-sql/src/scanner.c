@@ -11,9 +11,9 @@ enum TokenType {
   CUSTOM_DELIMITER,
   COPY_DATA_START,
   COPY_DATA,
-  COMPOUND_BODY,
   HASH_COMMENT,
   VERSION_COMMENT,
+  NAMED_ARGUMENT,
 };
 
 #define MALLOC_STRING_SIZE 1024
@@ -416,146 +416,10 @@ static bool scan_copy_data(TSLexer *lexer) {
   return false;
 }
 
-// Read one word (letters, digits, `_`) in lower case; returns its length.
-static unsigned read_word(TSLexer *lexer, char *word, unsigned size) {
-  unsigned length = 0;
-  while (is_word_char(lexer->lookahead)) {
-    if (length + 1 < size) {
-      word[length] = (char)towlower(lexer->lookahead);
-    }
-    length++;
-    lexer->advance(lexer, false);
-  }
-  word[length + 1 < size ? length : size - 1] = '\0';
-  return length;
-}
-
-// Skip a quoted string or comment starting at the lookahead, if any.
-static bool skip_quoted_or_comment(TSLexer *lexer) {
-  int32_t c = lexer->lookahead;
-  if (c == '\'' || c == '"' || c == '`') {
-    lexer->advance(lexer, false);
-    while (!lexer->eof(lexer) && lexer->lookahead != c) {
-      if (lexer->lookahead == '\\' && c != '`') {
-        lexer->advance(lexer, false);
-        if (lexer->eof(lexer)) break;
-      }
-      lexer->advance(lexer, false);
-    }
-    lexer->advance(lexer, false);
-    return true;
-  }
-  if (c == '#') {
-    skip_to_line_end(lexer);
-    return true;
-  }
-  if (c == '-') {
-    lexer->advance(lexer, false);
-    if (lexer->lookahead == '-') {
-      skip_to_line_end(lexer);
-    }
-    return true;
-  }
-  if (c == '/') {
-    lexer->advance(lexer, false);
-    if (lexer->lookahead == '*') {
-      lexer->advance(lexer, false);
-      while (!lexer->eof(lexer)) {
-        if (lexer->lookahead == '*') {
-          lexer->advance(lexer, false);
-          if (lexer->lookahead == '/') {
-            lexer->advance(lexer, false);
-            break;
-          }
-          continue;
-        }
-        lexer->advance(lexer, false);
-      }
-    }
-    return true;
-  }
-  return false;
-}
-
-// A MySQL/MariaDB stored-program body: `BEGIN ... END` with `;`-terminated
-// statements (DECLARE, IF ... END IF, loops, handlers, ...), kept as one token.
-// BEGIN/CASE open a level, END closes one (END IF / LOOP / WHILE / REPEAT
-// close a construct that did not open one). A body without any `;` (T-SQL
-// style) and `BEGIN ATOMIC` are left to the grammar.
-static bool scan_compound_body(TSLexer *lexer) {
-  char word[16];
-  if (towlower(lexer->lookahead) != 'b') {
-    return false;
-  }
-  read_word(lexer, word, sizeof word);
-  if (strcmp(word, "begin") != 0) {
-    return false;
-  }
-  while (iswspace(lexer->lookahead)) lexer->advance(lexer, false);
-  if (towlower(lexer->lookahead) == 'a') {
-    read_word(lexer, word, sizeof word);
-    if (strcmp(word, "atomic") == 0) {
-      return false;
-    }
-  }
-  unsigned depth = 1;
-  bool has_semicolon = false;
-  while (!lexer->eof(lexer)) {
-    int32_t c = lexer->lookahead;
-    if (is_word_char(c)) {
-      read_word(lexer, word, sizeof word);
-      if (strcmp(word, "begin") == 0 || strcmp(word, "case") == 0) {
-        depth++;
-      } else if (strcmp(word, "end") == 0) {
-        lexer->mark_end(lexer);
-        while (lexer->lookahead == ' ' || lexer->lookahead == '\t') lexer->advance(lexer, false);
-        char next[16];
-        next[0] = '\0';
-        if (is_word_char(lexer->lookahead)) {
-          read_word(lexer, next, sizeof next);
-          if (strcmp(next, "if") == 0 || strcmp(next, "loop") == 0 || strcmp(next, "while") == 0 ||
-              strcmp(next, "repeat") == 0) {
-            continue;  // END IF / LOOP / WHILE / REPEAT
-          }
-        }
-        depth--;
-        if (depth == 0) {
-          if (next[0] != '\0' && strcmp(next, "case") != 0) {
-            lexer->mark_end(lexer);  // END label
-          }
-          return has_semicolon;
-        }
-      }
-      continue;
-    }
-    if (c == ';') {
-      has_semicolon = true;
-      lexer->advance(lexer, false);
-      continue;
-    }
-    if (skip_quoted_or_comment(lexer)) {
-      continue;
-    }
-    lexer->advance(lexer, false);
-  }
-  return false;
-}
-
 bool tree_sitter_sql_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
   LexerState *state = (LexerState*)payload;
   // Every symbol is valid only during error recovery.
   bool error_recovery = valid_symbols[DOLLAR_QUOTED_STRING_START_TAG] && valid_symbols[DOLLAR_QUOTED_STRING_END_TAG];
-
-  if (!error_recovery && valid_symbols[COMPOUND_BODY]) {
-    while (iswspace(lexer->lookahead)) lexer->advance(lexer, true);
-    if (towlower(lexer->lookahead) == 'b') {
-      if (scan_compound_body(lexer)) {
-        lexer->result_symbol = COMPOUND_BODY;
-        return true;
-      }
-      return false;
-    }
-  }
 
   if (!error_recovery && valid_symbols[COPY_DATA]) {
     // right after the `;` of `COPY ... FROM stdin;`
@@ -643,6 +507,28 @@ bool tree_sitter_sql_external_scanner_scan(void *payload, TSLexer *lexer, const 
       if (scan_client_command(state, lexer)) {
         lexer->result_symbol = CLIENT_COMMAND;
         return true;
+      }
+      return false;
+    }
+  }
+
+  if (!error_recovery && valid_symbols[NAMED_ARGUMENT]) {
+    // PostgreSQL named notation `f(name => value)`: the token is the name
+    // alone, and only when `=>` or `:=` follows it
+    while (iswspace(lexer->lookahead)) lexer->advance(lexer, true);
+    if (iswalpha(lexer->lookahead) || lexer->lookahead == '_') {
+      while (iswalnum(lexer->lookahead) || lexer->lookahead == '_' || lexer->lookahead == '$') {
+        lexer->advance(lexer, false);
+      }
+      lexer->mark_end(lexer);
+      while (iswspace(lexer->lookahead)) lexer->advance(lexer, false);
+      int32_t first = lexer->lookahead;
+      if (first == '=' || first == ':') {
+        lexer->advance(lexer, false);
+        if ((first == '=' && lexer->lookahead == '>') || (first == ':' && lexer->lookahead == '=')) {
+          lexer->result_symbol = NAMED_ARGUMENT;
+          return true;
+        }
       }
       return false;
     }

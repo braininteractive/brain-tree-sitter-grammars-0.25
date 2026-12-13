@@ -8,19 +8,10 @@ move its sample into `test/corpus_smoke/`.
 
 | File | Unsupported constructs |
 | --- | --- |
-| `cursors.sql` | `DECLARE ... CURSOR`, `OPEN`, `FETCH ... INTO`, `CLOSE`, `DEALLOCATE` |
-| `create_function.sql` | `CREATE FUNCTION` (scalar/inline/multi-statement TVFs) |
-| `pivot_apply.sql` | `PIVOT` / `UNPIVOT`, `CROSS APPLY` / `OUTER APPLY`, table-valued functions in `FROM` |
-| `output_offset.sql` | `OUTPUT` clause on DML, `ORDER BY ... OFFSET ... FETCH` pagination |
-| `goto_waitfor.sql` | `WAITFOR DELAY/TIME`, `GOTO` and statement labels |
-| `security.sql` | `GRANT` / `REVOKE` / `DENY` (all permission statements) |
-| `alter_column_trigger.sql` | `ALTER TABLE ... ALTER COLUMN`, `CREATE TRIGGER` |
-| `misc_advanced.sql` | `ALL` / `SOME` / `ANY` comparison predicates, `FOR XML/JSON`, `OPTION (...)` query hints |
+| `server_admin.sql` | `ALTER LOGIN`, `ALTER DATABASE SCOPED CONFIGURATION` (its `EVENT SESSION`, `MASTER KEY` and `PARTITION FUNCTION` statements parse since fork.22) |
+| `legacy_syntax.sql` | nested joins (`a JOIN b JOIN c ON ... ON ...`); table hints without `WITH` (`FROM t (NOLOCK)`) parse, but as a call `t(NOLOCK)`; `FROM ::fn_name(...)` parses since fork.22 |
 
-Additional gaps with no sample file here (see the README GAPS section for the
-full list): common table expression recursion is parsed but not semantically
-distinguished, `CREATE TABLE` filegroup/partition options, computed columns,
-`MERGE` `OUTPUT`, `SELECT ... FOR UPDATE OF`, `BULK INSERT`, `OPENROWSET` /
-`OPENQUERY`, full-text predicates (`CONTAINS`, `FREETEXT`), XML methods,
-`WITHIN GROUP`, `AT TIME ZONE`, and using reserved/builtin keywords as plain
-identifiers.
+The fork.22 samples that used to live here (cursors, functions, PIVOT/APPLY,
+OUTPUT/OFFSET, WAITFOR/GOTO, security statements, ALTER COLUMN/triggers,
+ALL/SOME/ANY, FOR XML/JSON, OPTION) now parse and are `test/corpus_smoke/17_*`
+to `24_*`. See the README GAPS section for the full list of remaining gaps.

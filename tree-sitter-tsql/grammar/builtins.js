@@ -9,6 +9,21 @@ module.exports = {
       // APP_NAME
       seq($.app_name_, parens())
 
+      // https://learn.microsoft.com/en-us/sql/t-sql/functions/logical-functions-iif-transact-sql
+      // IIF ( boolean_expression, true_value, false_value )
+      ,seq($.iif_, parens(field('cond', $.search_condition), COMMA, field('left', $.expression), COMMA, field('right', $.expression)))
+
+      // https://learn.microsoft.com/en-us/sql/t-sql/functions/trim-transact-sql
+      // TRIM ( [ LEADING | TRAILING | BOTH ] [ characters FROM ] string )
+      ,seq($.trim_, parens(
+        optional(seq(optional(choice(token(/LEADING/i), token(/TRAILING/i), token(/BOTH/i))), optional(field('characters', $.expression)), $.from_))
+        ,field('string', $.expression)))
+
+      // https://learn.microsoft.com/en-us/sql/t-sql/functions/ai-generate-embeddings-transact-sql
+      // AI_GENERATE_EMBEDDINGS ( source USE MODEL model [ PARAMETERS optional_json ] )
+      ,seq($.ai_generate_embeddings_, parens(field('source', $.expression), token(/USE/i), token(/MODEL/i), field('model', $.id_)
+        ,optional(seq(token(/PARAMETERS/i), field('parameters', $.expression)))))
+
       // https://docs.microsoft.com/en-us/sql/t-sql/functions/applock-mode-transact-sql?view=sql-server-ver16
       // APPLOCK_MODE
       ,seq($.applock_mode_, parensComma(
@@ -208,5 +223,8 @@ module.exports = {
     objectpropertyex_: $ => token(/OBJECTPROPERTYEX/i),
     original_db_name_: $ => token(/ORIGINAL_DB_NAME/i),
     parsename_: $ => token(/PARSENAME/i),
+    iif_: $ => token(/IIF/i),
+    trim_: $ => token(/TRIM/i),
+    ai_generate_embeddings_: $ => token(/AI_GENERATE_EMBEDDINGS/i),
 
 };

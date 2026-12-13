@@ -347,6 +347,11 @@ FISH_ERROR_TEST = re.compile(rb"^#CHECKERR", re.M)  # fish's error-message tests
 # Elvish documentation stubs and Lua template leftovers named .elv
 ELVISH_DOC_STUB = re.compile(r"\.d\.elv$")
 ELVISH_LUA = re.compile(rb"\b(describe|require)\(")
+# SQL dialects: Oracle scripts named after Oracle (e.g. jsr352-oracle.sql) are PL/SQL; for T-SQL, files under a
+# postgres/ directory are PostgreSQL and files with backtick identifiers are MySQL
+SQL_ORACLE_PATH = re.compile(r"(?i)(^|/)[^/]*oracle[^/]*\.sql$")
+TSQL_POSTGRES_PATH = re.compile(r"(^|/)postgres(ql)?/")
+TSQL_MYSQL_BACKTICK = re.compile(rb"`[^`\n]+`")
 CAIRO0 = re.compile(rb"^%(lang|builtins)\b|^from starkware\.\S+ import\b", re.M)  # Cairo 0, not Cairo 1+
 PROTO_MAKEFILE = re.compile(r"(^|/)(Makefile|mkfile)\.proto$")  # make/mk files named after their protobuf target
 # a JavaScript module named .graphql (GraphQL has no `import ... from`, `export const`, `module.exports`)
@@ -447,6 +452,10 @@ def categorize(label: str, path: str, data: bytes) -> str:
     if label == "tree-sitter-fish" and FISH_ERROR_TEST.search(data):
         return "fixture"
     if label == "tree-sitter-elvish" and (ELVISH_DOC_STUB.search(path) or ELVISH_LUA.search(data)):
+        return "other-format"
+    if label == "tree-sitter-sql" and SQL_ORACLE_PATH.search(path):
+        return "other-format"
+    if label == "tree-sitter-tsql" and (TSQL_POSTGRES_PATH.search(path) or TSQL_MYSQL_BACKTICK.search(data)):
         return "other-format"
     if label == "tree-sitter-cairo" and CAIRO0.search(data):
         return "other-format"

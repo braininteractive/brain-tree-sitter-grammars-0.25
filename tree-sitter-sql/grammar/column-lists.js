@@ -23,7 +23,12 @@ export default {
   ),
 
   column_definition: $ => prec.left(seq(
-    field('name', $._column),
+    field('name', choice(
+      $._column,
+      // PostgreSQL / SQLite: a column named `key` or `index`
+      alias($.keyword_key, $.identifier),
+      alias($.keyword_index, $.identifier),
+    )),
     field('type', choice($._type, $._parametric_custom_type)),
     repeat($._column_constraint),
   )),
@@ -47,6 +52,9 @@ export default {
     $._default_expression,
     $._primary_key,
     $.keyword_auto_increment,
+    // MySQL: varchar(10) BINARY (binary collation), TEXT ASCII (latin1)
+    $.keyword_binary,
+    $.keyword_ascii,
     $.direction,
     $._column_comment,
     $._check_constraint,
@@ -231,7 +239,9 @@ export default {
     $.keyword_brin,
   ),
 
-  _key_constraint: $ => prec.right(seq(
+  // `KEY k (a)` is an index even where a column named `key` of the custom
+  // type `k(a)` could be read
+  _key_constraint: $ => prec.right(1, seq(
     choice(
       seq(
         $.keyword_unique,

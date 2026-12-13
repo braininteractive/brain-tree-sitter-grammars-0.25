@@ -8,12 +8,7 @@ export default {
   dollar_quote: () => /\$[^\$]*\$/,
 
   create_function: $ => prec.right(seq(
-    $.keyword_create,
-    optional($._or_replace),
-    // MySQL: DEFINER = user
-    optional(seq($.keyword_definer, '=', $._account)),
-    $.keyword_function,
-    optional($._if_not_exists),
+    $._create_function_head,
     $.object_reference,
     $.function_arguments,
     $.keyword_returns,
@@ -33,6 +28,18 @@ export default {
       $._function_characteristic,
     ),
   )),
+
+  // CREATE [OR REPLACE] [DEFINER = user] FUNCTION [IF NOT EXISTS]: one hidden rule (shared
+  // with the MySQL routine after `DELIMITER x`), so its optional words do not multiply the
+  // states of the rest of the statement
+  _create_function_head: $ => seq(
+    $.keyword_create,
+    optional($._or_replace),
+    // MySQL: DEFINER = user
+    optional(seq($.keyword_definer, '=', $._account)),
+    $.keyword_function,
+    optional($._if_not_exists),
+  ),
 
   _function_characteristic: $ => choice(
     $.function_language,
@@ -65,7 +72,8 @@ export default {
     optional(
       seq(
         choice($.keyword_default, '='),
-        $.literal,
+        // PostgreSQL: DEFAULT 'ROW'::text, DEFAULT (1024 * 1024)
+        $._expression,
       ),
     ),
   ),

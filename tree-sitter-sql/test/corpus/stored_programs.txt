@@ -1,0 +1,607 @@
+================================================================================
+MySQL procedure body: cursor, handler, labeled loop
+================================================================================
+
+DELIMITER //
+CREATE PROCEDURE copy_names()
+BEGIN
+  DECLARE done INT DEFAULT FALSE;
+  DECLARE v_name VARCHAR(64);
+  DECLARE cur CURSOR FOR SELECT name FROM src;
+  DECLARE CONTINUE HANDLER FOR NOT FOUND SET done = TRUE;
+  OPEN cur;
+  read_loop: LOOP
+    FETCH cur INTO v_name;
+    IF done THEN
+      LEAVE read_loop;
+    END IF;
+    INSERT INTO dst (name) VALUES (v_name);
+  END LOOP read_loop;
+  CLOSE cur;
+END //
+DELIMITER ;
+
+--------------------------------------------------------------------------------
+
+(program
+  (client_command)
+  (statement
+    (create_procedure
+      (keyword_create)
+      (keyword_procedure)
+      (object_reference
+        (identifier))
+      (function_arguments)
+      (procedure_body
+        (compound_statement
+          (keyword_begin)
+          (variable_declaration
+            (keyword_declare)
+            (identifier)
+            (int
+              (keyword_int))
+            (keyword_default)
+            (literal
+              (keyword_false)))
+          (variable_declaration
+            (keyword_declare)
+            (identifier)
+            (varchar
+              (keyword_varchar)
+              (literal)))
+          (cursor_declaration
+            (keyword_declare)
+            (identifier)
+            (keyword_cursor)
+            (keyword_for)
+            (statement
+              (select
+                (keyword_select)
+                (select_expression
+                  (term
+                    (field
+                      (identifier)))))
+              (from
+                (keyword_from)
+                (relation
+                  (object_reference
+                    (identifier))))))
+          (handler_declaration
+            (keyword_declare)
+            (keyword_continue)
+            (keyword_handler)
+            (keyword_for)
+            (keyword_not)
+            (keyword_found)
+            (statement
+              (set_statement
+                (keyword_set)
+                (object_reference
+                  (identifier))
+                (literal
+                  (keyword_true)))))
+          (open_statement
+            (keyword_open)
+            (identifier))
+          (loop_statement
+            (identifier)
+            (keyword_loop)
+            (fetch_statement
+              (keyword_fetch)
+              (identifier)
+              (keyword_into)
+              (identifier))
+            (if_statement
+              (keyword_if)
+              (field
+                (identifier))
+              (keyword_then)
+              (leave_statement
+                (keyword_leave)
+                (identifier))
+              (keyword_end)
+              (keyword_if))
+            (statement
+              (insert
+                (keyword_insert)
+                (keyword_into)
+                (object_reference
+                  (identifier))
+                (list
+                  (column
+                    (identifier)))
+                (keyword_values)
+                (list
+                  (field
+                    (identifier)))))
+            (keyword_end)
+            (keyword_loop)
+            (identifier))
+          (close_statement
+            (keyword_close)
+            (identifier))
+          (keyword_end)))))
+  (client_command))
+
+================================================================================
+MySQL function body: IF ELSEIF ELSE, CASE statement, RETURN
+================================================================================
+
+CREATE FUNCTION grade(score INT) RETURNS CHAR(1) DETERMINISTIC
+BEGIN
+  DECLARE g CHAR(1) DEFAULT 'C';
+  IF score >= 90 THEN
+    SET g = 'A';
+  ELSEIF score >= 80 THEN
+    SET g = 'B';
+  ELSE
+    SET g = 'C';
+  END IF;
+  CASE g
+    WHEN 'A' THEN SET score = 1;
+    ELSE SET score = 0;
+  END CASE;
+  RETURN g;
+END;
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (create_function
+      (keyword_create)
+      (keyword_function)
+      (object_reference
+        (identifier))
+      (function_arguments
+        (function_argument
+          (identifier)
+          (int
+            (keyword_int))))
+      (keyword_returns)
+      (char
+        (keyword_char)
+        (literal))
+      (function_volatility
+        (keyword_deterministic))
+      (function_body
+        (compound_statement
+          (keyword_begin)
+          (variable_declaration
+            (keyword_declare)
+            (identifier)
+            (char
+              (keyword_char)
+              (literal))
+            (keyword_default)
+            (literal))
+          (if_statement
+            (keyword_if)
+            (binary_expression
+              (field
+                (identifier))
+              (literal))
+            (keyword_then)
+            (statement
+              (set_statement
+                (keyword_set)
+                (object_reference
+                  (identifier))
+                (literal)))
+            (elseif_clause
+              (keyword_elseif)
+              (binary_expression
+                (field
+                  (identifier))
+                (literal))
+              (keyword_then)
+              (statement
+                (set_statement
+                  (keyword_set)
+                  (object_reference
+                    (identifier))
+                  (literal))))
+            (else_clause
+              (keyword_else)
+              (statement
+                (set_statement
+                  (keyword_set)
+                  (object_reference
+                    (identifier))
+                  (literal))))
+            (keyword_end)
+            (keyword_if))
+          (case_statement
+            (keyword_case)
+            (field
+              (identifier))
+            (when_clause
+              (keyword_when)
+              (literal)
+              (keyword_then)
+              (statement
+                (set_statement
+                  (keyword_set)
+                  (object_reference
+                    (identifier))
+                  (literal))))
+            (else_clause
+              (keyword_else)
+              (statement
+                (set_statement
+                  (keyword_set)
+                  (object_reference
+                    (identifier))
+                  (literal))))
+            (keyword_end)
+            (keyword_case))
+          (return_statement
+            (keyword_return)
+            (field
+              (identifier)))
+          (keyword_end))))))
+
+================================================================================
+MySQL WHILE and REPEAT loops with labels
+================================================================================
+
+CREATE PROCEDURE count_down()
+BEGIN
+  DECLARE i INT DEFAULT 0;
+  w: WHILE i < 10 DO
+    SET i = i + 1;
+    ITERATE w;
+  END WHILE w;
+  REPEAT
+    SET i = i - 1;
+  UNTIL i <= 0 END REPEAT;
+END;
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (create_procedure
+      (keyword_create)
+      (keyword_procedure)
+      (object_reference
+        (identifier))
+      (function_arguments)
+      (procedure_body
+        (compound_statement
+          (keyword_begin)
+          (variable_declaration
+            (keyword_declare)
+            (identifier)
+            (int
+              (keyword_int))
+            (keyword_default)
+            (literal))
+          (while_statement
+            (identifier)
+            (keyword_while)
+            (binary_expression
+              (field
+                (identifier))
+              (literal))
+            (keyword_do)
+            (statement
+              (set_statement
+                (keyword_set)
+                (object_reference
+                  (identifier))
+                (binary_expression
+                  (field
+                    (identifier))
+                  (literal))))
+            (iterate_statement
+              (keyword_iterate)
+              (identifier))
+            (keyword_end)
+            (keyword_while)
+            (identifier))
+          (repeat_statement
+            (keyword_repeat)
+            (statement
+              (set_statement
+                (keyword_set)
+                (object_reference
+                  (identifier))
+                (binary_expression
+                  (field
+                    (identifier))
+                  (literal))))
+            (keyword_until)
+            (binary_expression
+              (field
+                (identifier))
+              (literal))
+            (keyword_end)
+            (keyword_repeat))
+          (keyword_end))))))
+
+================================================================================
+MySQL condition, exit handler block and SIGNAL
+================================================================================
+
+CREATE PROCEDURE check_stock(IN qty INT)
+BEGIN
+  DECLARE out_of_stock CONDITION FOR SQLSTATE '45000';
+  DECLARE EXIT HANDLER FOR SQLEXCEPTION, 1062
+  BEGIN
+    ROLLBACK;
+    RESIGNAL;
+  END;
+  IF qty < 0 THEN
+    SIGNAL out_of_stock SET MESSAGE_TEXT = 'negative quantity', MYSQL_ERRNO = 1644;
+  END IF;
+END;
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (create_procedure
+      (keyword_create)
+      (keyword_procedure)
+      (object_reference
+        (identifier))
+      (function_arguments
+        (function_argument
+          (keyword_in)
+          (identifier)
+          (int
+            (keyword_int))))
+      (procedure_body
+        (compound_statement
+          (keyword_begin)
+          (condition_declaration
+            (keyword_declare)
+            (identifier)
+            (keyword_condition)
+            (keyword_for)
+            (keyword_sqlstate)
+            (literal))
+          (handler_declaration
+            (keyword_declare)
+            (keyword_exit)
+            (keyword_handler)
+            (keyword_for)
+            (keyword_sqlexception)
+            (literal)
+            (compound_statement
+              (keyword_begin)
+              (statement
+                (transaction_statement
+                  (keyword_rollback)))
+              (signal_statement
+                (keyword_resignal))
+              (keyword_end)))
+          (if_statement
+            (keyword_if)
+            (binary_expression
+              (field
+                (identifier))
+              (literal))
+            (keyword_then)
+            (signal_statement
+              (keyword_signal)
+              (identifier)
+              (keyword_set)
+              (identifier)
+              (literal)
+              (identifier)
+              (literal))
+            (keyword_end)
+            (keyword_if))
+          (keyword_end))))))
+
+================================================================================
+MySQL nested labeled blocks and an empty body
+================================================================================
+
+CREATE PROCEDURE nested()
+outer_block: BEGIN
+  inner_block: BEGIN
+    LEAVE outer_block;
+  END inner_block;
+END outer_block;
+
+CREATE PROCEDURE nothing()
+BEGIN
+END;
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (create_procedure
+      (keyword_create)
+      (keyword_procedure)
+      (object_reference
+        (identifier))
+      (function_arguments)
+      (procedure_body
+        (compound_statement
+          (identifier)
+          (keyword_begin)
+          (compound_statement
+            (identifier)
+            (keyword_begin)
+            (leave_statement
+              (keyword_leave)
+              (identifier))
+            (keyword_end)
+            (identifier))
+          (keyword_end)
+          (identifier)))))
+  (statement
+    (create_procedure
+      (keyword_create)
+      (keyword_procedure)
+      (object_reference
+        (identifier))
+      (function_arguments)
+      (procedure_body
+        (compound_statement
+          (keyword_begin)
+          (keyword_end))))))
+
+================================================================================
+MySQL trigger body with flow control
+================================================================================
+
+DELIMITER $$
+CREATE TRIGGER orders_bu BEFORE UPDATE ON orders FOR EACH ROW
+BEGIN
+  IF NEW.qty < 0 THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'qty';
+  END IF;
+  SET NEW.updated_at = NOW();
+END$$
+DELIMITER ;
+
+--------------------------------------------------------------------------------
+
+(program
+  (client_command)
+  (statement
+    (create_trigger
+      (keyword_create)
+      (keyword_trigger)
+      (object_reference
+        (identifier))
+      (keyword_before)
+      (keyword_update)
+      (keyword_on)
+      (object_reference
+        (identifier))
+      (keyword_for)
+      (keyword_each)
+      (keyword_row)
+      (compound_statement
+        (keyword_begin)
+        (if_statement
+          (keyword_if)
+          (binary_expression
+            (field
+              (object_reference
+                (identifier))
+              (identifier))
+            (literal))
+          (keyword_then)
+          (signal_statement
+            (keyword_signal)
+            (keyword_sqlstate)
+            (literal)
+            (keyword_set)
+            (identifier)
+            (literal))
+          (keyword_end)
+          (keyword_if))
+        (statement
+          (set_statement
+            (keyword_set)
+            (object_reference
+              (identifier)
+              (identifier))
+            (invocation
+              (object_reference
+                (identifier)))))
+        (keyword_end))))
+  (client_command))
+
+================================================================================
+SQLite trigger body
+================================================================================
+
+CREATE TRIGGER log_delete AFTER DELETE ON items
+BEGIN
+  INSERT INTO log (item_id) VALUES (OLD.id);
+  DELETE FROM tags WHERE item_id = OLD.id;
+END;
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (create_trigger
+      (keyword_create)
+      (keyword_trigger)
+      (object_reference
+        (identifier))
+      (keyword_after)
+      (keyword_delete)
+      (keyword_on)
+      (object_reference
+        (identifier))
+      (compound_statement
+        (keyword_begin)
+        (statement
+          (insert
+            (keyword_insert)
+            (keyword_into)
+            (object_reference
+              (identifier))
+            (list
+              (column
+                (identifier)))
+            (keyword_values)
+            (list
+              (field
+                (object_reference
+                  (identifier))
+                (identifier)))))
+        (statement
+          (delete
+            (keyword_delete))
+          (from
+            (keyword_from)
+            (object_reference
+              (identifier))
+            (where
+              (keyword_where)
+              (binary_expression
+                (field
+                  (identifier))
+                (field
+                  (object_reference
+                    (identifier))
+                  (identifier))))))
+        (keyword_end)))))
+
+================================================================================
+MySQL END followed by a $$ delimiter
+================================================================================
+
+DELIMITER $$
+CREATE FUNCTION f () RETURNS INT DETERMINISTIC
+BEGIN
+  RETURN 1;
+END$$
+DELIMITER ;
+
+--------------------------------------------------------------------------------
+
+(program
+  (client_command)
+  (statement
+    (create_function
+      (keyword_create)
+      (keyword_function)
+      (object_reference
+        (identifier))
+      (function_arguments)
+      (keyword_returns)
+      (int
+        (keyword_int))
+      (function_volatility
+        (keyword_deterministic))
+      (function_body
+        (compound_statement
+          (keyword_begin)
+          (return_statement
+            (keyword_return)
+            (literal))
+          (keyword_end)))))
+  (client_command))

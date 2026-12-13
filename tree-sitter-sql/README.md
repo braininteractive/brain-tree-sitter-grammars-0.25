@@ -34,6 +34,45 @@
 > Real-world corpus: 6,546 → 8,654 of 10,748 files clean (60.9% → 80.5%; valid
 > target-dialect files about 73% → 96%), 0 regressions; new corpus file
 > `test/corpus/fork_additions.txt`.
+> **fork.22:** MySQL stored-program bodies are parsed, not kept as one token (the
+> `compound_statement` gains children; same kind): DECLARE (variables, conditions, cursors,
+> handlers), IF/ELSEIF/ELSE, CASE, LOOP/WHILE/REPEAT with labels, ITERATE/LEAVE,
+> OPEN/FETCH/CLOSE, SIGNAL, RETURN, nested blocks, trigger bodies; SQLite trigger bodies. Also:
+> named arguments (`=>`, told apart in the scanner), MySQL SET with expressions, `RENAME [TO |
+> AS]`, columns named `key`/`index`, BINARY/ASCII column attributes, INTERVAL forms, `E'...'`
+> strings and `&&`, NULLS without a direction, several named windows, LIMIT ALL / `LIMIT o, n` /
+> OFFSET ROWS, SQLite trigger WHEN without parentheses, CREATE/DROP DOMAIN and PUBLICATION,
+> TEXT(n), argument defaults as expressions, DELETE with an alias and USING, ALTER TYPE with a
+> schema, ALTER TABLE SET/RESET (...), ANALYZE, MySQL view options (`ALGORITHM =`, `DEFINER =`,
+> `SQL SECURITY`), `$` inside a name (`x$name`: MySQL, PostgreSQL and SQLite allow it; `END$$`
+> stays `END` before a `$$` delimiter) (cases in `test/corpus/stored_programs.txt` and
+> `dialect_forms.txt`); MySQL `JSON_TABLE(doc, path COLUMNS (...))` in FROM and `CAST(x AS SIGNED |
+> UNSIGNED)`. Two upstream error-recovery expectations of `test/corpus/errors.txt` ("Function body
+> with a $$ string literal with the same name", "Function body with a tag name contains whitespace")
+> changed: `text$a` / `text$b` in their invalid bodies is now one name, as the PostgreSQL lexer reads
+> it, so the recovery puts its ERROR nodes around other tokens of the same invalid input. Parse table:
+> INTO, INTERSECT and NOT are `reserved` (reserved in the SQL standard, PostgreSQL, MySQL and
+> SQLite), so the generator may merge states that can see them with states that can see the shorter
+> keywords they extend (IN, INT, NO); the optional words before `VIEW`, `FUNCTION`, `PROCEDURE` and
+> `INDEX ... ON t [USING m]`, and before the WHERE of a DELETE, are hidden rules (`_create_view_head`,
+> `_create_function_head`, `_create_procedure_head`, `_create_index_head`, `_delete_target`), so they
+> no longer multiply the states of the rest of the statement. fork.21 → fork.22: 37.4k → 36.0k states,
+> 59.0k → 57.6k of the 65.5k 16-bit action slots, `parser.c` 48.8 → 48.9 MiB. One narrowing: `t.into`,
+> `t.not`, `t.intersect` (a reserved word after a dot, which MySQL and PostgreSQL accept) now read as
+> keywords; no corpus file has one. Real-world corpus: 8,654 → 8,812 of 10,748 files clean (80.5% →
+> 82.0%; MySQL, PostgreSQL and SQLite files 4,038 → 4,097 of 4,344), 186 fixed, parse speed
+> 15.2 → 15.8 MB/s. Of the 28 files that now report errors, 2 are Oracle scripts (PL/SQL trigger
+> bodies) and 26 are MySQL routine bodies fork.21 kept as one token; they hit the two known gaps below.
+> **Known gaps (fork.22):** (1) MySQL `SELECT ... FROM t WHERE ... INTO var` (INTO at the end of a
+> query; `SELECT ... INTO var FROM` is parsed): 11 files. Every query-ending state of a routine body
+> must then accept INTO, and the generator keeps a state that can see INTO apart from one that can
+> see IN (INTO extends IN) unless a name may follow too: +4.8k states and +7.4 MiB of `parser.c`,
+> over the 50 MiB limit. Plan: ask upstream tree-sitter to treat two keywords lexed through `word` as
+> never conflicting (each is matched as a whole word), then add the clause. (2) `IF((SELECT ...) > 0)`,
+> `((SELECT ...) > 0)`: 2 files. `((SELECT ...)` is either a subquery around a parenthesized query or
+> a parenthesized expression around a subquery; only the token after the inner `)` tells (`>` vs `)` or
+> UNION), one token too late for LR(1), and the upstream precedence picks the parenthesized query.
+> Plan: one rule for a parenthesized query that both readings share, decided by what follows.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-sql

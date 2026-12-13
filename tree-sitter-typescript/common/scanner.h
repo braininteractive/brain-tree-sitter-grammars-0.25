@@ -15,8 +15,15 @@ enum TokenType {
     // an import) before a line starting with a template, a regex or a sign; before a '(' or '['
     // there, this scanner inserts an AUTOMATIC_SEMICOLON instead (see scan_automatic_semicolon).
     AUTOMATIC_SEMICOLON_BEFORE_BRACKET,
-    // Declared by the JavaScript grammar; never produced (see `_await_operand`).
+    // Declared by the JavaScript grammar; produced (empty) only before `/=` (see `_await_operand`).
     AWAIT_OPERAND,
+    // Declared by the JavaScript grammar (fork.21 there): string contents (see scan_string_fragment).
+    DOUBLE_STRING_FRAGMENT,
+    SINGLE_STRING_FRAGMENT,
+    // Declared by the JavaScript grammar (fork.21 there); never produced: valid where import
+    // attributes may follow a module specifier, and right after the `let` of a declaration.
+    IMPORT_ATTRIBUTE_FOLLOWS,
+    LET_BINDING,
     FUNCTION_SIGNATURE_AUTOMATIC_SEMICOLON,
     ERROR_RECOVERY,
     LESS_THAN,
@@ -31,6 +38,27 @@ static void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
 
 static inline bool is_identifier_part(int32_t c) {
     return iswalnum(c) || c == '_' || c == '$' || c == '\\' || c >= 0x80;
+}
+
+static inline bool is_line_terminator(int32_t c) { return c == '\n' || c == '\r' || c == 0x2028 || c == 0x2029; }
+
+// Fork addition (fork.22, from the JavaScript fork): the contents of a string literal up to its
+// quote, a backslash or a line break. The generated lexer never matches a NUL character in a negated
+// set, so `[^"\\\r\n]+` stopped at a NUL byte inside a string, which tsc allows; only the real end
+// of input stops here.
+static bool scan_string_fragment(TSLexer *lexer, int32_t quote, enum TokenType symbol) {
+    bool has_content = false;
+    for (;;) {
+        int32_t c = lexer->lookahead;
+        if (c == quote || c == '\\' || c == '\n' || c == '\r' || (c == 0 && lexer->eof(lexer))) {
+            break;
+        }
+        advance(lexer);
+        has_content = true;
+    }
+    lexer->mark_end(lexer);
+    lexer->result_symbol = symbol;
+    return has_content;
 }
 
 static bool scan_template_chars(TSLexer *lexer) {
@@ -98,6 +126,22 @@ static bool scan_whitespace_and_comments(TSLexer *lexer, bool *scanned_comment) 
     }
 }
 
+// The decision after a `/` that opens no comment, at the start of the next line.
+static bool regex_or_division_on_next_line(TSLexer *lexer, const bool *valid_symbols, bool statement_ends) {
+    // Fork addition (fork.22, from the JavaScript fork): `await /=/g`, the operand of `await` is a
+    // regex (`/=` would make `await` a name).
+    if (valid_symbols[AWAIT_OPERAND] && lexer->lookahead == '=') {
+        lexer->result_symbol = AWAIT_OPERAND;
+        return true;
+    }
+    // A division, or a regex at the start of the next statement.
+    if (statement_ends) {
+        lexer->result_symbol = AUTOMATIC_SEMICOLON_BEFORE_BRACKET;
+        return true;
+    }
+    return false;
+}
+
 static bool scan_automatic_semicolon(TSLexer *lexer, const bool *valid_symbols, bool *scanned_comment) {
     // Where only a member of an object type or an interface can end, the separator is optional
     // before the closing brace and nothing is inserted there: `{ a }` in `({ a }) => T` must stay
@@ -107,24 +151,6 @@ static bool scan_automatic_semicolon(TSLexer *lexer, const bool *valid_symbols, 
     lexer->result_symbol = type_member_only ? TYPE_MEMBER_AUTOMATIC_SEMICOLON : AUTOMATIC_SEMICOLON;
     lexer->mark_end(lexer);
 
-    for (;;) {
-        if (lexer->lookahead == 0) {
-            return !type_member_only;
-        }
-        if (lexer->lookahead == '}') {
-            return !type_member_only;
-        }
-        if (!iswspace(lexer->lookahead)) {
-            return false;
-        }
-        if (lexer->lookahead == '\n') {
-            break;
-        }
-        skip(lexer);
-    }
-
-    skip(lexer);
-
     // At the end of an import, an export clause, a declaration whose last declarator has no
     // initializer, or a bare `return` / `break` / `continue` (no line break is allowed before their
     // operand), nothing can continue: a line starting with a template, a regex or a sign starts the
@@ -132,13 +158,78 @@ static bool scan_automatic_semicolon(TSLexer *lexer, const bool *valid_symbols, 
     // invalidity of `||` (no expression ends here).
     bool statement_ends = valid_symbols[AUTOMATIC_SEMICOLON_BEFORE_BRACKET] && !valid_symbols[LOGICAL_OR];
 
+    // Fork addition (fork.22, from the JavaScript fork): a block comment that holds a line
+    // terminator is a line terminator for semicolon insertion (ECMAScript 12.3; tsc's
+    // hasPrecedingLineBreak), as in `a /*` + line break + `*/ b`.
+    bool comment_line_break = false;
+
+    for (;;) {
+        if (lexer->lookahead == 0) {
+            return !type_member_only;
+        }
+        if (lexer->lookahead == '}') {
+            return !type_member_only;
+        }
+        if (lexer->lookahead == '\n') {
+            skip(lexer);
+            break;
+        }
+        if (lexer->lookahead == '/') {
+            // Text is skipped from here on: the caller must not scan a `?` after it.
+            *scanned_comment = true;
+            skip(lexer);
+            if (lexer->lookahead == '/') {
+                // A line comment: the lexer reads it, the next call (at its line break) decides.
+                return false;
+            }
+            if (lexer->lookahead != '*') {
+                if (comment_line_break) {
+                    return regex_or_division_on_next_line(lexer, valid_symbols, statement_ends);
+                }
+                // `await /=/g` on one line.
+                if (valid_symbols[AWAIT_OPERAND] && lexer->lookahead == '=') {
+                    lexer->result_symbol = AWAIT_OPERAND;
+                    return true;
+                }
+                return false;
+            }
+            skip(lexer);
+            for (;;) {
+                if (lexer->eof(lexer)) {
+                    return false;
+                }
+                if (lexer->lookahead == '*') {
+                    skip(lexer);
+                    if (lexer->lookahead == '/') {
+                        skip(lexer);
+                        break;
+                    }
+                    continue;
+                }
+                if (is_line_terminator(lexer->lookahead)) {
+                    comment_line_break = true;
+                }
+                skip(lexer);
+            }
+            if (!comment_line_break) {
+                // The lexer reads this comment; the next call, after it, decides.
+                return false;
+            }
+            continue;
+        }
+        if (!iswspace(lexer->lookahead)) {
+            // The next token follows a block comment holding a line break: the rules below apply.
+            if (comment_line_break) {
+                break;
+            }
+            return false;
+        }
+        skip(lexer);
+    }
+
     if (!scan_whitespace_and_comments(lexer, scanned_comment)) {
         // A `/` that opens no comment: a division, or a regex at the start of the next statement.
-        if (statement_ends) {
-            lexer->result_symbol = AUTOMATIC_SEMICOLON_BEFORE_BRACKET;
-            return true;
-        }
-        return false;
+        return regex_or_division_on_next_line(lexer, valid_symbols, statement_ends);
     }
 
     if (statement_ends) {
@@ -168,6 +259,28 @@ static bool scan_automatic_semicolon(TSLexer *lexer, const bool *valid_symbols, 
             default:
                 return false;
         }
+    }
+
+    // Fork addition (fork.22, from the JavaScript fork): `let` + line break + a name or a pattern
+    // is a declaration (`let` + line break + `{ a } = o`; tsc's isLetDeclaration): that token can
+    // follow `let`, so no semicolon is inserted.
+    if (valid_symbols[LET_BINDING]) {
+        int32_t c = lexer->lookahead;
+        if (c == '{' || c == '[' || (is_identifier_part(c) && !iswdigit(c))) {
+            return false;
+        }
+    }
+
+    // Fork addition (fork.22, from the JavaScript fork): `with` import attributes may start on the
+    // next line (tsc parseImportDeclaration; `assert` may not).
+    if (valid_symbols[IMPORT_ATTRIBUTE_FOLLOWS] && lexer->lookahead == 'w') {
+        for (unsigned i = 0; i < 4; i++) {
+            if (lexer->lookahead != "with"[i]) {
+                return true;
+            }
+            skip(lexer);
+        }
+        return is_identifier_part(lexer->lookahead);
     }
 
     switch (lexer->lookahead) {
@@ -632,6 +745,12 @@ static bool scan_comparison_line_break(TSLexer *lexer) {
 }
 
 static inline bool external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
+    // Inside a string literal (only one of the two is valid; both are during error recovery).
+    if (valid_symbols[DOUBLE_STRING_FRAGMENT] != valid_symbols[SINGLE_STRING_FRAGMENT]) {
+        return valid_symbols[DOUBLE_STRING_FRAGMENT] ? scan_string_fragment(lexer, '"', DOUBLE_STRING_FRAGMENT)
+                                                     : scan_string_fragment(lexer, '\'', SINGLE_STRING_FRAGMENT);
+    }
+
     if (valid_symbols[TEMPLATE_CHARS]) {
         if (valid_symbols[AUTOMATIC_SEMICOLON]) {
             return false;
@@ -662,6 +781,24 @@ static inline bool external_scanner_scan(void *payload, TSLexer *lexer, const bo
         }
         return ret;
     }
+
+    // Fork addition (fork.22, from the JavaScript fork): `await /=/g` where no statement can end
+    // (`f(await /=/g)`): `/=` starts a regex operand, not an assignment to a name `await`.
+    if (valid_symbols[AWAIT_OPERAND]) {
+        while (iswspace(lexer->lookahead)) {
+            skip(lexer);
+        }
+        if (lexer->lookahead == '/') {
+            lexer->mark_end(lexer);
+            advance(lexer);
+            if (lexer->lookahead == '=') {
+                lexer->result_symbol = AWAIT_OPERAND;
+                return true;
+            }
+            return false;
+        }
+    }
+
     if (valid_symbols[TERNARY_QMARK]) {
         return scan_ternary_qmark(lexer);
     }

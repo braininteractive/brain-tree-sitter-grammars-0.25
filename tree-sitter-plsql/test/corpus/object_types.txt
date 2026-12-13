@@ -1,0 +1,287 @@
+================================================================================
+Object type specification with methods
+================================================================================
+
+create or replace type shape as object (
+  name varchar2(30),
+  constructor function shape(self in out nocopy shape, a_name varchar2) return self as result,
+  member procedure rename(self in out nocopy shape, a_name varchar2),
+  member function area return number,
+  static procedure reset,
+  map member function sort_key return number,
+  overriding final member function describe return varchar2
+) not final not instantiable
+/
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (create_type
+    (create_obj
+      (kw_create)
+      (kw_or)
+      (kw_replace))
+    (kw_type)
+    (identifier)
+    (kw_as)
+    (kw_object)
+    (type_attribute_datatype_element_spec
+      (identifier)
+      (datatype
+        (kw_varchar2)
+        (number))
+      (element_spec
+        (element_spec_constructor_spec
+          (kw_constructor)
+          (kw_function)
+          (identifier)
+          (kw_self)
+          (kw_in)
+          (kw_out)
+          (kw_nocopy)
+          (identifier)
+          (parameter_declaration_element
+            (identifier)
+            (datatype
+              (kw_varchar2)))
+          (kw_return)
+          (kw_self)
+          (kw_as)
+          (kw_result)))
+      (element_spec
+        (element_spec_subprogram_spec
+          (kw_member)
+          (element_spec_procedure_spec
+            (kw_procedure)
+            (identifier)
+            (parameter_declaration
+              (parameter_declaration_element
+                (kw_self)
+                (kw_in)
+                (kw_out)
+                (kw_nocopy)
+                (datatype
+                  (referenced_element
+                    (identifier))))
+              (parameter_declaration_element
+                (identifier)
+                (datatype
+                  (kw_varchar2)))))))
+      (element_spec
+        (element_spec_subprogram_spec
+          (kw_member)
+          (element_spec_function_spec
+            (kw_function)
+            (identifier)
+            (return_declaration
+              (kw_return)
+              (datatype
+                (kw_number))))))
+      (element_spec
+        (element_spec_subprogram_spec
+          (kw_static)
+          (element_spec_procedure_spec
+            (kw_procedure)
+            (identifier))))
+      (element_spec
+        (element_spec_map_order_function_spec
+          (kw_map)
+          (kw_member)
+          (element_spec_function_spec
+            (kw_function)
+            (identifier)
+            (return_declaration
+              (kw_return)
+              (datatype
+                (kw_number))))))
+      (element_spec
+        (inheritance_clause
+          (kw_overriding))
+        (inheritance_clause
+          (kw_final))
+        (element_spec_subprogram_spec
+          (kw_member)
+          (element_spec_function_spec
+            (kw_function)
+            (identifier)
+            (return_declaration
+              (kw_return)
+              (datatype
+                (kw_varchar2)))))))
+    (inheritance_clause
+      (kw_not)
+      (kw_final))
+    (inheritance_clause
+      (kw_not)
+      (kw_instantiable))))
+
+================================================================================
+Object type body with constructor and member bodies
+================================================================================
+
+create or replace type body shape is
+  constructor function shape(self in out nocopy shape, a_name varchar2) return self as result is
+  begin
+    self.name := a_name;
+    return;
+  end;
+  member procedure rename(self in out nocopy shape, a_name varchar2) is
+  begin
+    self.name := a_name;
+  end rename;
+  map member function sort_key return number is
+  begin
+    return length(self.name);
+  end;
+end;
+/
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (create_type_body
+    (create_obj
+      (kw_create)
+      (kw_or)
+      (kw_replace))
+    (kw_type)
+    (kw_body)
+    (identifier)
+    (kw_is)
+    (element_spec_constructor_spec
+      (kw_constructor)
+      (kw_function)
+      (identifier)
+      (kw_self)
+      (kw_in)
+      (kw_out)
+      (kw_nocopy)
+      (identifier)
+      (parameter_declaration_element
+        (identifier)
+        (datatype
+          (kw_varchar2)))
+      (kw_return)
+      (kw_self)
+      (kw_as)
+      (kw_result)
+      (kw_is)
+      (body
+        (kw_begin)
+        (statement
+          (assignment_statement
+            (referenced_element
+              (identifier)
+              (identifier))
+            (expression
+              (referenced_element
+                (identifier)))))
+        (statement
+          (return_statement
+            (kw_return)))
+        (end_obj_named
+          (kw_end))))
+    (proc_decl_in_type
+      (kw_member)
+      (kw_procedure)
+      (identifier)
+      (parameter_declaration
+        (parameter_declaration_element
+          (kw_self)
+          (kw_in)
+          (kw_out)
+          (kw_nocopy)
+          (datatype
+            (referenced_element
+              (identifier))))
+        (parameter_declaration_element
+          (identifier)
+          (datatype
+            (kw_varchar2))))
+      (kw_is)
+      (body
+        (kw_begin)
+        (statement
+          (assignment_statement
+            (referenced_element
+              (identifier)
+              (identifier))
+            (expression
+              (referenced_element
+                (identifier)))))
+        (end_obj_named
+          (kw_end)
+          (identifier))))
+    (element_spec_map_order_function_spec
+      (kw_map)
+      (kw_member)
+      (element_spec_function_spec
+        (kw_function)
+        (identifier)
+        (return_declaration
+          (kw_return)
+          (datatype
+            (kw_number)))
+        (kw_is)
+        (body
+          (kw_begin)
+          (statement
+            (return_statement
+              (kw_return)
+              (expression
+                (ref_call
+                  (referenced_element
+                    (identifier))
+                  (parameter
+                    (parameter_element
+                      (parameter_value
+                        (expression
+                          (referenced_element
+                            (identifier)
+                            (identifier))))))))))
+          (end_obj_named
+            (kw_end)))))
+    (end_obj_named
+      (kw_end))))
+
+================================================================================
+Collection types end with a slash line
+================================================================================
+
+create or replace type shape_list as table of shape
+/
+create or replace type name_list as varray(10) of varchar2(30);
+/
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (create_type
+    (create_obj
+      (kw_create)
+      (kw_or)
+      (kw_replace))
+    (kw_type)
+    (identifier)
+    (kw_as)
+    (type_definition_nested_table
+      (kw_table)
+      (kw_of)
+      (datatype
+        (referenced_element
+          (identifier)))))
+  (create_type
+    (create_obj
+      (kw_create)
+      (kw_or)
+      (kw_replace))
+    (kw_type)
+    (identifier)
+    (kw_as)
+    (type_definition_varray
+      (kw_varray)
+      (number)
+      (kw_of)
+      (datatype
+        (kw_varchar2)
+        (number)))))

@@ -1,0 +1,855 @@
+================================================================================
+Keywords inside identifiers
+================================================================================
+
+BEGIN
+  if_x := 1;
+  loop_count := 2;
+  end_date := return_code;
+END;
+/
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (statement
+    (plsql_block
+      (kw_begin)
+      (statement
+        (assignment_statement
+          (referenced_element
+            (identifier))
+          (expression
+            (number))))
+      (statement
+        (assignment_statement
+          (referenced_element
+            (identifier))
+          (expression
+            (number))))
+      (statement
+        (assignment_statement
+          (referenced_element
+            (identifier))
+          (expression
+            (referenced_element
+              (identifier)))))
+      (end_obj
+        (kw_end)))))
+
+================================================================================
+PRAGMA declarations
+================================================================================
+
+DECLARE
+  index_not_exists EXCEPTION;
+  PRAGMA EXCEPTION_INIT(index_not_exists, -1418);
+  PRAGMA AUTONOMOUS_TRANSACTION;
+BEGIN
+  NULL;
+END;
+/
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (statement
+    (plsql_block
+      (kw_declare)
+      (exception_declaration
+        (identifier)
+        (kw_exception))
+      (pragma_declaration
+        (kw_pragma)
+        (identifier)
+        (parameter
+          (parameter_element
+            (parameter_value
+              (expression
+                (referenced_element
+                  (identifier)))))
+          (parameter_element
+            (parameter_value
+              (expression
+                (number))))))
+      (pragma_declaration
+        (kw_pragma)
+        (identifier))
+      (kw_begin)
+      (statement
+        (null_statement
+          (kw_null)))
+      (end_obj
+        (kw_end)))))
+
+================================================================================
+COUNT(*) and scalar subqueries
+================================================================================
+
+BEGIN
+  SELECT COUNT(*) INTO n FROM user_tables WHERE table_name IN (SELECT name FROM wanted);
+  UPDATE b SET o = (SELECT s FROM c WHERE c.i = b.i);
+END;
+/
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (statement
+    (plsql_block
+      (kw_begin)
+      (statement
+        (sql_statement_select
+          (kw_select)
+          (select_list
+            (select_list_element
+              (expression
+                (ref_call
+                  (referenced_element
+                    (identifier))
+                  (parameter
+                    (parameter_element
+                      (parameter_value
+                        (kw_asterisk))))))))
+          (into_clause
+            (kw_into)
+            (referenced_element_repeat
+              (referenced_element
+                (identifier))))
+          (kw_from)
+          (table_list
+            (table_list_element
+              (referenced_element
+                (identifier))))
+          (where_clause
+            (kw_where)
+            (expression
+              (referenced_element
+                (identifier))
+              (kw_in)
+              (expression
+                (subquery_expression
+                  (kw_select)
+                  (select_list
+                    (select_list_element
+                      (expression
+                        (referenced_element
+                          (identifier)))))
+                  (kw_from)
+                  (table_list
+                    (table_list_element
+                      (referenced_element
+                        (identifier))))))))))
+      (statement
+        (sql_statement_update
+          (kw_update)
+          (referenced_element
+            (identifier))
+          (update_set_clause
+            (kw_set)
+            (update_set_clause_elements
+              (identifier)
+              (expression
+                (subquery_expression
+                  (kw_select)
+                  (select_list
+                    (select_list_element
+                      (expression
+                        (referenced_element
+                          (identifier)))))
+                  (kw_from)
+                  (table_list
+                    (table_list_element
+                      (referenced_element
+                        (identifier))))
+                  (where_clause
+                    (kw_where)
+                    (expression
+                      (referenced_element
+                        (identifier)
+                        (identifier))
+                      (referenced_element
+                        (identifier)
+                        (identifier))))))))))
+      (end_obj
+        (kw_end)))))
+
+================================================================================
+Trigger row fields
+================================================================================
+
+CREATE OR REPLACE TRIGGER orders_bi BEFORE INSERT ON orders FOR EACH ROW
+BEGIN
+  :NEW.id := orders_seq.NEXTVAL;
+  SELECT SYSDATE INTO :NEW.created FROM dual;
+END;
+/
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (create_trigger
+    (create_obj
+      (kw_create)
+      (kw_or)
+      (kw_replace))
+    (kw_trigger)
+    (identifier)
+    (kw_before)
+    (dml_event_clause
+      (kw_insert)
+      (kw_on)
+      (referenced_element
+        (identifier)))
+    (kw_for)
+    (kw_each)
+    (kw_row)
+    (plsql_block
+      (kw_begin)
+      (statement
+        (assignment_statement
+          (host_variable
+            (identifier)
+            (identifier))
+          (expression
+            (referenced_element
+              (identifier)
+              (identifier)))))
+      (statement
+        (sql_statement_select
+          (kw_select)
+          (select_list
+            (select_list_element
+              (expression
+                (referenced_element
+                  (identifier)))))
+          (into_clause
+            (kw_into)
+            (placeholder
+              (host_variable
+                (identifier)
+                (identifier))))
+          (kw_from)
+          (table_list
+            (table_list_element
+              (referenced_element
+                (identifier))))))
+      (end_obj
+        (kw_end)))))
+
+================================================================================
+Conditional compilation directives
+================================================================================
+
+create or replace function is_ready return varchar2
+as
+  $if dbms_db_version.version >= 12 $then
+    pragma udf;
+  $elsif $$debug_mode $then
+    l_trace boolean := true;
+  $else
+    l_trace boolean := false;
+  $end
+begin
+  $if $$debug_mode $then
+    $error 'debug build of ' || $$plsql_unit $end
+  $end
+  return 'Y';
+end;
+/
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (create_function
+    (create_obj
+      (kw_create)
+      (kw_or)
+      (kw_replace))
+    (kw_function)
+    (identifier)
+    (return_declaration
+      (kw_return)
+      (datatype
+        (kw_varchar2)))
+    (kw_as)
+    (selection_directive)
+    (pragma_declaration
+      (kw_pragma)
+      (identifier))
+    (selection_directive)
+    (item_declaration
+      (identifier)
+      (datatype
+        (kw_boolean))
+      (default_expression
+        (expression
+          (kw_true))))
+    (selection_directive)
+    (item_declaration
+      (identifier)
+      (datatype
+        (kw_boolean))
+      (default_expression
+        (expression
+          (kw_false))))
+    (selection_directive)
+    (body
+      (kw_begin)
+      (selection_directive)
+      (error_directive)
+      (selection_directive)
+      (statement
+        (return_statement
+          (kw_return)
+          (expression
+            (literal_string))))
+      (end_obj_named
+        (kw_end)))))
+
+================================================================================
+FORALL, VALUES with a record and REF CURSOR types
+================================================================================
+
+DECLARE
+  TYPE emp_cur IS REF CURSOR RETURN emp%ROWTYPE;
+  TYPE any_cur IS REF CURSOR;
+  l_row emp%ROWTYPE;
+BEGIN
+  FORALL i IN 1 .. l_ids.COUNT SAVE EXCEPTIONS
+    DELETE FROM emp WHERE empno = l_ids(i);
+  FORALL i IN INDICES OF l_rows
+    INSERT INTO emp_copy VALUES l_rows(i);
+  INSERT INTO emp_copy VALUES l_row;
+END;
+/
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (statement
+    (plsql_block
+      (kw_declare)
+      (type_definition_ref_cursor
+        (kw_type)
+        (identifier)
+        (kw_is)
+        (kw_ref)
+        (kw_cursor)
+        (type_definition_ref_cursor_return
+          (kw_return)
+          (referenced_element
+            (identifier))
+          (kw_datatype_rowtype)))
+      (type_definition_ref_cursor
+        (kw_type)
+        (identifier)
+        (kw_is)
+        (kw_ref)
+        (kw_cursor))
+      (item_declaration
+        (identifier)
+        (datatype
+          (referenced_element
+            (identifier))
+          (kw_datatype_rowtype)))
+      (kw_begin)
+      (statement
+        (forall_statement
+          (kw_forall)
+          (identifier)
+          (kw_in)
+          (number)
+          (referenced_element
+            (identifier)
+            (identifier))
+          (kw_save)
+          (kw_exceptions)
+          (sql_statement_delete
+            (kw_delete)
+            (kw_from)
+            (referenced_element
+              (identifier))
+            (where_clause
+              (kw_where)
+              (expression
+                (referenced_element
+                  (identifier))
+                (ref_call
+                  (referenced_element
+                    (identifier))
+                  (parameter
+                    (parameter_element
+                      (parameter_value
+                        (expression
+                          (referenced_element
+                            (identifier))))))))))))
+      (statement
+        (forall_statement
+          (kw_forall)
+          (identifier)
+          (kw_in)
+          (kw_indices)
+          (kw_of)
+          (referenced_element
+            (identifier))
+          (sql_statement_insert
+            (kw_insert)
+            (single_table_insert
+              (kw_into)
+              (referenced_element
+                (identifier))
+              (values_clause
+                (kw_values)
+                (ref_call
+                  (referenced_element
+                    (identifier))
+                  (parameter
+                    (parameter_element
+                      (parameter_value
+                        (expression
+                          (referenced_element
+                            (identifier))))))))))))
+      (statement
+        (sql_statement_insert
+          (kw_insert)
+          (single_table_insert
+            (kw_into)
+            (referenced_element
+              (identifier))
+            (values_clause
+              (kw_values)
+              (referenced_element
+                (identifier))))))
+      (end_obj
+        (kw_end)))))
+
+================================================================================
+Loop names after END LOOP, SYS column types, conversion errors, XML EXTRACT and q-quotes
+================================================================================
+
+DECLARE
+  l_sid sys.v_$mystat.sid%TYPE;
+BEGIN
+  <<outer>>
+  FOR i IN 1 .. 3 LOOP
+    l_n := TO_NUMBER(l_txt DEFAULT 0 ON CONVERSION ERROR);
+    l_d := CAST(l_txt AS DATE DEFAULT NULL ON CONVERSION ERROR);
+  END LOOP outer;
+  SELECT EXTRACT(doc, '/a/b') INTO l_x FROM docs;
+  l_q := q'\it's\';
+END;
+/
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (statement
+    (plsql_block
+      (kw_declare)
+      (item_declaration
+        (identifier)
+        (datatype
+          (kw_sys)
+          (referenced_element
+            (identifier)
+            (identifier))
+          (kw_datatype_type)))
+      (kw_begin)
+      (statement
+        (label
+          (identifier))
+        (for_loop_statement
+          (kw_for)
+          (iterator
+            (identifier)
+            (kw_in)
+            (number)
+            (number))
+          (kw_loop)
+          (statement
+            (assignment_statement
+              (referenced_element
+                (identifier))
+              (expression
+                (ref_call
+                  (referenced_element
+                    (identifier))
+                  (parameter
+                    (parameter_element
+                      (parameter_value
+                        (expression
+                          (referenced_element
+                            (identifier))))
+                      (kw_default)
+                      (expression
+                        (number))
+                      (kw_on)
+                      (kw_conversion)
+                      (kw_error)))))))
+          (statement
+            (assignment_statement
+              (referenced_element
+                (identifier))
+              (expression
+                (cast_expression
+                  (kw_cast)
+                  (expression
+                    (referenced_element
+                      (identifier)))
+                  (kw_as)
+                  (datatype
+                    (kw_date))
+                  (kw_default)
+                  (expression
+                    (kw_null))
+                  (kw_on)
+                  (kw_conversion)
+                  (kw_error)))))
+          (kw_end)
+          (kw_loop)
+          (identifier)))
+      (statement
+        (sql_statement_select
+          (kw_select)
+          (select_list
+            (select_list_element
+              (expression
+                (extract_expression
+                  (kw_extract)
+                  (expression
+                    (referenced_element
+                      (identifier)))
+                  (expression
+                    (literal_string))))))
+          (into_clause
+            (kw_into)
+            (referenced_element_repeat
+              (referenced_element
+                (identifier))))
+          (kw_from)
+          (table_list
+            (table_list_element
+              (referenced_element
+                (identifier))))))
+      (statement
+        (assignment_statement
+          (referenced_element
+            (identifier))
+          (expression
+            (literal_string))))
+      (end_obj
+        (kw_end)))))
+
+================================================================================
+Package body with an initialization part
+================================================================================
+
+CREATE OR REPLACE PACKAGE BODY counter_pkg AS
+  g_count NUMBER;
+  PROCEDURE bump IS
+  BEGIN
+    g_count := g_count + 1;
+  END bump;
+BEGIN
+  g_count := 0;
+END counter_pkg;
+/
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (create_package_body
+    (create_obj
+      (kw_create)
+      (kw_or)
+      (kw_replace))
+    (kw_package)
+    (kw_body)
+    (identifier)
+    (kw_as)
+    (item_declaration
+      (identifier)
+      (datatype
+        (kw_number)))
+    (procedure_definition
+      (kw_procedure)
+      (identifier)
+      (kw_is)
+      (body
+        (kw_begin)
+        (statement
+          (assignment_statement
+            (referenced_element
+              (identifier))
+            (expression
+              (referenced_element
+                (identifier))
+              (number))))
+        (end_obj_named
+          (kw_end)
+          (identifier))))
+    (body
+      (kw_begin)
+      (statement
+        (assignment_statement
+          (referenced_element
+            (identifier))
+          (expression
+            (number))))
+      (end_obj_named
+        (kw_end)
+        (identifier)))))
+
+================================================================================
+System triggers on the database and on a schema
+================================================================================
+
+CREATE OR REPLACE TRIGGER logon_audit
+  AFTER LOGON ON DATABASE
+BEGIN
+  NULL;
+END;
+/
+CREATE OR REPLACE TRIGGER ddl_audit
+  BEFORE CREATE OR DROP ON scott.SCHEMA
+BEGIN
+  NULL;
+END;
+/
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (create_trigger
+    (create_obj
+      (kw_create)
+      (kw_or)
+      (kw_replace))
+    (kw_trigger)
+    (identifier)
+    (kw_after)
+    (kw_logon)
+    (kw_on)
+    (kw_database)
+    (plsql_block
+      (kw_begin)
+      (statement
+        (null_statement
+          (kw_null)))
+      (end_obj
+        (kw_end))))
+  (create_trigger
+    (create_obj
+      (kw_create)
+      (kw_or)
+      (kw_replace))
+    (kw_trigger)
+    (identifier)
+    (kw_before)
+    (kw_create)
+    (kw_or)
+    (kw_drop)
+    (kw_on)
+    (identifier)
+    (kw_schema)
+    (plsql_block
+      (kw_begin)
+      (statement
+        (null_statement
+          (kw_null)))
+      (end_obj
+        (kw_end)))))
+
+================================================================================
+Function properties
+================================================================================
+
+CREATE OR REPLACE FUNCTION get_name(p_id IN NUMBER) RETURN VARCHAR2
+  AUTHID CURRENT_USER
+  PARALLEL_ENABLE (PARTITION c BY HASH (id))
+  RESULT_CACHE RELIES_ON (customers)
+IS
+BEGIN
+  RETURN NULL;
+END;
+/
+CREATE OR REPLACE FUNCTION top_n(n NUMBER) RETURN VARCHAR2 SQL_MACRO(TYPE => TABLE) IS
+BEGIN
+  RETURN 'SELECT * FROM emp FETCH FIRST n ROWS ONLY';
+END;
+/
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (create_function
+    (create_obj
+      (kw_create)
+      (kw_or)
+      (kw_replace))
+    (kw_function)
+    (identifier)
+    (parameter_declaration
+      (parameter_declaration_element
+        (identifier)
+        (kw_in)
+        (datatype
+          (kw_number))))
+    (return_declaration
+      (kw_return)
+      (datatype
+        (kw_varchar2)))
+    (invoker_rights_clause
+      (kw_authid)
+      (kw_current_user))
+    (parallel_enable_clause
+      (kw_parallel_enable)
+      (kw_partition)
+      (identifier)
+      (kw_by)
+      (kw_hash)
+      (identifier_list_repeat
+        (identifier)))
+    (result_cache_clause
+      (kw_result_cache)
+      (kw_relies_on)
+      (identifier_list_repeat
+        (identifier)))
+    (kw_is)
+    (body
+      (kw_begin)
+      (statement
+        (return_statement
+          (kw_return)
+          (expression
+            (kw_null))))
+      (end_obj_named
+        (kw_end))))
+  (create_function
+    (create_obj
+      (kw_create)
+      (kw_or)
+      (kw_replace))
+    (kw_function)
+    (identifier)
+    (parameter_declaration
+      (parameter_declaration_element
+        (identifier)
+        (datatype
+          (kw_number))))
+    (return_declaration
+      (kw_return)
+      (datatype
+        (kw_varchar2)))
+    (sql_macro_clause
+      (kw_sql_macro)
+      (kw_type)
+      (kw_table))
+    (kw_is)
+    (body
+      (kw_begin)
+      (statement
+        (return_statement
+          (kw_return)
+          (expression
+            (literal_string))))
+      (end_obj_named
+        (kw_end)))))
+
+================================================================================
+User-defined aggregate function
+================================================================================
+
+CREATE OR REPLACE FUNCTION second_max(x NUMBER) RETURN NUMBER
+  PARALLEL_ENABLE AGGREGATE USING scott.second_max_impl;
+/
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (create_function
+    (create_obj
+      (kw_create)
+      (kw_or)
+      (kw_replace))
+    (kw_function)
+    (identifier)
+    (parameter_declaration
+      (parameter_declaration_element
+        (identifier)
+        (datatype
+          (kw_number))))
+    (return_declaration
+      (kw_return)
+      (datatype
+        (kw_number)))
+    (kw_parallel_enable)
+    (aggregate_clause
+      (kw_aggregate)
+      (kw_using)
+      (identifier)
+      (identifier))))
+
+================================================================================
+CALL, COMMIT WRITE and ROLLBACK FORCE
+================================================================================
+
+CALL dbms_stats.gather_table_stats('SCOTT', 'EMP');
+CALL get_total(10) INTO :total;
+BEGIN
+  COMMIT WRITE WAIT IMMEDIATE;
+  ROLLBACK FORCE '25.32.87';
+END;
+/
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (statement
+    (call_statement
+      (kw_call)
+      (ref_call
+        (referenced_element
+          (identifier)
+          (identifier))
+        (parameter
+          (parameter_element
+            (parameter_value
+              (expression
+                (literal_string))))
+          (parameter_element
+            (parameter_value
+              (expression
+                (literal_string))))))))
+  (statement
+    (call_statement
+      (kw_call)
+      (ref_call
+        (referenced_element
+          (identifier))
+        (parameter
+          (parameter_element
+            (parameter_value
+              (expression
+                (number))))))
+      (kw_into)
+      (placeholder
+        (host_variable
+          (identifier)))))
+  (statement
+    (plsql_block
+      (kw_begin)
+      (statement
+        (sql_statement_commit
+          (kw_commit)
+          (kw_write)
+          (kw_wait)
+          (kw_immediate)))
+      (statement
+        (sql_statement_rollback
+          (kw_rollback)
+          (kw_force)
+          (literal_string)))
+      (end_obj
+        (kw_end)))))

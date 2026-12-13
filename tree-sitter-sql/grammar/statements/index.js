@@ -16,6 +16,7 @@ import select_rules from "./select.js";
 import set_rules from "./set.js";
 import refresh_rules from "./refresh.js";
 import misc_rules from "./misc.js";
+import compound_rules from "./compound.js";
 
 export default {
 
@@ -103,6 +104,7 @@ export default {
   ...refresh_rules,
   ...comment_rules,
   ...misc_rules,
+  ...compound_rules,
 
   _dml_write: $ => seq(
     seq(

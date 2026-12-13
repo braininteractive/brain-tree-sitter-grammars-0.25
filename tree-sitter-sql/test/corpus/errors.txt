@@ -93,10 +93,13 @@ $a$
       (dollar_quote)
       (keyword_begin)
       (keyword_return)
-      (dollar_quote)
-      (keyword_text))
-    (dollar_quote)
-    (keyword_end)
+      (ERROR
+        (dollar_quote))
+      (field
+        (identifier))
+      (ERROR
+        (UNEXPECTED ';'))
+      (keyword_end))
     (dollar_quote)))
 
 ================================================================================
@@ -179,13 +182,12 @@ $a$;
         (keyword_begin)
         (keyword_return)
         (ERROR
-          (UNEXPECTED 'b'))
+          (UNEXPECTED 'b')
+          (identifier)
+          (UNEXPECTED 't'))
         (field
           (identifier))
         (ERROR
-          (UNEXPECTED 't')
-          (keyword_text)
-          (UNEXPECTED 'b')
           (UNEXPECTED ';'))
         (keyword_end)
         (dollar_quote)))))

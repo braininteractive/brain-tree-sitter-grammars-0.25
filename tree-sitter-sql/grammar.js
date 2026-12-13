@@ -28,17 +28,16 @@ export default grammar({
     $._copy_data_start,
     // the inline data of `COPY ... FROM stdin;`, up to its `\.` line
     $.copy_data,
-    // a MySQL/MariaDB stored-program body, BEGIN ... END, kept as one token
-    $.compound_statement,
     // a MySQL `# ...` comment line between statements
     $._hash_comment,
     // a MySQL `/*!NNNNN ... */` version comment between statements, with its `;`
     $._version_comment,
+    // the name of a PostgreSQL named argument, when `=>` or `:=` follows it
+    $._named_argument,
   ],
 
   conflicts: $ => [
     [$.object_reference, $._qualified_field],
-    [$.field, $._qualified_field],
     [$._inner_default_expression, $._expression],
     [$._column, $._qualified_field],
     [$.object_reference],
@@ -49,6 +48,8 @@ export default grammar({
 
   precedences: $ => [
     [
+      // LIMIT ALL ends the clause: `ALL (...)` cannot follow it
+      'limit_all',
       'binary_is',
       'unary_not',
       'binary_exp',
@@ -67,6 +68,14 @@ export default grammar({
   ],
 
   word: $ => $._identifier,
+
+  // INTO, INTERSECT and NOT are reserved in the SQL standard and in every dialect parsed here
+  // (PostgreSQL, MySQL/MariaDB, SQLite), so they never read as names. Declaring them lets the
+  // generator merge the states that may see them with those that may see the shorter keywords
+  // they extend (`IN` and `INT` are prefixes of `INTO` and `INTERSECT`, `NO` of `NOT`).
+  reserved: {
+    global: $ => [$.keyword_into, $.keyword_intersect, $.keyword_not],
+  },
 
   rules: {
     program: $ => seq(

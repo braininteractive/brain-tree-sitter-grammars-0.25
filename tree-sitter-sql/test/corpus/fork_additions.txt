@@ -149,7 +149,31 @@ CALL p(1);
           (int
             (keyword_int))))
       (procedure_body
-        (compound_statement))))
+        (compound_statement
+          (keyword_begin)
+          (variable_declaration
+            (keyword_declare)
+            name: (identifier)
+            type: (int
+              (keyword_int))
+            (keyword_default)
+            default: (literal))
+          (if_statement
+            (keyword_if)
+            condition: (binary_expression
+              left: (field
+                name: (identifier))
+              right: (literal))
+            (keyword_then)
+            (statement
+              (set_statement
+                (keyword_set)
+                (object_reference
+                  name: (identifier))
+                (identifier)))
+            (keyword_end)
+            (keyword_if))
+          (keyword_end)))))
   (client_command)
   (statement
     (call_statement
@@ -188,7 +212,18 @@ DELIMITER ;
       (keyword_for)
       (keyword_each)
       (keyword_row)
-      (compound_statement)))
+      (compound_statement
+        (keyword_begin)
+        (statement
+          (set_statement
+            (keyword_set)
+            (object_reference
+              schema: (identifier)
+              name: (identifier))
+            (invocation
+              (object_reference
+                name: (identifier)))))
+        (keyword_end))))
   (client_command))
 
 ================================================================================
@@ -747,4 +782,3 @@ ALTER FUNCTION f() OWNER TO admin;
         (keyword_owner)
         (keyword_to)
         (identifier)))))
-

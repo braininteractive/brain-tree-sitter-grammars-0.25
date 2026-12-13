@@ -1,0 +1,234 @@
+================================================================================
+SQL*Plus commands and slash lines
+================================================================================
+
+SET SERVEROUTPUT ON SIZE 1000000
+SET DEFINE OFF
+PROMPT Creating tables...
+SPOOL install.log
+@@create_tables.sql
+WHENEVER SQLERROR EXIT SQL.SQLCODE
+BEGIN
+  NULL;
+END;
+/
+CREATE TABLE t (a NUMBER);
+/
+EXIT
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (sqlplus_command)
+  (sqlplus_command)
+  (sqlplus_command)
+  (sqlplus_command)
+  (sqlplus_command)
+  (sqlplus_command)
+  (statement
+    (plsql_block
+      (kw_begin)
+      (statement
+        (null_statement
+          (kw_null)))
+      (end_obj
+        (kw_end))))
+  (create_table
+    (kw_create)
+    (kw_table)
+    (identifier)
+    (relational_properties
+      (column_definition
+        (identifier)
+        (datatype
+          (kw_number)))))
+  (sqlplus_command))
+
+================================================================================
+Last statement without a semicolon
+================================================================================
+
+INSERT INTO t (a) VALUES (1);
+INSERT INTO t (a) VALUES (2)
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (statement
+    (sql_statement_insert
+      (kw_insert)
+      (single_table_insert
+        (kw_into)
+        (referenced_element
+          (identifier))
+        (identifier_list_repeat
+          (identifier))
+        (values_clause
+          (kw_values)
+          (expression
+            (number))))))
+  (statement
+    (sql_statement_insert
+      (kw_insert)
+      (single_table_insert
+        (kw_into)
+        (referenced_element
+          (identifier))
+        (identifier_list_repeat
+          (identifier))
+        (values_clause
+          (kw_values)
+          (expression
+            (number)))))))
+
+================================================================================
+SET TRANSACTION stays a SQL statement
+================================================================================
+
+SET TRANSACTION READ ONLY;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (statement
+    (sql_statement_set_transaction
+      (kw_set)
+      (kw_transaction)
+      (kw_read)
+      (kw_only))))
+
+================================================================================
+SQL*Plus variables, continued lines, HOST and period lines
+================================================================================
+
+SET LONGCHUNKSIZE 100000
+SET PAUSE OFF
+COLUMN ename FORMAT a20 -
+  HEADING 'Employee'
+!ls -l
+BEGIN
+  NULL;
+END;
+.
+PAUSE
+/
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (sqlplus_command)
+  (sqlplus_command)
+  (sqlplus_command)
+  (sqlplus_command)
+  (statement
+    (plsql_block
+      (kw_begin)
+      (statement
+        (null_statement
+          (kw_null)))
+      (end_obj
+        (kw_end))))
+  (sqlplus_command)
+  (sqlplus_command))
+
+================================================================================
+SQL statements ended by a slash line
+================================================================================
+
+SELECT ename FROM emp ORDER BY 1
+/
+UPDATE emp SET sal = sal
+  / 2 WHERE deptno = 10
+/
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (statement
+    (sql_statement_select
+      (kw_select)
+      (select_list
+        (select_list_element
+          (expression
+            (referenced_element
+              (identifier)))))
+      (kw_from)
+      (table_list
+        (table_list_element
+          (referenced_element
+            (identifier))))
+      (order_by_clause
+        (kw_order)
+        (kw_by)
+        (order_by_clause_element
+          (expression
+            (number))))))
+  (statement
+    (sql_statement_update
+      (kw_update)
+      (referenced_element
+        (identifier))
+      (update_set_clause
+        (kw_set)
+        (update_set_clause_elements
+          (identifier)
+          (expression
+            (referenced_element
+              (identifier))
+            (number))))
+      (where_clause
+        (kw_where)
+        (expression
+          (referenced_element
+            (identifier))
+          (number))))))
+
+================================================================================
+SQL*Plus command and SET variable abbreviations
+================================================================================
+
+SET ARRAYS 72
+SET TRUNCATE ON
+SET HEADING OFF LINESIZE 32767 PAGESIZE 0 TRIMSPOOL ON
+SPO report.lst
+TIMI START t1
+SHO ERRORS
+SAVEPOINT before_load;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (sqlplus_command)
+  (sqlplus_command)
+  (sqlplus_command)
+  (sqlplus_command)
+  (sqlplus_command)
+  (sqlplus_command)
+  (statement
+    (sql_statement_savepoint
+      (kw_savepoint)
+      (identifier))))
+
+================================================================================
+SQL statement ended by a period line
+================================================================================
+
+SELECT * FROM dual
+.
+DEL
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (statement
+    (sql_statement_select
+      (kw_select)
+      (select_list
+        (select_list_element
+          (kw_asterisk)))
+      (kw_from)
+      (table_list
+        (table_list_element
+          (referenced_element
+            (identifier))))))
+  (sqlplus_command))

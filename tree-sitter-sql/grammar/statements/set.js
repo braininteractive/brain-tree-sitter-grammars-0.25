@@ -11,7 +11,7 @@ export default {
           seq(
             $._set_target,
             choice($.keyword_to, '=', ':='),
-            $._set_value,
+            $._set_first_value,
             repeat(seq(',', $._set_value)),
             // MySQL: SET a = 1, @b = 2, GLOBAL c = 3
             repeat(seq(',', $._set_assignment)),
@@ -32,7 +32,7 @@ export default {
         choice($.keyword_global, $.keyword_persist, $.keyword_persist_only),
         $._set_target,
         choice($.keyword_to, '=', ':='),
-        $._set_value,
+        $._set_first_value,
         repeat(seq(',', $._set_assignment)),
       ),
       // MySQL: SET CHARACTER SET utf8mb4
@@ -57,7 +57,14 @@ export default {
     optional(choice($.keyword_global, $.keyword_session, $.keyword_local, $.keyword_persist, $.keyword_persist_only)),
     $._set_target,
     choice($.keyword_to, '=', ':='),
+    $._set_first_value,
+  ),
+
+  // MySQL assigns any expression (SET v = v + 1, SET NEW.c = NOW()); a value
+  // after a comma stays a plain value, the start of the next assignment.
+  _set_first_value: $ => choice(
     $._set_value,
+    $._expression,
   ),
 
   _set_value: $ => choice(

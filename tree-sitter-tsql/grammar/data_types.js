@@ -11,8 +11,8 @@ module.exports = {
     $.int_,
     $.bigint_,
     $.bit_,
-    seq($.decimalty_, parens($.decimal_, optional(seq(COMMA, $.decimal_)))),
-    seq($.numeric_, parens($.decimal_, optional(seq(COMMA, $.decimal_)))),
+    seq($.decimalty_, optional(parens($.decimal_, optional(seq(COMMA, $.decimal_))))),
+    seq($.numeric_, optional(parens($.decimal_, optional(seq(COMMA, $.decimal_))))),
     $.moneyty_,
     $.smallmoney_,
 
@@ -48,7 +48,21 @@ module.exports = {
     $.uniqueidentifier_,
     $.xmlty_,
     $.sysname_,
+
+    //NOTE (fork): TSqlParser's `ext_type = id_` and `double_prec`: any other system
+    //or user-defined type name, bracketed or schema-qualified, with optional
+    //arguments: INTEGER, [datetime], [varchar](max), dbo.udt, decimal(18, 2)
+    seq(
+      optional(seq(field('schema', $.id_), token(/\./)))
+      ,$.id_
+      //VECTOR(1536, float16): an element type after the size
+      ,optional(parens(choice($.max_, seq($.decimal_, optional(seq(COMMA, choice($.decimal_, $.id_)))))))
+    ),
+    seq($.double_, optional($.precision_)),
   )),
+
+  double_: $ => token(prec(1, /DOUBLE/i)),
+  precision_: $ => token(/PRECISION/i),
 
   //Exact Numerics
   tinyint_: $ => token(/TINYINT/i),

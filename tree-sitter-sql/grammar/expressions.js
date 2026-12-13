@@ -116,7 +116,12 @@ export default {
       seq(
         field('parameter', $._expression),
         $.keyword_as,
-        $._type,
+        choice(
+          $._type,
+          // MySQL: CAST(x AS SIGNED [INTEGER]), CAST(x AS UNSIGNED) (UNSIGNED INT is an int type)
+          seq($.keyword_signed, optional($.keyword_int)),
+          $.keyword_unsigned,
+        ),
       ),
     ),
   ),
@@ -134,6 +139,9 @@ export default {
         paren_list(
           seq(
             optional($.keyword_distinct),
+            // PostgreSQL named notation: f(a => 1, b := 2) (the scanner returns the
+            // name only when `=>` or `:=` follows it)
+            optional(seq(field('argument', alias($._named_argument, $.identifier)), choice('=>', ':='))),
             field(
               'parameter',
               $.term,
@@ -231,6 +239,8 @@ export default {
       '?|',
       '?-|',
       '?||',
+      // PostgreSQL array overlap, MySQL logical AND
+      '&&',
       '@@',
       '@@@',
       '@?',
@@ -335,11 +345,46 @@ export default {
     ),
   ),
 
-  // Postgres syntax for intervals
-  interval: $ => seq(
-      $.keyword_interval,
-      $._literal_string,
-  ),
+  // PostgreSQL: INTERVAL '1 day'; SQL standard: INTERVAL '90' DAY,
+  // INTERVAL '1-2' YEAR TO MONTH; MySQL: INTERVAL 1 DAY, INTERVAL n MINUTE
+  interval: $ => prec.right(seq(
+    $.keyword_interval,
+    choice(
+      seq($._literal_string, optional($._interval_qualifier)),
+      seq(
+        choice(
+          alias($._integer, $.literal),
+          alias($._decimal_number, $.literal),
+          alias($._qualified_field, $.field),
+          $.parameter,
+          $.parenthesized_expression,
+          $.invocation,
+        ),
+        $._interval_qualifier,
+      ),
+    ),
+  )),
+
+  _interval_qualifier: $ => prec.right(seq(
+    $._interval_unit,
+    optional(seq($.keyword_to, $._interval_unit)),
+  )),
+
+  _interval_unit: $ => prec.right(seq(
+    choice(
+      $.keyword_year,
+      $.keyword_quarter,
+      $.keyword_month,
+      $.keyword_week,
+      $.keyword_day,
+      $.keyword_hour,
+      $.keyword_minute,
+      $.keyword_second,
+      $.keyword_microsecond,
+    ),
+    // SECOND(3)
+    optional(wrapped_in_parenthesis(alias($._natural_number, $.literal))),
+  )),
 
   between_expression: $ => choice(
     ...[
@@ -385,7 +430,8 @@ export default {
   // but this is good enough.
   _single_quote_string: _ => seq(/([uU]&|[nN])?'([^']|'')*'/, repeat(/'([^']|'')*'/)),
 
-  _postgres_escape_string: _ => /(e|E)'([^']|\\')*'/,
+  // E'...': backslash escapes, and '' for a quote
+  _postgres_escape_string: _ => /[eE]'([^'\\]|\\[\s\S]|'')*'/,
 
   _literal_string: $ => prec(
     1,
@@ -420,8 +466,9 @@ export default {
     seq("`", $._identifier, "`"),
   ),
   _tsql_parameter: $ => seq('@', $._identifier),
-  // support nordic chars and umlaue
-  _identifier: _ => /[A-Za-z_\u00C0-\u017F][0-9A-Za-z_\u00C0-\u017F]*/,
+  // support nordic chars and umlaue; `$` inside a name (PostgreSQL, MySQL: x$name), but not
+  // before the end of a name, so `END$$` stays END and a `$$` delimiter
+  _identifier: _ => /[A-Za-z_\u00C0-\u017F][0-9A-Za-z_\u00C0-\u017F]*(\$[0-9A-Za-z_\u00C0-\u017F]+)*/,
 
   object_id: $ => seq(
     $.keyword_object_id,
