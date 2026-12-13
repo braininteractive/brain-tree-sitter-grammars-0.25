@@ -54,6 +54,8 @@ enum TokenType {
     COMMENT,
     WORD,
     OPAQUE_EXPANSION_BODY,
+    HEREDOC_BACKGROUND_END,
+    TILDE_EXPANSION,
 };
 
 typedef Array(char) String;
@@ -65,6 +67,9 @@ typedef struct {
     // Fork addition: how many here-document bodies were in progress when this one
     // was opened (see `current_heredoc`).
     uint8_t depth;
+    // Fork addition (fork.21): whether the line that opened this here-document
+    // ended in `&` (see `HEREDOC_BACKGROUND_END`).
+    bool background;
     String delimiter;
     String current_leading_word;
 } Heredoc;
@@ -75,6 +80,7 @@ typedef struct {
         .started = false,                                                                                              \
         .allows_indent = false,                                                                                        \
         .depth = 0,                                                                                                    \
+        .background = false,                                                                                           \
         .delimiter = array_new(),                                                                                      \
         .current_leading_word = array_new(),                                                                           \
     };
@@ -94,6 +100,10 @@ typedef struct {
     uint8_t backtick_depth;
     bool backtick_in_string;
     bool backtick_comment_next;
+    // Fork addition (fork.21): a here-document whose line ended in `&` has just
+    // ended, at this column; the statement it belongs to ends there.
+    bool heredoc_background_pending;
+    uint32_t heredoc_background_column;
     Array(Heredoc) heredocs;
 } Scanner;
 
@@ -151,9 +161,22 @@ static inline Heredoc *current_heredoc(Scanner *scanner) {
 static inline void remove_current_heredoc(Scanner *scanner) {
     uint32_t index = current_heredoc_index(scanner);
     Heredoc *heredoc = array_get(&scanner->heredocs, index);
+    scanner->heredoc_background_pending = false;
     array_delete(&heredoc->current_leading_word);
     array_delete(&heredoc->delimiter);
     array_erase(&scanner->heredocs, index);
+}
+
+// Fork addition (fork.21): end the current here-document, where its end token
+// ends. If its line ended in `&`, the statement ends here too (see
+// `HEREDOC_BACKGROUND_END`).
+static inline void end_current_heredoc(Scanner *scanner, TSLexer *lexer) {
+    bool background = current_heredoc(scanner)->background;
+    remove_current_heredoc(scanner);
+    if (background) {
+        scanner->heredoc_background_pending = true;
+        scanner->heredoc_background_column = lexer->get_column(lexer);
+    }
 }
 
 static inline void push_heredoc(Scanner *scanner, bool allows_indent) {
@@ -179,11 +202,14 @@ static unsigned serialize(Scanner *scanner, char *buffer) {
     buffer[size++] = (char)scanner->backtick_depth;
     buffer[size++] = (char)scanner->backtick_in_string;
     buffer[size++] = (char)scanner->backtick_comment_next;
+    buffer[size++] = (char)scanner->heredoc_background_pending;
+    memcpy(&buffer[size], &scanner->heredoc_background_column, sizeof(uint32_t));
+    size += sizeof(uint32_t);
     buffer[size++] = (char)scanner->heredocs.size;
 
     for (uint32_t i = 0; i < scanner->heredocs.size; i++) {
         Heredoc *heredoc = array_get(&scanner->heredocs, i);
-        if (size + 4 + sizeof(uint32_t) + heredoc->delimiter.size >= TREE_SITTER_SERIALIZATION_BUFFER_SIZE) {
+        if (size + 5 + sizeof(uint32_t) + heredoc->delimiter.size >= TREE_SITTER_SERIALIZATION_BUFFER_SIZE) {
             return 0;
         }
 
@@ -191,6 +217,7 @@ static unsigned serialize(Scanner *scanner, char *buffer) {
         buffer[size++] = (char)heredoc->started;
         buffer[size++] = (char)heredoc->allows_indent;
         buffer[size++] = (char)heredoc->depth;
+        buffer[size++] = (char)heredoc->background;
 
         memcpy(&buffer[size], &heredoc->delimiter.size, sizeof(uint32_t));
         size += sizeof(uint32_t);
@@ -208,6 +235,8 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
         scanner->backtick_depth = 0;
         scanner->backtick_in_string = false;
         scanner->backtick_comment_next = false;
+        scanner->heredoc_background_pending = false;
+        scanner->heredoc_background_column = 0;
         while (scanner->heredocs.size > 0) {
             Heredoc *heredoc = array_back(&scanner->heredocs);
             array_delete(&heredoc->current_leading_word);
@@ -223,6 +252,9 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
         scanner->backtick_depth = buffer[size++];
         scanner->backtick_in_string = buffer[size++];
         scanner->backtick_comment_next = buffer[size++];
+        scanner->heredoc_background_pending = buffer[size++];
+        memcpy(&scanner->heredoc_background_column, &buffer[size], sizeof(uint32_t));
+        size += sizeof(uint32_t);
         uint32_t heredoc_count = (unsigned char)buffer[size++];
         for (uint32_t i = 0; i < heredoc_count; i++) {
             Heredoc *heredoc = NULL;
@@ -238,6 +270,7 @@ static void deserialize(Scanner *scanner, const char *buffer, unsigned length) {
             heredoc->started = buffer[size++];
             heredoc->allows_indent = buffer[size++];
             heredoc->depth = (uint8_t)buffer[size++];
+            heredoc->background = buffer[size++];
 
             memcpy(&heredoc->delimiter.size, &buffer[size], sizeof(uint32_t));
             size += sizeof(uint32_t);
@@ -553,7 +586,7 @@ static bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer, enum TokenTyp
                 lexer->mark_end(lexer);
                 if (scan_heredoc_end_identifier(heredoc, lexer)) {
                     if (lexer->result_symbol == HEREDOC_END) {
-                        remove_current_heredoc(scanner);
+                        end_current_heredoc(scanner, lexer);
                     }
                     return true;
                 }
@@ -918,6 +951,40 @@ static bool scan_opaque_expansion_body(Scanner *scanner, TSLexer *lexer) {
     return true;
 }
 
+// Fork addition (fork.21): a tilde-prefix that bash expands (bash manual, Tilde
+// Expansion; `bash_tilde_find_word` in general.c): an unquoted `~` at the start
+// of a word, then a login name, or `+` / `-` and digits (the directory stack).
+// It ends at a `/`, at the end of the word or, in the value of an assignment,
+// at a `:`. Anything else in it (a quote, a `$`, a glob character) leaves the
+// word as it is: bash looks up no such name.
+static inline bool tilde_expansion_valid(const bool *valid_symbols) {
+    return valid_symbols[TILDE_EXPANSION] && !in_error_recovery(valid_symbols) && !valid_symbols[EXTGLOB_PATTERN] &&
+           !valid_symbols[EXPANSION_WORD];
+}
+
+static bool scan_tilde_expansion(Scanner *scanner, TSLexer *lexer, bool in_assignment) {
+    advance(lexer);
+    if (lexer->lookahead == '+' || lexer->lookahead == '-') {
+        advance(lexer);
+        while (iswdigit(lexer->lookahead)) {
+            advance(lexer);
+        }
+    } else {
+        while (iswalnum(lexer->lookahead) || lexer->lookahead == '_' || lexer->lookahead == '.' ||
+               lexer->lookahead == '-') {
+            advance(lexer);
+        }
+    }
+    int32_t c = lexer->lookahead;
+    if (c == '/' || (c == ':' && in_assignment) || lexer->eof(lexer) || iswspace(c) || c == ';' || c == '&' ||
+        c == '|' || c == ')' || c == '<' || c == '>' || (c == '`' && scanner->backtick_depth > 0)) {
+        lexer->mark_end(lexer);
+        lexer->result_symbol = TILDE_EXPANSION;
+        return true;
+    }
+    return false;
+}
+
 static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
     // A comment may start right after the backtick that was just opened (see
     // BACKTICK_OPEN); any other token clears that.
@@ -1208,6 +1275,13 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
             lexer->result_symbol = COMMENT;
             return true;
         }
+        // Fork addition (fork.21): a tilde-prefix that starts a word (`cd ~`,
+        // `x=~/b`, `>~/out`); within a word the concatenation above was taken
+        // first. An empty value is valid only at the start of the value of an
+        // assignment, where a `:` also ends the prefix.
+        if (c == '~' && !in_text && tilde_expansion_valid(valid_symbols)) {
+            return scan_tilde_expansion(scanner, lexer, valid_symbols[EMPTY_VALUE]);
+        }
     }
 
     // Fork addition (fork.14): the newline that starts a pending here-document
@@ -1282,6 +1356,15 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
             }
         }
         if (lexer->lookahead == '\n') {
+            // Fork addition (fork.21): bash runs the statement in the background
+            // once the body of its here-document is read. Only when that body
+            // is the last one pending: with two (`cat <<A <<B &`, `cat <<A;
+            // cat <<B &`) the end of the statement is not the end of the body
+            // that the `&` precedes.
+            if (operator == HEREDOC_BACKGROUND_EOL &&
+                current_heredoc_index(scanner) == scanner->heredocs.size - 1) {
+                array_back(&scanner->heredocs)->background = true;
+            }
             lexer->result_symbol = operator;
             return true;
         }
@@ -1296,14 +1379,14 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
     if (valid_symbols[HEREDOC_END] && scanner->heredocs.size > 0) {
         Heredoc *heredoc = current_heredoc(scanner);
         if (scan_heredoc_end_identifier(heredoc, lexer)) {
-            remove_current_heredoc(scanner);
+            end_current_heredoc(scanner, lexer);
             lexer->result_symbol = HEREDOC_END;
             return true;
         }
         // Fork addition (fork.14): a here-document left open at the end of the
         // input ends there (bash warns "delimited by end-of-file" and runs it).
         if (lexer->eof(lexer) && !in_error_recovery(valid_symbols)) {
-            remove_current_heredoc(scanner);
+            end_current_heredoc(scanner, lexer);
             lexer->mark_end(lexer);
             lexer->result_symbol = HEREDOC_END;
             return true;
@@ -2495,6 +2578,19 @@ void *tree_sitter_bash_external_scanner_create() {
 
 bool tree_sitter_bash_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
     Scanner *scanner = (Scanner *)payload;
+    // Fork addition (fork.21): right after the end of a here-document whose
+    // line ended in `&`, a zero-width token ends the statement that the `&`
+    // ended (`asynchronous_command`). The state of the end token is kept until
+    // the next token of the scanner, hence the column check.
+    if (scanner->heredoc_background_pending) {
+        scanner->heredoc_background_pending = false;
+        if (valid_symbols[HEREDOC_BACKGROUND_END] && !in_error_recovery(valid_symbols) &&
+            lexer->get_column(lexer) == scanner->heredoc_background_column) {
+            lexer->mark_end(lexer);
+            lexer->result_symbol = HEREDOC_BACKGROUND_END;
+            return true;
+        }
+    }
     return scan(scanner, lexer, valid_symbols);
 }
 

@@ -1521,6 +1521,8 @@ g() { :; }
 
 ---
 
+
+
 ================================================================================
 Words after a newline that start with an escape (fork.15)
 ================================================================================
@@ -2018,14 +2020,15 @@ EOF
       (heredoc_start)
       (heredoc_body)
       (heredoc_end)))
-  (redirected_statement
-    (command
-      (command_name
-        (word)))
-    (heredoc_redirect
-      (heredoc_start)
-      (heredoc_body)
-      (heredoc_end))))
+  (asynchronous_command
+    (redirected_statement
+      (command
+        (command_name
+          (word)))
+      (heredoc_redirect
+        (heredoc_start)
+        (heredoc_body)
+        (heredoc_end)))))
 
 ================================================================================
 Positional parameters followed by a name (fork.15)
@@ -2202,6 +2205,8 @@ Long invalid input of angle brackets is an error (fork.15)
 <a><a></a></a>
 
 --------------------------------------------------------------------------------
+
+
 
 ================================================================================
 C-style for loops with unary operators, ternaries and arithmetic expansions (fork.15)
@@ -2790,7 +2795,9 @@ Test operands are words, not arithmetic (fork.15)
 (program
   (test_command
     (binary_expression
-      (word)
+      (concatenation
+        (tilde_expansion)
+        (word))
       (extglob_pattern)))
   (test_command
     (binary_expression
@@ -4416,3 +4423,221 @@ c
   (command
     (command_name
       (word))))
+
+================================================================================
+Arithmetic operand of an expansion followed by a name (fork.21)
+================================================================================
+
+dir=${p:2+$#n+7}
+echo ${p:$#n:$#_x} $(( ${x}n + $1abc ))
+(( n = $#n - 1 ))
+for (( i = $#n; i > 0; i-- )); do :; done
+
+--------------------------------------------------------------------------------
+
+(program
+  (variable_assignment
+    (variable_name)
+    (expansion
+      (variable_name)
+      (binary_expression
+        (binary_expression
+          (number)
+          (concatenation
+            (simple_expansion
+              (special_variable_name))
+            (word)))
+        (number))))
+  (command
+    (command_name
+      (word))
+    (expansion
+      (variable_name)
+      (concatenation
+        (simple_expansion
+          (special_variable_name))
+        (word))
+      (concatenation
+        (simple_expansion
+          (special_variable_name))
+        (word)))
+    (arithmetic_expansion
+      (binary_expression
+        (concatenation
+          (expansion
+            (variable_name))
+          (word))
+        (concatenation
+          (simple_expansion
+            (variable_name))
+          (word)))))
+  (compound_statement
+    (binary_expression
+      (variable_name)
+      (binary_expression
+        (concatenation
+          (simple_expansion
+            (special_variable_name))
+          (word))
+        (number))))
+  (c_style_for_statement
+    (variable_assignment
+      (variable_name)
+      (concatenation
+        (simple_expansion
+          (special_variable_name))
+        (word)))
+    (binary_expression
+      (word)
+      (number))
+    (postfix_expression
+      (word))
+    (do_group
+      (command
+        (command_name
+          (word))))))
+
+================================================================================
+Here-document whose line ends in & (fork.21)
+================================================================================
+
+cat <<EOF &
+body
+EOF
+cat <<EOF 2>&1 | sort &
+body
+EOF
+a && cat <<EOF &
+body
+EOF
+! cat <<EOF &
+body
+EOF
+cat <<EOF ;
+body
+EOF
+
+--------------------------------------------------------------------------------
+
+(program
+  (asynchronous_command
+    (redirected_statement
+      (command
+        (command_name
+          (word)))
+      (heredoc_redirect
+        (heredoc_start)
+        (heredoc_body)
+        (heredoc_end))))
+  (asynchronous_command
+    (redirected_statement
+      (command
+        (command_name
+          (word)))
+      (heredoc_redirect
+        (heredoc_start)
+        (file_redirect
+          (file_descriptor)
+          (number))
+        (pipeline
+          (command
+            (command_name
+              (word))))
+        (heredoc_body)
+        (heredoc_end))))
+  (asynchronous_command
+    (list
+      (command
+        (command_name
+          (word)))
+      (redirected_statement
+        (command
+          (command_name
+            (word)))
+        (heredoc_redirect
+          (heredoc_start)
+          (heredoc_body)
+          (heredoc_end)))))
+  (asynchronous_command
+    (negated_command
+      (redirected_statement
+        (command
+          (command_name
+            (word)))
+        (heredoc_redirect
+          (heredoc_start)
+          (heredoc_body)
+          (heredoc_end)))))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body)
+      (heredoc_end))))
+
+================================================================================
+Tilde-prefixes that bash expands (fork.21)
+================================================================================
+
+x=~/b
+y=~:/bin
+echo ~/b ~user/c ~ ~+ ~-1 "~/d" a~b ~$u ~"x"
+cd ~; ls >~/out
+a=(~/x)
+
+--------------------------------------------------------------------------------
+
+(program
+  (variable_assignment
+    (variable_name)
+    (concatenation
+      (tilde_expansion)
+      (word)))
+  (variable_assignment
+    (variable_name)
+    (concatenation
+      (tilde_expansion)
+      (word)))
+  (command
+    (command_name
+      (word))
+    (concatenation
+      (tilde_expansion)
+      (word))
+    (concatenation
+      (tilde_expansion)
+      (word))
+    (tilde_expansion)
+    (tilde_expansion)
+    (tilde_expansion)
+    (string
+      (string_content))
+    (word)
+    (concatenation
+      (word)
+      (simple_expansion
+        (variable_name)))
+    (concatenation
+      (word)
+      (string
+        (string_content))))
+  (command
+    (command_name
+      (word))
+    (tilde_expansion))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (file_redirect
+      (concatenation
+        (tilde_expansion)
+        (word))))
+  (variable_assignment
+    (variable_name)
+    (array
+      (concatenation
+        (tilde_expansion)
+        (word)))))

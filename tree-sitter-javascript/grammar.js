@@ -23,9 +23,20 @@ module.exports = grammar({
     $.regex_pattern,
     $.jsx_text,
     $._automatic_semicolon_before_bracket,
-    // Never produced: its validity tells the scanner that the operand of `await` may start
-    // here, so a line break after `await` inserts no semicolon (`await\n  f()` awaits `f()`).
+    // Its validity tells the scanner that the operand of `await` may start here, so a line break
+    // after `await` inserts no semicolon (`await\n  f()` awaits `f()`). Produced (empty) only before
+    // `/=`, which then starts a regex operand (`await /=/g`) rather than `await` as a name and `/=`.
     $._await_operand,
+    // String contents are scanned externally: the generated lexer never matches a NUL character in
+    // a negated set, and a NUL is valid string content (`"a\0b"` with a real NUL byte).
+    $.unescaped_double_string_fragment,
+    $.unescaped_single_string_fragment,
+    // Never produced: valid where import attributes may follow a module specifier, so a line break
+    // there inserts no semicolon before `with` (`import x from "./a.json"` + line break + `with {...}`).
+    $._import_attribute_follows,
+    // Never produced: valid right after the `let` of a declaration, which a name or a pattern
+    // follows: a line break there inserts no semicolon before it (`let` + line break + `{ a } = o`).
+    $._let_binding,
   ],
 
   extras: $ => [
@@ -99,6 +110,7 @@ module.exports = grammar({
     $._jsx_attribute_value,
     $._jsx_identifier,
     $._lhs_expression,
+    $._assignment_target,
   ],
 
   precedences: $ => [
@@ -154,6 +166,8 @@ module.exports = grammar({
     [$.binary_expression, $._initializer],
     [$.class_static_block, $._property_name],
     [$.primary_expression, $.using_declaration],
+    [$.yield_expression, $.rest_pattern],
+    [$.yield_expression, $.pattern],
   ],
 
   word: $ => $.identifier,
@@ -174,9 +188,9 @@ module.exports = grammar({
       seq(
         'export',
         choice(
-          seq('*', $._from_clause, optional($.import_attribute)),
-          seq($.namespace_export, $._from_clause, optional($.import_attribute)),
-          seq($.export_clause, $._from_clause, optional($.import_attribute)),
+          seq('*', $._from_clause, optional(choice($.import_attribute, $._import_attribute_follows))),
+          seq($.namespace_export, $._from_clause, optional(choice($.import_attribute, $._import_attribute_follows))),
+          seq($.export_clause, $._from_clause, optional(choice($.import_attribute, $._import_attribute_follows))),
           $.export_clause,
         ),
         $._declaration_semicolon,
@@ -190,6 +204,11 @@ module.exports = grammar({
             'default',
             choice(
               field('declaration', $.declaration),
+              // `export default function () {}` / `class {}` is a declaration whose name may be
+              // left out (HoistableDeclaration[+Default], ClassDeclaration[+Default]): it ends at
+              // its `}` like a named one, so another statement may follow on the same line.
+              // Nameless, it keeps the expression kinds.
+              field('value', choice($.function_expression, $.generator_function, $.class)),
               seq(
                 field('value', $.expression),
                 $._semicolon,
@@ -250,7 +269,7 @@ module.exports = grammar({
         seq('defer', alias($._deferred_import_clause, $.import_clause), $._from_clause),
         field('source', $.string),
       ),
-      optional($.import_attribute),
+      optional(choice($.import_attribute, $._import_attribute_follows)),
       $._declaration_semicolon,
     ),
 
@@ -340,7 +359,10 @@ module.exports = grammar({
     ),
 
     lexical_declaration: $ => seq(
-      field('kind', choice('let', 'const')),
+      choice(
+        seq(field('kind', 'let'), optional($._let_binding)),
+        field('kind', 'const'),
+      ),
       commaSep1($.variable_declarator),
       $._declaration_semicolon,
     ),
@@ -436,6 +458,7 @@ module.exports = grammar({
         field('left', choice(
           $._lhs_expression,
           $.parenthesized_expression,
+          $.call_expression,
         )),
         seq(
           field('kind', 'var'),
@@ -454,11 +477,17 @@ module.exports = grammar({
             $._destructuring_pattern,
           )),
         ),
+        // `for (using of of)` is not a declaration (ECMAScript: [lookahead ≠ using of]): `using` is
+        // the left-hand side there. `await using of` declares `of`.
         seq(
-          field('kind', choice(
-            'using',
-            seq('await', 'using'),
+          field('kind', 'using'),
+          field('left', choice(
+            $.identifier,
+            $._destructuring_pattern,
           )),
+        ),
+        seq(
+          field('kind', seq('await', 'using')),
           field('left', choice(
             $.identifier,
             alias('of', $.identifier),
@@ -533,7 +562,7 @@ module.exports = grammar({
     empty_statement: _ => ';',
 
     labeled_statement: $ => prec.dynamic(-1, seq(
-      field('label', alias(choice($.identifier, $._reserved_identifier), $.statement_identifier)),
+      field('label', alias(choice($.identifier, $._reserved_identifier, 'yield'), $.statement_identifier)),
       ':',
       field('body', $.statement),
     )),
@@ -885,13 +914,22 @@ module.exports = grammar({
     )),
 
     arrow_function: $ => seq(
-      optional('async'),
       choice(
-        field('parameter', choice(
-          alias($._reserved_identifier, $.identifier),
-          $.identifier,
-        )),
-        $._call_signature,
+        seq(
+          optional('async'),
+          choice(
+            field('parameter', choice(
+              alias($._reserved_identifier, $.identifier),
+              alias('yield', $.identifier),
+              $.identifier,
+            )),
+            $._call_signature,
+          ),
+        ),
+        // After `async` at the start of a for statement's header, `of` is read as the keyword (it
+        // may continue a for-of head); `for (async of => 1;;)` is an arrow function, as a for-of
+        // head never starts with `async of`.
+        seq('async', field('parameter', alias('of', $.identifier))),
       ),
       '=>',
       field('body', choice(
@@ -956,11 +994,21 @@ module.exports = grammar({
       $.subscript_expression,
       $._identifier,
       alias($._reserved_identifier, $.identifier),
+      alias('yield', $.identifier),
       $._destructuring_pattern,
     ),
 
+    // A target in a destructuring assignment may be parenthesized (`[(a)] = t`, `[...(o.b)] = t`,
+    // `({ a: (o.b) } = x)`): ECMAScript's DestructuringAssignmentTarget is a LeftHandSideExpression.
+    _assignment_target: $ => choice(
+      $._lhs_expression,
+      $.parenthesized_expression,
+    ),
+
+    // A call as the target of `=`, a compound assignment or a for-in/of head is a run-time error
+    // only in a script (ECMAScript: AssignmentTargetType web-compat): `f() = 1` parses.
     assignment_expression: $ => prec.right('assign', seq(
-      field('left', choice($.parenthesized_expression, $._lhs_expression)),
+      field('left', choice($.parenthesized_expression, $._lhs_expression, $.call_expression)),
       '=',
       field('right', $.expression),
     )),
@@ -971,6 +1019,7 @@ module.exports = grammar({
       alias($._reserved_identifier, $.identifier),
       $.identifier,
       $.parenthesized_expression,
+      $.call_expression,
     ),
 
     augmented_assignment_expression: $ => prec.right('assign', seq(
@@ -1168,9 +1217,14 @@ module.exports = grammar({
 
       const bigintLiteral = seq(choice(hexLiteral, binaryLiteral, octalLiteral, decimalDigits), 'n');
 
+      // A leading zero followed only by octal digits (`07`) is a legacy octal integer (Annex B):
+      // no fraction or exponent, so `07.x` is a member access. With an `8` or a `9` (`08`, `019`)
+      // it is a NonOctalDecimalIntegerLiteral, which takes them (`08.5`). `decimalDigits` below
+      // reads the integer forms.
       const decimalIntegerLiteral = choice(
         '0',
-        seq(optional('0'), /[1-9]/, optional(seq(optional('_'), decimalDigits))),
+        seq(/[1-9]/, optional(seq(optional('_'), decimalDigits))),
+        /0[0-7]*[89]\d*/,
       );
 
       const decimalLiteral = choice(
@@ -1298,13 +1352,13 @@ module.exports = grammar({
     // unfinished constructs are generally treated as literal expressions,
     // not patterns.
     pattern: $ => prec.dynamic(-1, choice(
-      $._lhs_expression,
+      $._assignment_target,
       $.rest_pattern,
     )),
 
     rest_pattern: $ => prec.right(seq(
       '...',
-      $._lhs_expression,
+      $._assignment_target,
     )),
 
     method_definition: $ => seq(

@@ -96,6 +96,22 @@
 >     33 more symbols).
 >   - Not covered: `|| 1.. .m()`; a bare trait object starting with `for<'a>` followed by `+`
 >     bounds.
+> - fork.21 (requested): frontmatter (RFC 3503: cargo-script manifests; rustc 1.91 parses it
+>   behind `#![feature(frontmatter)]`). At the head of a file, after a byte-order mark and a `#!`
+>   line if any, a fence of three or more dashes with an optional infostring opens a block that
+>   the next fence of the same dashes closes: one `frontmatter` node holding
+>   `frontmatter_info_string` (optional) and `frontmatter_content` (the lines between the fences),
+>   the kinds and shape of upstream's open PR #264. The external scanner lexes it with rustc's
+>   rules: the fence starts a line; the infostring is an identifier that may hold `-` and `.`;
+>   the first line that starts with as many dashes closes the block and must hold exactly that
+>   many, then only whitespace. A block rustc refuses is not recognised, so `---x;` and `a - --b`
+>   keep their trees. Same verdict as rustc 1.91.1 (`-Zparse-crate-root-only`) on rustc's own
+>   `tests/ui/frontmatter` files (37) and 35 edge texts, except a comment before the fence
+>   (accepted here, refused by rustc). Scanner state: the fence's dash count (4 more bytes, inside
+>   a frontmatter only). `injections.scm`: the content as TOML. node-types.json additive (kinds
+>   `frontmatter`, `frontmatter_info_string`, `frontmatter_content`). Corpus `fork_unstable.txt`
+>   (5 cases). Parse states 3,955 -> 3,964. Local corpus (12,418 `.rs` files) against fork.20
+>   with ASan: 0 regressions, 0 changed trees.
 > - Crate: version 0.25.0 (upstream 0.24.2), `links = "tree_sitter_rust"`, `cc = "1.2"`,
 >   licence/authors/repository per the fork. Rust binding keeps upstream's `LANGUAGE`,
 >   `NODE_TYPES`, `HIGHLIGHTS_QUERY`, `INJECTIONS_QUERY`, `TAGS_QUERY`; adds a doc example
@@ -107,7 +123,7 @@
 >   `let ... else`, inline `const {}`, const generics, GATs, macros, ...) and `tests/smoke.rs`
 >   (zero ERROR / zero MISSING per file, plus expected node kinds).
 >
-> **Upstream corpus:** 151/151 (218/218 with the 67 fork cases). **Smoke corpus:** 13 files,
+> **Upstream corpus:** 151/151 (224/224 with the 73 fork cases). **Smoke corpus:** 13 files,
 > 0 ERROR / 0 MISSING nodes.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** conform/tests diff plus the grammar fixes above, rebased onto upstream

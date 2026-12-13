@@ -36,7 +36,7 @@ g(Object::X, 2);
   (expression_statement
     (array_creation_expression
       (array_element_initializer
-        (object_creation_expression
+        value: (object_creation_expression
           (name)
           (arguments
             (argument (variable_name (name)))

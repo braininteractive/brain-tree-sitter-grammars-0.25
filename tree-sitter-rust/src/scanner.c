@@ -1,6 +1,7 @@
 #include "tree_sitter/alloc.h"
 #include "tree_sitter/parser.h"
 
+#include <string.h>
 #include <wctype.h>
 
 enum TokenType {
@@ -14,11 +15,17 @@ enum TokenType {
     BLOCK_INNER_DOC_MARKER,
     BLOCK_COMMENT_CONTENT,
     LINE_DOC_CONTENT,
+    FRONTMATTER_START,
+    FRONTMATTER_INFO_STRING,
+    FRONTMATTER_CONTENT,
+    FRONTMATTER_END,
     ERROR_SENTINEL
 };
 
 typedef struct {
     uint8_t opening_hash_count;
+    // The dash count of the frontmatter's opening fence, from its start token to its end token.
+    uint32_t frontmatter_dashes;
 } Scanner;
 
 void *tree_sitter_rust_external_scanner_create() { return ts_calloc(1, sizeof(Scanner)); }
@@ -28,15 +35,22 @@ void tree_sitter_rust_external_scanner_destroy(void *payload) { ts_free((Scanner
 unsigned tree_sitter_rust_external_scanner_serialize(void *payload, char *buffer) {
     Scanner *scanner = (Scanner *)payload;
     buffer[0] = (char)scanner->opening_hash_count;
-    return 1;
+    if (scanner->frontmatter_dashes == 0) {
+        return 1;
+    }
+    memcpy(&buffer[1], &scanner->frontmatter_dashes, sizeof(uint32_t));
+    return 1 + sizeof(uint32_t);
 }
 
 void tree_sitter_rust_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {
     Scanner *scanner = (Scanner *)payload;
     scanner->opening_hash_count = 0;
-    if (length == 1) {
-        Scanner *scanner = (Scanner *)payload;
+    scanner->frontmatter_dashes = 0;
+    if (length >= 1) {
         scanner->opening_hash_count = buffer[0];
+    }
+    if (length == 1 + sizeof(uint32_t)) {
+        memcpy(&scanner->frontmatter_dashes, &buffer[1], sizeof(uint32_t));
     }
 }
 
@@ -50,6 +64,148 @@ static inline void skip(TSLexer *lexer) { lexer->advance(lexer, true); }
 static inline bool is_whitespace(int32_t c) {
     return c == ' ' || (c >= '\t' && c <= '\r') || c == 0x85 || c == 0x200E || c == 0x200F ||
            c == 0x2028 || c == 0x2029;
+}
+
+static inline bool is_horizontal_whitespace(int32_t c) { return c != '\n' && is_whitespace(c); }
+
+// A frontmatter infostring, as rustc lexes it: an identifier that may also hold `-` and `.`
+// (`---cargo`, `--- Cargo.toml`).
+static inline bool is_infostring_start(int32_t c) { return c == '_' || iswalpha(c); }
+
+static inline bool is_infostring_char(int32_t c) { return c == '_' || c == '-' || c == '.' || iswalnum(c); }
+
+// Frontmatter (RFC 3503), with rustc's rules: the opening fence is three or more dashes at the start
+// of a line, then an optional infostring and whitespace; the block ends at the first line that
+// starts with as many dashes, which must hold exactly that many and then only whitespace. The start
+// token is returned only for a block that rustc accepts, so that anything else (`---x;`) lexes as
+// before.
+static inline bool scan_frontmatter_start(Scanner *scanner, TSLexer *lexer) {
+    uint32_t dashes = 0;
+    while (lexer->lookahead == '-') {
+        advance(lexer);
+        dashes++;
+    }
+    if (dashes < 3) {
+        return false;
+    }
+    lexer->mark_end(lexer);
+
+    while (is_horizontal_whitespace(lexer->lookahead)) {
+        advance(lexer);
+    }
+    if (is_infostring_start(lexer->lookahead)) {
+        advance(lexer);
+        while (is_infostring_char(lexer->lookahead)) {
+            advance(lexer);
+        }
+    }
+    while (is_horizontal_whitespace(lexer->lookahead)) {
+        advance(lexer);
+    }
+    if (lexer->lookahead != '\n') {
+        return false;
+    }
+    advance(lexer);
+
+    for (;;) {
+        uint32_t count = 0;
+        while (lexer->lookahead == '-' && count < dashes) {
+            advance(lexer);
+            count++;
+        }
+        if (count == dashes) {
+            if (lexer->lookahead == '-') {
+                return false;
+            }
+            while (is_horizontal_whitespace(lexer->lookahead)) {
+                advance(lexer);
+            }
+            if (lexer->lookahead != '\n' && !lexer->eof(lexer)) {
+                return false;
+            }
+            break;
+        }
+        while (lexer->lookahead != '\n' && !lexer->eof(lexer)) {
+            advance(lexer);
+        }
+        if (lexer->eof(lexer)) {
+            return false;
+        }
+        advance(lexer);
+    }
+
+    scanner->frontmatter_dashes = dashes;
+    lexer->result_symbol = FRONTMATTER_START;
+    return true;
+}
+
+// After the opening fence: the infostring, or else the content, from the start of the next line to
+// the end of the line before the closing fence (without its line break; empty if there is none).
+static inline bool scan_frontmatter_body(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+    while (is_horizontal_whitespace(lexer->lookahead)) {
+        skip(lexer);
+    }
+    if (valid_symbols[FRONTMATTER_INFO_STRING] && is_infostring_start(lexer->lookahead)) {
+        advance(lexer);
+        while (is_infostring_char(lexer->lookahead)) {
+            advance(lexer);
+        }
+        lexer->mark_end(lexer);
+        lexer->result_symbol = FRONTMATTER_INFO_STRING;
+        return true;
+    }
+    if (!valid_symbols[FRONTMATTER_CONTENT] || lexer->lookahead != '\n') {
+        return false;
+    }
+    skip(lexer);
+    lexer->mark_end(lexer);
+
+    for (;;) {
+        uint32_t count = 0;
+        while (lexer->lookahead == '-' && count < scanner->frontmatter_dashes) {
+            advance(lexer);
+            count++;
+        }
+        if (count == scanner->frontmatter_dashes) {
+            break;
+        }
+        int32_t previous = 0;
+        while (lexer->lookahead != '\n' && !lexer->eof(lexer)) {
+            if (lexer->lookahead == '\r') {
+                lexer->mark_end(lexer);
+            }
+            previous = lexer->lookahead;
+            advance(lexer);
+        }
+        if (lexer->eof(lexer)) {
+            return false;
+        }
+        if (previous != '\r') {
+            lexer->mark_end(lexer);
+        }
+        advance(lexer);
+    }
+    lexer->result_symbol = FRONTMATTER_CONTENT;
+    return true;
+}
+
+static inline bool scan_frontmatter_end(Scanner *scanner, TSLexer *lexer) {
+    if (lexer->lookahead == '\r') {
+        skip(lexer);
+    }
+    if (lexer->lookahead == '\n') {
+        skip(lexer);
+    }
+    for (uint32_t i = 0; i < scanner->frontmatter_dashes; i++) {
+        if (lexer->lookahead != '-') {
+            return false;
+        }
+        advance(lexer);
+    }
+    lexer->mark_end(lexer);
+    scanner->frontmatter_dashes = 0;
+    lexer->result_symbol = FRONTMATTER_END;
+    return true;
 }
 
 static inline bool process_string(TSLexer *lexer) {
@@ -363,6 +519,15 @@ bool tree_sitter_rust_external_scanner_scan(void *payload, TSLexer *lexer, const
 
     Scanner *scanner = (Scanner *)payload;
 
+    if (scanner->frontmatter_dashes > 0) {
+        if (valid_symbols[FRONTMATTER_INFO_STRING] || valid_symbols[FRONTMATTER_CONTENT]) {
+            return scan_frontmatter_body(scanner, lexer, valid_symbols);
+        }
+        if (valid_symbols[FRONTMATTER_END]) {
+            return scan_frontmatter_end(scanner, lexer);
+        }
+    }
+
     if (valid_symbols[BLOCK_COMMENT_CONTENT] || valid_symbols[BLOCK_INNER_DOC_MARKER] ||
         valid_symbols[BLOCK_OUTER_DOC_MARKER]) {
         return process_block_comment(lexer, valid_symbols);
@@ -387,6 +552,12 @@ bool tree_sitter_rust_external_scanner_scan(void *payload, TSLexer *lexer, const
 
     while (is_whitespace(lexer->lookahead)) {
         skip(lexer);
+    }
+
+    // At the head of the file (after a byte-order mark, which the runtime skips, and a `#!` line), a
+    // frontmatter fence starts a line.
+    if (valid_symbols[FRONTMATTER_START] && lexer->lookahead == '-') {
+        return lexer->get_column(lexer) == 0 && scan_frontmatter_start(scanner, lexer);
     }
 
     if (valid_symbols[RAW_STRING_LITERAL_START] &&

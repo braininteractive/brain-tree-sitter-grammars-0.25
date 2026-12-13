@@ -801,7 +801,7 @@ class B {
                 (argument
                   (array_creation_expression
                     (array_element_initializer
-                      (encapsed_string
+                      value: (encapsed_string
                         (string_content)))))))))
         (visibility_modifier)
         name: (name)
@@ -847,9 +847,9 @@ class B {
             (argument
               (array_creation_expression
                 (array_element_initializer
-                  (encapsed_string
+                  key: (encapsed_string
                     (string_content))
-                  (encapsed_string
+                  value: (encapsed_string
                     (string_content))))))))
       (attribute_group
         (attribute

@@ -735,7 +735,13 @@ module.exports = function defineGrammar(dialect) {
         keyword('void', false),
       ), $.name),
 
-      echo_statement: $ => seq(keyword('echo'), $._expressions, $._semicolon),
+      echo_statement: $ => choice(
+        seq(keyword('echo'), $._expressions, $._semicolon),
+        // `<?=` is `<?php echo`: PHP's lexer returns the tag to the parser as `echo` (T_ECHO), as it
+        // returns `?>` as `;`. The tag stays a `php_tag` node, as `?>` stays a `php_end_tag`; the
+        // scanner starts the statement after it with an empty token, as it ends one at `?>`.
+        seq($._short_echo_start, $._expressions, $._semicolon),
+      ),
 
       // `exit(1);` is also a call in an expression statement, and only the token after `)` tells
       // `exit(1) . 'x';` apart: both are explored, and this kind wins when both parse.
@@ -1067,12 +1073,7 @@ module.exports = function defineGrammar(dialect) {
         ':',
       ),
 
-      expression_statement: $ => choice(
-        seq($.expression, $._semicolon),
-        // After `<?=`, which is `<?php echo`: a list, `<?= $a, $b ?>`. The scanner starts the
-        // statement with an empty token.
-        seq($._short_echo_start, $._expressions, $._semicolon),
-      ),
+      expression_statement: $ => seq($.expression, $._semicolon),
 
       expression: $ => choice(
         $.conditional_expression,
@@ -1775,14 +1776,17 @@ module.exports = function defineGrammar(dialect) {
         seq(alias(YIELD_FROM, 'yield from'), $.expression),
       )),
 
+      // `yield $v` / `yield $k => $v`: the key and the value of the generated element, as in an array.
       _yield_element: $ => prec.right(PREC.YIELD, choice(
-        $.expression,
-        seq($.expression, '=>', $.expression),
+        field('value', $.expression),
+        seq(field('key', $.expression), '=>', field('value', $.expression)),
       )),
 
+      // PHP's `array_pair`: a value (an expression or `&$var`), with or without a key, or a spread
+      // (`...$a`, which PHP compiles as an unpack of its own, not as an element with a value).
       array_element_initializer: $ => prec.right(choice(
-        choice($.by_ref, $.expression),
-        seq($.expression, '=>', choice($.by_ref, $.expression)),
+        field('value', choice($.by_ref, $.expression)),
+        seq(field('key', $.expression), '=>', field('value', choice($.by_ref, $.expression))),
         $.variadic_unpacking,
       )),
 

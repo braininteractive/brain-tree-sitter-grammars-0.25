@@ -303,3 +303,381 @@ y = a < !--b
         right: (unary_expression
           argument: (update_expression
             argument: (identifier)))))))
+
+==========================================
+Parenthesized target in a destructuring assignment (fork.21)
+==========================================
+
+[(a)] = t;
+[...(o.b)] = t;
+({ a: (o.b), b: (c) = 1 } = x);
+(x = [(a)] = 1) => {};
+
+---
+
+(program
+  (expression_statement
+    (assignment_expression
+      left: (array_pattern
+        (parenthesized_expression
+          (identifier)))
+      right: (identifier)))
+  (expression_statement
+    (assignment_expression
+      left: (array_pattern
+        (rest_pattern
+          (parenthesized_expression
+            (member_expression
+              object: (identifier)
+              property: (property_identifier)))))
+      right: (identifier)))
+  (expression_statement
+    (parenthesized_expression
+      (assignment_expression
+        left: (object_pattern
+          (pair_pattern
+            key: (property_identifier)
+            value: (parenthesized_expression
+              (member_expression
+                object: (identifier)
+                property: (property_identifier))))
+          (pair_pattern
+            key: (property_identifier)
+            value: (assignment_pattern
+              left: (parenthesized_expression
+                (identifier))
+              right: (number))))
+        right: (identifier))))
+  (expression_statement
+    (arrow_function
+      parameters: (formal_parameters
+        (assignment_pattern
+          left: (identifier)
+          right: (assignment_expression
+            left: (array_pattern
+              (parenthesized_expression
+                (identifier)))
+            right: (number))))
+      body: (statement_block))))
+
+==========================================
+yield as a name outside a generator (fork.21)
+==========================================
+
+function f(yield) {}
+var g = (yield) => 1, h = yield => 2;
+yield: for (;;) break yield;
+yield = 2;
+function* k() { yield; yield* x; }
+
+---
+
+(program
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters
+      (identifier))
+    body: (statement_block))
+  (variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (arrow_function
+        parameters: (formal_parameters
+          (identifier))
+        body: (number)))
+    (variable_declarator
+      name: (identifier)
+      value: (arrow_function
+        parameter: (identifier)
+        body: (number))))
+  (labeled_statement
+    label: (statement_identifier)
+    body: (for_statement
+      initializer: (empty_statement)
+      condition: (empty_statement)
+      body: (break_statement
+        label: (statement_identifier))))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (number)))
+  (generator_function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (expression_statement
+        (yield_expression))
+      (expression_statement
+        (yield_expression
+          (identifier))))))
+
+==========================================
+Block comment holding a line break ends a statement (fork.21)
+==========================================
+
+a /*
+*/ b
+throw x /*
+*/ f()
+a /*
+*/ + b
+var x /*
+*/ /re/.test(s)
+
+---
+
+(program
+  (expression_statement
+    (identifier))
+  (comment)
+  (expression_statement
+    (identifier))
+  (throw_statement
+    (identifier))
+  (comment)
+  (expression_statement
+    (call_expression
+      function: (identifier)
+      arguments: (arguments)))
+  (expression_statement
+    (binary_expression
+      left: (identifier)
+      (comment)
+      right: (identifier)))
+  (variable_declaration
+    (variable_declarator
+      name: (identifier)))
+  (comment)
+  (expression_statement
+    (call_expression
+      function: (member_expression
+        object: (regex
+          pattern: (regex_pattern))
+        property: (property_identifier))
+      arguments: (arguments
+        (identifier)))))
+
+==========================================
+Call as an assignment target (fork.21)
+==========================================
+
+f() = 4;
+a.b() += 1;
+for (f() in x);
+
+---
+
+(program
+  (expression_statement
+    (assignment_expression
+      left: (call_expression
+        function: (identifier)
+        arguments: (arguments))
+      right: (number)))
+  (expression_statement
+    (augmented_assignment_expression
+      left: (call_expression
+        function: (member_expression
+          object: (identifier)
+          property: (property_identifier))
+        arguments: (arguments))
+      right: (number)))
+  (for_in_statement
+    left: (call_expression
+      function: (identifier)
+      arguments: (arguments))
+    right: (identifier)
+    body: (empty_statement)))
+
+==========================================
+Import attributes after a line break (fork.21)
+==========================================
+
+import x from "./a.json"
+with { type: "json" };
+import y from "y"
+without();
+export * from "z"
+with { type: "json" }
+
+---
+
+(program
+  (import_statement
+    (import_clause
+      (identifier))
+    source: (string
+      (string_fragment))
+    (import_attribute
+      (object
+        (pair
+          key: (property_identifier)
+          value: (string
+            (string_fragment))))))
+  (import_statement
+    (import_clause
+      (identifier))
+    source: (string
+      (string_fragment)))
+  (expression_statement
+    (call_expression
+      function: (identifier)
+      arguments: (arguments)))
+  (export_statement
+    source: (string
+      (string_fragment))
+    (import_attribute
+      (object
+        (pair
+          key: (property_identifier)
+          value: (string
+            (string_fragment)))))))
+
+==========================================
+let, a line break, then a binding (fork.21)
+==========================================
+
+let
+{ a } = { a: 1 };
+let
+b = 2
+let
+(c)
+
+---
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (object_pattern
+        (shorthand_property_identifier_pattern))
+      value: (object
+        (pair
+          key: (property_identifier)
+          value: (number)))))
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (number)))
+  (expression_statement
+    (call_expression
+      function: (identifier)
+      arguments: (arguments
+        (identifier)))))
+
+==========================================
+Nameless default export declaration, then a statement (fork.21)
+==========================================
+
+export default function(){return 1}function g(){return 2}
+export default class {} var x;
+export default function () {}
+(1);
+
+---
+
+(program
+  (export_statement
+    value: (function_expression
+      parameters: (formal_parameters)
+      body: (statement_block
+        (return_statement
+          (number)))))
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (return_statement
+        (number))))
+  (export_statement
+    value: (class
+      body: (class_body)))
+  (variable_declaration
+    (variable_declarator
+      name: (identifier)))
+  (export_statement
+    value: (function_expression
+      parameters: (formal_parameters)
+      body: (statement_block)))
+  (expression_statement
+    (parenthesized_expression
+      (number))))
+
+==========================================
+async of arrow and using of of in a for head (fork.21)
+==========================================
+
+for (async of => 1;;) break;
+for (using of of);
+x = of;
+
+---
+
+(program
+  (for_statement
+    initializer: (arrow_function
+      parameter: (identifier)
+      body: (number))
+    condition: (empty_statement)
+    body: (break_statement))
+  (for_in_statement
+    left: (identifier)
+    right: (identifier)
+    body: (empty_statement))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (identifier))))
+
+==========================================
+Legacy octal integer member access (fork.21)
+==========================================
+
+a = 07.x;
+b = 08.5;
+c = 0.5;
+
+---
+
+(program
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (member_expression
+        object: (number)
+        property: (property_identifier))))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (number)))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (number))))
+
+==========================================
+Regex starting with = after await (fork.21)
+==========================================
+
+async function f() { await /=/g; g(await /=/g); }
+
+---
+
+(program
+  (function_declaration
+    name: (identifier)
+    parameters: (formal_parameters)
+    body: (statement_block
+      (expression_statement
+        (await_expression
+          (regex
+            pattern: (regex_pattern)
+            flags: (regex_flags))))
+      (expression_statement
+        (call_expression
+          function: (identifier)
+          arguments: (arguments
+            (await_expression
+              (regex
+                pattern: (regex_pattern)
+                flags: (regex_flags)))))))))

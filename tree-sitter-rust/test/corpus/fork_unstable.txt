@@ -773,3 +773,101 @@ fn find() -> Result<(), String> {
                     field: (field_identifier))
                   arguments: (arguments)))))))
       (yeet_expression))))
+
+================================================================================
+Frontmatter
+================================================================================
+
+---
+[package]
+edition = "2021"
+---
+
+fn main() {}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (frontmatter
+    (frontmatter_content))
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block)))
+
+================================================================================
+Frontmatter with an infostring and a longer fence
+================================================================================
+
+----cargo
+[package]
+--- not a fence of four
+----
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (frontmatter
+    (frontmatter_info_string)
+    (frontmatter_content)))
+
+================================================================================
+Frontmatter after a shebang
+================================================================================
+
+#!/usr/bin/env -S cargo -Zscript
+--- cargo
+---
+#![feature(frontmatter)]
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (shebang)
+  (frontmatter
+    (frontmatter_info_string)
+    (frontmatter_content))
+  (inner_attribute_item
+    (attribute
+      (identifier)
+      arguments: (token_tree
+        (identifier)))))
+
+================================================================================
+Frontmatter after a byte-order mark
+================================================================================
+﻿---
+[package]
+---
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (frontmatter
+    (frontmatter_content)))
+
+================================================================================
+Dashes that open no frontmatter
+================================================================================
+
+---x;
+fn f() { a - --b; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (expression_statement
+    (unary_expression
+      (unary_expression
+        (unary_expression
+          (identifier)))))
+  (function_item
+    name: (identifier)
+    parameters: (parameters)
+    body: (block
+      (expression_statement
+        (binary_expression
+          left: (identifier)
+          right: (unary_expression
+            (unary_expression
+              (identifier))))))))

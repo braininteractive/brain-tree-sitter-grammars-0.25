@@ -170,6 +170,11 @@ module.exports = grammar({
     // Fork addition (fork.20): the inside of a `${...}` that starts like no
     // parameter expansion (see `expansion`).
     $.opaque_expansion_body,
+    // Fork addition (fork.21): the end of a statement whose here-document line
+    // ended in `&` (see `asynchronous_command`).
+    $._heredoc_background_end,
+    // Fork addition (fork.21): a tilde-prefix that bash expands (see `_literal`).
+    $.tilde_expansion,
   ],
 
   extras: $ => [
@@ -216,9 +221,84 @@ module.exports = grammar({
     // bash manual, Lists of Commands). The node holds what `&` ends: a simple
     // command, a pipeline, a whole `&&` / `||` list (`a && b &`), a compound
     // command or a subshell. Not a `_statement`: it ends a statement list.
-    asynchronous_command: $ => seq(
-      field('body', $._statement),
-      '&',
+    // Fork change (fork.21): when the `&` ends the line of a here-document
+    // (`cat <<EOF &`), bash reads the body before the statement ends, so the
+    // `&` stays where it is written, inside the `heredoc_redirect` (as `&&`,
+    // `||` and `|` do there), and the statement ends after the body: the
+    // scanner then gives a zero-width token in place of the `&`.
+    asynchronous_command: $ => choice(
+      seq(field('body', $._statement), '&'),
+      seq(
+        field('body', $._heredoc_background_any),
+        $._heredoc_background_end,
+      ),
+    ),
+
+    // Fork addition (fork.21): what such a `&` ends: a statement whose last
+    // redirection is that here-document, or a pipeline, negation or `&&` /
+    // `||` list that ends with one. Spelled out so that the zero-width token
+    // is valid only after such a here-document (in every statement end it
+    // cost 10 % more parse states).
+    _heredoc_background_any: $ => choice(
+      alias($._heredoc_background_statement, $.redirected_statement),
+      alias($._heredoc_background_pipeline, $.pipeline),
+      alias($._heredoc_background_negated, $.negated_command),
+      alias($._heredoc_background_list, $.list),
+    ),
+    _heredoc_background_pipeline: $ => prec.right(seq(
+      $._statement_not_pipeline,
+      repeat(seq(choice('|', '|&'), $._statement_not_pipeline)),
+      choice('|', '|&'),
+      alias($._heredoc_background_statement, $.redirected_statement),
+    )),
+    _heredoc_background_negated: $ => prec.right(seq(
+      '!',
+      choice(
+        alias($._heredoc_background_pipeline, $.pipeline),
+        alias($._heredoc_background_statement, $.redirected_statement),
+      ),
+    )),
+    _heredoc_background_list: $ => prec.left(-1, seq(
+      $._statement,
+      choice('&&', '||'),
+      $._heredoc_background_any,
+    )),
+
+    // Fork addition (fork.21): a `redirected_statement` whose last redirection
+    // is a here-document with `&` at the end of its line.
+    _heredoc_background_statement: $ => prec.dynamic(-1, prec.right(-1, seq(
+      field('body', choice(
+        $.variable_assignment,
+        $.variable_assignments,
+        $.command,
+        $.declaration_command,
+        $.unset_command,
+        $.test_command,
+        $.for_statement,
+        $.c_style_for_statement,
+        $.while_statement,
+        $.if_statement,
+        $.case_statement,
+        $.compound_statement,
+        $.function_definition,
+        $.coproc_statement,
+        $.subshell,
+      )),
+      field('redirect', seq(
+        optional(seq($.file_redirect, repeat(choice($.file_redirect, $.herestring_redirect)))),
+        alias($._heredoc_background_redirect, $.heredoc_redirect),
+      )),
+    ))),
+
+    _heredoc_background_redirect: $ => seq(
+      field('descriptor', optional($.file_descriptor)),
+      choice('<<', '<<-'),
+      $.heredoc_start,
+      optional(field('redirect', repeat1(choice($._redirect, $.heredoc_redirect)))),
+      optional(alias($._heredoc_pipeline, $.pipeline)),
+      field('operator', alias($._heredoc_background_eol, '&')),
+      NEWLINE,
+      choice($._heredoc_body, $._simple_heredoc_body),
     ),
 
     // Fork addition: like bash, a list may end without a terminator when its last
@@ -894,6 +974,7 @@ module.exports = grammar({
     command_name: $ => choice(
       $.concatenation,
       $._primary_expression,
+      $.tilde_expansion,
       alias($._command_special_characters, $.word),
     ),
 
@@ -1151,6 +1232,12 @@ module.exports = grammar({
     _literal: $ => choice(
       $.concatenation,
       $._primary_expression,
+      // Fork addition (fork.21): an unquoted `~`, `~name`, `~+`, `~-` (with
+      // digits for the directory stack) that starts a word and ends where the
+      // tilde-prefix ends: at a `/`, at the end of the word or, in the value of
+      // an assignment, at a `:` (bash manual, Tilde Expansion). The scanner
+      // gives it only there, so `a~b`, `~$u`, `~"x"` and `"~/d"` keep their trees.
+      $.tilde_expansion,
       // Fork change (fork.15): such a word ends at a blank (`echo [ a ] ]` has
       // two `]` words); upstream joined the characters across it.
       alias($._special_characters, $.word),
@@ -1248,9 +1335,15 @@ module.exports = grammar({
     // expression before it evaluates it, so an expansion followed by digits is
     // one operand: `$#1` is `$#` then `1` (with no arguments, `01`), and `$11`
     // is `$1` then `1` (a positional parameter after a bare `$` is one digit).
+    // Fork change (fork.21): the glued text may also hold letters and `_`, a
+    // `word` as in a command's argument: `$#n` is `$#` then `n` (in zsh, the
+    // length of `$n`), `${x}n` is `${x}` then `n`.
     _arithmetic_concatenation: $ => seq(
       choice($.simple_expansion, $.expansion),
-      alias(token.immediate(/[0-9]+/), $.number),
+      choice(
+        alias(token.immediate(/[0-9]+/), $.number),
+        alias(token.immediate(/[0-9]*[A-Za-z_][0-9A-Za-z_]*/), $.word),
+      ),
     ),
 
     _arithmetic_binary_expression: $ => {
@@ -1326,6 +1419,9 @@ module.exports = grammar({
       choice(
         $._primary_expression,
         alias($._any_special_character, $.word),
+        // Fork addition (fork.21): `~/b`, `~user/c` (only first: bash expands a
+        // tilde-prefix at the start of a word).
+        $.tilde_expansion,
       ),
       repeat1(seq(
         choice($._concat, alias(/`\s*`/, '``')),

@@ -1146,7 +1146,7 @@ clone($a, ?);
         (argument (variable_name (name)))
         (argument
           (array_creation_expression
-            (array_element_initializer (string (string_content)) (integer)))))))
+            (array_element_initializer key: (string (string_content)) value: (integer)))))))
   (expression_statement
     (clone_expression
       arguments: (arguments
@@ -1154,7 +1154,7 @@ clone($a, ?);
         (argument
           name: (name)
           (array_creation_expression
-            (array_element_initializer (string (string_content)) (integer)))))))
+            (array_element_initializer key: (string (string_content)) value: (integer)))))))
   (expression_statement
     (clone_expression
       arguments: (arguments
@@ -1162,14 +1162,14 @@ clone($a, ?);
         (argument
           name: (name)
           (array_creation_expression
-            (array_element_initializer (string (string_content)) (integer)))))))
+            (array_element_initializer key: (string (string_content)) value: (integer)))))))
   (expression_statement
     (clone_expression
       arguments: (arguments
         (argument
           name: (name)
           (array_creation_expression
-            (array_element_initializer (string (string_content)) (integer))))
+            (array_element_initializer key: (string (string_content)) value: (integer))))
         (argument name: (name) (variable_name (name))))))
   (expression_statement
     (clone_expression
@@ -1202,7 +1202,7 @@ clone($a, ?);
             (argument (variable_name (name)))
             (argument
               (array_creation_expression
-                (array_element_initializer (string (string_content)) (integer)))))))
+                (array_element_initializer key: (string (string_content)) value: (integer)))))))
       name: (name)
       arguments: (arguments))))
 
@@ -1418,7 +1418,7 @@ foo(array(1));
       arguments: (arguments
         (argument
           (array_creation_expression
-            (array_element_initializer (integer))))))))
+            (array_element_initializer value: (integer))))))))
 
 ==========================================
 Precedence between concatenation and shift

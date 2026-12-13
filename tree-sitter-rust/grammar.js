@@ -81,6 +81,10 @@ module.exports = grammar({
     $._inner_block_doc_comment_marker,
     $._block_comment_content,
     $._line_doc_content,
+    $._frontmatter_start,
+    $.frontmatter_info_string,
+    $.frontmatter_content,
+    $._frontmatter_end,
     $._error_sentinel,
   ],
 
@@ -134,6 +138,7 @@ module.exports = grammar({
   rules: {
     source_file: $ => seq(
       optional($.shebang),
+      optional($.frontmatter),
       repeat($._statement),
     ),
 
@@ -1909,6 +1914,16 @@ module.exports = grammar({
 
     // The newline is optional: a file may end right after the shebang.
     shebang: _ => /#![\r\f\t\v ]*([^\[\n].*\n?|\n)/,
+
+    // A frontmatter block (RFC 3503; cargo-script manifests), at the head of the file after the
+    // shebang line: a line of three or more dashes with an optional infostring, the content, and a
+    // line of the same number of dashes. The scanner lexes it with rustc's rules.
+    frontmatter: $ => seq(
+      $._frontmatter_start,
+      optional($.frontmatter_info_string),
+      $.frontmatter_content,
+      $._frontmatter_end,
+    ),
 
     _reserved_identifier: $ => alias(choice(
       'default',

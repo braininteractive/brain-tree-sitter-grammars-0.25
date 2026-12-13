@@ -28,6 +28,10 @@
         "named": true
       },
       {
+        "type": "tilde_expansion",
+        "named": true
+      },
+      {
         "type": "unary_expression",
         "named": true
       },
@@ -262,6 +266,10 @@
         },
         {
           "type": "concatenation",
+          "named": true
+        },
+        {
+          "type": "tilde_expansion",
           "named": true
         }
       ]
@@ -849,6 +857,10 @@
           {
             "type": "extglob_pattern",
             "named": true
+          },
+          {
+            "type": "tilde_expansion",
+            "named": true
           }
         ]
       }
@@ -882,6 +894,10 @@
           },
           {
             "type": "concatenation",
+            "named": true
+          },
+          {
+            "type": "tilde_expansion",
             "named": true
           }
         ]
@@ -928,6 +944,10 @@
           },
           {
             "type": "regex",
+            "named": true
+          },
+          {
+            "type": "tilde_expansion",
             "named": true
           },
           {
@@ -1018,6 +1038,10 @@
         },
         {
           "type": "concatenation",
+          "named": true
+        },
+        {
+          "type": "tilde_expansion",
           "named": true
         }
       ]
@@ -1153,6 +1177,10 @@
           "named": true
         },
         {
+          "type": "tilde_expansion",
+          "named": true
+        },
+        {
           "type": "variable_name",
           "named": true
         }
@@ -1231,6 +1259,10 @@
         },
         {
           "type": "concatenation",
+          "named": true
+        },
+        {
+          "type": "tilde_expansion",
           "named": true
         },
         {
@@ -1536,6 +1568,10 @@
           {
             "type": "concatenation",
             "named": true
+          },
+          {
+            "type": "tilde_expansion",
+            "named": true
           }
         ]
       }
@@ -1565,6 +1601,10 @@
           },
           {
             "type": "concatenation",
+            "named": true
+          },
+          {
+            "type": "tilde_expansion",
             "named": true
           }
         ]
@@ -1695,6 +1735,10 @@
           {
             "type": "concatenation",
             "named": true
+          },
+          {
+            "type": "tilde_expansion",
+            "named": true
           }
         ]
       },
@@ -1807,6 +1851,10 @@
         },
         {
           "type": "concatenation",
+          "named": true
+        },
+        {
+          "type": "tilde_expansion",
           "named": true
         }
       ]
@@ -2329,6 +2377,10 @@
             "named": true
           },
           {
+            "type": "tilde_expansion",
+            "named": true
+          },
+          {
             "type": "unary_expression",
             "named": true
           },
@@ -2562,6 +2614,10 @@
           "named": true
         },
         {
+          "type": "tilde_expansion",
+          "named": true
+        },
+        {
           "type": "unary_expression",
           "named": true
         }
@@ -2678,6 +2734,10 @@
           "named": true
         },
         {
+          "type": "tilde_expansion",
+          "named": true
+        },
+        {
           "type": "variable_name",
           "named": true
         }
@@ -2740,6 +2800,10 @@
           },
           {
             "type": "ternary_expression",
+            "named": true
+          },
+          {
+            "type": "tilde_expansion",
             "named": true
           },
           {
@@ -3328,6 +3392,10 @@
   {
     "type": "then",
     "named": false
+  },
+  {
+    "type": "tilde_expansion",
+    "named": true
   },
   {
     "type": "typeset",

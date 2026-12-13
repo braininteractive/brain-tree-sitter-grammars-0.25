@@ -2147,6 +2147,25 @@
     "fields": {}
   },
   {
+    "type": "frontmatter",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "frontmatter_content",
+          "named": true
+        },
+        {
+          "type": "frontmatter_info_string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "function_item",
     "named": true,
     "fields": {
@@ -3879,6 +3898,10 @@
         },
         {
           "type": "expression_statement",
+          "named": true
+        },
+        {
+          "type": "frontmatter",
           "named": true
         },
         {
@@ -5623,6 +5646,14 @@
     "named": false
   },
   {
+    "type": "frontmatter_content",
+    "named": true
+  },
+  {
+    "type": "frontmatter_info_string",
+    "named": true
+  },
+  {
     "type": "gen",
     "named": false
   },
@@ -5772,11 +5803,11 @@
   },
   {
     "type": "super",
-    "named": false
+    "named": true
   },
   {
     "type": "super",
-    "named": true
+    "named": false
   },
   {
     "type": "trait",

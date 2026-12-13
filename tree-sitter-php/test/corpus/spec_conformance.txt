@@ -102,7 +102,7 @@ function g() {
         (binary_expression
           left: (yield_expression
             (array_element_initializer
-              (variable_name
+              value: (variable_name
                 (name))))
           right: (variable_name
             (name))))
@@ -112,9 +112,9 @@ function g() {
             (name))
           right: (yield_expression
             (array_element_initializer
-              (variable_name
+              key: (variable_name
                 (name))
-              (variable_name
+              value: (variable_name
                 (name)))))))))
 
 ============================================
@@ -659,9 +659,9 @@ $b = clone($a, ['x' => 1]);
           (argument
             (array_creation_expression
               (array_element_initializer
-                (string
+                key: (string
                   (string_content))
-                (integer)))))))))
+                value: (integer)))))))))
 
 ========================================
 Halt compiler with trailing data
@@ -806,7 +806,7 @@ Short echo tag with a list
 (program
   (text)
   (php_tag)
-  (expression_statement
+  (echo_statement
     (sequence_expression
       (variable_name
         (name))
@@ -826,14 +826,14 @@ Short echo tag closed after its first expression
 (program
   (text)
   (php_tag)
-  (expression_statement
+  (echo_statement
     (variable_name
       (name)))
   (text_interpolation
     (php_end_tag)
     (text)
     (php_tag))
-  (expression_statement
+  (echo_statement
     (variable_name
       (name)))
   (text_interpolation
@@ -850,10 +850,163 @@ Short echo tag with a list (PHP only)
 
 (program
   (php_tag)
-  (expression_statement
+  (echo_statement
     (sequence_expression
       (variable_name
         (name))
       (variable_name
         (name))))
   (php_end_tag))
+
+========================================
+Array element key and value
+========================================
+
+<?php
+$a = [1, 'k' => f(), &$r, 'r' => &$s, ...$t];
+$b = array('k' => 2, g());
+
+---
+
+(program
+  (php_tag)
+  (expression_statement
+    (assignment_expression
+      left: (variable_name
+        (name))
+      right: (array_creation_expression
+        (array_element_initializer
+          value: (integer))
+        (array_element_initializer
+          key: (string
+            (string_content))
+          value: (function_call_expression
+            function: (name)
+            arguments: (arguments)))
+        (array_element_initializer
+          value: (by_ref
+            (variable_name
+              (name))))
+        (array_element_initializer
+          key: (string
+            (string_content))
+          value: (by_ref
+            (variable_name
+              (name))))
+        (array_element_initializer
+          (variadic_unpacking
+            (variable_name
+              (name)))))))
+  (expression_statement
+    (assignment_expression
+      left: (variable_name
+        (name))
+      right: (array_creation_expression
+        (array_element_initializer
+          key: (string
+            (string_content))
+          value: (integer))
+        (array_element_initializer
+          value: (function_call_expression
+            function: (name)
+            arguments: (arguments)))))))
+
+========================================
+Yield key and value
+========================================
+
+<?php
+function g() { yield; yield $v; yield "k" => f(); }
+
+---
+
+(program
+  (php_tag)
+  (function_definition
+    name: (name)
+    parameters: (formal_parameters)
+    body: (compound_statement
+      (expression_statement
+        (yield_expression))
+      (expression_statement
+        (yield_expression
+          (array_element_initializer
+            value: (variable_name
+              (name)))))
+      (expression_statement
+        (yield_expression
+          (array_element_initializer
+            key: (encapsed_string
+              (string_content))
+            value: (function_call_expression
+              function: (name)
+              arguments: (arguments))))))))
+
+========================================
+Short echo tag is an echo statement
+========================================
+
+<?= $s ?>
+<p><?= $a, $b ?></p>
+<?php echo $a, $b; $s; ?>
+
+---
+
+(program
+  (php_tag)
+  (echo_statement
+    (variable_name
+      (name)))
+  (text_interpolation
+    (php_end_tag)
+    (text)
+    (php_tag))
+  (echo_statement
+    (sequence_expression
+      (variable_name
+        (name))
+      (variable_name
+        (name))))
+  (text_interpolation
+    (php_end_tag)
+    (text)
+    (php_tag))
+  (echo_statement
+    (sequence_expression
+      (variable_name
+        (name))
+      (variable_name
+        (name))))
+  (expression_statement
+    (variable_name
+      (name)))
+  (text_interpolation
+    (php_end_tag)))
+
+========================================
+Short echo tag in a control-structure body
+========================================
+
+<?php if ($c): ?><?= /* c */ $x; ?><?php endif ?>
+
+---
+
+(program
+  (php_tag)
+  (if_statement
+    condition: (parenthesized_expression
+      (variable_name
+        (name)))
+    body: (colon_block
+      (text_interpolation
+        (php_end_tag)
+        (php_tag))
+      (comment)
+      (echo_statement
+        (variable_name
+          (name))))
+    (text_interpolation
+      (php_end_tag)
+      (php_tag)))
+  (text_interpolation
+    (php_end_tag)))

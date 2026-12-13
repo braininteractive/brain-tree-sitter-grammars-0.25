@@ -293,6 +293,28 @@
 > Parse states 13,011 → 13,052 (+0.3 %), large states 1,408 → 1,419; parse CPU on the 29,017 files
 > against fork.19, six alternating runs: +0.8 % (median; runs from −1.1 % to +1.8 %).
 > `tree-sitter fuzz` with seeds 1, 2 and 3: 0 failures.
+> **fork.21 (reported cases; `bash -n` accepts each input):**
+> 1. Arithmetic: the text glued to an expansion may also hold letters and `_`; it is a `word` in
+>    the `concatenation` (`${p:2+$#n+7}`, `${p:$#n:$#_x}`, `$(( ${x}n ))`, `(( n = $#n - 1 ))`, C-style
+>    `for` heads): bash expands, then evaluates, so `$#n` is `$#` then `n`. fork.20 closed the
+>    expansion after `$#` (a missing `}`) or gave an ERROR; `${p:1:$#n}` read `n` as a variable.
+> 2. `asynchronous_command` also when the `&` ends the line of a here-document (`cat <<EOF &`,
+>    `cmd <<EOF | sort &`, `a && cat <<EOF &`, `! cat <<EOF &`): bash reads the body before the
+>    statement ends, so the `&` stays in the `heredoc_redirect` (as `&&`, `||` and `|` there) and the
+>    node closes after the body; the scanner gives a hidden zero-width token at that point. Not
+>    wrapped: two here-documents on the line (`cat <<A <<B &`, `cat <<A; cat <<B &`) and a `&` that
+>    is not the last thing on the line (`cat <<EOF & b`).
+> 3. New `tilde_expansion`: an unquoted tilde-prefix that starts a word (`~`, `~user`, `~+`, `~-`,
+>    `~+1`), up to a `/`, the end of the word or, at the start of an assignment value, a `:` (bash
+>    manual, Tilde Expansion): `x=~/b` is `(concatenation (tilde_expansion) (word))`. `"~/d"`, `a~b`,
+>    `~$u`, `~"x"` and `~*` keep their trees. Not yet: a `~` after a `:` inside a value (`x=a:~/b`),
+>    in a `case` pattern, in `${v:-~}`, or after `=` in an argument (`echo a=~/b`).
+> node-types: kind `tilde_expansion` (in `_expression` and the parents of a word); additive.
+> Cases: `test/corpus/fork_additions.txt` (3); two fork expectations updated (`cat <<EOF &` and
+> `[[ ~/f == x ]]`). Real code, the same 29,017 files against fork.20 (AddressSanitizer: 0 findings):
+> 28,890 clean, 0 regressions; 342 clean trees changed, only by `tilde_expansion` nodes; 12 files
+> with errors have fewer error nodes (950 → 926). Parse states 13,052 → 13,311 (+2.0 %), large states
+> 1,419 → 1,452. `tree-sitter fuzz` with seeds 1, 2 and 3: 0 failures.
 > **Smoke set:** Bash 5.3, 17 synthetic files — indexed/associative arrays, `[[ ]]` with `=~`,
 > `(( ))`/`$(( ))`/`let`, process substitution, heredocs (`<<EOF`, `<<-EOF`, `<<'EOF'`,
 > `<<"EOF"`, piped, inside `$( )`), here-strings, parameter expansions (`${v:-d}`, `${v//a/b}`,
@@ -308,7 +330,8 @@
 > cannot be reached. Reading here-document bodies as extras, as tree-sitter-ruby does, would fix
 > it but changes the tree of every here-document; none of the 29,017 files has it. Also an ERROR:
 > `${a: -$n}` (a blank, then an expansion as the offset), and constructs seen only in ble.sh:
-> names glued to more text in arithmetic (digits glued to an expansion are read since fork.20),
+> names glued to more text in arithmetic (an expansion followed by digits or a name is read since
+> fork.21),
 > nested subscripts outside arithmetic (`${a[b[1]]}`),
 > `${v:$'1'}`, some function names with braces, and `{ time ( a ) }`, which fork.14 parsed
 > (covering it again costs 47 % more parse states). An unquoted `\$` in a backtick substitution

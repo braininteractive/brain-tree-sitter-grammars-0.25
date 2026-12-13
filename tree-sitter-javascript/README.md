@@ -44,8 +44,8 @@
 >   authors/licence/repository updated. Exported C symbols: `tree_sitter_javascript` and
 >   `tree_sitter_javascript_external_scanner_*` only.
 >
-> **Tests:** upstream corpus **116/116** (+ 30 fork cases: 17 in `test/corpus/modern_syntax.txt`, 4 in
-> `realworld.txt`, 9 in `cross_check.txt` = 146/146);
+> **Tests:** upstream corpus **116/116** (+ 41 fork cases: 17 in `test/corpus/modern_syntax.txt`, 4 in
+> `realworld.txt`, 19 in `cross_check.txt`, 1 in `nul_character.txt` = 157/157);
 > upstream highlight and tag tests pass. Smoke set `test/corpus_smoke/`: **15 synthetic ES2025 + JSX files**
 > (`.js`, `.mjs`, `.jsx`), **0 ERROR / 0 MISSING nodes**, enforced by `tests/smoke.rs`.
 > **fork.13 (real code):** on a 50,000-file local corpus of JS/JSX/MJS/CJS, clean files went from 46,301
@@ -110,15 +110,35 @@
 > against fork.19 on 30,000 corpus files, six alternating runs: +0.7 % (median; 0.0 to +1.7 %).
 > AddressSanitizer: 0 findings; `tree-sitter fuzz` with seeds 1, 2 and 3: 0 failures.
 >
+> **fork.21 (reported cases):** valid scripts that `node --check` accepts, each now one clean tree
+> (`grammar.js`, `src/scanner.c`): a parenthesized target in a destructuring assignment (`[(a)] = t`,
+> `[...(o.b)] = t`, `{ a: (o.b) } = x`: the `pattern` holds a `parenthesized_expression`); `yield` as a
+> parameter, binding, assignment target, label or arrow parameter outside generators (as an operand
+> it stays a `yield_expression`); a NUL byte inside a string (one `string_fragment`; the contents are
+> scanned externally, as the generated lexer never matches NUL in a negated set); a block comment
+> holding a line break counts as one for semicolon insertion (`a /*` + line break + `*/ b`); a call as
+> the target of `=`, a compound assignment or a for-in/of head (`f() = 4`, Annex B web-compat);
+> import attributes on the line after the specifier (`with` continues the import); `let` + line
+> break + a name or a pattern is a declaration; `export default function(){}` / `class {}` ends at
+> its `}` (another statement may follow on the line; a `;` after it is an `empty_statement`, as after
+> a named one); `for (async of => 1;;)` (an arrow function) and `for (using of of)` (`using` is the
+> left side); a legacy octal integer before a member access (`07.x`; `08.5` stays one number);
+> `await /=/g` (a regex operand). New never-produced externals `_import_attribute_follows` and
+> `_let_binding` tell the scanner where it is; `_await_operand` is produced (empty) before `/=`.
+> node-types additive (`call_expression` as `left` of assignments and for-in; `parenthesized_expression`
+> in `pattern` and `rest_pattern`); parse states 2,234 → 2,311 (+3.4%). Cases in `test/corpus/cross_check.txt`
+> (10, "(fork.21)") and `test/corpus/nul_character.txt`. Real code, 3,000-file sample against fork.20:
+> 0 regressions, 4 files fixed, no clean tree changed; `tree-sitter fuzz` (seed 1): 0 failures.
+>
 > **Known gaps** (snippets in `test/corpus_gaps/`, not read by the smoke test): post-ES2025 proposals --
 > source phase imports (`import source m from "./m.wasm"`, `import.source()`). Valid code still failing
 > or read differently from the reference (each < 0.02% of files): an arrow function with a block body
-> followed by a line starting with `(` or `[` (ECMAScript inserts a semicolon; here the arrow becomes a
-> callee or object, because `arrow_function` is a `primary_expression`, which node-types keeps);
-> parenthesized destructuring targets `[(x)] = v` (8); `yield` / `await` as identifiers in sloppy
-> scripts (read as the operators: the grammar has no [Yield] / [Await] context); class members split
-> across lines (`get\n*a(){}`, `async\n*m(){}`); `export default class {};` keeps the `;`; the Annex B
-> `for (var x = a in b)` initializer (2); a call as `for-in` target (1).
+> followed by a line starting with `(`, `[` or a regex (ECMAScript inserts a semicolon; here the arrow
+> becomes a callee, object or operand, because `arrow_function` is a `primary_expression`, which
+> node-types keeps); `yield` / `await` as operands in sloppy scripts (read as the operators: the
+> grammar has no [Yield] / [Await] context); class members split across lines (a field then
+> `*a(){}` or `[k]` on the next line, `get\n*a(){}`, `async\n*m(){}`); an Annex B for-in initializer
+> holding an assignment before `in` (`for (var x = y = z in q)`; `for (var x = 0 in o)` parses).
 >
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 >

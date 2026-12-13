@@ -119,6 +119,28 @@
 >     local corpus (18,937 `.php` files) against fork.14: 0 regressions for both parsers; the
 >     clean trees that changed (php 500, php_only 493) all come from the fixes above: use type
 >     (406 files), enum backing type (61), `die` statements (36; php_only 29), casts (2).
+> - fork.21 (requested; corpus `test/corpus/spec_conformance.txt`, 4 cases):
+>   - `array_element_initializer` has the fields `key` and `value`, as PHP's `array_pair` (a value,
+>     an expression or `&$var`, with an optional key): `[1, 'k' => f(), &$r, 'r' => &$s]`, and
+>     `yield $v` / `yield $k => $v`. A spread (`...$a`, an unpack in PHP, not an element with a
+>     value) stays an unnamed `variadic_unpacking`. Same nodes at the same places; only the fields
+>     are new.
+>   - `<?=` starts an `echo_statement`: PHP's lexer hands the tag to the parser as `echo` (T_ECHO),
+>     as it hands `?>` over as `;`. `<?= $s ?>` and `<?= $a, $b ?>` are `echo_statement`s, the list
+>     in the shape of `echo $a, $b;` (`sequence_expression`); they were `expression_statement`s
+>     (upstream; fork.15 for the list). The tag stays a `php_tag`, as `?>` stays a `php_end_tag`: the
+>     scanner starts the statement with an empty token after the tag, as it ends one with an empty
+>     token at `?>`, so `text_interpolation` keeps its shape. Upstream cases "short open tag: Off"
+>     and "octothorpe immediately after text interpolation" (`interpolation.txt`) expected
+>     `expression_statement` there; corrected in place (input and name unchanged).
+>   - node-types.json: `array_element_initializer` gains `key` and `value`, and its unnamed
+>     children are now only `variadic_unpacking` (the others moved into the fields);
+>     `expression_statement` no longer lists `sequence_expression` (only `<?=` lists gave it: the
+>     fork.14 and upstream entry). Parse states php 3,748 -> 3,740, php_only 3,666 -> 3,658; lexer
+>     unchanged; instructions retired +0.2%. Full local corpus (18,937 `.php` files) against
+>     fork.20 with ASan: 0 regressions for both parsers; named nodes identical in every file
+>     except 479 `<?=` statements in 91 files (php_only: 4 in 2) that are now `echo_statement`; the
+>     other changed trees differ by the new fields only.
 > - Crate: version 0.25.1 (unchanged), `links = "tree_sitter_php"`, dev-dependency
 >   `tree-sitter = "0.25"` (upstream 0.27), licence/authors/repository per the fork. Rust
 >   binding keeps upstream's `LANGUAGE_PHP`, `LANGUAGE_PHP_ONLY`, `PHP_NODE_TYPES`,
@@ -138,7 +160,7 @@
 >   byte ranges, starting at the first non-whitespace byte (whitespace right after `?>` is an
 >   extra and belongs to no node).
 >
-> **Upstream corpus:** 148/148 (193/193 with the 45 fork cases; plus 6/6 highlight and 2/2 tags
+> **Upstream corpus:** 148/148 (197/197 with the 49 fork cases; plus 6/6 highlight and 2/2 tags
 > test files).
 > **Smoke corpus:** 18 files (14 + 4), 0 ERROR / 0 MISSING nodes.
 > **Known gaps** (parked in `test/corpus_gaps/`, not read by the smoke test):
