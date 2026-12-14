@@ -130,15 +130,36 @@
 > (10, "(fork.21)") and `test/corpus/nul_character.txt`. Real code, 3,000-file sample against fork.20:
 > 0 regressions, 4 files fixed, no clean tree changed; `tree-sitter fuzz` (seed 1): 0 failures.
 >
+> **fork.23 (reported case):** a class field without initializer, then a line starting with `*` (a
+> generator method) or `[` (a computed name), is two members, as ECMAScript inserts a semicolon there and
+> `node --check` accepts it (`p` + line break + `*a() {}`, `q` + line break + `[k] = 1`; fork.22: an ERROR,
+> or one field). `static` + line break + `*a() {}` or `[k]`, and `get` or `set` + line break + `[k]() {}`,
+> stay one member, as a name may follow these on the next line; a field with an initializer still continues (`r = s` + line break + `[0]`
+> is a subscript). Two never-produced externals tell the scanner where it is: `_field_name_end` (right
+> after a field's name, where its initializer may start) and `_property_name_follows` (where a property
+> name may start, an alternative of `_property_name` aliased `property_identifier`, so node-types is
+> unchanged). After a field reused by an incremental parse no semicolon is inserted there, so the parser
+> breaks the field down and asks again after its name: both parses agree. Parse states 2,311 → 2,360
+> (+2.1%); node-types unchanged. Case `test/corpus/cross_check.txt` "(fork.23)". Real code, 3,000-file
+> sample against fork.22: 0 regressions, no tree changed; `tree-sitter fuzz` (seed 1): 0 failures.
+> Deferred: `for (var x = y = z in q)` and a regex starting with `=` after an arrow body (see Known gaps).
+>
 > **Known gaps** (snippets in `test/corpus_gaps/`, not read by the smoke test): post-ES2025 proposals --
 > source phase imports (`import source m from "./m.wasm"`, `import.source()`). Valid code still failing
 > or read differently from the reference (each < 0.02% of files): an arrow function with a block body
 > followed by a line starting with `(`, `[` or a regex (ECMAScript inserts a semicolon; here the arrow
 > becomes a callee, object or operand, because `arrow_function` is a `primary_expression`, which
-> node-types keeps); `yield` / `await` as operands in sloppy scripts (read as the operators: the
-> grammar has no [Yield] / [Await] context); class members split across lines (a field then
-> `*a(){}` or `[k]` on the next line, `get\n*a(){}`, `async\n*m(){}`); an Annex B for-in initializer
-> holding an assignment before `in` (`for (var x = y = z in q)`; `for (var x = 0 in o)` parses).
+> node-types keeps; with `/=` an ERROR). A marker valid after the body (tried in fork.21) is lost when
+> an incremental parse reuses the arrow function or an enclosing node, after which `(`, `[` and `/`
+> are valid, so both parses disagree; a fix must keep the decision in the arrow's own node or take the
+> arrow function out of the left-hand-side positions (narrowing node-types). `yield` / `await` as
+> operands in sloppy scripts (read as the operators: the grammar has no [Yield] / [Await] context);
+> `get` + line break + `*a(){}` (an ERROR) and `async` or `accessor` + line break + `*m(){}` or `[k]`
+> (one member here, two for ECMAScript: no line break may follow `async` or `accessor`). An Annex B for-in
+> initializer holding an assignment, a conditional or an operator below `in` before `in`
+> (`for (var x = y = z in q)`; `for (var x = 0 in o)` parses): ECMAScript reads it as
+> AssignmentExpression[~In]; precedence here shifts `in` inside it, and only a duplicate `in`-free
+> expression grammar (binary, assignment, conditional, arrow and `yield` rules) would read it.
 >
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 >

@@ -1154,3 +1154,165 @@ await
       (regex
         (regex_pattern)
         (regex_flags)))))
+
+==========================================
+Logical operators between comparisons are not union or intersection types (fork.23)
+==========================================
+
+const r = left < 0 ||
+  right > (w || 1);
+const s = a < b && c > (d);
+const t = a < b | c > (d);
+f<A | B>(x);
+
+---
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      (identifier)
+      (binary_expression
+        (binary_expression
+          (identifier)
+          (number))
+        (binary_expression
+          (identifier)
+          (parenthesized_expression
+            (binary_expression
+              (identifier)
+              (number)))))))
+  (lexical_declaration
+    (variable_declarator
+      (identifier)
+      (binary_expression
+        (binary_expression
+          (identifier)
+          (identifier))
+        (binary_expression
+          (identifier)
+          (parenthesized_expression
+            (identifier))))))
+  (lexical_declaration
+    (variable_declarator
+      (identifier)
+      (call_expression
+        (identifier)
+        (type_arguments
+          (union_type
+            (type_identifier)
+            (type_identifier)))
+        (arguments
+          (identifier)))))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (type_arguments
+        (union_type
+          (type_identifier)
+          (type_identifier)))
+      (arguments
+        (identifier)))))
+
+==========================================
+Leading union and intersection operators start a whole type (fork.23)
+==========================================
+
+type T = | A | B;
+type U = & A & B;
+type V = A | & B & C;
+type W = & A | B;
+type X = | A extends B ? C : D;
+let x: | A = y as | A;
+
+---
+
+(program
+  (type_alias_declaration
+    (type_identifier)
+    (union_type
+      (union_type
+        (type_identifier))
+      (type_identifier)))
+  (type_alias_declaration
+    (type_identifier)
+    (intersection_type
+      (intersection_type
+        (type_identifier))
+      (type_identifier)))
+  (type_alias_declaration
+    (type_identifier)
+    (union_type
+      (type_identifier)
+      (intersection_type
+        (intersection_type
+          (type_identifier))
+        (type_identifier))))
+  (type_alias_declaration
+    (type_identifier)
+    (union_type
+      (intersection_type
+        (type_identifier))
+      (type_identifier)))
+  (type_alias_declaration
+    (type_identifier)
+    (conditional_type
+      (union_type
+        (type_identifier))
+      (type_identifier)
+      (type_identifier)
+      (type_identifier)))
+  (lexical_declaration
+    (variable_declarator
+      (identifier)
+      (type_annotation
+        (union_type
+          (type_identifier)))
+      (as_expression
+        (identifier)
+        (union_type
+          (type_identifier))))))
+
+==========================================
+Class field, then a generator method on the next line (fork.23)
+==========================================
+
+class C {
+  p
+  *a() {}
+  q: number
+  *b() {}
+  r = s
+  * t
+  static
+  *c() {}
+}
+
+---
+
+(program
+  (class_declaration
+    (type_identifier)
+    (class_body
+      (public_field_definition
+        (property_identifier))
+      (method_definition
+        (property_identifier)
+        (formal_parameters)
+        (statement_block))
+      (public_field_definition
+        (property_identifier)
+        (type_annotation
+          (predefined_type)))
+      (method_definition
+        (property_identifier)
+        (formal_parameters)
+        (statement_block))
+      (public_field_definition
+        (property_identifier)
+        (binary_expression
+          (identifier)
+          (identifier)))
+      (method_definition
+        (property_identifier)
+        (formal_parameters)
+        (statement_block)))))

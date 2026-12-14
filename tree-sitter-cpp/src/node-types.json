@@ -276,6 +276,10 @@
         "named": true
       },
       {
+        "type": "operator_name",
+        "named": true
+      },
+      {
         "type": "parameter_pack_expansion",
         "named": true
       },
@@ -587,6 +591,10 @@
           "named": true
         },
         {
+          "type": "macro_modifier",
+          "named": true
+        },
+        {
           "type": "noexcept",
           "named": true
         },
@@ -736,6 +744,10 @@
         {
           "type": "attribute_declaration",
           "named": true
+        },
+        {
+          "type": "macro_modifier",
+          "named": true
         }
       ]
     }
@@ -800,6 +812,10 @@
       "types": [
         {
           "type": "argument_list",
+          "named": true
+        },
+        {
+          "type": "attribute",
           "named": true
         },
         {
@@ -1730,6 +1746,10 @@
         "required": true,
         "types": [
           {
+            "type": "dependent_type",
+            "named": true
+          },
+          {
             "type": "primitive_type",
             "named": true
           },
@@ -2288,6 +2308,10 @@
         "required": false,
         "types": [
           {
+            "type": "macro_type_specifier",
+            "named": true
+          },
+          {
             "type": "type_specifier",
             "named": true
           }
@@ -2715,11 +2739,23 @@
           "named": true
         },
         {
+          "type": "preproc_def",
+          "named": true
+        },
+        {
+          "type": "preproc_function_def",
+          "named": true
+        },
+        {
           "type": "preproc_if",
           "named": true
         },
         {
           "type": "preproc_ifdef",
+          "named": true
+        },
+        {
+          "type": "preproc_include",
           "named": true
         }
       ]
@@ -2777,6 +2813,10 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "macro_type_specifier",
+            "named": true
+          },
           {
             "type": "type_specifier",
             "named": true
@@ -3022,6 +3062,10 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "macro_type_specifier",
+            "named": true
+          },
           {
             "type": "type_specifier",
             "named": true
@@ -3521,6 +3565,10 @@
         "required": true,
         "types": [
           {
+            "type": "macro_type_specifier",
+            "named": true
+          },
+          {
             "type": "type_specifier",
             "named": true
           }
@@ -3705,6 +3753,10 @@
           "named": true
         },
         {
+          "type": "macro_modifier",
+          "named": true
+        },
+        {
           "type": "noexcept",
           "named": true
         },
@@ -3775,6 +3827,10 @@
         "multiple": false,
         "required": false,
         "types": [
+          {
+            "type": "macro_type_specifier",
+            "named": true
+          },
           {
             "type": "type_specifier",
             "named": true
@@ -4138,6 +4194,16 @@
           }
         ]
       }
+    },
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "macro_modifier",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -4742,6 +4808,32 @@
     }
   },
   {
+    "type": "macro_type_specifier",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "type": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "type_descriptor",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "module_declaration",
     "named": true,
     "fields": {
@@ -5124,6 +5216,10 @@
         "required": true,
         "types": [
           {
+            "type": "macro_type_specifier",
+            "named": true
+          },
+          {
             "type": "type_specifier",
             "named": true
           }
@@ -5164,13 +5260,28 @@
   {
     "type": "operator_name",
     "named": true,
-    "fields": {},
+    "fields": {
+      "type": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "type_specifier",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
           "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "type_qualifier",
           "named": true
         }
       ]
@@ -5186,6 +5297,10 @@
         "types": [
           {
             "type": "_declarator",
+            "named": true
+          },
+          {
+            "type": "abstract_pointer_declarator",
             "named": true
           },
           {
@@ -5212,6 +5327,10 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "macro_type_specifier",
+            "named": true
+          },
           {
             "type": "type_specifier",
             "named": true
@@ -5298,6 +5417,10 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "macro_type_specifier",
+            "named": true
+          },
           {
             "type": "type_specifier",
             "named": true
@@ -7459,6 +7582,10 @@
         "required": false,
         "types": [
           {
+            "type": "macro_type_specifier",
+            "named": true
+          },
+          {
             "type": "type_specifier",
             "named": true
           }
@@ -7534,6 +7661,10 @@
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "call_expression",
+          "named": true
+        },
         {
           "type": "optional_parameter_declaration",
           "named": true
@@ -8284,6 +8415,10 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "macro_type_specifier",
+            "named": true
+          },
           {
             "type": "type_specifier",
             "named": true

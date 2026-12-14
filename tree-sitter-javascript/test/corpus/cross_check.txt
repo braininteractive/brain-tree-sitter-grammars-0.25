@@ -681,3 +681,53 @@ async function f() { await /=/g; g(await /=/g); }
               (regex
                 pattern: (regex_pattern)
                 flags: (regex_flags)))))))))
+
+==========================================
+Class field without initializer, then a generator or computed member on the next line (fork.23)
+==========================================
+
+class C {
+  p
+  *a() {}
+  q
+  [k] = 1
+  r = s
+  [0]
+  static
+  *b() {}
+  get
+  [c]() {}
+}
+
+---
+
+(program
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      member: (field_definition
+        property: (property_identifier))
+      member: (method_definition
+        name: (property_identifier)
+        parameters: (formal_parameters)
+        body: (statement_block))
+      member: (field_definition
+        property: (property_identifier))
+      member: (field_definition
+        property: (computed_property_name
+          (identifier))
+        value: (number))
+      member: (field_definition
+        property: (property_identifier)
+        value: (subscript_expression
+          object: (identifier)
+          index: (number)))
+      member: (method_definition
+        name: (property_identifier)
+        parameters: (formal_parameters)
+        body: (statement_block))
+      member: (method_definition
+        name: (computed_property_name
+          (identifier))
+        parameters: (formal_parameters)
+        body: (statement_block)))))

@@ -56,6 +56,7 @@ enum TokenType {
     OPAQUE_EXPANSION_BODY,
     HEREDOC_BACKGROUND_END,
     TILDE_EXPANSION,
+    ASSIGNMENT_WORD,
 };
 
 typedef Array(char) String;
@@ -962,7 +963,8 @@ static inline bool tilde_expansion_valid(const bool *valid_symbols) {
            !valid_symbols[EXPANSION_WORD];
 }
 
-static bool scan_tilde_expansion(Scanner *scanner, TSLexer *lexer, bool in_assignment) {
+// Reads a tilde-prefix from its `~` and tells whether it ends where bash ends one.
+static bool scan_tilde_prefix(Scanner *scanner, TSLexer *lexer, bool in_assignment) {
     advance(lexer);
     if (lexer->lookahead == '+' || lexer->lookahead == '-') {
         advance(lexer);
@@ -976,13 +978,62 @@ static bool scan_tilde_expansion(Scanner *scanner, TSLexer *lexer, bool in_assig
         }
     }
     int32_t c = lexer->lookahead;
-    if (c == '/' || (c == ':' && in_assignment) || lexer->eof(lexer) || iswspace(c) || c == ';' || c == '&' ||
-        c == '|' || c == ')' || c == '<' || c == '>' || (c == '`' && scanner->backtick_depth > 0)) {
+    return c == '/' || (c == ':' && in_assignment) || lexer->eof(lexer) || iswspace(c) || c == ';' || c == '&' ||
+           c == '|' || c == ')' || c == '<' || c == '>' || (c == '`' && scanner->backtick_depth > 0);
+}
+
+static bool scan_tilde_expansion(Scanner *scanner, TSLexer *lexer, bool in_assignment) {
+    if (scan_tilde_prefix(scanner, lexer, in_assignment)) {
         lexer->mark_end(lexer);
         lexer->result_symbol = TILDE_EXPANSION;
         return true;
     }
     return false;
+}
+
+// Fork addition (fork.23): in the value of an assignment bash also expands a
+// tilde-prefix after each `:` (`PATH=~/bin:~/x`, `x=a:~/b`). Where a part of
+// the value starts with a word character, this reads the word there (a
+// tilde-prefix first, where one may start the value) and gives
+// `_assignment_word` up to the last `:` that a valid tilde-prefix follows. A
+// word without one is left to the grammar (false); an escaped `:` or `~`
+// (`a\:~/b`, `a:\~/b`) is no such `:`.
+static bool scan_assignment_word(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
+    int32_t c = lexer->lookahead;
+    if (c == '~' && valid_symbols[TILDE_EXPANSION] && scan_tilde_prefix(scanner, lexer, true)) {
+        lexer->mark_end(lexer);
+        lexer->result_symbol = TILDE_EXPANSION;
+        return true;
+    }
+    bool found = false;
+    while (!lexer->eof(lexer)) {
+        c = lexer->lookahead;
+        if (c == ':') {
+            advance(lexer);
+            if (lexer->lookahead == '~') {
+                lexer->mark_end(lexer);
+                if (scan_tilde_prefix(scanner, lexer, true)) {
+                    found = true;
+                    break;
+                }
+            }
+        } else if (c == '\\') {
+            advance(lexer);
+            if (lexer->eof(lexer) || lexer->lookahead == '\r' || lexer->lookahead == '\n') {
+                return false;
+            }
+            advance(lexer);
+        } else if (is_word_delimiter(c) || iswspace(c)) {
+            break;
+        } else {
+            advance(lexer);
+        }
+    }
+    if (!found) {
+        return false;
+    }
+    lexer->result_symbol = ASSIGNMENT_WORD;
+    return true;
 }
 
 static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
@@ -1161,6 +1212,20 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
         if (iswspace(lexer->lookahead) || lexer->eof(lexer) || lexer->lookahead == ';' || lexer->lookahead == '&') {
             lexer->result_symbol = EMPTY_VALUE;
             return true;
+        }
+    }
+
+    // Fork addition (fork.23): a part of an assignment value, and the
+    // tilde-prefix after the `:` that ends `_assignment_word` (see
+    // `_assignment_concatenation` in grammar.js).
+    if (!in_error_recovery(valid_symbols)) {
+        int32_t c = lexer->lookahead;
+        if (valid_symbols[ASSIGNMENT_WORD] && !lexer->eof(lexer) && c != '#' && !is_word_delimiter(c) &&
+            !iswspace(c)) {
+            return scan_assignment_word(scanner, lexer, valid_symbols);
+        }
+        if (valid_symbols[TILDE_EXPANSION] && !valid_symbols[WORD] && lexer->lookahead == '~') {
+            return scan_tilde_expansion(scanner, lexer, true);
         }
     }
 

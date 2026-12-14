@@ -1,0 +1,302 @@
+================================================================================
+Annotation macro before a declaration whose type is a qualified name (fork)
+================================================================================
+
+struct S { EXPORT ns::Type member; };
+void f() {
+  UNUSED std::size_t count;
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (struct_specifier
+    name: (type_identifier)
+    body: (field_declaration_list
+      (field_declaration
+        (macro_modifier
+          name: (identifier))
+        type: (qualified_identifier
+          scope: (namespace_identifier)
+          name: (type_identifier))
+        declarator: (field_identifier))))
+  (function_definition
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list))
+    body: (compound_statement
+      (declaration
+        (macro_modifier
+          name: (identifier))
+        type: (qualified_identifier
+          scope: (namespace_identifier)
+          name: (type_identifier))
+        declarator: (identifier)))))
+
+================================================================================
+Annotation macro after the parameters of a function (fork)
+================================================================================
+
+void lock(int n) EXCLUDES(mu);
+void run(int n) EXCLUDES(mu) { n++; }
+struct S {
+  int get() const REQUIRES(mu) { return v; }
+};
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          type: (primitive_type)
+          declarator: (identifier)))
+      (macro_modifier
+        name: (identifier)
+        arguments: (argument_list
+          (identifier)))))
+  (function_definition
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          type: (primitive_type)
+          declarator: (identifier)))
+      (macro_modifier
+        name: (identifier)
+        arguments: (argument_list
+          (identifier))))
+    body: (compound_statement
+      (expression_statement
+        (update_expression
+          argument: (identifier)))))
+  (struct_specifier
+    name: (type_identifier)
+    body: (field_declaration_list
+      (function_definition
+        type: (primitive_type)
+        declarator: (function_declarator
+          declarator: (field_identifier)
+          parameters: (parameter_list)
+          (type_qualifier)
+          (macro_modifier
+            name: (identifier)
+            arguments: (argument_list
+              (identifier))))
+        body: (compound_statement
+          (return_statement
+            (identifier)))))))
+
+================================================================================
+Annotation macro before a constructor or a conversion function in a class body (fork)
+================================================================================
+
+struct node {
+  CONSTEXPR node(int a) : v(a) {}
+  CONSTEXPR operator const char*() const { return name; }
+};
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (struct_specifier
+    name: (type_identifier)
+    body: (field_declaration_list
+      (function_definition
+        (macro_modifier
+          name: (identifier))
+        declarator: (function_declarator
+          declarator: (identifier)
+          parameters: (parameter_list
+            (parameter_declaration
+              type: (primitive_type)
+              declarator: (identifier))))
+        (field_initializer_list
+          (field_initializer
+            (field_identifier)
+            (argument_list
+              (identifier))))
+        body: (compound_statement))
+      (function_definition
+        (macro_modifier
+          name: (identifier))
+        declarator: (operator_cast
+          (type_qualifier)
+          type: (primitive_type)
+          declarator: (abstract_pointer_declarator
+            declarator: (abstract_function_declarator
+              parameters: (parameter_list)
+              (type_qualifier))))
+        body: (compound_statement
+          (return_statement
+            (identifier)))))))
+
+================================================================================
+Macro call as a template parameter (fork)
+================================================================================
+
+template <typename T, REQUIRES(std::is_integral<T>::value)>
+void f(T);
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (template_declaration
+    parameters: (template_parameter_list
+      (type_parameter_declaration
+        (type_identifier))
+      (parameter_declaration
+        type: (type_identifier)
+        declarator: (abstract_function_declarator
+          parameters: (parameter_list
+            (parameter_declaration
+              type: (qualified_identifier
+                scope: (namespace_identifier)
+                name: (qualified_identifier
+                  scope: (template_type
+                    name: (type_identifier)
+                    arguments: (template_argument_list
+                      (type_descriptor
+                        type: (type_identifier))))
+                  name: (type_identifier))))))))
+    (declaration
+      type: (primitive_type)
+      declarator: (function_declarator
+        declarator: (identifier)
+        parameters: (parameter_list
+          (parameter_declaration
+            type: (type_identifier)))))))
+
+================================================================================
+Macro between if and its condition (fork)
+================================================================================
+
+void f(bool b) {
+  if CONSTEXPR_IF (b) g();
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          type: (primitive_type)
+          declarator: (identifier))))
+    body: (compound_statement
+      (if_statement
+        (macro_modifier
+          name: (identifier))
+        condition: (condition_clause
+          value: (identifier))
+        consequence: (expression_statement
+          (call_expression
+            function: (identifier)
+            arguments: (argument_list)))))))
+
+================================================================================
+Macro calls with keyword type arguments at file level (fork)
+================================================================================
+
+DEFINE_PAIR(unsigned char, long long);
+REGISTER(bench, int)->Arg(8);
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (expression_statement
+    (call_expression
+      function: (identifier)
+      arguments: (argument_list)))
+  (expression_statement
+    (call_expression
+      function: (field_expression
+        argument: (call_expression
+          function: (identifier)
+          arguments: (argument_list
+            (identifier)
+            (type_descriptor
+              type: (primitive_type))))
+        field: (field_identifier))
+      arguments: (argument_list
+        (number_literal)))))
+
+================================================================================
+Scoped attribute name as a macro argument in a condition (fork)
+================================================================================
+
+#if HAS_ATTRIBUTE(gnu::always_inline)
+int a;
+#endif
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (preproc_if
+    condition: (call_expression
+      function: (identifier)
+      arguments: (argument_list
+        (attribute
+          prefix: (identifier)
+          name: (identifier))))
+    (declaration
+      type: (primitive_type)
+      declarator: (identifier))))
+
+================================================================================
+Annotation macro after the name in an alias declaration (fork)
+================================================================================
+
+using Old DEPRECATED("use New") = int;
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (alias_declaration
+    name: (type_identifier)
+    (macro_modifier
+      name: (identifier)
+      arguments: (argument_list
+        (string_literal
+          (string_content))))
+    type: (type_descriptor
+      type: (primitive_type))))
+
+================================================================================
+Macro that expands to a type, after a qualifier or a storage class (fork)
+================================================================================
+
+int f(const ElfW(Sym) *symbol);
+static ElfW(Addr) base;
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          (type_qualifier)
+          type: (macro_type_specifier
+            name: (identifier)
+            type: (type_descriptor
+              type: (type_identifier)))
+          declarator: (pointer_declarator
+            declarator: (identifier))))))
+  (declaration
+    (storage_class_specifier)
+    type: (macro_type_specifier
+      name: (identifier)
+      type: (type_descriptor
+        type: (type_identifier)))
+    declarator: (identifier)))

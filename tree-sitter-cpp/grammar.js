@@ -84,6 +84,8 @@ module.exports = grammar(C, {
   conflicts: $ => [
     // fork: `typedef int C::*p;`
     [$._type_declarator, $.template_type],
+    // fork: `const EW(Sym) *p` (a macro type) or `const T (*p)(int)`
+    [$.type_specifier, $._macro_type_name],
     // C
     [$.type_specifier, $._declarator],
     [$.type_specifier, $.expression],
@@ -317,10 +319,20 @@ module.exports = grammar(C, {
     ),
     // fork: a struct/union/enum type as a macro argument; not `unsigned`/`long` (C++ casts
     // `unsigned(x)`, `long(x)` keep their reading)
-    _struct_type_argument: $ => seq(
-      field('type', choice($.struct_specifier, $.union_specifier, $.enum_specifier)),
-      repeat($.type_qualifier),
-      field('declarator', optional($._abstract_declarator)),
+    _struct_type_argument: $ => choice(
+      seq(
+        field('type', choice($.struct_specifier, $.union_specifier, $.enum_specifier)),
+        repeat($.type_qualifier),
+        field('declarator', optional($._abstract_declarator)),
+      ),
+      // fork: a keyword type, `BENCH(f, int)->Range(0, 1)`, `CHECK(char*, p)`, only where nothing
+      // else parses (`int (A::*f)(int);` stays a declaration; `int(x)` stays a functional cast: no
+      // function declarator here)
+      prec.dynamic(-20, seq(
+        field('type', $.primitive_type),
+        repeat($.type_qualifier),
+        field('declarator', optional(choice($.abstract_pointer_declarator, $.abstract_reference_declarator))),
+      )),
     ),
 
     // fork: a namespace body may hold bare macro lines, `ABSL_NAMESPACE_BEGIN`, `U_NAMESPACE_USE`
@@ -330,6 +342,15 @@ module.exports = grammar(C, {
     // fork: not the C grammar's well-known annotation macros with arguments (`__printf(1, 2)`):
     // in C++ that form would change how ambiguous template arguments resolve elsewhere
     _macro_modifier_name: $ => field('name', $.identifier),
+    // (after a function's parameters, `(` after the name opens its arguments)
+    macro_modifier: (_, original) => prec.right(original),
+    // fork: an annotation macro before a declaration whose type is a qualified name,
+    // `EXPORT ns::T x;` (after a type `EXPORT`, the qualified name would be a declarator that
+    // another name cannot follow)
+    _leading_macro_type: ($, original) => choice(
+      original,
+      alias($.qualified_type_identifier, $.qualified_identifier),
+    ),
 
     _namespace_body: $ => seq(
       '{',
@@ -461,6 +482,26 @@ module.exports = grammar(C, {
       'virtual',
     ),
 
+    // fork: the C grammar's macro that expands to a type, after a qualifier or a storage class,
+    // `const EW(Sym) *symbol`, `static ElfW(Addr) base;` (first in a declaration, `F(T) *x` is also
+    // a call). Its name is reduced on its own, so that `static T (*fp)(int);` keeps both readings
+    // until one fails (the right-associative `type_specifier` would otherwise always take `(`).
+    _declaration_specifiers: ($, original) => choice(
+      original,
+      prec.dynamic(-1, prec.right(seq(
+        repeat1($._declaration_modifiers),
+        field('type', alias($._macro_type_call, $.macro_type_specifier)),
+        repeat($._declaration_modifiers),
+      ))),
+    ),
+    _macro_type_call: $ => prec.dynamic(-1, seq(
+      field('name', $._macro_type_name),
+      '(',
+      field('type', $.type_descriptor),
+      ')',
+    )),
+    _macro_type_name: $ => $.identifier,
+
     explicit_function_specifier: $ => choice(
       'explicit',
       prec(PREC.CALL, seq(
@@ -521,6 +562,8 @@ module.exports = grammar(C, {
       'typename',
       $.type_specifier,
     ))),
+    // (in a requirement body, `typename T::x` starts a type requirement)
+    _dependent_class_type: $ => prec(-1, seq('typename', alias($.qualified_type_identifier, $.qualified_identifier))),
 
     // Declarations
 
@@ -609,6 +652,9 @@ module.exports = grammar(C, {
         $.variadic_type_parameter_declaration,
         $.optional_type_parameter_declaration,
         $.template_template_parameter_declaration,
+        // fork: a macro that expands to a parameter, `ENABLE_IF(std::is_integral_v<T>)`, read as
+        // the call it is written as, where nothing else parses
+        prec.dynamic(-15, $.call_expression),
       )),
       alias(token(prec(1, '>')), '>'),
     ),
@@ -660,7 +706,12 @@ module.exports = grammar(C, {
 
     optional_parameter_declaration: $ => seq(
       $._declaration_specifiers,
-      field('declarator', optional(choice($._declarator, $.abstract_reference_declarator))),
+      // fork: also an unnamed pointer, `std::enable_if_t<C, int>* = nullptr`, `void f(int* = 0)`
+      field('declarator', optional(choice(
+        $._declarator,
+        $.abstract_reference_declarator,
+        $.abstract_pointer_declarator,
+      ))),
       '=',
       // fork: `const T &x = {}` takes a braced default
       field('default_value', choice($.expression, $.initializer_list)),
@@ -732,6 +783,7 @@ module.exports = grammar(C, {
       alias($.constructor_or_destructor_declaration, $.declaration),
       alias($.operator_cast_definition, $.function_definition),
       alias($.operator_cast_declaration, $.declaration),
+      alias($._macro_constructor_definition, $.function_definition), // fork
       $.friend_declaration,
       seq($.access_specifier, ':'),
       // fork: Qt's `signals:`, `public slots:`, `Q_SIGNALS:`, `private Q_SLOTS:`
@@ -824,6 +876,26 @@ module.exports = grammar(C, {
         $.pure_virtual_clause,
       ),
     ),
+
+    // fork: an annotation macro before a constructor or a conversion function defined in a class
+    // body, `CONSTEXPR node(int a) : v(a) {}`, `EXPORT operator const char*() const { ... }`, only
+    // where nothing else parses (`T f(int) {` keeps its return type)
+    _macro_constructor_definition: $ => prec.dynamic(-20, seq(
+      repeat($._constructor_specifiers),
+      $._leading_macro_modifier,
+      repeat($._constructor_specifiers),
+      choice(
+        seq(
+          field('declarator', $.function_declarator),
+          optional($.field_initializer_list),
+          field('body', $.compound_statement),
+        ),
+        seq(
+          field('declarator', $.operator_cast),
+          field('body', $.compound_statement),
+        ),
+      ),
+    )),
 
     constructor_or_destructor_declaration: $ => seq(
       repeat($._constructor_specifiers),
@@ -982,6 +1054,16 @@ module.exports = grammar(C, {
       choice(
         seq(repeat1($.attribute_specifier), repeat($.attribute_declaration)),
         seq(repeat($.attribute_specifier), repeat1($.attribute_declaration)),
+        // fork: annotation macros after the parameters, which the preprocessor turns into
+        // attributes or into nothing, `void f(int n) LOCKS_EXCLUDED(mu);`, `int g() const NOEXCEPT {`
+        // (one, only where nothing else parses: `DECLARE(Matrix)` / `Matrix() = default;`,
+        // `SET_NAME(A)` / `SET_SIZE(A)` / `bool f() const;` keep their member macro lines)
+        prec.dynamic(-40, seq(
+          repeat($.attribute_specifier),
+          $.macro_modifier,
+          repeat($.attribute_specifier),
+          repeat($.attribute_declaration),
+        )),
       ),
     )),
 
@@ -1094,8 +1176,10 @@ module.exports = grammar(C, {
       repeat($.attribute_declaration),
       'using',
       optional(choice('namespace', 'enum')),
-      // fork: C++17 `using A::f, B::g;` and `using Ts::operator()...;`
+      // fork: C++17 `using A::f, B::g;` and `using Ts::operator()...;`, and a dependent type
+      // named in a class, `using typename B::value_type;`
       commaSep1(seq(
+        optional('typename'),
         choice(
           $.identifier,
           $.qualified_identifier,
@@ -1109,7 +1193,8 @@ module.exports = grammar(C, {
     alias_declaration: $ => seq(
       'using',
       field('name', $._type_identifier),
-      repeat($.attribute_declaration),
+      // fork: also annotation macros, `using T ABSL_DEPRECATED("x") = int;`
+      repeat(choice($.attribute_declaration, $.macro_modifier)),
       '=',
       field('type', $.type_descriptor),
       ';',
@@ -1187,7 +1272,8 @@ module.exports = grammar(C, {
       'if',
       choice(
         seq(
-          optional('constexpr'),
+          // fork: or a macro that stands for `constexpr` or for nothing, `if CONSTEXPR (x)`
+          optional(choice('constexpr', alias($._macro_modifier_name, $.macro_modifier))),
           field('condition', $.condition_clause),
           field('consequence', $.statement),
         ),
@@ -1307,6 +1393,8 @@ module.exports = grammar(C, {
       $.user_defined_literal,
       $.fold_expression,
       $.reflect_expression,
+      // fork: an operator function named by itself, `operator++();`, `operator()(x)` in a member
+      $.operator_name,
       $.splice_expression,
     ),
 
@@ -1403,9 +1491,21 @@ module.exports = grammar(C, {
         $.template_method,
         alias($.dependent_field_identifier, $.dependent_name),
         $.operator_name,
+        alias($._conversion_function_name, $.operator_name), // fork
         $.splice_expression,
       )),
     ),
+
+    // fork: a conversion function named in a member access, `a.operator int()`,
+    // `p->operator const char*()`: a type and pointer or reference operators ([class.conv.fct]),
+    // never a parameter list of its own
+    _conversion_function_name: $ => prec.right(seq(
+      'operator',
+      repeat($.type_qualifier),
+      field('type', $.type_specifier),
+      repeat($.type_qualifier),
+      repeat(choice('*', '&', '&&')),
+    )),
 
     type_requirement: $ => seq('typename', $._class_name),
 
@@ -1667,7 +1767,10 @@ module.exports = grammar(C, {
         field('type', choice(
           $._class_name,
           $.primitive_type,
-          seq(optional('typename'), $.splice_type_specifier))),
+          seq(optional('typename'), $.splice_type_specifier),
+          // fork: a dependent class type, `typename T::tag{}`
+          alias($._dependent_class_type, $.dependent_type),
+        )),
         field('value', $.initializer_list),
       ),
     ),
@@ -1695,6 +1798,7 @@ module.exports = grammar(C, {
         alias($.qualified_field_identifier, $.qualified_identifier),
         $.template_method,
         prec.dynamic(2, $._field_identifier),
+        $.destructor_name, // fork: an explicit destructor call, `p->A::~A()`
       )),
     ),
 

@@ -175,6 +175,9 @@ module.exports = grammar({
     $._heredoc_background_end,
     // Fork addition (fork.21): a tilde-prefix that bash expands (see `_literal`).
     $.tilde_expansion,
+    // Fork addition (fork.23): the text of an assignment value up to a `:` that
+    // a tilde-prefix follows (see `_assignment_concatenation`).
+    $._assignment_word,
   ],
 
   extras: $ => [
@@ -995,7 +998,9 @@ module.exports = grammar({
         '+=',
       ),
       field('value', choice(
-        $._literal,
+        // Fork change (fork.23): as `_literal`, with the tilde-prefixes that
+        // follow a `:` (see `_assignment_concatenation`).
+        $._assignment_literal,
         $.array,
         $._empty_value,
         alias($._comment_word, $.word),
@@ -1003,6 +1008,44 @@ module.exports = grammar({
         alias($._bare_dollar, '$'),
       )),
     ),
+
+    // Fork addition (fork.23): bash expands a tilde-prefix in the value of an
+    // assignment also after each `:` (bash manual, Tilde Expansion), so
+    // `PATH=~/bin:~/x` and `x=a:~/b` hold a `tilde_expansion` after the `:`.
+    // The scanner gives `_assignment_word`, the text up to such a `:`, only
+    // where a valid tilde-prefix follows it; any other value is a word as in
+    // `_literal`, and outside assignments (`echo a:~/b`) nothing changes.
+    _assignment_literal: $ => choice(
+      alias($._assignment_concatenation, $.concatenation),
+      $._primary_expression,
+      $.tilde_expansion,
+      alias($._special_characters, $.word),
+    ),
+
+    _assignment_concatenation: $ => prec(-1, choice(
+      seq(
+        choice(
+          $._primary_expression,
+          alias($._any_special_character, $.word),
+          $.tilde_expansion,
+        ),
+        repeat1(seq(choice($._concat, alias(/`\s*`/, '``')), $._assignment_part)),
+      ),
+      seq(
+        $._colon_tilde_expansion,
+        repeat(seq(choice($._concat, alias(/`\s*`/, '``')), $._assignment_part)),
+      ),
+    )),
+
+    _assignment_part: $ => choice(
+      $._primary_expression,
+      alias($._any_special_character, $.word),
+      alias($._comment_word, $.word),
+      alias($._bare_dollar, '$'),
+      $._colon_tilde_expansion,
+    ),
+
+    _colon_tilde_expansion: $ => seq(alias($._assignment_word, $.word), $.tilde_expansion),
 
     variable_assignments: $ => prec.dynamic(1, seq($.variable_assignment, repeat1($.variable_assignment))),
 

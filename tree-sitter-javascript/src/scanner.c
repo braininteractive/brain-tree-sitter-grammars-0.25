@@ -18,6 +18,8 @@ enum TokenType {
     SINGLE_STRING_FRAGMENT,
     IMPORT_ATTRIBUTE_FOLLOWS,
     LET_BINDING,
+    FIELD_NAME_END,
+    PROPERTY_NAME_FOLLOWS,
 };
 
 void *tree_sitter_javascript_external_scanner_create() { return NULL; }
@@ -193,6 +195,8 @@ typedef struct {
     bool await_operand;    // right after `await`
     bool attribute_follows; // after a module specifier, where import attributes may follow
     bool let_binding;      // right after the `let` of a declaration
+    bool field_name_end;   // right after the name of a class field (fork.23)
+    bool property_name_follows; // where a property name may start (fork.23)
 } AsiContext;
 
 // Fork addition (fork.21): the decision after a `/` that opens no comment, at the start of the
@@ -354,6 +358,17 @@ static bool scan_automatic_semicolon(TSLexer *lexer, bool comment_condition, boo
             default:
                 break;
         }
+    }
+
+    // Fork addition (fork.23): after the name of a class field, `*` (a generator method) and `[` (a
+    // computed name) cannot continue the field: they start the next member (`p` + line break +
+    // `*a() {}` or `[k] = 1`). After `static`, `get` or `set`, which may also be a field's name, a
+    // name may follow on the next line, so the member goes on (`static` + line break + `*a() {}`).
+    // Both are known only right after the name token: after a reused field, no semicolon is
+    // inserted here, so the parser breaks the field down and asks again after its name.
+    if (context->field_name_end && !context->property_name_follows &&
+        (lexer->lookahead == '*' || lexer->lookahead == '[')) {
+        return true;
     }
 
     switch (lexer->lookahead) {
@@ -687,6 +702,8 @@ bool tree_sitter_javascript_external_scanner_scan(void *payload, TSLexer *lexer,
             .await_operand = valid_symbols[AWAIT_OPERAND],
             .attribute_follows = valid_symbols[IMPORT_ATTRIBUTE_FOLLOWS],
             .let_binding = valid_symbols[LET_BINDING],
+            .field_name_end = valid_symbols[FIELD_NAME_END],
+            .property_name_follows = valid_symbols[PROPERTY_NAME_FOLLOWS],
         };
         bool ret = scan_automatic_semicolon(
             lexer, !valid_symbols[LOGICAL_OR],

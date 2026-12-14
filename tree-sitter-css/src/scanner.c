@@ -11,12 +11,12 @@ enum TokenType {
     UNQUOTED_URL,
     EXPRESSION_NAME,
     EXPRESSION_BODY,
-    SLASH_BEFORE_CALL,
     HASH_HACK_PROPERTY_NAME,
     IF_NAME,
     WILDCARD_IDENTIFIER,
     AMBIGUOUS_COLON,
     UNIT,
+    MATH_FUNCTION_NAME,
 };
 
 static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
@@ -99,16 +99,38 @@ static bool scan_unit(TSLexer *lexer) {
     return true;
 }
 
-// `url(` / `expression(`: the function name, matched without case, when an
-// opening parenthesis follows immediately.
+// Fork addition (fork.23): the math functions of CSS Values 4 ("Mathematical
+// Expressions"), and the prefixed `calc` of older engines.
+static const char *const MATH_FUNCTIONS[] = {
+    "calc", "min",  "max",  "clamp", "round", "mod",   "rem", "sin", "cos",  "tan", "asin",
+    "acos", "atan", "atan2", "pow",  "sqrt",  "hypot", "log", "exp", "abs", "sign", NULL,
+};
+
+static bool is_math_function(const char *name) {
+    if (strncmp(name, "-webkit-", 8) == 0) {
+        return strcmp(name + 8, "calc") == 0;
+    }
+    if (strncmp(name, "-moz-", 5) == 0) {
+        return strcmp(name + 5, "calc") == 0;
+    }
+    for (const char *const *f = MATH_FUNCTIONS; *f; f++) {
+        if (strcmp(name, *f) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// `url(` / `expression(` / `if(` / a math function: the function name, matched
+// without case, when an opening parenthesis follows immediately.
 static bool scan_raw_function_name(TSLexer *lexer, const bool *valid_symbols) {
     static const char URL[] = "url";
     static const char EXPRESSION[] = "expression";
     static const char IF[] = "if";
-    char name[11];
+    char name[16];
     unsigned length = 0;
     while (length < sizeof(name) - 1 && lexer->lookahead < 128 &&
-           (iswalpha(lexer->lookahead) || lexer->lookahead == '-' || lexer->lookahead == '_')) {
+           (iswalnum(lexer->lookahead) || lexer->lookahead == '-' || lexer->lookahead == '_')) {
         name[length++] = (char)towlower(lexer->lookahead);
         advance(lexer);
     }
@@ -127,6 +149,10 @@ static bool scan_raw_function_name(TSLexer *lexer, const bool *valid_symbols) {
     }
     if (valid_symbols[IF_NAME] && length == sizeof(IF) - 1 && memcmp(name, IF, length) == 0) {
         lexer->result_symbol = IF_NAME;
+        return true;
+    }
+    if (valid_symbols[MATH_FUNCTION_NAME] && is_math_function(name)) {
+        lexer->result_symbol = MATH_FUNCTION_NAME;
         return true;
     }
     return false;
@@ -164,26 +190,6 @@ static bool scan_hash_hack_property_name(TSLexer *lexer) {
         }
     }
     lexer->result_symbol = HASH_HACK_PROPERTY_NAME;
-    return true;
-}
-
-// `/` followed by `name(`: the division operator before a function call.
-static bool scan_slash_before_call(TSLexer *lexer) {
-    advance(lexer);
-    lexer->mark_end(lexer);
-    if (lexer->lookahead == '-') {
-        advance(lexer);
-    }
-    if (!(iswalpha(lexer->lookahead) || lexer->lookahead == '_' || lexer->lookahead == '-')) {
-        return false;
-    }
-    while (iswalnum(lexer->lookahead) || lexer->lookahead == '-' || lexer->lookahead == '_') {
-        advance(lexer);
-    }
-    if (lexer->lookahead != '(') {
-        return false;
-    }
-    lexer->result_symbol = SLASH_BEFORE_CALL;
     return true;
 }
 
@@ -271,16 +277,14 @@ bool tree_sitter_css_external_scanner_scan(void *payload, TSLexer *lexer, const 
     }
 
     if ((valid_symbols[URL_NAME] || valid_symbols[EXPRESSION_NAME] || valid_symbols[IF_NAME] ||
-         valid_symbols[SLASH_BEFORE_CALL]) &&
+         valid_symbols[MATH_FUNCTION_NAME]) &&
         !valid_symbols[DESCENDANT_OP] && !valid_symbols[PSEUDO_CLASS_SELECTOR_COLON]) {
         while (iswspace(lexer->lookahead)) {
             skip(lexer);
         }
-        if (lexer->lookahead == '/') {
-            return valid_symbols[SLASH_BEFORE_CALL] && scan_slash_before_call(lexer);
-        }
         int32_t c = towlower(lexer->lookahead);
-        if (c == 'u' || c == 'e' || c == 'i') {
+        if (c == 'u' || c == 'e' || c == 'i' ||
+            (valid_symbols[MATH_FUNCTION_NAME] && c > 0 && c < 128 && strchr("acehlmprst-", (int)c) != NULL)) {
             return scan_raw_function_name(lexer, valid_symbols);
         }
         return false;

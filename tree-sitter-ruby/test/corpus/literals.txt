@@ -592,11 +592,81 @@ single-quoted strings with backslashes
 
 (program
   (string
-    (string_content))
+    (escape_sequence))
   (string
+    (escape_sequence)
     (string_content))
   (string
     (string_content)))
+
+==============================================================
+escapes of literals without interpolation (fork.23)
+==============================================================
+
+'a\\b\'c\d'
+%q(a\(b\)c\\d\e)
+%q|a\|b\c|
+%w[a\ b c\\d e\]f g\x]
+%i[a\ b]
+:'a\'b\c'
+%s(a\)b)
+<<'E'
+a\\b\'c
+E
+
+---
+
+(program
+  (string
+    (string_content)
+    (escape_sequence)
+    (string_content)
+    (escape_sequence)
+    (string_content))
+  (string
+    (string_content)
+    (escape_sequence)
+    (string_content)
+    (escape_sequence)
+    (string_content)
+    (escape_sequence)
+    (string_content))
+  (string
+    (string_content)
+    (escape_sequence)
+    (string_content))
+  (string_array
+    (bare_string
+      (string_content)
+      (escape_sequence)
+      (string_content))
+    (bare_string
+      (string_content)
+      (escape_sequence)
+      (string_content))
+    (bare_string
+      (string_content)
+      (escape_sequence)
+      (string_content))
+    (bare_string
+      (string_content)))
+  (symbol_array
+    (bare_symbol
+      (string_content)
+      (escape_sequence)
+      (string_content)))
+  (delimited_symbol
+    (string_content)
+    (escape_sequence)
+    (string_content))
+  (delimited_symbol
+    (string_content)
+    (escape_sequence)
+    (string_content))
+  (heredoc_beginning)
+  (heredoc_body
+    (heredoc_content)
+    (heredoc_end)))
 
 =================================================
 single-quoted string with pound and curly brace

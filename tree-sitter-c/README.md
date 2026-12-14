@@ -145,6 +145,23 @@
 > clean files 70,750 → 71,422 (+672, +284 from this entry: `offsetof` 251, `asm` 33; C files under the
 > census rule 90.34% → 91.21%), 0 regressions, 0 other clean trees changed. Cases in
 > `test/corpus/fork_gaps.txt`.
+> **fork.23 conditional groups that split a block, and reported macro shapes** (`src/preproc.h`,
+> `grammar.js`). Where a structural group may stand, the scanner now reads the group ahead to its
+> `#endif` (at most 4,096 characters) and reads it with its first branch active when no structural group
+> can hold it: both branches open, or close, the same function or block (`#if W` / `void f(void) {` /
+> `#else` / `void f(int i) {` / `#endif`), a branch closes a block and opens another (`} else if (b) {`),
+> opens a block that a later group closes, ends with `else` before its block, or holds only an
+> attribute before a definition; every group inside such a group is read so too. The C++ guard halves
+> (`extern "C" {`, a lone `}`), include guards and `#if 0` stay structural; the scanner state also counts
+> the blocks such first branches left open, so that a later lone-`}` group closes one of them rather
+> than an `extern "C"` block. Also: a directive line between the enumerators or after the last one
+> (`#define`, `#undef`, `#include`: `enumerator_list` gains `preproc_def`, `preproc_function_def`,
+> `preproc_include`, additive); a block comment inside a `#define` value belongs to its `preproc_arg`
+> (`#define M ( /* x */ )`, translation phase 3); a scoped attribute name as a macro argument in a
+> condition, `#if __has_c_attribute(gnu::unused)`, is an `attribute` with `prefix` and `name`
+> (`argument_list` gains `attribute`, additive). Parse states 4,072 → 4,165 (+2.3%). Against fork.22 on
+> a 3,000-file sample: 0 regressions, 71 files fixed, 0 other clean trees changed. Cases in
+> `test/corpus/fork_conditionals.txt`, `fork_macros.txt` and `fork_c23.txt`.
 > **Ceiling:** tree-sitter does not expand macros, so the rest of this kernel-heavy sample stays out of
 > reach: macros that only their expansion makes valid (kernel tracepoint headers, macros standing for
 > declarations or statements in unusual places, `__acquires(&x)`-style annotations, `printk(KERN_INFO PFX

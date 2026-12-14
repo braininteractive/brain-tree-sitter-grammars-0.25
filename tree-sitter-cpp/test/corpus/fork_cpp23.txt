@@ -1397,3 +1397,165 @@ static const size_t offsets[] = {
               argument: (identifier)
               field: (field_identifier))
             field: (field_identifier)))))))
+
+================================================================================
+Dependent type in a braced functional cast (fork)
+================================================================================
+
+template <class T> T make() { return T(typename T::tag{}, 1); }
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (template_declaration
+    parameters: (template_parameter_list
+      (type_parameter_declaration
+        (type_identifier)))
+    (function_definition
+      type: (type_identifier)
+      declarator: (function_declarator
+        declarator: (identifier)
+        parameters: (parameter_list))
+      body: (compound_statement
+        (return_statement
+          (call_expression
+            function: (identifier)
+            arguments: (argument_list
+              (compound_literal_expression
+                type: (dependent_type
+                  (qualified_identifier
+                    scope: (namespace_identifier)
+                    name: (type_identifier)))
+                value: (initializer_list))
+              (number_literal))))))))
+
+================================================================================
+Using-declaration of a dependent type with typename (fork)
+================================================================================
+
+template <class B> struct d : B {
+  using typename B::value_type;
+};
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (template_declaration
+    parameters: (template_parameter_list
+      (type_parameter_declaration
+        (type_identifier)))
+    (struct_specifier
+      name: (type_identifier)
+      (base_class_clause
+        (type_identifier))
+      body: (field_declaration_list
+        (using_declaration
+          (qualified_identifier
+            scope: (namespace_identifier)
+            name: (identifier)))))))
+
+================================================================================
+Explicit calls of operator functions and of a destructor (fork)
+================================================================================
+
+void g(A a, A* p) {
+  a.operator int();
+  p->operator const char*();
+  operator++();
+  p->A::~A();
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          type: (type_identifier)
+          declarator: (identifier))
+        (parameter_declaration
+          type: (type_identifier)
+          declarator: (pointer_declarator
+            declarator: (identifier)))))
+    body: (compound_statement
+      (expression_statement
+        (call_expression
+          function: (field_expression
+            argument: (identifier)
+            field: (operator_name
+              type: (primitive_type)))
+          arguments: (argument_list)))
+      (expression_statement
+        (call_expression
+          function: (field_expression
+            argument: (identifier)
+            field: (operator_name
+              (type_qualifier)
+              type: (primitive_type)))
+          arguments: (argument_list)))
+      (expression_statement
+        (call_expression
+          function: (operator_name)
+          arguments: (argument_list)))
+      (expression_statement
+        (call_expression
+          function: (field_expression
+            argument: (identifier)
+            field: (qualified_identifier
+              scope: (namespace_identifier)
+              name: (destructor_name
+                (identifier))))
+          arguments: (argument_list))))))
+
+================================================================================
+Unnamed pointer parameters with a default (fork)
+================================================================================
+
+template <class T, std::enable_if_t<std::is_integral_v<T>, int>* = nullptr>
+void f(T);
+void g(int* = nullptr);
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (template_declaration
+    parameters: (template_parameter_list
+      (type_parameter_declaration
+        (type_identifier))
+      (optional_parameter_declaration
+        type: (qualified_identifier
+          scope: (namespace_identifier)
+          name: (template_type
+            name: (type_identifier)
+            arguments: (template_argument_list
+              (type_descriptor
+                type: (qualified_identifier
+                  scope: (namespace_identifier)
+                  name: (template_type
+                    name: (type_identifier)
+                    arguments: (template_argument_list
+                      (type_descriptor
+                        type: (type_identifier))))))
+              (type_descriptor
+                type: (primitive_type)))))
+        declarator: (abstract_pointer_declarator)
+        default_value: (null)))
+    (declaration
+      type: (primitive_type)
+      declarator: (function_declarator
+        declarator: (identifier)
+        parameters: (parameter_list
+          (parameter_declaration
+            type: (type_identifier))))))
+  (declaration
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (optional_parameter_declaration
+          type: (primitive_type)
+          declarator: (abstract_pointer_declarator)
+          default_value: (null))))))

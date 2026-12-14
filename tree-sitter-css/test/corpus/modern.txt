@@ -83,9 +83,8 @@ Media range syntax
   (media_statement
     (feature_query
       (feature_name)
-      (binary_expression
-        (integer_value)
-        (integer_value)))
+      (integer_value)
+      (integer_value))
     (block)))
 
 ==============================
@@ -372,9 +371,8 @@ a {
           (function_name)
           (arguments
             (plain_value)))
-        (binary_expression
-          (plain_value)
-          (plain_value)))
+        (plain_value)
+        (plain_value))
       (declaration
         (property_name)
         (call_expression
@@ -478,3 +476,132 @@ a { background: url(data:image/svg+xml;charset=utf-8,%3Csvg%3E%3C/svg%3E); }
           (function_name)
           (arguments
             (plain_value)))))))
+
+==========================================================
+Slash between values, and division in math functions (fork.23)
+==========================================================
+
+a {
+  font: 12px/1.5 serif;
+  grid-area: 1 / 2 / 3 / 4;
+  border-radius: 10px / 20px;
+  aspect-ratio: 16 / 9;
+  color: rgb(0 0 0 / 50%);
+  width: calc(100% / 3 - 2 * 1em);
+  margin: clamp(1rem, 2vw / 3, 3rem) -webkit-calc(1px / 2);
+  top: CALC((100% - 10px) / 2);
+  color: rgb(calc(255 / 2) 0 0 / .5);
+}
+@media (aspect-ratio: 16/9) and (aspect-ratio > 4/3) {}
+
+---
+
+(stylesheet
+  (rule_set
+    (selectors
+      (tag_name))
+    (block
+      (declaration
+        (property_name)
+        (integer_value
+          (unit))
+        (float_value)
+        (plain_value))
+      (declaration
+        (property_name)
+        (integer_value)
+        (integer_value)
+        (integer_value)
+        (integer_value))
+      (declaration
+        (property_name)
+        (integer_value
+          (unit))
+        (integer_value
+          (unit)))
+      (declaration
+        (property_name)
+        (integer_value)
+        (integer_value))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (integer_value)
+            (integer_value)
+            (integer_value)
+            (integer_value
+              (unit)))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (binary_expression
+              (binary_expression
+                (integer_value
+                  (unit))
+                (integer_value))
+              (binary_expression
+                (integer_value)
+                (integer_value
+                  (unit)))))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (integer_value
+              (unit))
+            (binary_expression
+              (integer_value
+                (unit))
+              (integer_value))
+            (integer_value
+              (unit))))
+        (call_expression
+          (function_name)
+          (arguments
+            (binary_expression
+              (integer_value
+                (unit))
+              (integer_value)))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (binary_expression
+              (parenthesized_value
+                (binary_expression
+                  (integer_value
+                    (unit))
+                  (integer_value
+                    (unit))))
+              (integer_value)))))
+      (declaration
+        (property_name)
+        (call_expression
+          (function_name)
+          (arguments
+            (call_expression
+              (function_name)
+              (arguments
+                (binary_expression
+                  (integer_value)
+                  (integer_value))))
+            (integer_value)
+            (integer_value)
+            (float_value))))))
+  (media_statement
+    (binary_query
+      (feature_query
+        (feature_name)
+        (integer_value)
+        (integer_value))
+      (feature_query
+        (feature_name)
+        (integer_value)
+        (integer_value)))
+    (block)))

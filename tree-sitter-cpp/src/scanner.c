@@ -38,8 +38,8 @@ static const PPSymbols PP_SYMBOLS = {
 typedef struct {
     uint8_t delimiter_length;
     wchar_t delimiter[MAX_DELIMITER_LENGTH];
-    // fork: open conditional groups read with their first branch active (preproc.h)
-    uint8_t preproc_depth;
+    // fork: the conditional groups read with their first branch active (preproc.h)
+    PPState preproc;
 } Scanner;
 
 static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
@@ -168,7 +168,7 @@ bool tree_sitter_cpp_external_scanner_scan(void *payload, TSLexer *lexer, const 
         // not where a directive line has yet to end
         if (valid_symbols[PREPROC_LINE_END] || !valid_symbols[PREPROC_INACTIVE_BRANCH]) return false;
         return ml_line_start(lexer, newline, skipped) &&
-               pp_scan(lexer, valid_symbols, &scanner->preproc_depth, PP_SYMBOLS);
+               pp_scan(lexer, valid_symbols, &scanner->preproc, PP_SYMBOLS);
     }
 
     // fork: an annotation macro that takes arguments, inside a declaration (known_macros.h); a
@@ -217,23 +217,33 @@ bool tree_sitter_cpp_external_scanner_scan(void *payload, TSLexer *lexer, const 
 }
 
 unsigned tree_sitter_cpp_external_scanner_serialize(void *payload, char *buffer) {
-    static_assert(MAX_DELIMITER_LENGTH * sizeof(wchar_t) + 1 < TREE_SITTER_SERIALIZATION_BUFFER_SIZE,
+    static_assert(MAX_DELIMITER_LENGTH * sizeof(wchar_t) + 3 < TREE_SITTER_SERIALIZATION_BUFFER_SIZE,
                   "Serialized delimiter is too long!");
 
     Scanner *scanner = (Scanner *)payload;
     size_t size = scanner->delimiter_length * sizeof(wchar_t);
     memcpy(buffer, scanner->delimiter, size);
-    // fork: one more byte (not a whole wchar_t) when a group read with its first branch active is
-    // open; nothing otherwise, so that parse versions can still merge
-    if (scanner->preproc_depth > 0) buffer[size++] = (char)scanner->preproc_depth;
+    // fork: three more bytes (an odd length, as a delimiter's is even) when a group read with its
+    // first branch active or a block one opened is open; nothing otherwise, so that parse versions
+    // can still merge
+    if (scanner->preproc.depth > 0 || scanner->preproc.open_blocks > 0) {
+        buffer[size++] = (char)scanner->preproc.depth;
+        buffer[size++] = (char)scanner->preproc.open_blocks;
+        buffer[size++] = 0;
+    }
     return (unsigned)size;
 }
 
 void tree_sitter_cpp_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {
-    assert(length % sizeof(wchar_t) <= 1 && "Can't decode serialized delimiter!");
-
     Scanner *scanner = (Scanner *)payload;
-    scanner->preproc_depth = length % sizeof(wchar_t) == 1 ? (uint8_t)buffer[--length] : 0;
+    scanner->preproc.depth = 0;
+    scanner->preproc.open_blocks = 0;
+    if (length % 2 == 1) {
+        length -= 3;
+        scanner->preproc.depth = (uint8_t)buffer[length];
+        scanner->preproc.open_blocks = (uint8_t)buffer[length + 1];
+    }
+    assert(length % sizeof(wchar_t) == 0 && "Can't decode serialized delimiter!");
     scanner->delimiter_length = length / sizeof(wchar_t);
     if (length > 0) {
         memcpy(&scanner->delimiter[0], buffer, length);

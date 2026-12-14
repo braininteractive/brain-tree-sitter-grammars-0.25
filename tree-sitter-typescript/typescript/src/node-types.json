@@ -452,6 +452,10 @@
         "named": true
       },
       {
+        "type": "conditional_type",
+        "named": true
+      },
+      {
         "type": "constructor_type",
         "named": true
       },
@@ -464,6 +468,10 @@
         "named": true
       },
       {
+        "type": "intersection_type",
+        "named": true
+      },
+      {
         "type": "member_expression",
         "named": true
       },
@@ -473,6 +481,10 @@
       },
       {
         "type": "readonly_type",
+        "named": true
+      },
+      {
+        "type": "union_type",
         "named": true
       }
     ]
@@ -1597,7 +1609,31 @@
         "required": true,
         "types": [
           {
-            "type": "type",
+            "type": "call_expression",
+            "named": true
+          },
+          {
+            "type": "constructor_type",
+            "named": true
+          },
+          {
+            "type": "function_type",
+            "named": true
+          },
+          {
+            "type": "infer_type",
+            "named": true
+          },
+          {
+            "type": "member_expression",
+            "named": true
+          },
+          {
+            "type": "primary_type",
+            "named": true
+          },
+          {
+            "type": "readonly_type",
             "named": true
           }
         ]
@@ -3303,7 +3339,31 @@
       "required": true,
       "types": [
         {
-          "type": "type",
+          "type": "call_expression",
+          "named": true
+        },
+        {
+          "type": "constructor_type",
+          "named": true
+        },
+        {
+          "type": "function_type",
+          "named": true
+        },
+        {
+          "type": "infer_type",
+          "named": true
+        },
+        {
+          "type": "member_expression",
+          "named": true
+        },
+        {
+          "type": "primary_type",
+          "named": true
+        },
+        {
+          "type": "readonly_type",
           "named": true
         }
       ]
@@ -4434,7 +4494,31 @@
       "required": true,
       "types": [
         {
-          "type": "type",
+          "type": "call_expression",
+          "named": true
+        },
+        {
+          "type": "constructor_type",
+          "named": true
+        },
+        {
+          "type": "function_type",
+          "named": true
+        },
+        {
+          "type": "infer_type",
+          "named": true
+        },
+        {
+          "type": "member_expression",
+          "named": true
+        },
+        {
+          "type": "primary_type",
+          "named": true
+        },
+        {
+          "type": "readonly_type",
           "named": true
         }
       ]
@@ -5332,7 +5416,31 @@
       "required": true,
       "types": [
         {
-          "type": "type",
+          "type": "call_expression",
+          "named": true
+        },
+        {
+          "type": "constructor_type",
+          "named": true
+        },
+        {
+          "type": "function_type",
+          "named": true
+        },
+        {
+          "type": "infer_type",
+          "named": true
+        },
+        {
+          "type": "member_expression",
+          "named": true
+        },
+        {
+          "type": "primary_type",
+          "named": true
+        },
+        {
+          "type": "readonly_type",
           "named": true
         }
       ]

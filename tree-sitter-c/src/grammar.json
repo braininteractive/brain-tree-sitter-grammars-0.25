@@ -1760,15 +1760,24 @@
           {
             "type": "REPEAT",
             "content": {
-              "type": "SEQ",
+              "type": "CHOICE",
               "members": [
                 {
-                  "type": "SYMBOL",
-                  "name": "enumerator"
+                  "type": "SEQ",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "enumerator"
+                    },
+                    {
+                      "type": "STRING",
+                      "value": ","
+                    }
+                  ]
                 },
                 {
-                  "type": "STRING",
-                  "value": ","
+                  "type": "SYMBOL",
+                  "name": "_enumerator_list_directive"
                 }
               ]
             }
@@ -1851,15 +1860,24 @@
           {
             "type": "REPEAT",
             "content": {
-              "type": "SEQ",
+              "type": "CHOICE",
               "members": [
                 {
-                  "type": "SYMBOL",
-                  "name": "enumerator"
+                  "type": "SEQ",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "enumerator"
+                    },
+                    {
+                      "type": "STRING",
+                      "value": ","
+                    }
+                  ]
                 },
                 {
-                  "type": "STRING",
-                  "value": ","
+                  "type": "SYMBOL",
+                  "name": "_enumerator_list_directive"
                 }
               ]
             }
@@ -1947,15 +1965,24 @@
           {
             "type": "REPEAT",
             "content": {
-              "type": "SEQ",
+              "type": "CHOICE",
               "members": [
                 {
-                  "type": "SYMBOL",
-                  "name": "enumerator"
+                  "type": "SEQ",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "enumerator"
+                    },
+                    {
+                      "type": "STRING",
+                      "value": ","
+                    }
+                  ]
                 },
                 {
-                  "type": "STRING",
-                  "value": ","
+                  "type": "SYMBOL",
+                  "name": "_enumerator_list_directive"
                 }
               ]
             }
@@ -2002,15 +2029,24 @@
           {
             "type": "REPEAT",
             "content": {
-              "type": "SEQ",
+              "type": "CHOICE",
               "members": [
                 {
-                  "type": "SYMBOL",
-                  "name": "enumerator"
+                  "type": "SEQ",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "enumerator"
+                    },
+                    {
+                      "type": "STRING",
+                      "value": ","
+                    }
+                  ]
                 },
                 {
-                  "type": "STRING",
-                  "value": ","
+                  "type": "SYMBOL",
+                  "name": "_enumerator_list_directive"
                 }
               ]
             }
@@ -2102,15 +2138,24 @@
           {
             "type": "REPEAT",
             "content": {
-              "type": "SEQ",
+              "type": "CHOICE",
               "members": [
                 {
-                  "type": "SYMBOL",
-                  "name": "enumerator"
+                  "type": "SEQ",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "enumerator"
+                    },
+                    {
+                      "type": "STRING",
+                      "value": ","
+                    }
+                  ]
                 },
                 {
-                  "type": "STRING",
-                  "value": ","
+                  "type": "SYMBOL",
+                  "name": "_enumerator_list_directive"
                 }
               ]
             }
@@ -3354,7 +3399,7 @@
         "value": -1,
         "content": {
           "type": "PATTERN",
-          "value": "\\S([^/\\n]|\\/[^*]|\\\\\\r?\\n)*"
+          "value": "\\S([^/\\n]|\\/[^*]|\\\\\\r?\\n|\\/\\*([^*]|\\*+[^*/])*\\*+\\/[ \\t]*([^\\s/\\\\]|\\\\\\r?\\n))*"
         }
       }
     },
@@ -3578,6 +3623,15 @@
                     {
                       "type": "SYMBOL",
                       "name": "string_literal"
+                    },
+                    {
+                      "type": "ALIAS",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "_preproc_scoped_attribute"
+                      },
+                      "named": true,
+                      "value": "attribute"
                     }
                   ]
                 },
@@ -3604,6 +3658,15 @@
                           {
                             "type": "SYMBOL",
                             "name": "string_literal"
+                          },
+                          {
+                            "type": "ALIAS",
+                            "content": {
+                              "type": "SYMBOL",
+                              "name": "_preproc_scoped_attribute"
+                            },
+                            "named": true,
+                            "value": "attribute"
                           }
                         ]
                       }
@@ -3620,6 +3683,31 @@
         {
           "type": "STRING",
           "value": ")"
+        }
+      ]
+    },
+    "_preproc_scoped_attribute": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "prefix",
+          "content": {
+            "type": "SYMBOL",
+            "name": "identifier"
+          }
+        },
+        {
+          "type": "STRING",
+          "value": "::"
+        },
+        {
+          "type": "FIELD",
+          "name": "name",
+          "content": {
+            "type": "SYMBOL",
+            "name": "identifier"
+          }
         }
       ]
     },
@@ -4765,29 +4853,8 @@
                   "type": "FIELD",
                   "name": "type",
                   "content": {
-                    "type": "CHOICE",
-                    "members": [
-                      {
-                        "type": "SYMBOL",
-                        "name": "primitive_type"
-                      },
-                      {
-                        "type": "SYMBOL",
-                        "name": "sized_type_specifier"
-                      },
-                      {
-                        "type": "SYMBOL",
-                        "name": "struct_specifier"
-                      },
-                      {
-                        "type": "SYMBOL",
-                        "name": "union_specifier"
-                      },
-                      {
-                        "type": "SYMBOL",
-                        "name": "enum_specifier"
-                      }
-                    ]
+                    "type": "SYMBOL",
+                    "name": "_leading_macro_type"
                   }
                 },
                 {
@@ -4800,6 +4867,31 @@
               ]
             }
           }
+        }
+      ]
+    },
+    "_leading_macro_type": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "primitive_type"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "sized_type_specifier"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "struct_specifier"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "union_specifier"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "enum_specifier"
         }
       ]
     },
@@ -7442,6 +7534,10 @@
                 ]
               },
               {
+                "type": "SYMBOL",
+                "name": "_enumerator_list_directive"
+              },
+              {
                 "type": "PREC_DYNAMIC",
                 "value": -5,
                 "content": {
@@ -7504,12 +7600,15 @@
                       },
                       "named": true,
                       "value": "preproc_ifdef"
-                    },
-                    {
-                      "type": "SYMBOL",
-                      "name": "preproc_call"
                     }
                   ]
+                },
+                {
+                  "type": "REPEAT",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_enumerator_list_directive"
+                  }
                 }
               ]
             },
@@ -7521,6 +7620,27 @@
         {
           "type": "STRING",
           "value": "}"
+        }
+      ]
+    },
+    "_enumerator_list_directive": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "preproc_def"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "preproc_function_def"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "preproc_include"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "preproc_call"
         }
       ]
     },
@@ -12991,6 +13111,8 @@
   "inline": [
     "_initializer_list_element",
     "_initializer_list_directive",
+    "_enumerator_list_directive",
+    "_leading_macro_type",
     "_type_identifier",
     "_field_identifier",
     "_statement_identifier",

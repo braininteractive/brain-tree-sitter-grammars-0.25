@@ -149,6 +149,24 @@
 > external `_ambiguous_colon`): `deep_indent_2k` (2,000 lines of `a:`, 2 MB) 16 s → 0.04 s CPU
 > with runtime 0.25 and 9.5 s → 0.04 s with 0.27.1, same tree; 1 MB of random bytes 0.30 → 0.29 s
 > (0.25) and 0.60 → 0.35 s (0.27.1).
+> **fork.23 (reported case):** `/` divides only inside a math function (CSS Values 4, "Mathematical
+> Expressions": `calc()`, `min()`, `max()`, `clamp()`, `round()`, `mod()`, `rem()`, the
+> trigonometric and exponential functions, `abs()`, `sign()`, any letter case, also `-webkit-calc()`
+> / `-moz-calc()`), and in parentheses there; elsewhere it separates two values ("Component Value
+> Combinators"), an anonymous `/` between them in the declaration, the function arguments or the
+> media feature: `font: 12px/1.5 serif` is `(integer_value (unit)) "/" (float_value)
+> (plain_value)`, `grid-area: 1 / 2 / 3 / 4` four `integer_value`s, `rgb(0 0 0 / 50%)` four
+> arguments, `(aspect-ratio > 16/9)` two values; `calc(100% / 3)` stays a `binary_expression`, and
+> in `rgb(calc(255 / 2) 0 0 / .5)` the first `/` divides, the second separates. The math function
+> name comes from the scanner (as `url(` and `if(`), its arguments are aliased `arguments`; `+`,
+> `-` and `*` are unchanged. The scanner's `/`-before-a-call token (fork.13, `175/var(--a)`) is
+> removed: a `plain_value` no longer starts with `/` (fork.15), so the grammar's `/` reads it.
+> node-types: the `value` field of `function_parameter` may hold the anonymous `/`; nothing else.
+> Corrected: the upstream case "Binary arithmetic operators" (`aspect-ratio: 1/2`) and 4 fork
+> cases; new case in `modern.txt`. Real code, 3,000 files against fork.22: 0 regressions, 153 trees
+> changed, every one only by fewer `binary_expression` nodes (3,783); one invalid file
+> (`@import url(a) url(b)`) has 2 more error nodes in its error. Parse states 938 → 966 (+3.0 %).
+> Not changed: a name glued to `/` and a name stays one `plain_value` (`center/cover`), as upstream.
 > **Known gaps** (parked in `test/corpus_gaps/`): `{}`-block custom property values
 > (`--x: { … }`). Not CSS, parked for reference: postcss-nested `&-suffix`. Known limits (fork.15):
 > a `/` between letters stays inside one `plain_value`, as upstream (`center/1em`,

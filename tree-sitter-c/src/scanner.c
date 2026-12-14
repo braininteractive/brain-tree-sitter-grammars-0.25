@@ -26,25 +26,28 @@ static const PPSymbols PP_SYMBOLS = {
     PREPROC_GROUP_START, PREPROC_GROUP_OPEN, PREPROC_IF_DIRECTIVE, PREPROC_INACTIVE_BRANCH, PREPROC_ENDIF_DIRECTIVE,
 };
 
-// The state is the number of open groups read with their first branch active (preproc.h).
-void *tree_sitter_c_external_scanner_create(void) { return ts_calloc(1, sizeof(uint8_t)); }
+// The state is that of the conditional groups read with their first branch active (preproc.h).
+void *tree_sitter_c_external_scanner_create(void) { return ts_calloc(1, sizeof(PPState)); }
 
 void tree_sitter_c_external_scanner_destroy(void *payload) { ts_free(payload); }
 
-// Nothing when no group is open, so that parse versions can still merge.
+// Nothing when no group is open and no block they opened is, so that parse versions can still merge.
 unsigned tree_sitter_c_external_scanner_serialize(void *payload, char *buffer) {
-    uint8_t depth = *(uint8_t *)payload;
-    if (depth == 0) return 0;
-    buffer[0] = (char)depth;
-    return 1;
+    PPState *state = (PPState *)payload;
+    if (state->depth == 0 && state->open_blocks == 0) return 0;
+    buffer[0] = (char)state->depth;
+    buffer[1] = (char)state->open_blocks;
+    return 2;
 }
 
 void tree_sitter_c_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {
-    *(uint8_t *)payload = length > 0 ? (uint8_t)buffer[0] : 0;
+    PPState *state = (PPState *)payload;
+    state->depth = length > 0 ? (uint8_t)buffer[0] : 0;
+    state->open_blocks = length > 1 ? (uint8_t)buffer[1] : 0;
 }
 
 bool tree_sitter_c_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
-    uint8_t *depth = (uint8_t *)payload;
+    PPState *state = (PPState *)payload;
     if (valid_symbols[MACRO_LINE_NAME] && valid_symbols[MACRO_LINE_ARGUMENTS]) {
         // error recovery
         return false;
@@ -62,7 +65,7 @@ bool tree_sitter_c_external_scanner_scan(void *payload, TSLexer *lexer, const bo
     if (lexer->lookahead == '#') {
         // not where a directive line has yet to end
         if (valid_symbols[PREPROC_LINE_END] || !valid_symbols[PREPROC_INACTIVE_BRANCH]) return false;
-        return ml_line_start(lexer, newline, skipped) && pp_scan(lexer, valid_symbols, depth, PP_SYMBOLS);
+        return ml_line_start(lexer, newline, skipped) && pp_scan(lexer, valid_symbols, state, PP_SYMBOLS);
     }
     // fork: an annotation macro that takes arguments, inside a declaration (known_macros.h); a
     // macro line starts its line, this never does

@@ -4641,3 +4641,91 @@ a=(~/x)
       (concatenation
         (tilde_expansion)
         (word)))))
+
+================================================================================
+Tilde-prefixes after a colon in an assignment value (fork.23)
+================================================================================
+
+x=a:~/b
+PATH=~/bin:~/x
+a=b:~ c=$d:~u/e
+export P="a":~ Q=a::~+:~-1
+b[1]=a:~/i
+x=a\:~/b y=a:\~/b z=a:~"x" w=(a:~/b)
+echo a:~/b x=a:~/b
+
+--------------------------------------------------------------------------------
+
+(program
+  (variable_assignment
+    (variable_name)
+    (concatenation
+      (word)
+      (tilde_expansion)
+      (word)))
+  (variable_assignment
+    (variable_name)
+    (concatenation
+      (tilde_expansion)
+      (word)
+      (tilde_expansion)
+      (word)))
+  (variable_assignments
+    (variable_assignment
+      (variable_name)
+      (concatenation
+        (word)
+        (tilde_expansion)))
+    (variable_assignment
+      (variable_name)
+      (concatenation
+        (simple_expansion
+          (variable_name))
+        (word)
+        (tilde_expansion)
+        (word))))
+  (declaration_command
+    (variable_assignment
+      (variable_name)
+      (concatenation
+        (string
+          (string_content))
+        (word)
+        (tilde_expansion)))
+    (variable_assignment
+      (variable_name)
+      (concatenation
+        (word)
+        (tilde_expansion)
+        (word)
+        (tilde_expansion))))
+  (variable_assignment
+    (subscript
+      (variable_name)
+      (number))
+    (concatenation
+      (word)
+      (tilde_expansion)
+      (word)))
+  (variable_assignments
+    (variable_assignment
+      (variable_name)
+      (word))
+    (variable_assignment
+      (variable_name)
+      (word))
+    (variable_assignment
+      (variable_name)
+      (concatenation
+        (word)
+        (string
+          (string_content))))
+    (variable_assignment
+      (variable_name)
+      (array
+        (word))))
+  (command
+    (command_name
+      (word))
+    (word)
+    (word)))

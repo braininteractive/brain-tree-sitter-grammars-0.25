@@ -1095,6 +1095,10 @@
         "required": false,
         "types": [
           {
+            "type": "/",
+            "named": false
+          },
+          {
             "type": "binary_expression",
             "named": true
           },

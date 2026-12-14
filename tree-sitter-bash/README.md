@@ -315,6 +315,20 @@
 > 28,890 clean, 0 regressions; 342 clean trees changed, only by `tilde_expansion` nodes; 12 files
 > with errors have fewer error nodes (950 → 926). Parse states 13,052 → 13,311 (+2.0 %), large states
 > 1,419 → 1,452. `tree-sitter fuzz` with seeds 1, 2 and 3: 0 failures.
+> **fork.23 (reported case; `/bin/bash` expands each as shown):** a tilde-prefix after a `:` in
+> the value of an assignment is a `tilde_expansion` (bash manual, Tilde Expansion: "immediately
+> following a `:` or the first `=`"): `x=a:~/b` is `(concatenation (word) (tilde_expansion)
+> (word))`, `PATH=~/bin:~/x` has two, `a=b:~` ends with one; also after an expansion or a string
+> (`c=$d:~u/e`, `P="a":~`), in `export` / `local` / `declare` and in `b[1]=a:~/i`. The value of
+> an assignment has its own concatenation (aliased `concatenation`): the scanner gives a hidden
+> word up to a `:` that a valid tilde-prefix follows, then the prefix. Unchanged: `echo a:~/b`,
+> `"a:~/b"`, `a\:~/b`, `a:\~/b`, `a:~"x"`, and array elements (`(a:~/b)`, which bash leaves).
+> Not yet: `[1]=a:~/b` inside `( … )` (an element, not an assignment, in this grammar), a value
+> continued by a backslash-newline before the `:`, and `echo a=b:~/c` (bash's non-POSIX expansion
+> of assignment-like arguments). node-types: unchanged. Case: `test/corpus/fork_additions.txt`.
+> Real code against fork.22: 3,000 files, 0 regressions, 0 changed; the 5 local files with such a
+> value: 4 trees changed, only by more `tilde_expansion` and `word` nodes. `tree-sitter fuzz`
+> (seed 1): 0 failures. Parse states 13,311 → 13,523 (+1.6 %), large states 1,452 → 1,452.
 > **Smoke set:** Bash 5.3, 17 synthetic files — indexed/associative arrays, `[[ ]]` with `=~`,
 > `(( ))`/`$(( ))`/`let`, process substitution, heredocs (`<<EOF`, `<<-EOF`, `<<'EOF'`,
 > `<<"EOF"`, piped, inside `$( )`), here-strings, parameter expansions (`${v:-d}`, `${v//a/b}`,

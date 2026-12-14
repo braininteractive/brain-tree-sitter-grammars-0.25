@@ -183,13 +183,12 @@ Slash before a function call
           (arguments
             (integer_value)
             (integer_value)
-            (binary_expression
-              (integer_value)
-              (call_expression
-                (function_name)
-                (arguments
-                  (plain_value)
-                  (integer_value))))))))))
+            (integer_value)
+            (call_expression
+              (function_name)
+              (arguments
+                (plain_value)
+                (integer_value)))))))))
 
 ==============================
 Empty values and declarations

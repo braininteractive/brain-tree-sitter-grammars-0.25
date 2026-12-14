@@ -1,6 +1,49 @@
 # VERSIONS.md — Grammar Manifest
 
-**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.22`**, which the moving tag `latest` follows (fork.13 to fork.22: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.23`**, which the moving tag `latest` follows (fork.13 to fork.23: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+
+## fork.23 — reported C, C++, TypeScript and JavaScript faults; Bash, Ruby and CSS requests (2026-12-14, tag `v0.25.0-fork.23`)
+
+**Follow the newest release:** the tag `latest` always points at the newest fork tag; pin the fork tag for a fixed version.
+
+**Faults reported against fork.19 to fork.22** (each reported text now parses with no ERROR or MISSING node, and each
+control stays clean; every text is accepted by clang, clang++, node or tsc):
+- **C (`tree-sitter-c`).** Conditional-compilation groups that no structural reading can hold (an `#if` branch that
+  closes or opens a block, an `#else` / `#endif` before a block) are read with their first branch active, using the
+  fork.14 conditional nodes unchanged (the scanner reads a group ahead, at most 4 KiB); `#define`, `#undef` and
+  `#include` lines between enumerators; a `/* */` comment inside a `#define` value belongs to its `preproc_arg`; an
+  attribute alone in an `if`; `#if HAVE(gnu::target)` holds an `attribute`.
+- **C++ (`tree-sitter-cpp`), 17 of 18 shapes.** Macros the parser cannot expand, each read as a `macro_modifier` or
+  `macro_type_specifier` only where nothing else parses (negative dynamic precedence): before a declaration with a
+  qualified type, after a function declarator (declaration or definition), after an alias name, before a constructor
+  or conversion operator in a class, before an `if` condition, as a type (`const EW(Sym) *s`), as a template parameter;
+  a top-level macro call with two-word type arguments or continued by `->`. Also explicit operator and destructor calls
+  (`a.operator int()`, `operator++()`, `p->A::~A()`; `operator_name` gains the field `type`), an unnamed pointer template
+  parameter with a default (`T* = nullptr`), `typename T::tag{}` and `using typename B::x;`.
+  - Not yet (README Known gaps): a macro after `*` with nothing after it (`const int* NN`, `box<const int* NN>`).
+- **TypeScript and TSX.** `left < 0 ||` + line break + `right > (w || 1)` was read as a call with type arguments: a
+  union could start with `|` on its right operand, so `0 || right` passed as a type. As in tsc, a leading `|` or `&` now
+  starts only a whole type; the text is two comparisons. `A | | B` is now an error, as in tsc.
+- **JavaScript, a class field followed by `*` or `[` on the next line** (`p` + `*a(){}`): a field, then a method;
+  TypeScript gets the `*` form. Still open: `for (var x = a = b in o)` and a regex starting with `=` on the line after
+  an arrow body (README Known gaps).
+
+**Requests:**
+- **Bash:** a tilde-prefix after `:` in an assignment value is a `tilde_expansion` too (`x=a:~/b`, `PATH=~/bin:~/x`), as
+  bash expands it; `echo a:~/b` and quoted forms keep their trees.
+- **Ruby:** in single quotes, `%q`, `%w`, `%i`, `%s` and `:'…'`, the escapes `\\` and the escaped delimiter are
+  `escape_sequence` nodes, as in double quotes; every other backslash stays text, as Ruby keeps it.
+- **CSS:** `/` is a separator between values outside math functions, as CSS Values defines it (`font: 12px/1.5`,
+  `grid-area: 1 / 2 / 3 / 4`, `rgb(0 0 0 / 50%)`): the values stand side by side with an anonymous `/`. Inside `calc()`,
+  `min()`, `max()`, `clamp()` and the other math functions it stays a `binary_expression`. SCSS and Less are unchanged.
+
+**node-types:** additions only (`operator_name.type`; TypeScript's `type` lists `union_type`, `intersection_type` and
+`conditional_type` directly; `function_parameter.value` in CSS may hold `/`). Parse states: C +2.3%, C++ +4.9%,
+JavaScript +2.1%, TypeScript +1.0%, TSX +0.9%, Bash +1.6%, CSS +3.0%, Ruby unchanged.
+
+**Checks:** corpus tests, `cargo test`, generation from `grammar.js` byte for byte, `tree-sitter fuzz` on one seed (C++
+fails one case that fork.22 also fails), and a 3,000-file sample of local code per grammar against fork.22: no file
+parses worse; files fixed: C 71, C++ 111. The trees that change are those of the fixes above (CSS 153 files, Ruby 48).
 
 ## fork.22 — TypeScript gets the JavaScript fixes; SQL, PL/SQL and T-SQL (2026-12-13, tag `v0.25.0-fork.22`)
 

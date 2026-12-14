@@ -7674,8 +7674,17 @@
           "type": "CHOICE",
           "members": [
             {
-              "type": "SYMBOL",
-              "name": "_initializer"
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "_initializer"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "_field_name_end"
+                }
+              ]
             },
             {
               "type": "BLANK"
@@ -8033,6 +8042,15 @@
           {
             "type": "SYMBOL",
             "name": "computed_property_name"
+          },
+          {
+            "type": "ALIAS",
+            "content": {
+              "type": "SYMBOL",
+              "name": "_property_name_follows"
+            },
+            "named": true,
+            "value": "property_identifier"
           }
         ]
       },
@@ -10256,6 +10274,42 @@
       "members": [
         {
           "type": "SYMBOL",
+          "name": "_unprefixed_type"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_leading_union_type"
+          },
+          "named": true,
+          "value": "union_type"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_leading_intersection_type"
+          },
+          "named": true,
+          "value": "intersection_type"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_leading_conditional_type"
+          },
+          "named": true,
+          "value": "conditional_type"
+        }
+      ]
+    },
+    "_unprefixed_type": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
           "name": "primary_type"
         },
         {
@@ -10705,7 +10759,79 @@
             "name": "left",
             "content": {
               "type": "SYMBOL",
+              "name": "_unprefixed_type"
+            }
+          },
+          {
+            "type": "STRING",
+            "value": "extends"
+          },
+          {
+            "type": "FIELD",
+            "name": "right",
+            "content": {
+              "type": "SYMBOL",
               "name": "type"
+            }
+          },
+          {
+            "type": "STRING",
+            "value": "?"
+          },
+          {
+            "type": "FIELD",
+            "name": "consequence",
+            "content": {
+              "type": "SYMBOL",
+              "name": "type"
+            }
+          },
+          {
+            "type": "STRING",
+            "value": ":"
+          },
+          {
+            "type": "FIELD",
+            "name": "alternative",
+            "content": {
+              "type": "SYMBOL",
+              "name": "type"
+            }
+          }
+        ]
+      }
+    },
+    "_leading_conditional_type": {
+      "type": "PREC_RIGHT",
+      "value": 0,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "FIELD",
+            "name": "left",
+            "content": {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_leading_union_type"
+                  },
+                  "named": true,
+                  "value": "union_type"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_leading_intersection_type"
+                  },
+                  "named": true,
+                  "value": "intersection_type"
+                }
+              ]
             }
           },
           {
@@ -12377,7 +12503,7 @@
         },
         {
           "type": "SYMBOL",
-          "name": "type"
+          "name": "_unprefixed_type"
         }
       ]
     },
@@ -12388,11 +12514,72 @@
         "type": "SEQ",
         "members": [
           {
+            "type": "SYMBOL",
+            "name": "_unprefixed_type"
+          },
+          {
+            "type": "STRING",
+            "value": "|"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "_union_member_type"
+          }
+        ]
+      }
+    },
+    "intersection_type": {
+      "type": "PREC_LEFT",
+      "value": 0,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "SYMBOL",
+            "name": "_unprefixed_type"
+          },
+          {
+            "type": "STRING",
+            "value": "&"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "_unprefixed_type"
+          }
+        ]
+      }
+    },
+    "_leading_union_type": {
+      "type": "PREC_LEFT",
+      "value": 0,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
             "type": "CHOICE",
             "members": [
               {
-                "type": "SYMBOL",
-                "name": "type"
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "ALIAS",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "_leading_union_type"
+                    },
+                    "named": true,
+                    "value": "union_type"
+                  },
+                  {
+                    "type": "ALIAS",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "_leading_intersection_type"
+                    },
+                    "named": true,
+                    "value": "intersection_type"
+                  }
+                ]
               },
               {
                 "type": "BLANK"
@@ -12405,12 +12592,12 @@
           },
           {
             "type": "SYMBOL",
-            "name": "type"
+            "name": "_union_member_type"
           }
         ]
       }
     },
-    "intersection_type": {
+    "_leading_intersection_type": {
       "type": "PREC_LEFT",
       "value": 0,
       "content": {
@@ -12420,8 +12607,13 @@
             "type": "CHOICE",
             "members": [
               {
-                "type": "SYMBOL",
-                "name": "type"
+                "type": "ALIAS",
+                "content": {
+                  "type": "SYMBOL",
+                  "name": "_leading_intersection_type"
+                },
+                "named": true,
+                "value": "intersection_type"
               },
               {
                 "type": "BLANK"
@@ -12434,10 +12626,28 @@
           },
           {
             "type": "SYMBOL",
-            "name": "type"
+            "name": "_unprefixed_type"
           }
         ]
       }
+    },
+    "_union_member_type": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_unprefixed_type"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_leading_intersection_type"
+          },
+          "named": true,
+          "value": "intersection_type"
+        }
+      ]
     },
     "function_type": {
       "type": "PREC_LEFT",
@@ -13010,7 +13220,15 @@
       },
       {
         "type": "SYMBOL",
+        "name": "_leading_intersection_type"
+      },
+      {
+        "type": "SYMBOL",
         "name": "intersection_type"
+      },
+      {
+        "type": "SYMBOL",
+        "name": "_leading_union_type"
       },
       {
         "type": "SYMBOL",
@@ -13019,6 +13237,10 @@
       {
         "type": "SYMBOL",
         "name": "conditional_type"
+      },
+      {
+        "type": "SYMBOL",
+        "name": "_leading_conditional_type"
       },
       {
         "type": "SYMBOL",
@@ -13035,6 +13257,10 @@
       {
         "type": "SYMBOL",
         "name": "type_predicate"
+      },
+      {
+        "type": "SYMBOL",
+        "name": "type"
       }
     ],
     [
@@ -13110,7 +13336,7 @@
     [
       {
         "type": "SYMBOL",
-        "name": "type"
+        "name": "_unprefixed_type"
       },
       {
         "type": "SYMBOL",
@@ -13132,7 +13358,7 @@
       },
       {
         "type": "SYMBOL",
-        "name": "type"
+        "name": "_unprefixed_type"
       }
     ],
     [
@@ -13202,7 +13428,7 @@
       },
       {
         "type": "SYMBOL",
-        "name": "type"
+        "name": "_unprefixed_type"
       }
     ],
     [
@@ -13419,6 +13645,14 @@
     },
     {
       "type": "SYMBOL",
+      "name": "_field_name_end"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_property_name_follows"
+    },
+    {
+      "type": "SYMBOL",
       "name": "_function_signature_automatic_semicolon"
     },
     {
@@ -13453,7 +13687,8 @@
     "_lhs_expression",
     "_assignment_target",
     "_type_identifier",
-    "_jsx_start_opening_element"
+    "_jsx_start_opening_element",
+    "_union_member_type"
   ],
   "supertypes": [
     "statement",

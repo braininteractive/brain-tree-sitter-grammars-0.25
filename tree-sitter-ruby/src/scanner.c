@@ -994,7 +994,22 @@ static inline bool scan_literal_content(Scanner *scanner, TSLexer *lexer) {
                 }
                 return false;
             }
+            // Fork change (fork.23): without interpolation (`'…'`, `%q`, `%w`,
+            // `%i`, `%s`, `:'…'`), Ruby removes the backslash of `\\` and of an
+            // escaped delimiter (and, in `%w` / `%i`, of an escaped blank), so
+            // those are an `escape_sequence`, read by the grammar as in double
+            // quotes; any other backslash is text. Upstream kept them all in the
+            // text.
+            lexer->mark_end(lexer);
             advance(lexer);
+            if (lexer->lookahead == '\\' || lexer->lookahead == literal->close_delimiter ||
+                lexer->lookahead == literal->open_delimiter || (stop_on_space && iswspace(lexer->lookahead))) {
+                if (has_content) {
+                    lexer->result_symbol = STRING_CONTENT;
+                    return true;
+                }
+                return false;
+            }
             advance(lexer);
 
         } else if (lexer->eof(lexer)) {

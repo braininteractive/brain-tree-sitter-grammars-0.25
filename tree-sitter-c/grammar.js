@@ -125,6 +125,8 @@ module.exports = grammar({
   inline: $ => [
     $._initializer_list_element,
     $._initializer_list_directive,
+    $._enumerator_list_directive,
+    $._leading_macro_type,
     $._type_identifier,
     $._field_identifier,
     $._statement_identifier,
@@ -325,7 +327,7 @@ module.exports = grammar({
 
     ...preprocIf('', $ => $._block_item),
     ...preprocIf('_in_field_declaration_list', $ => $._field_declaration_list_item),
-    ...preprocIf('_in_enumerator_list', $ => seq($.enumerator, ',')),
+    ...preprocIf('_in_enumerator_list', $ => choice(seq($.enumerator, ','), $._enumerator_list_directive)),
     ...preprocIf('_in_enumerator_list_no_comma', $ => $.enumerator, -1),
     // fork: #if/#ifdef/#ifndef/#elif/#else/#endif between the elements of a brace initializer
     ...preprocIf('_in_initializer_list', $ => choice(
@@ -335,7 +337,12 @@ module.exports = grammar({
     // (the last element, without a trailing comma: exactly one element per branch)
     ...preprocIf('_in_initializer_list_no_comma', $ => $._initializer_list_element, -1, false),
 
-    preproc_arg: _ => token(prec(-1, /\S([^/\n]|\/[^*]|\\\r?\n)*/)),
+    // fork: a block comment inside the value, `#define M ( /* x */ )`, `do { /* nothing */ } while (0)`,
+    // belongs to it, as translation phase 3 makes it one space (also over several lines); a comment
+    // that ends the line is left to the grammar, as upstream
+    preproc_arg: _ => token(prec(-1,
+      /\S([^/\n]|\/[^*]|\\\r?\n|\/\*([^*]|\*+[^*/])*\*+\/[ \t]*([^\s/\\]|\\\r?\n))*/,
+    )),
     preproc_directive: _ => /#[ \t]*[a-zA-Z0-9]\w*/,
 
     _preproc_expression: $ => choice(
@@ -373,9 +380,17 @@ module.exports = grammar({
     preproc_argument_list: $ => seq(
       '(',
       // fork: header-name arguments of __has_include / __has_embed (C23, C++17)
-      commaSep(choice($._preproc_expression, $.system_lib_string, $.string_literal)),
+      commaSep(choice(
+        $._preproc_expression,
+        $.system_lib_string,
+        $.string_literal,
+        // fork: a scoped attribute name, `__has_c_attribute(gnu::unused)`,
+        // `__has_cpp_attribute(clang::fallthrough)`, also through a macro of the user's
+        alias($._preproc_scoped_attribute, $.attribute),
+      )),
       ')',
     ),
+    _preproc_scoped_attribute: $ => seq(field('prefix', $.identifier), '::', field('name', $.identifier)),
 
     preproc_binary_expression: $ => {
       const table = [
@@ -486,15 +501,17 @@ module.exports = grammar({
         repeat($._declaration_modifiers),
         $._leading_macro_modifier,
         repeat(choice($._declaration_modifiers, $._leading_macro_modifier)),
-        field('type', choice(
-          $.primitive_type,
-          $.sized_type_specifier,
-          $.struct_specifier,
-          $.union_specifier,
-          $.enum_specifier,
-        )),
+        field('type', $._leading_macro_type),
         repeat($._declaration_modifiers),
       ))),
+    ),
+    // the types an annotation macro may stand before: those no declarator can be read from
+    _leading_macro_type: $ => choice(
+      $.primitive_type,
+      $.sized_type_specifier,
+      $.struct_specifier,
+      $.union_specifier,
+      $.enum_specifier,
     ),
 
     // fork: an identifier (or `NAME(args)`) that the preprocessor turns into an attribute or into
@@ -992,6 +1009,7 @@ module.exports = grammar({
         alias($.preproc_if_in_enumerator_list, $.preproc_if),
         alias($.preproc_ifdef_in_enumerator_list, $.preproc_ifdef),
         seq($.preproc_call, ','),
+        $._enumerator_list_directive,
         // fork: an X-macro that expands to enumerators, `FOR_EACH_STATE(DEFINE_ENUM)`
         prec.dynamic(-5, seq(alias($.preproc_call_expression, $.call_expression), optional(','))),
       )),
@@ -1000,10 +1018,20 @@ module.exports = grammar({
           $.enumerator,
           alias($.preproc_if_in_enumerator_list_no_comma, $.preproc_if),
           alias($.preproc_ifdef_in_enumerator_list_no_comma, $.preproc_ifdef),
-          $.preproc_call,
         ),
+        repeat($._enumerator_list_directive),
       )),
       '}',
+    ),
+
+    // fork: a directive line between the enumerators, before or after the last one, as between the
+    // members of a struct (`A = 1,` / `#define X 1` / `B = 2`, `#undef X`, `#pragma ...`, `#include`):
+    // a directive takes a line of its own wherever it stands (C11 6.10)
+    _enumerator_list_directive: $ => choice(
+      $.preproc_def,
+      $.preproc_function_def,
+      $.preproc_include,
+      $.preproc_call,
     ),
 
     struct_specifier: $ => prec.right(seq(

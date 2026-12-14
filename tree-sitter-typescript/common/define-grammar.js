@@ -45,13 +45,17 @@ module.exports = function defineGrammar(dialect) {
       ['new_arguments', 'typed_call', 'new_type_arguments', 'instantiation', 'new'],
       [
         $.readonly_type,
+        $._leading_intersection_type,
         $.intersection_type,
+        $._leading_union_type,
         $.union_type,
         $.conditional_type,
+        $._leading_conditional_type,
         $.function_type,
         $.constructor_type,
         'binary_relation',
         $.type_predicate,
+        $.type,
       ],
       [$.mapped_type_clause, $.primary_expression],
       [$.accessibility_modifier, $.primary_expression],
@@ -60,13 +64,13 @@ module.exports = function defineGrammar(dialect) {
       ['unary', 'assign'],
       ['declaration', $.expression],
       [$.predefined_type, $.unary_expression],
-      [$.type, $.flow_maybe_type],
-      [$.tuple_type, $.array_type, $.pattern, $.type],
+      [$._unprefixed_type, $.flow_maybe_type],
+      [$.tuple_type, $.array_type, $.pattern, $._unprefixed_type],
       [$.readonly_type, $.pattern],
       [$.readonly_type, $.primary_expression],
       [$.type_query, $.subscript_expression, $.expression],
       [$.type_query, $._type_query_subscript_expression],
-      [$.nested_type_identifier, $.generic_type, $.primary_type, $.lookup_type, $.index_type_query, $.type],
+      [$.nested_type_identifier, $.generic_type, $.primary_type, $.lookup_type, $.index_type_query, $._unprefixed_type],
       [$.as_expression, $.satisfies_expression, $.primary_type],
       [$._type_query_member_expression, $.member_expression],
       [$.member_expression, $._type_query_member_expression_in_type_annotation],
@@ -148,6 +152,7 @@ module.exports = function defineGrammar(dialect) {
       .concat([
         $._type_identifier,
         $._jsx_start_opening_element,
+        $._union_member_type,
       ]),
 
     rules: {
@@ -922,7 +927,19 @@ module.exports = function defineGrammar(dialect) {
         seq(':', $.asserts),
       ),
 
+      // A `|` or `&` may lead a whole type only, as in tsc (parseUnionOrIntersectionType):
+      // `type T = | A | B`, `& A & B`, `| A extends B ? C : D`, and `A | & B` (an intersection
+      // as a member of a union). The operands of `|` and `&` and the checked type of a
+      // conditional type start without one, so `a < b ||` + line break + `c > (d)` is no call
+      // with the type argument `b | (| c)`: tsc lexes `||` (and `&&`) as one token.
       type: $ => choice(
+        $._unprefixed_type,
+        alias($._leading_union_type, $.union_type),
+        alias($._leading_intersection_type, $.intersection_type),
+        alias($._leading_conditional_type, $.conditional_type),
+      ),
+
+      _unprefixed_type: $ => choice(
         $.primary_type,
         $.function_type,
         $.readonly_type,
@@ -1010,7 +1027,20 @@ module.exports = function defineGrammar(dialect) {
       )),
 
       conditional_type: $ => prec.right(seq(
-        field('left', $.type),
+        field('left', $._unprefixed_type),
+        'extends',
+        field('right', $.type),
+        '?',
+        field('consequence', $.type),
+        ':',
+        field('alternative', $.type),
+      )),
+
+      _leading_conditional_type: $ => prec.right(seq(
+        field('left', choice(
+          alias($._leading_union_type, $.union_type),
+          alias($._leading_intersection_type, $.intersection_type),
+        )),
         'extends',
         field('right', $.type),
         '?',
@@ -1297,10 +1327,32 @@ module.exports = function defineGrammar(dialect) {
       tuple_type: $ => seq(
         '[', commaSep($._tuple_type_member), optional(','), ']',
       ),
-      readonly_type: $ => seq('readonly', $.type),
+      readonly_type: $ => seq('readonly', $._unprefixed_type),
 
-      union_type: $ => prec.left(seq(optional($.type), '|', $.type)),
-      intersection_type: $ => prec.left(seq(optional($.type), '&', $.type)),
+      union_type: $ => prec.left(seq($._unprefixed_type, '|', $._union_member_type)),
+      intersection_type: $ => prec.left(seq($._unprefixed_type, '&', $._unprefixed_type)),
+
+      // `| A`, `| A | B`, `& A | B`: the first `|` of a whole type (see `type`).
+      _leading_union_type: $ => prec.left(seq(
+        optional(choice(
+          alias($._leading_union_type, $.union_type),
+          alias($._leading_intersection_type, $.intersection_type),
+        )),
+        '|',
+        $._union_member_type,
+      )),
+
+      // `& A`, `& A & B`: the first `&` of a whole type or of a member of a union.
+      _leading_intersection_type: $ => prec.left(seq(
+        optional(alias($._leading_intersection_type, $.intersection_type)),
+        '&',
+        $._unprefixed_type,
+      )),
+
+      _union_member_type: $ => choice(
+        $._unprefixed_type,
+        alias($._leading_intersection_type, $.intersection_type),
+      ),
 
       function_type: $ => prec.left(seq(
         field('type_parameters', optional($.type_parameters)),

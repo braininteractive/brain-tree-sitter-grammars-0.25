@@ -149,6 +149,32 @@
 > `test/corpus/fork_cpp23.txt`. The unnamed `int C::*` outside parentheses (a template argument,
 > `using P = int C::*;`) is still not read: accepting it as an abstract declarator cost 1 regression
 > and 30 changed trees.
+> **fork.23 reported macro shapes and C++ gaps** (`grammar.js`; the C fork's `src/preproc.h` and
+> `src/macro_line.h`): the C fork's conditional groups that split a function or a block (see its
+> README), and an annotation macro before a declaration whose type is a qualified name
+> (`EXPORT ns::T x;`, a `macro_modifier`); one annotation macro after a function's parameters
+> (`void f(int n) EXCLUDES(mu);`, `int get() const REQUIRES(mu) {`: a `macro_modifier` in the
+> `function_declarator`); one before a constructor or a conversion function defined in a class body
+> (`CONSTEXPR node(int a) : v(a) {}`); one after the name of an alias (`using T DEPRECATED("x") = int;`)
+> and one between `if` and its condition (`if CONSTEXPR_IF (b)`); a macro call as a template parameter
+> (`template <class T, REQUIRES(...)>`, a `call_expression`); a keyword type as a macro argument
+> (`REGISTER(f, int)->Arg(8)`, a `type_descriptor`; `int(x)` stays a cast), and for a whole-line
+> `NAME(args);` statement a type of several keywords (`unsigned char`); a macro type after a qualifier
+> or a storage class (`const ElfW(Sym) *s`, `static ElfW(Addr) base;`: the C fork's
+> `macro_type_specifier`, whose name is reduced on its own so that `static T (*fp)(int);` keeps its
+> reading). C++ gaps: `typename T::tag{}` (a `dependent_type` in a compound literal),
+> `using typename B::value_type;`, explicit calls `a.operator int()` (an `operator_name` with a `type`
+> field), `operator++()` (an `operator_name` is an expression) and `p->A::~A()`, and unnamed pointer
+> parameters with a default (`std::enable_if_t<C, int>* = nullptr`, `void f(int* = 0)`). Every macro
+> reading carries a negative dynamic precedence: it is taken only where nothing else parses. All
+> additive to `node-types.json`. Parse states 14,324 → 15,022 (+4.9%). Against fork.22 on a 3,000-file
+> sample: 0 regressions, 111 files fixed, 11 clean trees changed (a macro line before a declaration of
+> a qualified type is now that declaration's `macro_modifier`, `!operator==(o)` a call, a `#define` in an
+> enum a `preproc_def`, a group nested in a group read with its first branch active is read so too).
+> Not taken: a nullability macro after `*` with nothing after it (`const int* NONNULL`): as an
+> alternative of `abstract_pointer_declarator` it forks every `T *name` parameter, which crowds correct
+> parse versions out of long macro-heavy declarations; it needs an abstract declarator of its own for
+> type-only places. Cases in `test/corpus/fork_macros.txt`, `fork_cpp23.txt`, `fork_conditionals.txt`.
 > **Ceiling:** without macro expansion the rest stays out of reach: upper-case macros inside expressions
 > or declarations, or standing for members or statements in forms a lexical rule cannot tell apart from
 > code (5.3% of the sample), conditionals splitting a construct where a structural group is valid (0.2% after fork.14), other preprocessor lines (0.9%),

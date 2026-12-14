@@ -194,6 +194,26 @@
 > tree changed; `.tsx` 0 regressions, no tree changed. `tree-sitter fuzz` (seed 1, both parsers): 0
 > failures.
 >
+> **fork.23 (reported case, and the JavaScript fork's fork.23 fix):** a leading `|` or `&` starts only a
+> whole type, as in tsc (parseUnionOrIntersectionType): `type T = | A | B`, `& A & B`, `A | & B`,
+> `| A extends B ? C : D`, `x: | A`, `y as | A`. fork.22 also took one as the operand of `|` or `&`, so
+> `a < b ||` + line break + `c > (d)` (and `&&`, on one line too) was a call with the type argument
+> `b | (| c)`, no ERROR; tsc lexes `||` and `&&` as one token, which no type contains, and reads two
+> comparisons, as this grammar now does. The operands of `|` and `&`, the checked type of a conditional
+> type and the operand of `readonly` are `_unprefixed_type` (the `type` alternatives); the leading forms
+> are hidden rules aliased `union_type`, `intersection_type` and `conditional_type`, listed in `type`, so
+> every tree they read is unchanged and `A | | B`, `A & & B`, `keyof | A` are errors, as for tsc
+> (TS1110). Also from the JavaScript fork: a class field (with or without `?`, `!` or a type), then a
+> line starting with `*`, is the field and a generator method (`p: T` + line break + `*a() {}`; fork.22:
+> MISSING `,`), as for tsc; `static` + line break + `*a() {}` stays one member. Here the end of a field's
+> type is told by the invalidity of `||` (no expression ends there), as a never-produced token after the
+> type would split every state of a type. Each form gets no parse diagnostic from tsc 6.0.3 and its reading.
+> node-types additive (`union_type`, `intersection_type` and `conditional_type` are also listed directly
+> under the `type` supertype). Parse states: typescript 7,934 → 8,012 (+1.0%), tsx 8,150 → 8,226
+> (+0.9%). Cases `test/corpus/cross_check.txt` (3, "(fork.23)"). Real code, 3,000-file samples against
+> fork.22: `.ts` and `.tsx` 0 regressions, no tree changed. `tree-sitter fuzz` (seed 1, both parsers):
+> 0 failures.
+>
 > **Known gaps** (snippets in `test/corpus_gaps/`, not read by the smoke test), all pre-existing
 > upstream, each < 0.03% of files: arbitrary expressions inside `@( ... )` (`@(list[0])`); a type
 > assertion in a destructuring target (`[a as T] = v`, 1 file); `export default abstract class {}`;

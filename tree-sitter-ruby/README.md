@@ -102,6 +102,16 @@
 >     and 4.0: ruby/ruby master, three Rails apps on Ruby 4.0, Hanami, dry-types, irb, lrama)
 >     found no class beyond these fixes and the known gaps below; the last two found none.
 >     Prism's own fixtures: 970 of 980 comparable files match.
+> - **fork.23 (reported case; `ruby -e 'p …'` shows each):** in a literal without interpolation
+>   (`'…'`, `%q` with any delimiter, `%w`, `%i`, `%s`, `:'…'`) Ruby removes the backslash of `\\`
+>   and of an escaped delimiter (`\'`, `%q(a\(b\))`), and in `%w` / `%i` of an escaped blank
+>   (`%w[a\ b]`): each is now an `escape_sequence`, as in double quotes (`'a\\b\'c\d'` is
+>   `(string (string_content) (escape_sequence) (string_content) (escape_sequence)
+>   (string_content))`); any other backslash stays text (`\d`), and so does all of a `<<'E'`
+>   heredoc. Scanner only (no grammar or node-types change); upstream case "single-quoted strings
+>   with backslashes" corrected; case `escapes of literals without interpolation` in `literals.txt`.
+>   Real code, 3,000 files against fork.22: 0 regressions, 48 trees changed, only by
+>   `escape_sequence` / `string_content`.
 > - `Cargo.toml`: version 0.23.1 → 0.25.0, `links = "tree_sitter_ruby"`, `cc` 1.2, `tree-sitter`
 >   dev-dependency 0.25, licence/authors/repository per the fork licence below. Rust binding
 >   (`LanguageFn`, `LANGUAGE`, `NODE_TYPES`, `HIGHLIGHTS_QUERY`, `LOCALS_QUERY`, `TAGS_QUERY`) and
@@ -109,7 +119,8 @@
 > - Added a synthetic smoke corpus (`test/corpus_smoke/`, 14 files) and `tests/smoke.rs`.
 >
 > Exported C symbols: `tree_sitter_ruby`, `tree_sitter_ruby_external_scanner_*` only.
-> **Upstream corpus:** 291/291, one expectation corrected in fork.15 (+28 fork cases = 319/319);
+> **Upstream corpus:** 291/291, one expectation corrected in fork.15 and one in fork.23 (+29 fork
+> cases = 320/320);
 > highlight tests pass.
 > **Smoke set:** Ruby **3.4**, 14 files, 0 ERROR / 0 MISSING nodes (all files also pass `ruby -c`):
 > `it` block parameter, hash shorthand `{x:, y:}` / `f(x:, y:)`, anonymous `*`/`**`/`&` and `...`

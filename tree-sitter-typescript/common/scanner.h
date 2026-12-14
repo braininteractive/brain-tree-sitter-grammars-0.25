@@ -24,6 +24,10 @@ enum TokenType {
     // attributes may follow a module specifier, and right after the `let` of a declaration.
     IMPORT_ATTRIBUTE_FOLLOWS,
     LET_BINDING,
+    // Declared by the JavaScript grammar (fork.23 there); never produced: valid right after the
+    // name (`?`, `!` or type) of a class field, and where a property name may start.
+    FIELD_NAME_END,
+    PROPERTY_NAME_FOLLOWS,
     FUNCTION_SIGNATURE_AUTOMATIC_SEMICOLON,
     ERROR_RECOVERY,
     LESS_THAN,
@@ -281,6 +285,18 @@ static bool scan_automatic_semicolon(TSLexer *lexer, const bool *valid_symbols, 
             skip(lexer);
         }
         return is_identifier_part(lexer->lookahead);
+    }
+
+    // Fork addition (fork.23, after the JavaScript fork): where no expression ends (as after the
+    // name, `?`, `!` or type of a class field), `*` cannot continue: a generator method starts there
+    // (`p: T` + line break + `*a() {}`; tsc parsePropertyDeclaration). Where a property name may
+    // start, as after `static`, the member goes on (`static` + line break + `*a() {}`). The
+    // JavaScript fork also tells a field's name by `_field_name_end`; here the end of its type
+    // could not be told without splitting every state of a type, so `!valid_symbols[LOGICAL_OR]`
+    // stands for it.
+    if (valid_symbols[AUTOMATIC_SEMICOLON] && !valid_symbols[LOGICAL_OR] && !valid_symbols[PROPERTY_NAME_FOLLOWS] &&
+        lexer->lookahead == '*') {
+        return true;
     }
 
     switch (lexer->lookahead) {

@@ -37,6 +37,14 @@ module.exports = grammar({
     // Never produced: valid right after the `let` of a declaration, which a name or a pattern
     // follows: a line break there inserts no semicolon before it (`let` + line break + `{ a } = o`).
     $._let_binding,
+    // Never produced: valid right after the name of a class field, where its initializer may
+    // start. A line break there, then `*` (a generator method) or `[` (a computed name), ends the
+    // field (`p` + line break + `*a() {}`), unless a property name may also start there
+    // (`_property_name_follows`).
+    $._field_name_end,
+    // Never produced: valid where a property name may start, as after a class member's `static`,
+    // `get` or `set`, which a name may follow on the next line (`static` + line break + `*a() {}`).
+    $._property_name_follows,
   ],
 
   extras: $ => [
@@ -1330,7 +1338,7 @@ module.exports = grammar({
       optional('static'),
       optional('accessor'),
       field('property', $._property_name),
-      optional($._initializer),
+      optional(choice($._initializer, $._field_name_end)),
     ),
 
     formal_parameters: $ => seq(
@@ -1395,6 +1403,7 @@ module.exports = grammar({
       $.string,
       $.number,
       $.computed_property_name,
+      alias($._property_name_follows, $.property_identifier),
     )),
 
     computed_property_name: $ => seq(

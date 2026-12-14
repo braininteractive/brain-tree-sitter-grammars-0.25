@@ -165,7 +165,7 @@ static bool ml_skip_raw_string(TSLexer *lexer) {
 // `odd` is given, it is set if the arguments cannot all be expressions: two words in a row
 // (`const T`, `int x READ x`, see ml_odd_pair), a `*` / `&` closing an argument that does not
 // start with `struct` / `union` / `enum` (`void*,`), or, in C++, an argument that is a lone type
-// name (`uint8_t`).
+// name (`uint8_t`) or a type of several keywords (`unsigned char`), which no expression is.
 static bool ml_skip_parens(TSLexer *lexer, bool *odd, bool cpp, bool *strict) {
     unsigned depth = 0;
     unsigned budget = 1 << 14;
@@ -174,6 +174,7 @@ static bool ml_skip_parens(TSLexer *lexer, bool *odd, bool cpp, bool *strict) {
     bool after_word = false, after_space = false, after_star = false;
     unsigned argument_tokens = 0;
     bool argument_type = false, argument_tag = false, argument_type_word = false, pending_strict = false;
+    bool argument_type_words = true;
     while (budget-- > 0) {
         if (lexer->eof(lexer)) return false;
         int32_t c = lexer->lookahead;
@@ -211,6 +212,7 @@ static bool ml_skip_parens(TSLexer *lexer, bool *odd, bool cpp, bool *strict) {
                     argument_type = cpp && argument_type_word;
                     argument_tag = ml_tag_word(word, word_length);
                 }
+                if (!ml_type_word(word, word_length)) argument_type_words = false;
                 argument_tokens++;
             }
             after_word = !number;
@@ -228,12 +230,17 @@ static bool ml_skip_parens(TSLexer *lexer, bool *odd, bool cpp, bool *strict) {
             if (argument_tokens == 1 && argument_type && odd) *odd = true;
             if (after_star && !argument_tag && strict) *strict = true;
             if (argument_tokens == 1 && argument_type_word && cpp && strict) *strict = true;
+            if (argument_tokens > 1 && argument_type_words && cpp && strict) *strict = true;
             argument_tokens = 0;
+            argument_type_words = true;
             argument_type = false;
             argument_type_word = false;
             argument_tag = false;
         } else if (depth >= 1) {
-            if (depth == 1) argument_tokens++;
+            if (depth == 1) {
+                argument_tokens++;
+                argument_type_words = false;
+            }
         }
         after_star = (c == '*' || c == '&') && (after_word || after_star);
         after_word = false;
@@ -406,7 +413,8 @@ static bool ml_next_item_ok(TSLexer *lexer, unsigned depth, bool before_declarat
 
 // The rest of a macro line after its name. Returns 0 if it is not one, 1 for a bare name, 2 for a
 // name with arguments, 3 for `NAME(args);` whose arguments plainly cannot be expressions (a lone
-// type name, a `*` / `&` closing an argument, two plain names in a row outside nested parentheses;
+// type name, a `*` / `&` closing an argument, two plain names in a row outside nested parentheses,
+// in C++ a type of several keywords, `unsigned char`;
 // only when `statement` is set: where a statement or a file-level item, not a member, starts).
 static int ml_scan_line_rest(TSLexer *lexer, unsigned depth, bool scope_name, bool statement, bool cpp) {
     if (!ml_skip_hspace(lexer)) return 0;

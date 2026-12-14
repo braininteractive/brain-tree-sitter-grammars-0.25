@@ -971,3 +971,54 @@ __declspec(dllexport) int exported_value;
       (identifier))
     type: (primitive_type)
     declarator: (identifier)))
+
+================================================================================
+Directive lines between enumerators (fork)
+================================================================================
+
+enum mode {
+  READ = 1,
+#define MODE_WRITE 2
+  WRITE = MODE_WRITE
+#undef MODE_WRITE
+};
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (enum_specifier
+    name: (type_identifier)
+    body: (enumerator_list
+      (enumerator
+        name: (identifier)
+        value: (number_literal))
+      (preproc_def
+        name: (identifier)
+        value: (preproc_arg))
+      (enumerator
+        name: (identifier)
+        value: (identifier))
+      (preproc_call
+        directive: (preproc_directive)
+        argument: (preproc_arg)))))
+
+================================================================================
+Block comment inside a macro value (fork)
+================================================================================
+
+#define EMPTY ( /* nothing */ )
+#define LOOP do { /* body */ } while (0)
+int z;
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (preproc_def
+    name: (identifier)
+    value: (preproc_arg))
+  (preproc_def
+    name: (identifier)
+    value: (preproc_arg))
+  (declaration
+    type: (primitive_type)
+    declarator: (identifier)))

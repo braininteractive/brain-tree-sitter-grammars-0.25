@@ -122,7 +122,8 @@ a {
         (call_expression (function_name) (arguments (binary_expression (integer_value (unit)) (integer_value (unit))))))
       (declaration
         (property_name)
-        (binary_expression (integer_value) (integer_value)))
+        (integer_value)
+        (integer_value))
       (declaration
         (property_name)
         (call_expression

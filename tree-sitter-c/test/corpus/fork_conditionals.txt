@@ -172,3 +172,268 @@ void h(void) {
           (call_expression
             function: (identifier)
             arguments: (argument_list)))))))
+
+================================================================================
+Conditional group whose two branches open the same function (fork)
+================================================================================
+
+int n;
+#ifdef WIDE
+long g(long x) {
+#else
+int g(int x) {
+#endif
+  return x;
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    type: (primitive_type)
+    declarator: (identifier))
+  (preproc_if_directive)
+  (function_definition
+    type: (sized_type_specifier)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          type: (sized_type_specifier)
+          declarator: (identifier))))
+    body: (compound_statement
+      (preproc_inactive_branch)
+      (return_statement
+        (identifier)))))
+
+================================================================================
+Conditional group whose two branches close the same loop (fork)
+================================================================================
+
+void h(int n) {
+  for (;;) {
+#ifdef FAST
+    n -= 2;
+  }
+#else
+    n--;
+  }
+#endif
+  n = 0;
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          type: (primitive_type)
+          declarator: (identifier))))
+    body: (compound_statement
+      (for_statement
+        body: (compound_statement
+          (preproc_if_directive)
+          (expression_statement
+            (assignment_expression
+              left: (identifier)
+              right: (number_literal)))))
+      (preproc_inactive_branch)
+      (expression_statement
+        (assignment_expression
+          left: (identifier)
+          right: (number_literal))))))
+
+================================================================================
+Conditional group that closes a block and opens another, with no else (fork)
+================================================================================
+
+void k(int a, int b) {
+  if (a) {
+    a = 0;
+#ifdef EXTRA
+  } else if (b) {
+    b = 0;
+#endif
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          type: (primitive_type)
+          declarator: (identifier))
+        (parameter_declaration
+          type: (primitive_type)
+          declarator: (identifier))))
+    body: (compound_statement
+      (if_statement
+        condition: (parenthesized_expression
+          (identifier))
+        consequence: (compound_statement
+          (expression_statement
+            (assignment_expression
+              left: (identifier)
+              right: (number_literal)))
+          (preproc_if_directive))
+        alternative: (else_clause
+          (if_statement
+            condition: (parenthesized_expression
+              (identifier))
+            consequence: (compound_statement
+              (expression_statement
+                (assignment_expression
+                  left: (identifier)
+                  right: (number_literal)))
+              (preproc_endif_directive))))))))
+
+================================================================================
+Conditional groups that open a block and later close it, with no else (fork)
+================================================================================
+
+void m(int a) {
+#ifdef CHECK
+  if (valid(a)) {
+#endif
+    use(a);
+#ifdef CHECK
+  }
+#endif
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          type: (primitive_type)
+          declarator: (identifier))))
+    body: (compound_statement
+      (preproc_if_directive)
+      (if_statement
+        condition: (parenthesized_expression
+          (call_expression
+            function: (identifier)
+            arguments: (argument_list
+              (identifier))))
+        consequence: (compound_statement
+          (preproc_endif_directive)
+          (expression_statement
+            (call_expression
+              function: (identifier)
+              arguments: (argument_list
+                (identifier))))
+          (preproc_if_directive)))
+      (preproc_endif_directive))))
+
+================================================================================
+Conditional group that ends with else before the block (fork)
+================================================================================
+
+void p(int a) {
+#ifdef TRY
+  if (a) {
+    a++;
+  } else
+#endif
+  {
+    a--;
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          type: (primitive_type)
+          declarator: (identifier))))
+    body: (compound_statement
+      (preproc_if_directive)
+      (if_statement
+        condition: (parenthesized_expression
+          (identifier))
+        consequence: (compound_statement
+          (expression_statement
+            (update_expression
+              argument: (identifier))))
+        alternative: (else_clause
+          (preproc_endif_directive)
+          (compound_statement
+            (expression_statement
+              (update_expression
+                argument: (identifier)))))))))
+
+================================================================================
+Attribute alone in a conditional group before a definition (fork)
+================================================================================
+
+#ifdef __GNUC__
+__attribute__((cold))
+#endif
+static void q(void) {
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (preproc_if_directive)
+  (function_definition
+    (attribute_specifier
+      (argument_list
+        (identifier)))
+    (preproc_endif_directive)
+    (storage_class_specifier)
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          type: (primitive_type))))
+    body: (compound_statement)))
+
+================================================================================
+C++ guard halves under a condition that does not name __cplusplus (fork)
+================================================================================
+
+#ifdef WIN
+extern "C" {
+#endif
+int r(void);
+#ifdef WIN
+}
+#endif
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (preproc_ifdef
+    name: (identifier)
+    (string_literal
+      (string_content)))
+  (declaration
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          type: (primitive_type)))))
+  (preproc_ifdef
+    name: (identifier)))

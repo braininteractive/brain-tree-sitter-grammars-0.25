@@ -23,6 +23,29 @@ const PREC = {
   multiplicative: 2,
 };
 
+// What a value may be besides a `binary_expression` and a `parenthesized_value`, which differ
+// inside a math function (see `_math_value`).
+const valueTerms = $ => [
+  alias($.identifier, $.plain_value),
+  $.plain_value,
+  $.color_value,
+  $.integer_value,
+  $.float_value,
+  $.string_value,
+  $.grid_value,
+  $.call_expression,
+  $.if_expression,
+  $.important,
+];
+
+// Values side by side. Fork change (fork.23): outside a math function a `/` separates two of them
+// (CSS Values 4, "Component Value Combinators"; `font: 12px/1.5`, `grid-area: 1 / 2 / 3 / 4`,
+// `rgb(0 0 0 / 50%)`): it is an anonymous `/` between them, no longer a `binary_expression`.
+const valueList = ($, separator) => seq(
+  $._value,
+  repeat(seq(optional(separator ? choice(separator, $._slash) : $._slash), $._value)),
+);
+
 // An at-rule name, in any letter case (`@MEDIA` is `@media`), as the anonymous `@name` node.
 function keyword(word) {
   const pattern = word.replace(/[a-z]/g, (c) => `[${c}${c.toUpperCase()}]`);
@@ -47,9 +70,6 @@ export default grammar({
     $._unquoted_url,
     $._expression_name,
     $._expression_body,
-    // A `/` directly followed by a function call (`175/var(--a)`), which would
-    // otherwise be lexed as part of a `plain_value` such as `/var`.
-    $._slash_before_call,
     // Legacy IE7 hack `#zoom: 1`: a property name starting with `#`.
     $._hash_hack_property_name,
     // `if` immediately followed by `(` (CSS Values 5 inline conditional).
@@ -65,6 +85,10 @@ export default grammar({
     // that it wins over a longer `plain_value` (`12px/1.5` is `12px`, `/`, `1.5`; `120px\9` is
     // `120px`, `\9`) and takes no part in error recovery, where a lone name is no unit.
     $.unit,
+    // Fork addition (fork.23): the name of a math function (CSS Values 4: `calc`, `min`, `max`,
+    // `clamp`, `round`, `mod`, `rem`, trigonometric and exponential functions, `abs`, `sign`; also
+    // `-webkit-calc` / `-moz-calc`) in any letter case, immediately followed by `(`.
+    $._math_function_name,
   ],
 
   inline: $ => [
@@ -188,7 +212,7 @@ export default grammar({
     function_parameter: $ => seq(
       field('name', alias($.identifier, $.parameter_name)),
       optional(field('type', $._css_type)),
-      optional(seq(':', field('value', repeat1($._value)))),
+      optional(seq(':', field('value', valueList($)))),
     ),
 
     _css_type: $ => choice($.syntax_type, $.type_function),
@@ -219,13 +243,13 @@ export default grammar({
     // component values): `@apply px-4 py-2;`, `@mixin focus-ring base, 0;` (postcss-mixins).
     postcss_statement: $ => prec(-1, seq(
       $.at_keyword,
-      repeat(choice($._value, $.important_value, alias($._utility_class, $.plain_value), ',')),
+      repeat(choice($._value, $.important_value, alias($._utility_class, $.plain_value), ',', $._slash)),
       ';',
     )),
 
     last_postcss_statement: $ => prec(-1, seq(
       $.at_keyword,
-      repeat(choice($._value, $.important_value, alias($._utility_class, $.plain_value), ',')),
+      repeat(choice($._value, $.important_value, alias($._utility_class, $.plain_value), ',', $._slash)),
     )),
 
     // Utility classes in `@apply` that no other value matches: arbitrary values and variants
@@ -526,13 +550,7 @@ export default grammar({
       $._property_name,
       choice(':', alias($._ambiguous_colon, ':')),
       // The value may be empty, as custom properties allow: `--empty:;`, `--x: ;`.
-      optional(seq(
-        $._value,
-        repeat(seq(
-          optional(','),
-          $._value,
-        )),
-      )),
+      optional(valueList($, ',')),
       optional($.important),
       ';',
     ),
@@ -540,13 +558,7 @@ export default grammar({
     last_declaration: $ => prec(1, seq(
       $._property_name,
       choice(':', alias($._ambiguous_colon, ':')),
-      optional(seq(
-        $._value,
-        repeat(seq(
-          optional(','),
-          $._value,
-        )),
-      )),
+      optional(valueList($, ',')),
       optional($.important),
     )),
 
@@ -583,26 +595,28 @@ export default grammar({
         seq(
           alias($.identifier, $.feature_name),
           ':',
-          $._value,
-          repeat(seq(optional(','), $._value)),
+          valueList($, ','),
         ),
         // Range syntax: `(width >= 600px)`, `(400px <= width <= 700px)`.
         seq(
           alias($.identifier, $.feature_name),
           $._range_operator,
-          $._value,
+          $._range_value,
         ),
         seq(
           choice($.integer_value, $.float_value),
           $._range_operator,
           alias($.identifier, $.feature_name),
-          optional(seq($._range_operator, $._value)),
+          optional(seq($._range_operator, $._range_value)),
         ),
       ),
       ')',
     ),
 
     _range_operator: _ => choice('<', '>', '<=', '>=', '='),
+
+    // Fork addition (fork.23): a value compared in a range, also a `<ratio>` (`aspect-ratio > 16/9`).
+    _range_value: $ => seq($._value, optional(seq($._slash, $._value))),
 
     // Functional conditions: `style(--theme: dark)`, `supports(display: grid)`,
     // `layer(base)`, `font-tech(color-COLRv1)`, `scroll-state(stuck: top)`.
@@ -613,21 +627,21 @@ export default grammar({
         seq(
           alias($.identifier, $.feature_name),
           ':',
-          repeat1($._value),
+          valueList($),
           ')',
         ),
         // A range test without parentheses: `media(width >= 600px)`.
         seq(
           alias($.identifier, $.feature_name),
           $._range_operator,
-          $._value,
+          $._range_value,
           ')',
         ),
         seq(
           choice($.integer_value, $.float_value),
           $._range_operator,
           alias($.identifier, $.feature_name),
-          optional(seq($._range_operator, $._value)),
+          optional(seq($._range_operator, $._range_value)),
           ')',
         ),
         // A bare keyword argument yields to `call_expression` where both are
@@ -686,25 +700,32 @@ export default grammar({
     // Property Values
 
     _value: $ => prec(-1, choice(
-      alias($.identifier, $.plain_value),
-      $.plain_value,
-      $.color_value,
-      $.integer_value,
-      $.float_value,
-      $.string_value,
-      $.grid_value,
+      ...valueTerms($),
       $.binary_expression,
       $.parenthesized_value,
-      $.call_expression,
-      $.if_expression,
-      $.important,
+    )),
+
+    // Fork addition (fork.23): a value inside a math function, where `/` divides (CSS Values 4,
+    // "Mathematical Expressions"): `calc(100% / 3)`, `clamp(1rem, 2vw / 3, 3rem)`, also in
+    // parentheses there (`calc((100% - 1em) / 2)`). A call to another function reads its own
+    // arguments: in `rgb(calc(255 / 2) 0 0 / .5)` the first `/` divides, the second separates.
+    _math_value: $ => prec(-1, choice(
+      ...valueTerms($),
+      alias($._math_binary_expression, $.binary_expression),
+      alias($._math_parenthesized_value, $.parenthesized_value),
     )),
 
     parenthesized_value: $ => seq(
       '(',
-      $._value,
       // A list, as custom properties allow: `--rgb: (255, 0, 0)`.
-      repeat(seq(optional(','), $._value)),
+      valueList($, ','),
+      ')',
+    ),
+
+    _math_parenthesized_value: $ => seq(
+      '(',
+      $._math_value,
+      repeat(seq(optional(','), $._math_value)),
       ')',
     ),
 
@@ -772,6 +793,11 @@ export default grammar({
         alias($.identifier, $.function_name),
         $.arguments,
       ),
+      // Fork addition (fork.23): a math function, whose arguments divide with `/`.
+      seq(
+        alias($._math_function_name, $.function_name),
+        alias($._math_arguments, $.arguments),
+      ),
       // `url(...)`: an unquoted URL is one `plain_value` (`url(../img/a.png)`).
       seq(
         alias($._url_name, $.function_name),
@@ -806,7 +832,7 @@ export default grammar({
       ':',
       optional(seq(
         field('value', $._value),
-        repeat(seq(optional(','), field('value', $._value))),
+        repeat(seq(optional(choice(',', $._slash)), field('value', $._value))),
         optional(','),
       )),
     ),
@@ -826,16 +852,25 @@ export default grammar({
       ')',
     ),
 
-    // Division. A line comment wins over it (`10px // note`); it shares the comment's precedence,
-    // which loses to a token that may contain `//` (`url("//cdn")`).
+    // Division inside a math function, a separator of values elsewhere (fork.23). A line comment
+    // wins over it (`10px // note`); it shares the comment's precedence, which loses to a token that
+    // may contain `//` (`url("//cdn")`). Fork change (fork.23): a `/` before a call (`175/var(--a)`)
+    // needs no token of the scanner since a `plain_value` cannot start with `/`.
     _slash: _ => alias(token(prec(-1, '/')), '/'),
+
 
     _progid_name: _ => token(prec(1, /[pP][rR][oO][gG][iI][dD]:\s*[a-zA-Z0-9_.]+/)),
 
     // `*` and `/` bind tighter than `+` and `-`: `1px + 2px * 3` is `1px + (2px * 3)`.
+    // Fork change (fork.23): `/` divides only inside a math function (`_math_binary_expression`).
     binary_expression: $ => choice(
       prec.left(PREC.additive, seq($._value, choice('+', '-'), $._value)),
-      prec.left(PREC.multiplicative, seq($._value, choice('*', $._slash, alias($._slash_before_call, '/')), $._value)),
+      prec.left(PREC.multiplicative, seq($._value, '*', $._value)),
+    ),
+
+    _math_binary_expression: $ => choice(
+      prec.left(PREC.additive, seq($._math_value, choice('+', '-'), $._math_value)),
+      prec.left(PREC.multiplicative, seq($._math_value, choice('*', $._slash), $._math_value)),
     ),
 
     arguments: $ => seq(
@@ -849,7 +884,18 @@ export default grammar({
 
     // A data type in `type()` and the `%` unit in `attr()`: `attr(data-size type(<length>), 0px)`,
     // `type(<number>+)`, `attr(data-left %)`.
-    _argument: $ => repeat1(choice($._value, '=', alias($._syntax_component, $.plain_value))),
+    // Fork change (fork.23): a `/` separates values here (`rgb(0 0 0 / 50%)`).
+    _argument: $ => repeat1(choice($._value, '=', alias($._syntax_component, $.plain_value), $._slash)),
+
+    // Fork addition (fork.23): the arguments of a math function.
+    _math_arguments: $ => seq(
+      token.immediate('('),
+      optional($._math_argument),
+      repeat(seq(choice(',', ';'), optional($._math_argument))),
+      ')',
+    ),
+
+    _math_argument: $ => repeat1(choice($._math_value, '=', alias($._syntax_component, $.plain_value))),
 
     _syntax_component: _ => /<[a-zA-Z][a-zA-Z0-9-]*>[+#]?|%/,
 
