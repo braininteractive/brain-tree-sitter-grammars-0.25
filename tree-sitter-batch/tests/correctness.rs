@@ -170,6 +170,10 @@ fn node_sources<'a>(node: Node<'_>, kind: &str, source: &'a str) -> Vec<&'a str>
     if node.kind() == kind {
         result.push(&source[node.byte_range()]);
     }
+    // The name inside a reference belongs to that reference, not to a binding.
+    if matches!(node.kind(), "variable" | "delayed_variable") {
+        return result;
+    }
     for i in 0..node.named_child_count() {
         result.extend(node_sources(
             node.named_child(i as usize)

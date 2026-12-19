@@ -6057,17 +6057,21 @@
             "value": "in"
           },
           {
-            "type": "FIELD",
-            "name": "right",
-            "content": {
-              "type": "SEQ",
-              "members": [
-                {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "FIELD",
+                "name": "right",
+                "content": {
                   "type": "SYMBOL",
                   "name": "_expression_within_for_in_clause"
-                },
-                {
-                  "type": "REPEAT",
+                }
+              },
+              {
+                "type": "REPEAT",
+                "content": {
+                  "type": "FIELD",
+                  "name": "right",
                   "content": {
                     "type": "SEQ",
                     "members": [
@@ -6082,8 +6086,8 @@
                     ]
                   }
                 }
-              ]
-            }
+              }
+            ]
           },
           {
             "type": "CHOICE",

@@ -10,7 +10,8 @@ echo %PATH%
   (command
     name: (command_name)
     argument: (argument
-      (variable))))
+      (variable
+        name: (variable_name)))))
 
 ====================
 substring
@@ -24,7 +25,11 @@ echo %VAR:~0,3%
   (command
     name: (command_name)
     argument: (argument
-      (variable))))
+      (variable
+        name: (variable_name)
+        operation: (variable_substring
+          offset: (substring_offset)
+          length: (substring_length))))))
 
 ====================
 substitution
@@ -38,7 +43,11 @@ echo %VAR:old=new%
   (command
     name: (command_name)
     argument: (argument
-      (variable))))
+      (variable
+        name: (variable_name)
+        operation: (variable_substitution
+          pattern: (substitution_pattern)
+          replacement: (substitution_replacement))))))
 
 ====================
 delayed expansion
@@ -52,7 +61,8 @@ echo !count!
   (command
     name: (command_name)
     argument: (argument
-      (delayed_variable))))
+      (delayed_variable
+        name: (variable_name)))))
 
 =====================
 positional parameters
@@ -66,9 +76,11 @@ echo %0 %1 %*
   (command
     name: (command_name)
     argument: (argument
-      (parameter))
+      (parameter
+        number: (parameter_number)))
     argument: (argument
-      (parameter))
+      (parameter
+        number: (parameter_number)))
     argument: (argument
       (all_arguments))))
 
@@ -84,9 +96,13 @@ echo %~dp0 %~nx1
   (command
     name: (command_name)
     argument: (argument
-      (parameter_tilde))
+      (parameter_tilde
+        modifiers: (parameter_modifiers)
+        number: (parameter_number)))
     argument: (argument
-      (parameter_tilde))))
+      (parameter_tilde
+        modifiers: (parameter_modifiers)
+        number: (parameter_number)))))
 
 =======================
 loop variable reference
@@ -131,7 +147,8 @@ cd %USERPROFILE%\Desktop
   (command
     name: (command_name)
     argument: (argument
-      (variable)
+      (variable
+        name: (variable_name))
       (text))))
 
 ==============================
@@ -146,7 +163,8 @@ echo %ProgramFiles(x86)%
   (command
     name: (command_name)
     argument: (argument
-      (variable))))
+      (variable
+        name: (variable_name)))))
 
 ============================================================
 path-search environment names need not be identifiers
@@ -160,6 +178,10 @@ echo %~$1PATH:1 %%~$-PATH:a
   (command
     name: (command_name)
     argument: (argument
-      (parameter_tilde))
+      (parameter_tilde
+        modifiers: (parameter_modifiers)
+        search: (parameter_search)
+        number: (parameter_number)))
     argument: (argument
       (loop_variable))))
+

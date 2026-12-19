@@ -94,6 +94,11 @@
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** grammar fixes + regenerated sources + Rust binding/test diff, rebased onto
 > upstream when it moves; each fix is dropped once upstream ships an equivalent.
+> **fork.24 (reported fault in runtimes): fields on each child, not on a hidden repeat:**
+> `dimensions` of `new int[1][2][3]`. Trees and node types are the same; a query such as
+> `(array_creation_expression dimensions: (dimensions_expr) @d)` now matches every one (runtimes up
+> to 0.27 stop at the first child under a field on a hidden rule; tree-sitter#6042 fixes it on
+> master). node-types: unchanged. Test: `tests/field_query.rs`. Parse states 1,488 → 1,501.
 > **Upstream PR:** pending.
 
 # tree-sitter-java

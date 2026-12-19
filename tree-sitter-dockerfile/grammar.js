@@ -527,14 +527,12 @@ module.exports = grammar({
       "--",
       field("name", token.immediate("mount")),
       token.immediate("="),
-      field(
-        "value",
-        seq(
-          $.mount_param_param,
-          repeat(
-            seq(token.immediate(","), $.mount_param_param)
-          )
-        )
+      // Fork change (fork.24): `value` on each option and comma, not on the hidden repeat
+      // (same tree and node types); a query `value: (mount_param_param)` then matches
+      // every one (runtimes before tree-sitter#6042 stop at the first).
+      field("value", $.mount_param_param),
+      repeat(
+        field("value", seq(token.immediate(","), $.mount_param_param))
       )
     ),
 

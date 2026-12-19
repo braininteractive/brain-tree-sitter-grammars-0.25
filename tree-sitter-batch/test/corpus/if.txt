@@ -12,7 +12,8 @@ if "%x%"=="yes" echo matched
     condition: (comparison
       left: (argument
         (string
-          (variable)))
+          (variable
+            name: (variable_name))))
       operator: (comparison_operator)
       right: (argument
         (string)))
@@ -59,7 +60,8 @@ if exist %ROOT%\file echo found
     condition: (unary_condition
       kind: (condition_keyword)
       argument: (argument
-        (variable)
+        (variable
+          name: (variable_name))
         (text)))
     consequence: (command
       name: (command_name)
@@ -104,7 +106,8 @@ if /i "%a%"=="b" (echo eq) else (echo ne)
     condition: (comparison
       left: (argument
         (string
-          (variable)))
+          (variable
+            name: (variable_name))))
       operator: (comparison_operator)
       right: (argument
         (string)))
@@ -198,7 +201,8 @@ if %n% GEQ 10 (
     (keyword)
     condition: (comparison
       left: (argument
-        (variable))
+        (variable
+          name: (variable_name)))
       operator: (comparison_operator)
       right: (argument
         (text)))
@@ -254,7 +258,11 @@ if ^%V:~0,1% NEQ ^" echo x
     condition: (comparison
       left: (argument
         (escape_sequence)
-        (variable))
+        (variable
+          name: (variable_name)
+          operation: (variable_substring
+            offset: (substring_offset)
+            length: (substring_length))))
       operator: (comparison_operator)
       right: (argument
         (escape_sequence)))
@@ -389,7 +397,8 @@ if b== =b echo separated
       operator: (comparison_operator)
       right: (argument
         (text)
-        (variable)))
+        (variable
+          name: (variable_name))))
     consequence: (command
       name: (command_name)
       argument: (argument
@@ -431,7 +440,47 @@ if a==%B%=c echo yes
 
 ---
 
-(program (if_statement (keyword) condition: (comparison left: (argument (text)) operator: (comparison_operator) right: (argument (text) (text))) consequence: (command name: (command_name) argument: (argument (text)))) (if_statement (keyword) condition: (comparison left: (argument (text)) operator: (comparison_operator) right: (argument (string) (text))) consequence: (command name: (command_name) argument: (argument (text)))) (if_statement (keyword) condition: (comparison left: (argument (text)) operator: (comparison_operator) right: (argument (variable) (text))) consequence: (command name: (command_name) argument: (argument (text)))))
+(program
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (text))
+      operator: (comparison_operator)
+      right: (argument
+        (text)
+        (text)))
+    consequence: (command
+      name: (command_name)
+      argument: (argument
+        (text))))
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (text))
+      operator: (comparison_operator)
+      right: (argument
+        (string)
+        (text)))
+    consequence: (command
+      name: (command_name)
+      argument: (argument
+        (text))))
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (text))
+      operator: (comparison_operator)
+      right: (argument
+        (variable
+          name: (variable_name))
+        (text)))
+    consequence: (command
+      name: (command_name)
+      argument: (argument
+        (text)))))
 
 ============================================================
 attached RHS cannot manufacture a missing command
@@ -441,7 +490,17 @@ if a==b=c
 
 ---
 
-(program (if_statement (keyword) condition: (comparison left: (argument (text)) operator: (comparison_operator) right: (argument (text) (text))) consequence: (MISSING "command")))
+(program
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (text))
+      operator: (comparison_operator)
+      right: (argument
+        (text)
+        (text)))
+    consequence: (MISSING "command")))
 
 ==================================================
 ELSE remains text in an ECHO argument tail
@@ -523,7 +582,8 @@ if exist x 123 arg
         (text)))
     consequence: (command
       name: (command_name
-        (delayed_variable))
+        (delayed_variable
+          name: (variable_name)))
       argument: (argument
         (text))))
   (if_statement

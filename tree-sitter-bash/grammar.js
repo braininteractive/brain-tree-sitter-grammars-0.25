@@ -287,10 +287,12 @@ module.exports = grammar({
         $.coproc_statement,
         $.subshell,
       )),
-      field('redirect', seq(
-        optional(seq($.file_redirect, repeat(choice($.file_redirect, $.herestring_redirect)))),
-        alias($._heredoc_background_redirect, $.heredoc_redirect),
+      // Fork change (fork.24): `redirect` on each redirection (see `for_statement`).
+      optional(seq(
+        field('redirect', $.file_redirect),
+        repeat(field('redirect', choice($.file_redirect, $.herestring_redirect))),
       )),
+      field('redirect', alias($._heredoc_background_redirect, $.heredoc_redirect)),
     ))),
 
     _heredoc_background_redirect: $ => seq(
@@ -383,11 +385,11 @@ module.exports = grammar({
       // produced an ERROR when there was none).
       prec.dynamic(1, prec.right(seq(
         field('body', $._redirected_assignments),
-        field('redirect', repeat1(alias($._assignment_file_redirect, $.file_redirect))),
+        repeat1(field('redirect', alias($._assignment_file_redirect, $.file_redirect))),
       ))),
       // Fork change (fork.15): so do redirections alone (`>out 2>&1`, newline,
       // `cmd`); upstream took the next line's first word for their command.
-      prec.dynamic(1, prec.right(-1, field('redirect', repeat1($._redirect)))),
+      prec.dynamic(1, prec.right(-1, repeat1(field('redirect', $._redirect)))),
       prec.dynamic(-1, prec.right(-1, choice(
       seq(
         // Fork change (fork.15): a redirection binds to the command before it,
@@ -415,16 +417,18 @@ module.exports = grammar({
         // `||` or `|` continues with are inside it, so a redirection after it
         // belongs to that statement (`cat <<EOF &&`, body, `a | b >out`: `b`'s);
         // upstream could give it to this statement.
-        field('redirect', choice(
+        // Fork change (fork.24): `redirect` on each redirection (see
+        // `for_statement`).
+        choice(
           seq(
-            $.file_redirect,
+            field('redirect', $.file_redirect),
             // Fork addition (fork.14): a here-string after another redirection
             // (`cat >out <<<"x"`).
-            repeat(choice($.file_redirect, $.herestring_redirect)),
-            optional($.heredoc_redirect),
+            repeat(field('redirect', choice($.file_redirect, $.herestring_redirect))),
+            optional(field('redirect', $.heredoc_redirect)),
           ),
-          $.heredoc_redirect,
-        )),
+          field('redirect', $.heredoc_redirect),
+        ),
       ),
       seq(
         // Fork change (fork.14): any compound command may take a here-string
@@ -462,7 +466,13 @@ module.exports = grammar({
       choice(
         seq(
           'in',
-          field('value', repeat1($._literal)),
+          // Fork change (fork.24): the field is on each word, not on the hidden
+          // repeat (same tree and node types). A query `value: (word)` then
+          // matches every word; with the field on the repeat, runtimes before
+          // tree-sitter#6042 stop at the first one. Same for the `redirect` of
+          // commands and statements; the here-document ones keep it on the
+          // repeat (on each child it costs a fifth more parse states).
+          repeat1(field('value', $._literal)),
           $._terminator,
         ),
         // Fork change: without `in`, the terminator is optional (`for arg do`).
@@ -483,11 +493,11 @@ module.exports = grammar({
       )),
     ),
     _for_body: $ => seq(
-      field('initializer', commaSep($._c_expression)),
+      commaSepField('initializer', $._c_expression),
       $._c_terminator,
-      field('condition', commaSep($._c_expression)),
+      commaSepField('condition', $._c_expression),
       $._c_terminator,
-      field('update', commaSep($._c_expression)),
+      commaSepField('update', $._c_expression),
     ),
 
     _c_expression: $ => choice(
@@ -702,7 +712,7 @@ module.exports = grammar({
       ),
       // Fork change (fork.15): every redirection after the body belongs to the
       // definition (`f() { ...; } >log 2>&1`); upstream took only the first.
-      field('redirect', repeat($._redirect)),
+      repeat(field('redirect', $._redirect)),
     )),
 
     // Fork addition: `coproc [NAME] compound-command` / `coproc simple-command`.
@@ -1144,7 +1154,7 @@ module.exports = grammar({
     // Fork change: redirections may follow the arguments (`<<EOF cat >out`).
     _heredoc_command: $ => seq(
       repeat1(field('argument', $._literal)),
-      optional(field('redirect', repeat1($._redirect))),
+      optional(repeat1(field('redirect', $._redirect))),
     ),
 
     _heredoc_body: $ => seq(
@@ -1153,7 +1163,10 @@ module.exports = grammar({
     ),
 
     heredoc_body: $ => seq(
-      $._heredoc_body_beginning,
+      // Fork change (fork.24): the text before the first expansion is a
+      // `heredoc_content` (the scanner returns it in place of the beginning);
+      // upstream kept it in the hidden beginning, where it had no node.
+      choice($._heredoc_body_beginning, $.heredoc_content),
       repeat(choice(
         $.expansion,
         $.simple_expansion,
@@ -1959,14 +1972,20 @@ function noneOf(...characters) {
 }
 
 /**
- * Creates a rule to optionally match one or more of the rules separated by a comma
+ * Creates a rule to optionally match one or more of the rules separated by a
+ * comma, each rule and comma in the field `name`.
+ *
+ * Fork change (fork.24): replaces `field(name, commaSep(rule))`, whose field sat
+ * on a hidden repeat (see `for_statement`); same tree and node types.
+ *
+ * @param {string} name
  *
  * @param {RuleOrLiteral} rule
  *
  * @returns {ChoiceRule}
  */
-function commaSep(rule) {
-  return optional(commaSep1(rule));
+function commaSepField(name, rule) {
+  return optional(seq(field(name, rule), repeat(field(name, seq(',', rule)))));
 }
 
 /**

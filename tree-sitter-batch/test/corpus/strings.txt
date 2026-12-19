@@ -11,7 +11,8 @@ echo "%PATH%"
     name: (command_name)
     argument: (argument
       (string
-        (variable)))))
+        (variable
+          name: (variable_name))))))
 
 ============================
 quoted delayed expansion
@@ -26,7 +27,8 @@ echo "!ERRORLEVEL!"
     name: (command_name)
     argument: (argument
       (string
-        (delayed_variable)))))
+        (delayed_variable
+          name: (variable_name))))))
 
 ============================
 expansion among literal text
@@ -41,7 +43,8 @@ echo "dir is %CD% now"
     name: (command_name)
     argument: (argument
       (string
-        (variable)))))
+        (variable
+          name: (variable_name))))))
 
 ============================
 empty string

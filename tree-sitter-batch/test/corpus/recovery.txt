@@ -7,7 +7,17 @@ echo after
 
 ---
 
-(program (command name: (command_name) argument: (argument (text))) (ERROR (redirect_operator)) (command name: (command_name) argument: (argument (text))))
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (text)))
+  (ERROR
+    (redirect_operator))
+  (command
+    name: (command_name)
+    argument: (argument
+      (text))))
 
 ====================================================
 invalid duplication target remains parser recovery
@@ -143,12 +153,7 @@ echo after
 (program
   (ERROR
     (keyword)
-    (ERROR
-      (text))
-    (argument
-      (text)
-      (variable)
-      (text)))
+    (text))
   (command
     name: (command_name)
     argument: (argument
@@ -375,7 +380,16 @@ set /p na>out
 
 ---
 
-(program (set_statement (keyword)) (ERROR (set_flag) (variable_name) (redirect_file operator: (redirect_operator) target: (argument (text)))))
+(program
+  (set_statement
+    (keyword))
+  (ERROR
+    (set_flag)
+    (variable_name)
+    (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)))))
 
 ====================
 file redirection requires a target at line end
@@ -385,7 +399,11 @@ echo >
 
 ---
 
-(program (command name: (command_name)) (ERROR (redirect_operator)))
+(program
+  (command
+    name: (command_name))
+  (ERROR
+    (redirect_operator)))
 
 ====================
 handle duplication requires a target at line end
@@ -395,7 +413,13 @@ cmd 2>&
 
 ---
 
-(program (command name: (command_name) redirect: (redirect_dup source: (file_descriptor) operator: (redirect_dup_operator) target: (MISSING file_descriptor))))
+(program
+  (command
+    name: (command_name)
+    redirect: (redirect_dup
+      source: (file_descriptor)
+      operator: (redirect_dup_operator)
+      target: (MISSING file_descriptor))))
 
 ====================
 literal duplication target retains recovery at line end
@@ -405,7 +429,12 @@ cmd 2>&x
 
 ---
 
-(program (command name: (command_name)) (ERROR (file_descriptor) (redirect_dup_operator)))
+(program
+  (command
+    name: (command_name))
+  (ERROR
+    (file_descriptor)
+    (redirect_dup_operator)))
 
 ====================
 continued duplication target retains recovery
@@ -416,7 +445,15 @@ cmd 2>&^
 
 ---
 
-(program (command name: (command_name) redirect: (redirect_dup source: (file_descriptor) operator: (redirect_dup_operator) target: (MISSING file_descriptor)) argument: (argument (escape_sequence))))
+(program
+  (command
+    name: (command_name)
+    redirect: (redirect_dup
+      source: (file_descriptor)
+      operator: (redirect_dup_operator)
+      target: (MISSING file_descriptor))
+    argument: (argument
+      (escape_sequence))))
 
 ====================
 delayed expansion is too late for a duplication target

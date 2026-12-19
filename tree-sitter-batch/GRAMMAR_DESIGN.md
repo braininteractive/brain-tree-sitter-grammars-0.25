@@ -66,8 +66,41 @@ The supported `/D` and `/R` combinations are `/D /R [path]`, `/R /D`, and
 IN, and DO require their actual token boundaries.
 
 FOR sets allow newlines and standard separators. The first unquoted,
-unescaped `)` closes the set. Apostrophes and backticks are ordinary set text.
-They do not protect operators or imply a nested command language.
+unescaped `)` closes the set. In a plain FOR, apostrophes and backticks are
+ordinary set text. They do not protect operators or imply a nested command
+language.
+
+### FOR /F sets
+
+`/F` reads its set by the options. The scanner reads the option text for the word
+`usebackq` (any case; the quoted string, or the caret-escaped word) and starts
+one of two grammar statements, so the choice is made in the scanner and the
+grammar carries it without any state. The quote forms apply only when the quote
+is the whole set and reaches the closing parenthesis, with only blanks and line breaks
+between its closing quote and the parenthesis (the command itself stays on one line):
+
+| Set | Without `usebackq` | With `usebackq` |
+| --- | --- | --- |
+| `('...')` | `for_command` | `for_string` |
+| `` (`...`) `` | arguments | `for_command` |
+| `("...")` | `for_string` | `for_file_name` |
+| anything else | arguments | arguments |
+
+`for_command` has a `command` field holding the command cmd runs: a `command`
+or a `pipeline`, `seq_list`, `and_list` or `or_list` of them, with the
+precedence of the main ladder. cmd has taken the carets off the set text when
+it runs the command, so the operators and redirections are the escaped
+spellings: `^|`, `^&`, `^&^&`, `^|^|`, `^>`, `^>^>`, `^<`, a digit before them
+(`2^>nul`) and `^>^&` (`2^>^&1`). They are anonymous operator tokens, or
+`redirect_operator`, `redirect_dup_operator` and `file_descriptor` nodes whose
+text includes the carets. Other escapes stay `escape_sequence`. An unescaped
+operator is an error. The command is read as plain `command` nodes: `if`, `for`,
+`set` and `call` are command names there. The command ends at the last quote before the
+parenthesis; any other quote character in it is an ordinary character of its word. The
+scanner stores the column of the closing quote when it opens the set. `('')` is a
+`for_command` with no `command`. `for_string` holds a `string` for
+`"..."`, and for `'...'` one `text` that keeps its spaces, with expansions.
+`for_file_name` holds a `string`. File names, the default, stay `argument`s.
 
 ### Labels, GOTO, and CALL
 
@@ -150,9 +183,29 @@ Inside double quotes, a caret is ordinary text and does not protect a closing
 quote. LF and CRLF are supported. A standalone carriage return is not a newline.
 
 Percent variables, positional parameters, `%*`, modified parameters, FOR
-references, and literal `%%` have distinct nodes under `_expansion`. Modifier
-payloads remain inside their expansion node. References can appear outside
-the runtime scope where they would be meaningful.
+references, and literal `%%` have distinct nodes under `_expansion`. References
+can appear outside the runtime scope where they would be meaningful.
+
+A `variable` (`%x%`) and a `delayed_variable` (`!x!`) have a `name` field, a
+`variable_name` (the kind of a SET binding name, so a read and its set meet by
+the name's text; test the parent to tell them apart). The name runs to the first
+colon after its first character, else to the closing sign, and may hold spaces and
+parentheses. The `operation` field is a `variable_substitution` (`:pattern=text`:
+fields `pattern`, `replacement`, each optional, the pattern may start with `*`;
+a colon with no `=` after it, as in `%a:b%`, gives a pattern alone, as cmd's first
+phase splits the name there) or a `variable_substring` (`:~offset,length`: fields
+`offset`, `length`, each optional, negative values included). In a delayed
+reference cmd has taken off every unquoted caret; one that `^^` leaves escapes the
+next character, so `!x^^:a=b!` is one name and `!x^:a=b!` has a replacement. A
+`parameter` (`%1`) and a `parameter_tilde` (`%~dp0`, `%~$PATH:1`) have a `number`
+field, a `parameter_number`; `parameter_tilde` also has `modifiers`
+(`parameter_modifiers`: the tilde and its letters) and, for a path search,
+`search` (`parameter_search`: `$PATH:`). `%*`, loop variables and `%%` have no
+children. The scanner reads the whole reference before it starts it, so a lone
+percent sign is text, and hands out the parts. An expansion inside a delayed
+reference's operation (`!s:~%i%,1!`) is part of that text, not a node. A delayed
+reference whose text holds a quote
+keeps the quote-splitting described above and has no children.
 
 Delayed references cannot hide active outer operators. A reference that would
 change an ordinary word's quote state is split into literal and string
@@ -209,7 +262,8 @@ Other limits:
 
 - Caret-spelled keywords are not decoded into control-flow nodes.
 - FOR modifier spellings can depend on runtime variable scope.
-- FOR `/F` source roles and option languages are not interpreted.
+- FOR `/F` option languages are not interpreted beyond `usebackq`. A `usebackq`
+  inside an expansion in the option text is not seen.
 - Variable names containing literal newlines are unsupported.
 - Caret handling does not model the conditional delayed-expansion pass inside
   quotes.

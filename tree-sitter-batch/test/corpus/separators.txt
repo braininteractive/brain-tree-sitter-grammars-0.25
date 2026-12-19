@@ -310,7 +310,8 @@ echo ok >%1,after
       operator: (redirect_operator)
       target: (argument
         (text)
-        (variable)
+        (variable
+          name: (variable_name))
         (text)))
     argument: (argument
       (text)))
@@ -333,6 +334,7 @@ echo ok >%1,after
     redirect: (redirect_file
       operator: (redirect_operator)
       target: (argument
-        (parameter)))
+        (parameter
+          number: (parameter_number))))
     argument: (argument
       (text))))

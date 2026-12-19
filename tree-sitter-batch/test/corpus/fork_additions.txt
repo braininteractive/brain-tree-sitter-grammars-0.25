@@ -14,30 +14,32 @@ if ($items) { "done" }
 
 (program
   (colon_comment
-    (redirect_file
-      (redirect_operator)
-      (argument
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
         (text)))
     (comment_text))
   (quiet_statement
-    (quiet)
-    (command
-      (command_name)
-      (argument
+    quiet: (quiet)
+    body: (command
+      name: (command_name)
+      argument: (argument
         (text))))
   (command
-    (command_name)
-    (argument
+    name: (command_name)
+    argument: (argument
       (text))
-    (argument
+    argument: (argument
       (text))
-    (argument
+    argument: (argument
       (string
-        (parameter_tilde))))
+        (parameter_tilde
+          modifiers: (parameter_modifiers)
+          number: (parameter_number)))))
   (goto_statement
     (keyword)
-    (label_reference
-      (label_name)))
+    target: (label_reference
+      name: (label_name)))
   (foreign_code))
 
 ====================
@@ -55,29 +57,31 @@ exit /b
 
 (program
   (colon_comment
-    (redirect_file
-      (redirect_operator)
-      (argument
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
         (text)
         (text))))
   (quiet_statement
-    (quiet)
-    (command
-      (command_name)
-      (argument
+    quiet: (quiet)
+    body: (command
+      name: (command_name)
+      argument: (argument
         (text))))
   (command
-    (command_name)
-    (argument
+    name: (command_name)
+    argument: (argument
       (string))
-    (argument
+    argument: (argument
       (text))
-    (argument
+    argument: (argument
       (string
-        (parameter_tilde))))
+        (parameter_tilde
+          modifiers: (parameter_modifiers)
+          number: (parameter_number)))))
   (command
-    (command_name)
-    (argument
+    name: (command_name)
+    argument: (argument
       (text)))
   (foreign_code))
 
@@ -95,40 +99,42 @@ if (WScript.Arguments.length) { WScript.Quit(1); }
 
 (program
   (quiet_statement
-    (quiet)
-    (if_statement
+    quiet: (quiet)
+    body: (if_statement
       (keyword)
-      (comparison
-        (argument
+      condition: (comparison
+        left: (argument
           (text)
           (text))
-        (comparison_operator)
-        (argument
+        operator: (comparison_operator)
+        right: (argument
           (text)
           (text)))
-      (command
-        (command_name))))
+      consequence: (command
+        name: (command_name))))
   (quiet_statement
-    (quiet)
-    (command
-      (command_name)
-      (argument
+    quiet: (quiet)
+    body: (command
+      name: (command_name)
+      argument: (argument
         (text))))
   (command
-    (command_name)
-    (argument
+    name: (command_name)
+    argument: (argument
       (text))
-    (argument
+    argument: (argument
       (text))
-    (argument
+    argument: (argument
       (string
-        (parameter_tilde)))
-    (argument
+        (parameter_tilde
+          modifiers: (parameter_modifiers)
+          number: (parameter_number))))
+    argument: (argument
       (all_arguments)))
   (goto_statement
     (keyword)
-    (label_reference
-      (label_name)))
+    target: (label_reference
+      name: (label_name)))
   (foreign_code))
 
 ============================================
@@ -164,23 +170,26 @@ for arg in sys.argv[1:]: print(arg)
 
 (program
   (seq_list
-    (seq_list
-      (set_statement
+    left: (seq_list
+      left: (set_statement
         (keyword)
         (set_quoted
-          (variable_name)
-          (argument
-            (parameter_tilde))))
-      (command
-        (command_name)
-        (argument
+          name: (variable_name)
+          value: (argument
+            (parameter_tilde
+              modifiers: (parameter_modifiers)
+              number: (parameter_number)))))
+      right: (command
+        name: (command_name)
+        argument: (argument
           (text))
-        (argument
+        argument: (argument
           (string
-            (variable)))))
-    (command
-      (command_name)
-      (argument
+            (variable
+              name: (variable_name))))))
+    right: (command
+      name: (command_name)
+      argument: (argument
         (text))))
   (foreign_code))
 
@@ -325,7 +334,8 @@ for %%y in %dir%\*.txt do (echo %%y)
     (keyword)
     (for_set
       (argument
-        (variable)))
+        (variable
+          (variable_name))))
     (keyword)
     (command
       (command_name)
@@ -337,7 +347,8 @@ for %%y in %dir%\*.txt do (echo %%y)
     (keyword)
     (for_set
       (argument
-        (variable)
+        (variable
+          (variable_name))
         (text)))
     (keyword)
     (block
@@ -500,42 +511,44 @@ bare goto and call as a whole block
 
 (program
   (seq_list
-    (block
+    left: (block
       (bare_goto
         (keyword))
-      (redirect_file
-        (file_descriptor)
-        (redirect_operator)
-        (argument
+      redirect: (redirect_file
+        source: (file_descriptor)
+        operator: (redirect_operator)
+        target: (argument
           (text))))
-    (command
-      (command_name)
-      (argument
+    right: (command
+      name: (command_name)
+      argument: (argument
         (text))))
   (seq_list
-    (block
-      (redirect_file
-        (file_descriptor)
-        (redirect_operator)
-        (argument
+    left: (block
+      redirect: (redirect_file
+        source: (file_descriptor)
+        operator: (redirect_operator)
+        target: (argument
           (text)))
       (bare_goto
         (keyword)))
-    (command
-      (command_name)
-      (argument
+    right: (command
+      name: (command_name)
+      argument: (argument
         (string
-          (parameter_tilde)))))
+          (parameter_tilde
+            modifiers: (parameter_modifiers)
+            number: (parameter_number))))))
   (block
     (bare_call
       (keyword)))
   (or_list
-    (block
+    left: (block
       (bare_call
         (keyword)))
-    (command
-      (command_name)
-      (argument
+    right: (command
+      name: (command_name)
+      argument: (argument
         (text)))))
 
 =======================
@@ -584,7 +597,8 @@ macro variable with a block
 
 (program
   (macro_block_statement
-    (variable)
+    (variable
+      (variable_name))
     (block
       (command
         (command_name)
@@ -597,7 +611,8 @@ macro variable with a block
         (argument
           (text)))))
   (macro_block_statement
-    (variable)
+    (variable
+      (variable_name))
     (block
       (label
         (label_name))

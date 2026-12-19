@@ -46,6 +46,13 @@ const PREC = {
 const TILDE_MODS = '[dpnxfsatzDPNXFSATZ]*';
 // An optional `$ENV:` PATH-search clause inside a %~ expansion.
 const PATH_SEARCH = '(?:\\$[^:\\r\\n]+:)?';
+// The whole-token spellings of the percent expansions. The scanner splits them
+// into named children when it can (see `_ref_start`); these remain for places
+// where the parser lexes them without the scanner.
+const VARIABLE_TOKEN = /%[^%0-9~*\r\n][^%\r\n]*%/;
+const PARAMETER_TILDE_TOKEN = new RegExp(
+  '%~' + TILDE_MODS + PATH_SEARCH + '[0-9]',
+);
 // A FOR loop variable name is a single character — cmd accepts almost anything,
 // not just letters (e.g. `%%#`, `%%1`/`%%2` from `tokens=1,2`, `%%@`). Exclude
 // only whitespace, `%`, operators, `=` and quotes. `*` and `~` are valid names.
@@ -161,17 +168,33 @@ function setName($, text) {
 function immediateExpansion($) {
   return choice(
     alias(
-      token.immediate(/%[^%0-9~*\r\n][^%\r\n]*%/),
+      choice($._variable_split, token.immediate(VARIABLE_TOKEN)),
       $.variable,
     ),
-    alias(token.immediate(/%[0-9]/), $.parameter),
+    alias(
+      choice($._parameter_split, token.immediate(/%[0-9]/)),
+      $.parameter,
+    ),
     alias(token.immediate(/%\*/), $.all_arguments),
     alias(
-      token.immediate(
-        new RegExp('%~' + TILDE_MODS + PATH_SEARCH + '[0-9]'),
+      choice(
+        $._parameter_tilde_split,
+        token.immediate(PARAMETER_TILDE_TOKEN),
       ),
       $.parameter_tilde,
     ),
+  );
+}
+
+/** The parenthesized set of a FOR /F, holding the given items. */
+function forFSet($, items) {
+  return choice(
+    seq(
+      alias($._block_open, '('),
+      field('set', optional(alias(items, $.for_set))),
+      alias($._block_close, ')'),
+    ),
+    field('set', alias($._for_set_expansion, $.for_set)),
   );
 }
 
@@ -210,7 +233,7 @@ module.exports = grammar({
     $._lparen,
     $._rparen,
     $._caret_escape,
-    $.delayed_variable,
+    $._delayed_variable_whole,
     $._delayed_quote_text,
     $._delayed_literal,
     $._string_end,
@@ -238,6 +261,40 @@ module.exports = grammar({
     $._macro_block_open,
     $._call_label_colon,
     $._lone_rparen,
+    // A percent or delayed reference is split into delimiter, name, operation
+    // and number tokens. The scanner verifies the whole reference first, emits
+    // the zero-width start token, then hands out the parts in order.
+    $._ref_start,
+    $._delayed_start,
+    $._ref_delim,
+    $._ref_name,
+    $._ref_mod,
+    $._ref_mod_substring,
+    $._ref_part_a,
+    $._ref_sep,
+    $._ref_part_b,
+    $._ref_number,
+    $._ref_path,
+    // FOR /F: the scanner reads the option text for USEBACKQ and marks the
+    // statement, then reads the set as a command or a string (see below).
+    $._for_f_plain,
+    $._for_f_backq,
+    $._fq_open_sq,
+    $._fq_open_bq,
+    $._fq_close,
+    $._fq_text,
+    $._fq_concat,
+    $._fq_pipe,
+    $._fq_amp,
+    $._fq_and,
+    $._fq_or,
+    $._fq_redir_op,
+    $._fq_dup_op,
+    $._fq_redir_source,
+    $._fq_string_mark,
+    $._fq_file_mark,
+    $._fq_literal_open,
+    $._fq_literal_text,
     // Tree-sitter marks every external token valid during error recovery. Keep
     // this unused token last so the scanner can detect that state and decline
     // zero-width tokens that would otherwise prevent recovery from advancing.
@@ -262,6 +319,7 @@ module.exports = grammar({
     [$.quiet_statement, $.label],
     [$._unit, $.label],
     [$.for_option],
+    [$._for_f_option],
     [$.set_assignment],
     [$._set_prompt_body],
     [$.set_arith],
@@ -658,36 +716,221 @@ module.exports = grammar({
         seq(
           kw($, 'for'),
           optional($._standard_separator),
-          optional(
+          choice(
             seq(
-              field('option', $.for_option),
+              optional(
+                seq(
+                  field('option', $.for_option),
+                  $._required_standard_separator,
+                ),
+              ),
+              $._for_binding,
+              $._for_set,
+              $._for_do,
+            ),
+            // FOR /F reads its set by the options: a quoted command, a string
+            // or file names. The scanner reads the option text for USEBACKQ
+            // and starts one of the two statements.
+            seq(
+              $._for_f_plain,
+              field('option', alias($._for_f_option, $.for_option)),
               $._required_standard_separator,
+              $._for_binding,
+              $._for_f_plain_set,
+              $._for_do,
             ),
-          ),
-          field('variable', $._loop_variable_declaration),
-          $._required_standard_separator,
-          kw($, 'in'),
-          $._keyword_boundary,
-          optional($._standard_separator),
-          choice(
             seq(
-              alias($._block_open, '('),
-              field('set', optional($.for_set)),
-              alias($._block_close, ')'),
+              $._for_f_backq,
+              field('option', alias($._for_f_option, $.for_option)),
+              $._required_standard_separator,
+              $._for_binding,
+              $._for_f_backq_set,
+              $._for_do,
             ),
-            // Percent expansion runs before FOR is parsed, so a variable can
-            // supply the whole parenthesized set: `for %%a in %list% do`.
-            field('set', alias($._for_set_expansion, $.for_set)),
-          ),
-          optional($._standard_separator),
-          kw($, 'do'),
-          $._keyword_boundary,
-          // Operators after DO remain inside the loop body.
-          choice(
-            field('body', $._statement),
-            $._missing_for_body,
           ),
         ),
+      ),
+    _for_binding: ($) =>
+      seq(
+        field('variable', $._loop_variable_declaration),
+        $._required_standard_separator,
+        kw($, 'in'),
+        $._keyword_boundary,
+        optional($._standard_separator),
+      ),
+    _for_set: ($) =>
+      choice(
+        seq(
+          alias($._block_open, '('),
+          field('set', optional($.for_set)),
+          alias($._block_close, ')'),
+        ),
+        // Percent expansion runs before FOR is parsed, so a variable can
+        // supply the whole parenthesized set: `for %%a in %list% do`.
+        field('set', alias($._for_set_expansion, $.for_set)),
+      ),
+    _for_do: ($) =>
+      seq(
+        optional($._standard_separator),
+        kw($, 'do'),
+        $._keyword_boundary,
+        // Operators after DO remain inside the loop body.
+        choice(
+          field('body', $._statement),
+          $._missing_for_body,
+        ),
+      ),
+
+    // The set of FOR /F. Without USEBACKQ a set that is one `'...'` is a
+    // command and one `"..."` is a string; with it the command is `` `...` ``,
+    // `'...'` is a string and `"..."` is a file name. Any other set is a list
+    // of file names, as in a plain FOR. The scanner checks that the quote
+    // reaches the closing parenthesis before it starts one of these forms.
+    _for_f_plain_set: ($) => forFSet($, $._for_f_plain_items),
+    _for_f_backq_set: ($) => forFSet($, $._for_f_backq_items),
+    // The line breaks around the quoted form (`in (` and `)` on lines of their
+    // own) are read by the scanner before the opening mark; those after it are
+    // taken here.
+    _for_f_plain_items: ($) =>
+      choice(
+        seq(alias($._for_command_sq, $.for_command), repeat($._newline)),
+        seq(alias($._for_plain_string, $.for_string), repeat($._newline)),
+        $._for_files,
+      ),
+    _for_f_backq_items: ($) =>
+      choice(
+        seq(alias($._for_command_bq, $.for_command), repeat($._newline)),
+        seq(alias($._for_backq_string, $.for_string), repeat($._newline)),
+        seq(alias($._for_backq_file, $.for_file_name), repeat($._newline)),
+        $._for_files,
+      ),
+    // The command may be empty: `in ('')`.
+    _for_command_sq: ($) =>
+      seq(
+        $._fq_open_sq,
+        optional(field('command', $._fq_statement)),
+        $._fq_close,
+      ),
+    _for_command_bq: ($) =>
+      seq(
+        $._fq_open_bq,
+        optional(field('command', $._fq_statement)),
+        $._fq_close,
+      ),
+    _for_plain_string: ($) => seq($._fq_string_mark, $.string),
+    _for_backq_file: ($) => seq($._fq_file_mark, $.string),
+    // `'...'` with USEBACKQ is a string; its text keeps its spaces.
+    _for_backq_string: ($) =>
+      seq(
+        $._fq_literal_open,
+        repeat(
+          choice(
+            alias($._fq_literal_text, $.text),
+            $._expansion,
+            alias($._stray_sigil, $.text),
+            alias($._delayed_literal, $.text),
+          ),
+        ),
+        $._fq_close,
+      ),
+
+    // The command of a FOR /F set. Its operators and redirections are the
+    // caret-escaped `^|`, `^&`, `^>` that stay in the set text, which the
+    // inner command line sees without the caret.
+    _fq_statement: ($) =>
+      choice(
+        alias($._fq_command, $.command),
+        alias($._fq_seq_list, $.seq_list),
+        alias($._fq_or_list, $.or_list),
+        alias($._fq_and_list, $.and_list),
+        alias($._fq_pipeline, $.pipeline),
+      ),
+    _fq_seq_list: ($) =>
+      prec.left(
+        PREC.SEQ,
+        seq(
+          field('left', $._fq_statement),
+          alias($._fq_amp, '&'),
+          optional(field('right', $._fq_statement)),
+        ),
+      ),
+    _fq_or_list: ($) =>
+      prec.left(
+        PREC.OR,
+        seq(
+          field('left', $._fq_statement),
+          alias($._fq_or, '||'),
+          field('right', $._fq_statement),
+        ),
+      ),
+    _fq_and_list: ($) =>
+      prec.left(
+        PREC.AND,
+        seq(
+          field('left', $._fq_statement),
+          alias($._fq_and, '&&'),
+          field('right', $._fq_statement),
+        ),
+      ),
+    _fq_pipeline: ($) =>
+      prec.left(
+        PREC.PIPE,
+        seq(
+          field('left', $._fq_statement),
+          alias($._fq_pipe, '|'),
+          field('right', $._fq_statement),
+        ),
+      ),
+    _fq_command: ($) =>
+      prec.right(
+        PREC.COMMAND,
+        seq(
+          repeat($._fq_redirected),
+          field('name', alias($._fq_word, $.command_name)),
+          repeat(
+            choice(
+              field('argument', alias($._fq_word, $.argument)),
+              $._fq_redirected,
+            ),
+          ),
+        ),
+      ),
+    _fq_redirected: ($) =>
+      seq(
+        field('redirect', choice(
+          alias($._fq_redirect_file, $.redirect_file),
+          alias($._fq_redirect_dup, $.redirect_dup),
+        )),
+        optional($._standard_separator),
+      ),
+    _fq_redirect_file: ($) =>
+      seq(
+        optional(
+          field('source', alias($._fq_redir_source, $.file_descriptor)),
+        ),
+        field('operator', alias($._fq_redir_op, $.redirect_operator)),
+        optional($._standard_separator),
+        field('target', alias($._fq_word, $.argument)),
+      ),
+    _fq_redirect_dup: ($) =>
+      seq(
+        optional(
+          field('source', alias($._fq_redir_source, $.file_descriptor)),
+        ),
+        field('operator', alias($._fq_dup_op, $.redirect_dup_operator)),
+        $._redirect_dup_target,
+      ),
+    _fq_word: ($) =>
+      seq($._fq_fragment, repeat(seq($._fq_concat, $._fq_fragment))),
+    _fq_fragment: ($) =>
+      choice(
+        alias($._fq_text, $.text),
+        $.string,
+        $.escape_sequence,
+        alias($._caret_escape, $.escape_sequence),
+        $._expansion,
+        alias($._stray_sigil, $.text),
+        alias($._delayed_literal, $.text),
       ),
 
     // An absent controller or quiet-statement body retains only Tree-sitter's
@@ -730,15 +973,6 @@ module.exports = grammar({
       choice(
         alias(opt('/l'), $.for_flag),
         seq(
-          alias(opt('/f'), $.for_flag),
-          optional(
-            seq(
-              $._required_standard_separator,
-              field('argument', alias($._for_arg, $.argument)),
-            ),
-          ),
-        ),
-        seq(
           alias(opt('/d'), $.for_flag),
           optional(
             seq(
@@ -775,6 +1009,17 @@ module.exports = grammar({
         ),
       ),
 
+    _for_f_option: ($) =>
+      seq(
+        alias(opt('/f'), $.for_flag),
+        optional(
+          seq(
+            $._required_standard_separator,
+            field('argument', alias($._for_arg, $.argument)),
+          ),
+        ),
+      ),
+
     _for_arg: ($) =>
       standardWordOf($, $._for_arg_lead, $._standard_fragment),
     _for_arg_lead: ($) =>
@@ -800,7 +1045,8 @@ module.exports = grammar({
     // depend on the complete option payload and the reconstructed whole set;
     // recognizing them here would invent quote syntax for plain FOR forms and
     // make unmatched delimiters recover as synthesized matches.
-    for_set: ($) =>
+    for_set: ($) => $._for_files,
+    _for_files: ($) =>
       repeat1(
         choice(
           alias($._standard_argument, $.argument),
@@ -1577,19 +1823,96 @@ module.exports = grammar({
         $.percent_literal,
       ),
 
-    // %NAME% and %NAME:...% (substring / substitution). The leading character
-    // is not a digit/`~`/`*` so positional, tilde and `%*` forms win instead.
-    variable: ($) => token(/%[^%0-9~*\r\n][^%\r\n]*%/),
+    // %NAME%, %NAME:a=b% (substitution) and %NAME:~1,3% (substring). The name
+    // runs up to the first colon that opens one of the two operations, or to
+    // the closing percent sign. The scanner emits the parts; a reference it did
+    // not split stays one `variable` token without children.
+    variable: ($) => choice($._variable_split, $._variable_token),
+    _variable_token: ($) => token(VARIABLE_TOKEN),
+    _variable_split: ($) =>
+      seq(
+        $._ref_start,
+        alias($._ref_delim, '%'),
+        field('name', alias($._ref_name, $.variable_name)),
+        optional(field('operation', $._reference_operation)),
+        alias($._ref_delim, '%'),
+      ),
+    // !NAME!, !NAME:a=b! and !NAME:~1,3! take the same shapes. A reference
+    // whose text holds a quote keeps the scanner's older splitting.
+    delayed_variable: ($) =>
+      choice($._delayed_split, $._delayed_variable_whole),
+    _delayed_split: ($) =>
+      seq(
+        $._delayed_start,
+        alias($._ref_delim, '!'),
+        field('name', alias($._ref_name, $.variable_name)),
+        optional(field('operation', $._reference_operation)),
+        alias($._ref_delim, '!'),
+      ),
+    _reference_operation: ($) =>
+      choice($.variable_substitution, $.variable_substring),
+    // `:pattern=replacement`; either part may be empty, and the pattern may
+    // start with `*`. A colon with no `=` after it ends the name too: cmd
+    // finds no replacement there, and the text is a pattern alone.
+    variable_substitution: ($) =>
+      seq(
+        alias($._ref_mod, ':'),
+        optional(
+          field('pattern', alias($._ref_part_a, $.substitution_pattern)),
+        ),
+        optional(
+          seq(
+            alias($._ref_sep, '='),
+            optional(
+              field(
+                'replacement',
+                alias($._ref_part_b, $.substitution_replacement),
+              ),
+            ),
+          ),
+        ),
+      ),
+    // `:~offset` or `:~offset,length`; both may be negative.
+    variable_substring: ($) =>
+      seq(
+        alias($._ref_mod_substring, ':~'),
+        optional(field('offset', alias($._ref_part_a, $.substring_offset))),
+        optional(
+          seq(
+            alias($._ref_sep, ','),
+            optional(
+              field('length', alias($._ref_part_b, $.substring_length)),
+            ),
+          ),
+        ),
+      ),
     // !NAME! is external so active outer operators cannot be swallowed by a
     // delayed reference. Recognition remains independent of runtime enablement.
 
-    // %0..%9 positional parameters.
-    parameter: ($) => token(/%[0-9]/),
+    // %0..%9 positional parameters and %~dp0 style modified parameters. Both
+    // carry the parameter number as a `parameter_number` child.
+    parameter: ($) => choice($._parameter_split, $._parameter_token),
+    _parameter_token: ($) => token(/%[0-9]/),
+    _parameter_split: ($) =>
+      seq(
+        $._ref_start,
+        alias($._ref_delim, '%'),
+        field('number', alias($._ref_number, $.parameter_number)),
+      ),
     // %* all command-line arguments.
     all_arguments: ($) => token(/%\*/),
     // %~modifiers[$ENV:]N argument modifiers, e.g. %~dp0, %~$PATH:1.
     parameter_tilde: ($) =>
-      token(new RegExp('%~' + TILDE_MODS + PATH_SEARCH + '[0-9]')),
+      choice($._parameter_tilde_split, $._parameter_tilde_token),
+    _parameter_tilde_token: ($) => token(PARAMETER_TILDE_TOKEN),
+    _parameter_tilde_split: ($) =>
+      seq(
+        $._ref_start,
+        alias($._ref_delim, '%'),
+        field('modifiers', alias($._ref_mod, $.parameter_modifiers)),
+        optional(field('search', alias($._ref_path, $.parameter_search))),
+        field('number', alias($._ref_number, $.parameter_number)),
+      ),
     // The unmodified token is shared by references and declarations. The
     // binder position aliases it to `loop_variable_declaration`, while the
     // modified form is reachable only through `_expansion` as a reference.

@@ -99,7 +99,8 @@ echo C:\%ROOT%\bin\app.exe
     name: (command_name)
     argument: (argument
       (text)
-      (variable)
+      (variable
+        name: (variable_name))
       (text))))
 
 =======================
@@ -150,7 +151,8 @@ echo %X%=value "x"=y %%i=value pre%X%=tail
   (command
     name: (command_name)
     argument: (argument
-      (variable)
+      (variable
+        name: (variable_name))
       (text))
     argument: (argument
       (string)
@@ -160,5 +162,6 @@ echo %X%=value "x"=y %%i=value pre%X%=tail
       (text))
     argument: (argument
       (text)
-      (variable)
+      (variable
+        name: (variable_name))
       (text))))

@@ -154,6 +154,11 @@
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** grammar fix + conform/tests diff, rebased onto upstream when it moves; the
 > PEP 696 fix is dropped if upstream lands an equivalent.
+> **fork.24 (reported fault in runtimes): fields on each child, not on a hidden repeat:** `right` of
+> a `for_in_clause` (`[x for x in 1, 2, 3]`). Trees and node types are the same; a query such as
+> `(for_in_clause right: (_) @r)` now matches every one (runtimes up to 0.27 stop at the first child
+> under a field on a hidden rule; tree-sitter#6042 fixes it on master). node-types: unchanged. Test:
+> `tests/field_query.rs`. Parse states 3,089 → 3,089.
 > **Upstream PR:** pending.
 
 # tree-sitter-python

@@ -9,6 +9,11 @@ tree-sitter-dockerfile
 > smoke-test corpus (`test/corpus_smoke/`) and `tests/smoke.rs`. Grammar changes: see fork.13.
 > **Rebase policy:** grammar diff since fork.13, rebased onto upstream when it moves; retired if
 > upstream ships equivalent fixes.
+> **fork.24 (reported fault in runtimes): fields on each child, not on a hidden repeat:** `value` of
+> `--mount=type=cache,target=/x`. Trees and node types are the same; a query such as `(mount_param
+> value: (mount_param_param) @v)` now matches every one (runtimes up to 0.27 stop at the first child
+> under a field on a hidden rule; tree-sitter#6042 fixes it on master). node-types: unchanged. Test:
+> `tests/field_query.rs`. Parse states 415 → 415.
 > **Upstream PR:** pending (link will be added here once opened).
 > **fork.13:** real-world fixes in `grammar.js` and `src/scanner.c` (node-types additive only: new
 > kinds `arg_pair`, `flag_param`; `user_instruction.user` also takes `double_quoted_string`;

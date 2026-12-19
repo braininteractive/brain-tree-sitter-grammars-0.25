@@ -1255,13 +1255,16 @@ export default grammar({
 
     _for_statement_conditions: $ => seq(
       '(',
-      field('initializer', optional(
-        choice($.variable_declaration, commaSep1($.expression)),
-      )),
+      // Fork change (fork.24): `initializer` and `update` on each expression, not on the
+      // hidden repeat (same tree and node types); a query `update: (_) @x` then
+      // matches every one (runtimes before tree-sitter#6042 stop at the first).
+      optional(
+        choice(field('initializer', $.variable_declaration), commaSep1Field('initializer', $.expression)),
+      ),
       ';',
       field('condition', optional($.expression)),
       ';',
-      field('update', optional(commaSep1($.expression))),
+      optional(commaSep1Field('update', $.expression)),
       ')',
     ),
 
@@ -2922,6 +2925,23 @@ function argumentRule($, declarationPrecedence) {
  */
 function commaSep1(rule) {
   return seq(rule, repeat(seq(',', rule)));
+}
+
+/**
+ * Creates a rule to match one or more of the rules separated by a comma, each rule
+ * and comma in the field `name`.
+ *
+ * Fork change (fork.24): replaces `field(name, commaSep1(rule))`, whose field sat on
+ * a hidden repeat; same tree and node types.
+ *
+ * @param {string} name
+ *
+ * @param {Rule} rule
+ *
+ * @returns {SeqRule}
+ */
+function commaSep1Field(name, rule) {
+  return seq(field(name, rule), repeat(field(name, seq(',', rule))));
 }
 
 /**

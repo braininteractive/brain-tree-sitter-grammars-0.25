@@ -589,13 +589,16 @@ module.exports = grammar({
       'case',
       field('value', $._expressions),
       ':',
-      field('body', repeat($.statement)),
+      // Fork change (fork.24): `body` on each statement, not on the hidden repeat (same
+      // tree and node types); a query `body: (_)` then matches every statement (runtimes
+      // before tree-sitter#6042 stop at the first). Same in `switch_default`.
+      repeat(field('body', $.statement)),
     ),
 
     switch_default: $ => seq(
       'default',
       ':',
-      field('body', repeat($.statement)),
+      repeat(field('body', $.statement)),
     ),
 
     catch_clause: $ => seq(

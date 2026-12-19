@@ -2822,10 +2822,10 @@
                 "type": "SEQ",
                 "members": [
                   {
-                    "type": "FIELD",
-                    "name": "dimensions",
+                    "type": "REPEAT1",
                     "content": {
-                      "type": "REPEAT1",
+                      "type": "FIELD",
+                      "name": "dimensions",
                       "content": {
                         "type": "SYMBOL",
                         "name": "dimensions_expr"

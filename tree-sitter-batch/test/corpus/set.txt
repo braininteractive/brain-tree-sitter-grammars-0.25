@@ -139,22 +139,26 @@ set "x(1)&|<>^"
     (keyword)
     (set_quoted
       name: (variable_name)
-      value: (argument (text))))
+      value: (argument
+        (text))))
   (set_statement
     (keyword)
     (set_prompt
       (set_flag)
       name: (variable_name)
-      prompt: (argument (text))))
+      prompt: (argument
+        (text))))
   (set_statement
     (keyword)
-    (set_display (variable_name)))
+    (set_display
+      (variable_name)))
   (block
     (set_statement
       (keyword)
       (set_quoted
         name: (variable_name)
-        value: (argument (text))))))
+        value: (argument
+          (text))))))
 
 ================================================
 quoted names retain expansions beside punctuation
@@ -170,18 +174,32 @@ set "x%N%>y"
   (set_statement
     (keyword)
     (set_quoted
-      name: (variable_name (text) (variable) (text))
-      value: (argument (text))))
+      name: (variable_name
+        (text)
+        (variable
+          name: (variable_name))
+        (text))
+      value: (argument
+        (text))))
   (set_statement
     (keyword)
     (set_prompt
       (set_flag)
-      name: (variable_name (text) (delayed_variable) (text))
-      prompt: (argument (text))))
+      name: (variable_name
+        (text)
+        (delayed_variable
+          name: (variable_name))
+        (text))
+      prompt: (argument
+        (text))))
   (set_statement
     (keyword)
     (set_display
-      (variable_name (text) (variable) (text)))))
+      (variable_name
+        (text)
+        (variable
+          name: (variable_name))
+        (text)))))
 
 ===============================
 assignment with spaces in value
@@ -215,7 +233,8 @@ set "PATH=%PATH%;C:\bin"
     (set_quoted
       name: (variable_name)
       value: (argument
-        (variable)
+        (variable
+          name: (variable_name))
         (text)))))
 
 ====================================
@@ -233,23 +252,29 @@ set "%arg_name%=true"
     (keyword)
     (set_assignment
       name: (variable_name
-        (parameter_tilde)
+        (parameter_tilde
+          modifiers: (parameter_modifiers)
+          number: (parameter_number))
         (text))
       value: (argument
-        (variable))))
+        (variable
+          name: (variable_name)))))
   (set_statement
     (keyword)
     (set_assignment
       name: (variable_name
         (text)
-        (delayed_variable))
+        (delayed_variable
+          name: (variable_name)))
       value: (argument
-        (delayed_variable))))
+        (delayed_variable
+          name: (variable_name)))))
   (set_statement
     (keyword)
     (set_quoted
       name: (variable_name
-        (variable))
+        (variable
+          name: (variable_name)))
       value: (argument
         (text)))))
 
@@ -305,7 +330,8 @@ set foo%X% =value
     (set_assignment
       name: (variable_name
         (text)
-        (variable)
+        (variable
+          name: (variable_name))
         (text))
       value: (argument
         (text)))))
@@ -482,7 +508,8 @@ set /p "!slot!=Prompt: "
     (set_prompt
       (set_flag)
       name: (variable_name
-        (delayed_variable))
+        (delayed_variable
+          name: (variable_name)))
       prompt: (argument
         (text)))))
 
@@ -725,7 +752,8 @@ set ^"x=foo>out tail^"
       (text)
       redirect: (redirect_file
         operator: (redirect_operator)
-        target: (argument (text)))
+        target: (argument
+          (text)))
       (text)
       (escape_sequence)))
   (seq_list
@@ -758,8 +786,10 @@ set ^"x=unclosed
     (set_quoted
       (escape_sequence)
       (text)
-      (variable)
-      (delayed_variable)
+      (variable
+        (variable_name))
+      (delayed_variable
+        (variable_name))
       (escape_sequence)
       (text)
       (escape_sequence)))
@@ -962,7 +992,37 @@ set "x=a"b"c>d"
 
 ---
 
-(program (set_statement (keyword) (set_quoted name: (variable_name) value: (argument (text) (text) (text) (text) (text)))) (set_statement (keyword) (set_quoted name: (variable_name) value: (argument (text) (text) (text) (text) (text)))) (set_statement (keyword) (set_quoted name: (variable_name) value: (argument (text) (text) (text) (text) (text)))))
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name)
+      value: (argument
+        (text)
+        (text)
+        (text)
+        (text)
+        (text))))
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name)
+      value: (argument
+        (text)
+        (text)
+        (text)
+        (text)
+        (text))))
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name)
+      value: (argument
+        (text)
+        (text)
+        (text)
+        (text)
+        (text)))))
 
 ============================================================
 continued ignored SET suffix keeps the forced literal
@@ -975,7 +1035,22 @@ set "x=y"junk^
 
 ---
 
-(program (set_statement (keyword) (set_quoted name: (variable_name) value: (argument (text)) ignored: (set_ignored_suffix))) (block (set_statement (keyword) (set_quoted name: (variable_name) value: (argument (text)) ignored: (set_ignored_suffix)))))
+(program
+  (set_statement
+    (keyword)
+    (set_quoted
+      name: (variable_name)
+      value: (argument
+        (text))
+      ignored: (set_ignored_suffix)))
+  (block
+    (set_statement
+      (keyword)
+      (set_quoted
+        name: (variable_name)
+        value: (argument
+          (text))
+        ignored: (set_ignored_suffix)))))
 
 ======================================================
 quoted SET value segments survive removed redirections
@@ -1089,7 +1164,10 @@ set "x=a"b>out% c"
       redirect: (redirect_file
         operator: (redirect_operator)
         target: (argument
-          (variable)))
+          (variable
+            name: (variable_name)
+            operation: (variable_substitution
+              pattern: (substitution_pattern)))))
       value: (argument
         (text))))
   (set_statement
@@ -1200,7 +1278,8 @@ set "x=a"b>&%fd%c"
         (text))
       redirect: (redirect_dup
         operator: (redirect_dup_operator)
-        target: (variable))
+        target: (variable
+          name: (variable_name)))
       value: (argument
         (text)))))
 
@@ -1281,18 +1360,40 @@ set x"!a>b!"
 ---
 
 (program
-  (set_statement (keyword) (set_assignment
-    (variable_name (text) (string (delayed_variable)))
-    (argument (text))))
-  (set_statement (keyword) (set_prompt (set_flag)
-    (variable_name (text) (string (delayed_variable)))
-    (argument (text))))
-  (set_statement (keyword) (set_display
-    (variable_name (text) (string (delayed_variable))))))
+  (set_statement
+    (keyword)
+    (set_assignment
+      (variable_name
+        (text)
+        (string
+          (delayed_variable
+            (variable_name))))
+      (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_prompt
+      (set_flag)
+      (variable_name
+        (text)
+        (string
+          (delayed_variable
+            (variable_name))))
+      (argument
+        (text))))
+  (set_statement
+    (keyword)
+    (set_display
+      (variable_name
+        (text)
+        (string
+          (delayed_variable
+            (variable_name)))))))
 
 ==================
 SET values resume after modified parameter duplication targets
 ==================
+
 set "x=a"b>&%~1c"
 set /p "x=a"b>&%~1c"
 set "x=a"b>&%*c"
@@ -1303,42 +1404,46 @@ set "x=a"b>&%*c"
   (set_statement
     (keyword)
     (set_quoted
-      (variable_name)
-      (argument
+      name: (variable_name)
+      value: (argument
         (text)
         (text)
         (text))
-      (redirect_dup
-        (redirect_dup_operator)
-        (parameter_tilde))
-      (argument
+      redirect: (redirect_dup
+        operator: (redirect_dup_operator)
+        target: (parameter_tilde
+          modifiers: (parameter_modifiers)
+          number: (parameter_number)))
+      value: (argument
         (text))))
   (set_statement
     (keyword)
     (set_prompt
       (set_flag)
-      (variable_name)
-      (argument
+      name: (variable_name)
+      prompt: (argument
         (text)
         (text)
         (text))
-      (redirect_dup
-        (redirect_dup_operator)
-        (parameter_tilde))
-      (argument
+      redirect: (redirect_dup
+        operator: (redirect_dup_operator)
+        target: (parameter_tilde
+          modifiers: (parameter_modifiers)
+          number: (parameter_number)))
+      prompt: (argument
         (text))))
   (set_statement
     (keyword)
     (set_quoted
-      (variable_name)
-      (argument
+      name: (variable_name)
+      value: (argument
         (text)
         (text)
         (text))
-      (redirect_dup
-        (redirect_dup_operator)
-        (all_arguments))
-      (argument
+      redirect: (redirect_dup
+        operator: (redirect_dup_operator)
+        target: (all_arguments))
+      value: (argument
         (text)))))
 
 ==================

@@ -1,7 +1,7 @@
 # Tree-sitter Grammar Collection — Delivery Report
 
 **Repository:** `github.com/braininteractive/brain-tree-sitter-grammars-0.25`
-**Authoritative tag:** `v0.25.0-fork.23` (the moving tag `latest` follows the newest release; VERSIONS.md has each release's notes)
+**Authoritative tag:** `v0.25.0-fork.24` (the moving tag `latest` follows the newest release; VERSIONS.md has each release's notes)
 **Report date:** 2026-08-01
 **Toolchain:** tree-sitter-cli 0.25.10 · Rust stable · clang
 
@@ -33,7 +33,7 @@ A single monorepo of **96 grammar directories / 99 crates** (several are dual-gr
 Every grammar is one Cargo line:
 
 ```toml
-<crate-name> = { git = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25", tag = "v0.25.0-fork.23" }
+<crate-name> = { git = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25", tag = "v0.25.0-fork.24" }
 ```
 
 Cargo locates each crate inside the monorepo by package name. One tag pins the
@@ -182,7 +182,8 @@ regression tests:
 | `v0.25.0-fork.20` | Reported Bash and JavaScript faults fixed; Dockerfile, Liquid, Groovy and 17 more grammars |
 | `v0.25.0-fork.21` | Reported Bash, JavaScript, PHP and Rust faults and requests |
 | `v0.25.0-fork.22` | TypeScript gets the JavaScript fixes; SQL, PL/SQL and T-SQL |
-| **`v0.25.0-fork.23`** | **Reported C, C++, TypeScript and JavaScript faults; Bash, Ruby and CSS requests (current)** |
+| `v0.25.0-fork.23` | Reported C, C++, TypeScript and JavaScript faults; Bash, Ruby and CSS requests |
+| **`v0.25.0-fork.24`** | **PHP template text in its block; Batch variable parts and `for /f` commands; Bash here-document text; query fields on every child (current)** |
 
 Published tags are never moved; each fix ships as a new tag.
 

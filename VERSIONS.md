@@ -1,6 +1,44 @@
 # VERSIONS.md — Grammar Manifest
 
-**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.23`**, which the moving tag `latest` follows (fork.13 to fork.23: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.24`**, which the moving tag `latest` follows (fork.13 to fork.24: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+
+## fork.24 — PHP template text inside its block; Batch variable parts and `for /f` commands; Bash here-document text; query fields on every child (2026-12-19, tag `v0.25.0-fork.24`)
+
+**Follow the newest release:** the tag `latest` always points at the newest fork tag; pin the fork tag for a fixed version.
+
+- **PHP (`tree-sitter-php`), text at the end of a block written with a colon.** `?>text<?php` before `endif`, `else:`,
+  `elseif`, `endwhile`, `endforeach`, `endfor`, `enddeclare` or the next `case` was placed after the block, in the
+  statement (a trailing extra leaves its node). It is now a `text_interpolation` inside the `colon_block`,
+  `case_statement` or `default_statement` that holds it, as PHP's parser reads inline HTML as a statement of the list.
+  `for … : … endfor` and `declare … : … enddeclare` now have `body: (colon_block)`, like `if`, `while` and `foreach`
+  (their statements were direct children of the statement). node-types: additions only. Parse states +9.97%.
+- **Batch (`tree-sitter-batch`).**
+  - A variable read has parts: `%x%` and `!x!` hold `name: (variable_name)`, the kind `set` uses for the write;
+    `%x:a=b%` adds `operation: (variable_substitution pattern: … replacement: …)`, `%x:~0,3%` adds
+    `operation: (variable_substring offset: … length: …)`; `%1` and `%~1` hold `number: (parameter_number)`, and
+    `%~dp0` / `%~$PATH:1` also `modifiers: (parameter_modifiers)` and `search: (parameter_search)`.
+  - `for /f` sets: `('…')` is a `for_command` holding the parsed command (pipelines and lists with `^|`, `^&`, `2^>nul`),
+    `("…")` a `for_string`; with `usebackq` in the options, `` (`…`) `` is the `for_command`, `('…')` the string and
+    `("…")` a `for_file_name`. The quotes may stand on their own lines; inner quotes stay in their words.
+  - Reviewed independently against cmd's parsing rules; on the 1,585 local scripts no file parses worse and, with the
+    new nodes folded back, every tree equals fork.23's. Parse states 2,727 → 4,222 (+55%, approved): every place an
+    expansion can stand now holds its parts. Speed unchanged. node-types: additions only.
+  - Not yet: a percent reference inside a delayed one (`!s:~%i%,1!`) stays text.
+- **Bash (`tree-sitter-bash`), here-document text.** In a body that holds an expansion, every stretch of text is a
+  `heredoc_content` with its real range, the text before the first expansion included and the line feed after the
+  last one (it was hidden, or zero-width on the delimiter line). The delimiter must be a whole line. node-types
+  unchanged; parse states +0.8%.
+- **Query fields on every child (Bash, C, C++, C#, CSS, Dockerfile, Go, Java, JavaScript, TypeScript, TSX, Python,
+  T-SQL).** Released tree-sitter runtimes (through 0.27.1) match a query field only on the first child when the field
+  wraps a repeat (`field('value', repeat1(…))`), although every child shows the field; upstream fixed it on master
+  (tree-sitter#6042). These grammars now put the field on each child (`repeat1(field('value', …))`), so a pattern such as
+  `(for_statement value: (word) @w)` captures every child on any runtime. Trees and node-types are unchanged; each
+  crate has a `tests/field_query.rs` check. Kept as they were: Bash's three here-document `redirect` fields (+18.7%
+  states to move).
+
+**Checks:** corpus tests, `cargo test`, generation from `grammar.js` byte for byte, `tree-sitter fuzz` (three seeds where
+a scanner changed: Bash, Batch), and local code against fork.23 (Batch on all 1,585 scripts under AddressSanitizer;
+the others on samples of 1,000 to 3,000 files): no file parses worse.
 
 ## fork.23 — reported C, C++, TypeScript and JavaScript faults; Bash, Ruby and CSS requests (2026-12-14, tag `v0.25.0-fork.23`)
 

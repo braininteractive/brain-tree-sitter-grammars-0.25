@@ -329,6 +329,28 @@
 > Real code against fork.22: 3,000 files, 0 regressions, 0 changed; the 5 local files with such a
 > value: 4 trees changed, only by more `tilde_expansion` and `word` nodes. `tree-sitter fuzz`
 > (seed 1): 0 failures. Parse states 13,311 → 13,523 (+1.6 %), large states 1,452 → 1,452.
+> **fork.24 (reported cases):**
+> 1. A here-document body that holds an expansion is covered by its children: every stretch of text
+>    is a `heredoc_content` with its real range. Upstream kept the text before the first expansion in
+>    the hidden beginning token (no node), skipped a line break that came first (after `hello $x` the
+>    line break had no node, and an empty `heredoc_content` sat on the delimiter's line), and skipped
+>    an empty first line and the blanks (or `<<-` tabs) that start the first line. The scanner now
+>    returns that first text as `heredoc_content` and gives the hidden beginning only to a body that
+>    starts with an expansion, zero-width; a body without expansions stays one `heredoc_body` leaf.
+>    Also: the delimiter is a whole line (`${x}EOF` is text; with `<<-` a delimiter after an expansion
+>    on the same line still ends the body), and a `$` that starts no expansion no longer marks the
+>    body's parts as started.
+> 2. Fields on each child, not on a hidden repeat: `value` of `for`/`select` (`for x in a b c`),
+>    `redirect` of commands and statements, and `initializer` / `condition` / `update` of `for ((…))`.
+>    Trees and node types are the same; a query such as `(for_statement value: (word) @w)` now
+>    matches every word (runtimes up to 0.27 stop at the first child under a field on a hidden rule;
+>    tree-sitter#6042 fixes it on master). Not moved: the `redirect` of the here-document rules,
+>    which would cost +18.7 % parse states.
+> node-types: unchanged. Cases: `test/corpus/fork_additions.txt` (8 here-document, 1 field); 9
+> upstream/fork here-document expectations gain the first `heredoc_content`. Real code against
+> fork.23: 3,000 files, 0 regressions, 232 trees changed, only by more `heredoc_content` nodes (760);
+> 2 files with errors have fewer error nodes. `tree-sitter fuzz` with seeds 1, 2 and 3: 0 failures.
+> Parse states 13,523 → 13,636 (+0.8 %).
 > **Smoke set:** Bash 5.3, 17 synthetic files — indexed/associative arrays, `[[ ]]` with `=~`,
 > `(( ))`/`$(( ))`/`let`, process substitution, heredocs (`<<EOF`, `<<-EOF`, `<<'EOF'`,
 > `<<"EOF"`, piped, inside `$( )`), here-strings, parameter expansions (`${v:-d}`, `${v//a/b}`,

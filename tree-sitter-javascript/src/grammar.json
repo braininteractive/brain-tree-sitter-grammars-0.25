@@ -2033,10 +2033,10 @@
           "value": ":"
         },
         {
-          "type": "FIELD",
-          "name": "body",
+          "type": "REPEAT",
           "content": {
-            "type": "REPEAT",
+            "type": "FIELD",
+            "name": "body",
             "content": {
               "type": "SYMBOL",
               "name": "statement"
@@ -2057,10 +2057,10 @@
           "value": ":"
         },
         {
-          "type": "FIELD",
-          "name": "body",
+          "type": "REPEAT",
           "content": {
-            "type": "REPEAT",
+            "type": "FIELD",
+            "name": "body",
             "content": {
               "type": "SYMBOL",
               "name": "statement"

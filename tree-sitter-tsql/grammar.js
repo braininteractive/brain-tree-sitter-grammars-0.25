@@ -635,9 +635,13 @@ module.exports = grammar({
     return_statement: $ => prec.right(seq(token(/RETURN/i), optional($.expression))),
 
     //https://github.com/antlr/grammars-v4/blob/master/sql/tsql/TSqlParser.g4#L361
+    // Fork change (fork.24): the field is on each statement, not on the hidden repeat (same
+    // tree and node types); a query `try_block: (_)` then matches every statement (runtimes
+    // before tree-sitter#6042 stop at the first). Same for `groupBys` and the `body` of
+    // `create_procedure` and `create_trigger`.
     try_catch_statement: $ => seq(
-      $.begin_try_, field('try_block', repeat($.sql_clauses)), $.end_try_
-      ,$.begin_catch_, field('catch_block', repeat($.sql_clauses)), $.end_catch_
+      $.begin_try_, repeat(field('try_block', $.sql_clauses)), $.end_try_
+      ,$.begin_catch_, repeat(field('catch_block', $.sql_clauses)), $.end_catch_
     ),
 
     begin_try_: $ => seq($.begin_, $.try_),
@@ -1165,7 +1169,7 @@ module.exports = grammar({
 
     //TODO
     groupby: $ => seq($.groupby_, choice(
-      field('groupBys',seq($.group_by_item, repeat(seq(token(','), $.group_by_item))))
+      seq(field('groupBys', $.group_by_item), repeat(field('groupBys', seq(token(','), $.group_by_item))))
     )),
 
     //TODO
@@ -1909,7 +1913,7 @@ module.exports = grammar({
       ,optional($.procedure_params)
       ,optional(seq($.WITH, $.procedure_option, repeat(seq(COMMA, $.procedure_option))))
       ,$.AS
-      ,field('body', repeat1($.sql_clauses))
+      ,repeat1(field('body', $.sql_clauses))
     )),
 
     alter_: $ => token(/ALTER/i),
@@ -2005,7 +2009,7 @@ module.exports = grammar({
       ,optional(seq($.WITH, token(/APPEND/i)))
       ,optional($.not_for_replication)
       ,$.AS
-      ,field('body', repeat1($.sql_clauses))
+      ,repeat1(field('body', $.sql_clauses))
     )),
 
     _trigger_option: $ => choice(

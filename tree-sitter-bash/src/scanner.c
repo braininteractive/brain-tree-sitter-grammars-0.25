@@ -486,7 +486,27 @@ static inline bool starts_pattern_expansion(int32_t c) {
 static bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer, enum TokenType middle_type,
                                  enum TokenType end_type) {
     bool did_advance = false;
+    // Fork addition (fork.24): whether text (not only the skipped line break
+    // that ends the command line) is in the token. At the start of a body, text
+    // before the first expansion is returned as `heredoc_content` and a body
+    // that starts with an expansion gets the zero-width beginning; upstream put
+    // that text in the hidden beginning, where it had no node.
+    bool has_text = false;
     Heredoc *heredoc = current_heredoc(scanner);
+
+    // Fork change (fork.24): a body that starts after the delimiter of the one
+    // before it (`cat <<A <<B`) starts after the rest of that line. The first
+    // body starts after the grammar's line break, at its first column: there a
+    // line break is an empty first line and blanks are text, where upstream
+    // skipped them and they had no node.
+    if (middle_type == HEREDOC_BODY_BEGINNING && lexer->get_column(lexer) != 0) {
+        if (lexer->lookahead == '\r') {
+            skip(lexer);
+        }
+        if (lexer->lookahead == '\n') {
+            skip(lexer);
+        }
+    }
 
     for (;;) {
         switch (lexer->lookahead) {
@@ -512,6 +532,7 @@ static bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer, enum TokenTyp
 
             case '\\': {
                 did_advance = true;
+                has_text = true;
                 advance(lexer);
                 advance(lexer);
                 break;
@@ -520,17 +541,24 @@ static bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer, enum TokenTyp
             case '$': {
                 if (heredoc->is_raw) {
                     did_advance = true;
+                    has_text = true;
                     advance(lexer);
                     break;
                 }
                 if (did_advance) {
                     lexer->mark_end(lexer);
-                    lexer->result_symbol = middle_type;
-                    heredoc->started = true;
                     advance(lexer);
                     if (starts_heredoc_expansion(lexer->lookahead)) {
+                        lexer->result_symbol = middle_type == HEREDOC_BODY_BEGINNING && has_text ? HEREDOC_CONTENT
+                                                                                                 : middle_type;
+                        heredoc->started = true;
                         return true;
                     }
+                    // Fork change (fork.24): a `$` that starts no expansion is text
+                    // and does not start the body's parts; upstream marked the body
+                    // started here, and the text of a body without expansions then
+                    // stayed in the hidden beginning.
+                    has_text = true;
                     break;
                 }
                 // Fork change (fork.15): also after the blanks that start the first
@@ -547,6 +575,7 @@ static bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer, enum TokenTyp
                     return false;
                 }
                 did_advance = true;
+                has_text = true;
                 break;
             }
 
@@ -554,12 +583,14 @@ static bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer, enum TokenTyp
             case '`': {
                 if (heredoc->is_raw) {
                     did_advance = true;
+                    has_text = true;
                     advance(lexer);
                     break;
                 }
                 if (did_advance) {
                     lexer->mark_end(lexer);
-                    lexer->result_symbol = middle_type;
+                    lexer->result_symbol =
+                        middle_type == HEREDOC_BODY_BEGINNING && has_text ? HEREDOC_CONTENT : middle_type;
                     heredoc->started = true;
                     return true;
                 }
@@ -572,15 +603,17 @@ static bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer, enum TokenTyp
             }
 
             case '\n': {
-                if (!did_advance) {
-                    skip(lexer);
-                } else {
-                    advance(lexer);
-                }
+                // Fork change (fork.24): a line break here is text of the body
+                // (after an expansion: `$x` + newline + delimiter); upstream skipped
+                // it when it came first, and returned an empty `heredoc_content` on
+                // the delimiter's line.
+                advance(lexer);
+                has_text = true;
                 did_advance = true;
                 if (heredoc->allows_indent) {
                     while (iswspace(lexer->lookahead)) {
                         advance(lexer);
+                        has_text = true;
                     }
                 }
                 lexer->result_symbol = heredoc->started ? middle_type : end_type;
@@ -591,6 +624,7 @@ static bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer, enum TokenTyp
                     }
                     return true;
                 }
+                has_text = has_text || heredoc->current_leading_word.size > 1;
                 break;
             }
 
@@ -602,12 +636,12 @@ static bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer, enum TokenTyp
                     // Fork change (fork.15): blanks, not a line break: on an empty
                     // CRLF line the `\r` took its `\n` and the next line with it, so
                     // a delimiter there was not seen.
+                    // Fork change (fork.24): blanks that start the body are text too;
+                    // upstream skipped them.
                     while (iswspace(lexer->lookahead) && lexer->lookahead != '\r' && lexer->lookahead != '\n') {
-                        if (did_advance) {
-                            advance(lexer);
-                        } else {
-                            skip(lexer);
-                        }
+                        advance(lexer);
+                        did_advance = true;
+                        has_text = true;
                         blank = true;
                     }
                     if (end_type != SIMPLE_HEREDOC_BODY) {
@@ -623,6 +657,7 @@ static bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer, enum TokenTyp
                             return true;
                         }
                     }
+                    has_text = has_text || heredoc->current_leading_word.size > 1;
                     // Fork change (fork.15): after the blanks that start a line, the
                     // next character is looked at again (`  $a`, `\t${b}`, `  $(c)`);
                     // upstream took it as text.
@@ -631,6 +666,7 @@ static bool scan_heredoc_content(Scanner *scanner, TSLexer *lexer, enum TokenTyp
                     }
                 }
                 did_advance = true;
+                has_text = true;
                 advance(lexer);
                 break;
             }
@@ -1443,7 +1479,10 @@ static bool scan(Scanner *scanner, TSLexer *lexer, const bool *valid_symbols) {
 
     if (valid_symbols[HEREDOC_END] && scanner->heredocs.size > 0) {
         Heredoc *heredoc = current_heredoc(scanner);
-        if (scan_heredoc_end_identifier(heredoc, lexer)) {
+        // Fork change (fork.24): the delimiter is a whole line (after tabs with
+        // `<<-`): after an expansion in the middle of a line (`${x}EOF`) it is
+        // text. Upstream ended the body there.
+        if ((heredoc->allows_indent || lexer->get_column(lexer) == 0) && scan_heredoc_end_identifier(heredoc, lexer)) {
             end_current_heredoc(scanner, lexer);
             lexer->result_symbol = HEREDOC_END;
             return true;

@@ -187,6 +187,12 @@
 > **Rebase policy:** grammar fixes + conform/tests diff, rebased onto upstream (and onto this
 > monorepo's tree-sitter-c fork) when they move; each fix is dropped once upstream lands an
 > equivalent.
+> **fork.24 (reported fault in runtimes): fields on each child, not on a hidden repeat:** the
+> `designator` of an initializer pair (`{ .a.b[2] = 1 }`), generated from the fork.24 tree-sitter-c.
+> Trees and node types are the same; a query such as `(initializer_pair designator:
+> (field_designator) @d)` now matches every one (runtimes up to 0.27 stop at the first child under a
+> field on a hidden rule; tree-sitter#6042 fixes it on master). node-types: unchanged. Test:
+> `tests/field_query.rs`. Parse states 15,022 → 15,023.
 > **Upstream PR:** pending.
 
 # tree-sitter-cpp

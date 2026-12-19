@@ -9,7 +9,75 @@ for /f "usebackq" %%d in (`echo unmatched) do echo %%d
 
 ---
 
-(program (for_statement (keyword) option: (for_option (for_flag)) variable: (loop_variable_declaration) (keyword) set: (for_set (argument (text))) (keyword) body: (command name: (command_name) argument: (argument (loop_variable)))) (for_statement (keyword) option: (for_option (for_flag)) variable: (loop_variable_declaration) (keyword) set: (for_set (argument (text)) (argument (text))) (keyword) body: (command name: (command_name) argument: (argument (loop_variable)))) (for_statement (keyword) option: (for_option (for_flag) argument: (argument (string))) variable: (loop_variable_declaration) (keyword) set: (for_set (argument (text))) (keyword) body: (command name: (command_name) argument: (argument (loop_variable)))) (for_statement (keyword) option: (for_option (for_flag) argument: (argument (string))) variable: (loop_variable_declaration) (keyword) set: (for_set (argument (text)) (argument (text))) (keyword) body: (command name: (command_name) argument: (argument (loop_variable)))))
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (command
+          name: (command_name
+            (text)))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable))))
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text))
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable))))
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      argument: (argument
+        (string)))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (command
+          name: (command_name
+            (text)))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable))))
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      argument: (argument
+        (string)))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text))
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
 
 ====================
 FOR rejects /D with /F
@@ -19,7 +87,23 @@ for /d /f %%a in (x) do echo %%a
 
 ---
 
-(program (for_statement (keyword) (ERROR (for_flag)) option: (for_option (for_flag)) variable: (loop_variable_declaration) (keyword) set: (for_set (argument (text))) (keyword) body: (command name: (command_name) argument: (argument (loop_variable)))))
+(program
+  (for_statement
+    (keyword)
+    (ERROR
+      (for_flag)
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
 
 ====================
 FOR rejects /F with /R

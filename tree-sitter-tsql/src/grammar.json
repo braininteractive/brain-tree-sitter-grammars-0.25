@@ -6953,10 +6953,10 @@
           "name": "begin_try_"
         },
         {
-          "type": "FIELD",
-          "name": "try_block",
+          "type": "REPEAT",
           "content": {
-            "type": "REPEAT",
+            "type": "FIELD",
+            "name": "try_block",
             "content": {
               "type": "SYMBOL",
               "name": "sql_clauses"
@@ -6972,10 +6972,10 @@
           "name": "begin_catch_"
         },
         {
-          "type": "FIELD",
-          "name": "catch_block",
+          "type": "REPEAT",
           "content": {
-            "type": "REPEAT",
+            "type": "FIELD",
+            "name": "catch_block",
             "content": {
               "type": "SYMBOL",
               "name": "sql_clauses"
@@ -12755,17 +12755,21 @@
           "type": "CHOICE",
           "members": [
             {
-              "type": "FIELD",
-              "name": "groupBys",
-              "content": {
-                "type": "SEQ",
-                "members": [
-                  {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "FIELD",
+                  "name": "groupBys",
+                  "content": {
                     "type": "SYMBOL",
                     "name": "group_by_item"
-                  },
-                  {
-                    "type": "REPEAT",
+                  }
+                },
+                {
+                  "type": "REPEAT",
+                  "content": {
+                    "type": "FIELD",
+                    "name": "groupBys",
                     "content": {
                       "type": "SEQ",
                       "members": [
@@ -12783,8 +12787,8 @@
                       ]
                     }
                   }
-                ]
-              }
+                }
+              ]
             }
           ]
         }
@@ -26171,10 +26175,10 @@
             "name": "AS"
           },
           {
-            "type": "FIELD",
-            "name": "body",
+            "type": "REPEAT1",
             "content": {
-              "type": "REPEAT1",
+              "type": "FIELD",
+              "name": "body",
               "content": {
                 "type": "SYMBOL",
                 "name": "sql_clauses"
@@ -27384,10 +27388,10 @@
             "name": "AS"
           },
           {
-            "type": "FIELD",
-            "name": "body",
+            "type": "REPEAT1",
             "content": {
-              "type": "REPEAT1",
+              "type": "FIELD",
+              "name": "body",
               "content": {
                 "type": "SYMBOL",
                 "name": "sql_clauses"

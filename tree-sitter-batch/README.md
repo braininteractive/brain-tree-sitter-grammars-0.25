@@ -83,6 +83,44 @@
 > block depth is unchanged. Case: `test/corpus/fork19-additions.txt`. Local corpus against fork.17:
 > 0 regressions, 4 files fixed (the copies of WildFly's `standalone.bat`), no other tree changed;
 > 1,580 of 1,585 clean, the 5 others are not batch (OS/400 CL and OS/2 REXX `.cmd` files).
+> **fork.24 (reference parts and the FOR /F command):** two requests from a consumer, both additive.
+> No cmd.exe on the build machine; the rules come from Microsoft's `set`, `call` and `for` pages and
+> SS64.
+> 1. A variable reference keeps its parts. `variable` (`%x%`) and `delayed_variable` (`!x!`) hold
+>    `name: (variable_name)`, the kind `set` bindings use, so a read and its `set` meet by the name's
+>    text. A modifier is `operation:`, either `variable_substitution` (`pattern: (substitution_pattern)`,
+>    `replacement: (substitution_replacement)`, so `%x:*a=b%` and `%x:a=%` too) or `variable_substring`
+>    (`offset: (substring_offset)`, `length: (substring_length)`, negative values included). The name
+>    runs to the first colon after its first character, else to the closing sign; a colon with no `=` and
+>    no `~` after it ends the name too and leaves a pattern with no replacement (cmd's first phase).
+>    In a delayed name an unquoted caret is already gone and a `^^` leaves one that escapes the next
+>    character. `parameter` (`%1`) and `parameter_tilde` (`%~dp0`, `%~$PATH:1`) hold
+>    `number: (parameter_number)`, one kind for both; `parameter_tilde` also has
+>    `modifiers: (parameter_modifiers)` (`~dp`) and `search: (parameter_search)` (`$PATH:`). `%*` and the loop variables keep their shapes. The scanner reads the whole reference
+>    first, so a lone `%` is still text, and hands out its parts; a delayed reference whose text has
+>    a quote keeps the older splitting and has no children.
+> 2. The set of `for /f` is read by the options. The scanner reads the option text for `usebackq`
+>    (a word, any case) and starts one of two statements. Without it, a set that is one `'...'` is a
+>    `for_command` and one `"..."` a `for_string`. With it, the command is `` `...` ``, `'...'` is a
+>    `for_string` (one `text` that keeps its spaces, plus expansions) and `"..."` is a
+>    `for_file_name`. The quote must reach the closing parenthesis, so `('echo hi) do ...`, a set
+>    with several words and `(list.txt)` stay `argument`s. Line breaks may stand between `(` and the
+>    quote and between the closing quote and `)`. The command ends at the last quote before `)`; any
+>    other quote in it is an ordinary character (`'ps -f 'x''`, `name^='x.exe'`), and `('')` is an
+>    empty `for_command`. `for_command` holds `command:`: a
+>    `command`, `pipeline`, `seq_list`, `and_list` or `or_list`, whose operators and redirections are
+>    the caret-escaped `^|`, `^&`, `^&^&`, `^|^|`, `^>`, `^>^>`, `^<`, `2^>`, `^>^&` (the inner command
+>    line sees them without the caret). Unescaped operators are errors, as before. Inside the quotes
+>    `if`, `for`, `set` and `call` are plain commands.
+> node-types: additive; new kinds `for_command`, `for_string`, `for_file_name`, `variable_substitution`,
+> `variable_substring`, `parameter_modifiers`, `parameter_search`, `substitution_pattern`, `substitution_replacement`, `substring_offset`,
+> `substring_length`, `parameter_number`; new fields on `variable`, `delayed_variable`, `parameter`,
+> `parameter_tilde`. Parse table 2,727 → 4,222 states (+55%): each split reference adds states in every
+> place an expansion can stand. Corrected in place: corpus tests that expected `for /f` sets as
+> arguments, the expectations of two recovery trees, one highlight-capture count and the helper of
+> four Rust tests that collect `variable_name`. Cases: `test/corpus/fork24-additions.txt`,
+> `tests/fork24.rs`, smoke file 16. Local corpus against fork.23: 0 regressions; every tree differs
+> only by these nodes (1,580 of 1,585 clean).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves.
 

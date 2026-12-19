@@ -94,7 +94,8 @@ goto :%nextlabel%
     (keyword)
     target: (label_reference
       name: (label_name
-        (variable)))))
+        (variable
+          name: (variable_name))))))
 
 =====================================
 double colon has no resolvable target

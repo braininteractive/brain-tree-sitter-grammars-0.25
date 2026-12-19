@@ -203,7 +203,7 @@ module.exports = grammar({
     ),
 
     const_spec: $ => prec.left(seq(
-      field('name', commaSep1($.identifier)),
+      commaSep1Field('name', $.identifier),
       optional(seq(
         optional(field('type', $._type)),
         '=',
@@ -692,7 +692,7 @@ module.exports = grammar({
 
     type_case: $ => seq(
       'case',
-      field('type', commaSep1($._type)),
+      commaSep1Field('type', $._type),
       ':',
       optional($.statement_list),
     ),
@@ -1085,6 +1085,24 @@ function optionalTrailingSep(rule, separator) {
  */
 function commaSep1(rule) {
   return seq(rule, repeat(seq(',', rule)));
+}
+
+/**
+ * Creates a rule to match one or more of the rules separated by a comma, each rule
+ * and comma in the field `name`.
+ *
+ * Fork change (fork.24): replaces `field(name, commaSep1(rule))`, whose field sat on
+ * a hidden repeat (a query pattern on it matches only the first child in runtimes before
+ * tree-sitter#6042); same tree and node types.
+ *
+ * @param {string} name
+ *
+ * @param {Rule} rule
+ *
+ * @returns {SeqRule}
+ */
+function commaSep1Field(name, rule) {
+  return seq(field(name, rule), repeat(field(name, seq(',', rule))));
 }
 
 /**

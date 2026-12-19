@@ -123,7 +123,7 @@ mod tests {
         assert_eq!(capture_texts(source, &query, "string"), ["\"input.txt\""]);
         assert_eq!(
             capture_texts(source, &query, "variable"),
-            ["%PATH%", "answer"]
+            ["%PATH%", "PATH", "answer"]
         );
         assert_eq!(
             capture_texts(source, &query, "constant"),

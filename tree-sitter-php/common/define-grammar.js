@@ -94,6 +94,12 @@ module.exports = function defineGrammar(dialect) {
     throw new Error(`Unknown dialect ${dialect}`);
   }
 
+  // What a statement list of an alternative-syntax block holds. `?>text<?php` is an extra
+  // (`text_interpolation`), and a parser drops the extras that trail a node out of it: the text
+  // before `endif` / `else` / `case` would fall outside the block. Inside the block it is a node of
+  // the list. `php_only` has no inline text.
+  const blockItem = $ => (dialect === 'php' ? choice($.statement, alias($._block_text, $.text_interpolation)) : $.statement);
+
   return grammar({
     name: dialect,
 
@@ -203,6 +209,16 @@ module.exports = function defineGrammar(dialect) {
         optional($.text),
         choice($._php_tag, $._eof),
       ),
+
+
+      // `text_interpolation` as a node of a block's statement list (see `blockItem`); the same tokens.
+      ...(dialect === 'php' ? {
+        _block_text: $ => seq(
+          $.php_end_tag,
+          optional($.text),
+          choice($._php_tag, $._eof),
+        ),
+      } : {}),
 
       text: _ => repeat1(choice(
         token(prec(-1, /</)),
@@ -782,8 +798,7 @@ module.exports = function defineGrammar(dialect) {
           $.statement,
           $._semicolon,
           seq(
-            ':',
-            repeat($.statement),
+            field('body', $.colon_block),
             keyword('enddeclare'),
             $._semicolon,
           ),
@@ -896,8 +911,7 @@ module.exports = function defineGrammar(dialect) {
           $._semicolon,
           field('body', $.statement),
           seq(
-            ':',
-            field('body', repeat($.statement)),
+            field('body', $.colon_block),
             keyword('endfor'),
             $._semicolon,
           ),
@@ -963,7 +977,7 @@ module.exports = function defineGrammar(dialect) {
 
       colon_block: $ => seq(
         ':',
-        repeat($.statement),
+        repeat(blockItem($)),
       ),
 
       else_if_clause: $ => seq(
@@ -1050,13 +1064,13 @@ module.exports = function defineGrammar(dialect) {
         keyword('case'),
         field('value', $.expression),
         choice(':', $._semicolon),
-        repeat($.statement),
+        repeat(blockItem($)),
       ),
 
       default_statement: $ => seq(
         keyword('default'),
         choice(':', $._semicolon),
-        repeat($.statement),
+        repeat(blockItem($)),
       ),
 
       compound_statement: $ => seq('{', repeat($.statement), '}'),

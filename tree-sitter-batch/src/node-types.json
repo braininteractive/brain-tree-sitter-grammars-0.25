@@ -521,9 +521,86 @@
     }
   },
   {
+    "type": "delayed_variable",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "variable_name",
+            "named": true
+          }
+        ]
+      },
+      "operation": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "variable_substitution",
+            "named": true
+          },
+          {
+            "type": "variable_substring",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "empty_paren_comment",
     "named": true,
     "fields": {}
+  },
+  {
+    "type": "for_command",
+    "named": true,
+    "fields": {
+      "command": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "and_list",
+            "named": true
+          },
+          {
+            "type": "command",
+            "named": true
+          },
+          {
+            "type": "or_list",
+            "named": true
+          },
+          {
+            "type": "pipeline",
+            "named": true
+          },
+          {
+            "type": "seq_list",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "for_file_name",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "string",
+          "named": true
+        }
+      ]
+    }
   },
   {
     "type": "for_option",
@@ -561,6 +638,18 @@
       "types": [
         {
           "type": "argument",
+          "named": true
+        },
+        {
+          "type": "for_command",
+          "named": true
+        },
+        {
+          "type": "for_file_name",
+          "named": true
+        },
+        {
+          "type": "for_string",
           "named": true
         }
       ]
@@ -673,6 +762,29 @@
       "types": [
         {
           "type": "keyword",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "for_string",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "_expansion",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        },
+        {
+          "type": "text",
           "named": true
         }
       ]
@@ -1241,6 +1353,58 @@
           },
           {
             "type": "set_statement",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "parameter",
+    "named": true,
+    "fields": {
+      "number": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "parameter_number",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "parameter_tilde",
+    "named": true,
+    "fields": {
+      "modifiers": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "parameter_modifiers",
+            "named": true
+          }
+        ]
+      },
+      "number": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "parameter_number",
+            "named": true
+          }
+        ]
+      },
+      "search": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "parameter_search",
             "named": true
           }
         ]
@@ -2171,6 +2335,36 @@
     }
   },
   {
+    "type": "variable",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "variable_name",
+            "named": true
+          }
+        ]
+      },
+      "operation": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "variable_substitution",
+            "named": true
+          },
+          {
+            "type": "variable_substring",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "variable_name",
     "named": true,
     "fields": {},
@@ -2198,7 +2392,67 @@
     }
   },
   {
+    "type": "variable_substitution",
+    "named": true,
+    "fields": {
+      "pattern": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "substitution_pattern",
+            "named": true
+          }
+        ]
+      },
+      "replacement": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "substitution_replacement",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "variable_substring",
+    "named": true,
+    "fields": {
+      "length": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "substring_length",
+            "named": true
+          }
+        ]
+      },
+      "offset": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "substring_offset",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "!",
+    "named": false
+  },
+  {
     "type": "\"",
+    "named": false
+  },
+  {
+    "type": "%",
     "named": false
   },
   {
@@ -2218,7 +2472,15 @@
     "named": false
   },
   {
+    "type": ",",
+    "named": false
+  },
+  {
     "type": ":",
+    "named": false
+  },
+  {
+    "type": ":~",
     "named": false
   },
   {
@@ -2243,10 +2505,6 @@
   },
   {
     "type": "condition_keyword",
-    "named": true
-  },
-  {
-    "type": "delayed_variable",
     "named": true
   },
   {
@@ -2282,11 +2540,15 @@
     "named": true
   },
   {
-    "type": "parameter",
+    "type": "parameter_modifiers",
     "named": true
   },
   {
-    "type": "parameter_tilde",
+    "type": "parameter_number",
+    "named": true
+  },
+  {
+    "type": "parameter_search",
     "named": true
   },
   {
@@ -2314,7 +2576,19 @@
     "named": true
   },
   {
-    "type": "variable",
+    "type": "substitution_pattern",
+    "named": true
+  },
+  {
+    "type": "substitution_replacement",
+    "named": true
+  },
+  {
+    "type": "substring_length",
+    "named": true
+  },
+  {
+    "type": "substring_offset",
     "named": true
   },
   {

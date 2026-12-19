@@ -166,6 +166,11 @@
 > **Rebase policy:** grammar fixes + conform/tests diff, rebased onto upstream when it moves; retired
 > where upstream ships equivalent fixes. tree-sitter-typescript in this repository is generated against
 > this fork. **Upstream PR:** pending.
+> **fork.24 (reported fault in runtimes): fields on each child, not on a hidden repeat:** `body` of
+> a `case` and of `default` (`case 1: a(); b();`). Trees and node types are the same; a query such
+> as `(switch_case body: (_) @b)` now matches every one (runtimes up to 0.27 stop at the first child
+> under a field on a hidden rule; tree-sitter#6042 fixes it on master). node-types: unchanged. Test:
+> `tests/field_query.rs`. Parse states 2,360 → 2,362.
 
 # tree-sitter-javascript
 

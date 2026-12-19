@@ -10,10 +10,14 @@ echo !x & echo y!
   (seq_list
     left: (command
       name: (command_name)
-      argument: (argument (text) (text)))
+      argument: (argument
+        (text)
+        (text)))
     right: (command
       name: (command_name)
-      argument: (argument (text) (text)))))
+      argument: (argument
+        (text)
+        (text)))))
 
 =====================================
 bangs do not cross outer quote boundaries
@@ -27,10 +31,12 @@ echo "!x" & echo "y!"
   (seq_list
     left: (command
       name: (command_name)
-      argument: (argument (string)))
+      argument: (argument
+        (string)))
     right: (command
       name: (command_name)
-      argument: (argument (string)))))
+      argument: (argument
+        (string)))))
 
 =====================================
 quoted and escaped reference characters
@@ -43,9 +49,16 @@ echo "!a&b!" !a^&b! !ProgramFiles(x86)!
 (program
   (command
     name: (command_name)
-    argument: (argument (string (delayed_variable)))
-    argument: (argument (delayed_variable))
-    argument: (argument (delayed_variable))))
+    argument: (argument
+      (string
+        (delayed_variable
+          name: (variable_name))))
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)))
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)))))
 
 =====================================
 delayed references preserve opening quotes

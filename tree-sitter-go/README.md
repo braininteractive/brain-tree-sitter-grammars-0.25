@@ -100,6 +100,11 @@
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** conform/tests diff plus the grammar fixes above, rebased onto upstream
 > when it moves; each fix is dropped once upstream ships an equivalent.
+> **fork.24 (reported fault in runtimes): fields on each child, not on a hidden repeat:** `name` of
+> a `const a, b = 1, 2` and `type` of a type-switch `case int, string:`. Trees and node types are
+> the same; a query such as `(const_spec name: (identifier) @n)` now matches every one (runtimes up
+> to 0.27 stop at the first child under a field on a hidden rule; tree-sitter#6042 fixes it on
+> master). node-types: unchanged. Test: `tests/field_query.rs`. Parse states 2,146 → 2,155.
 > **Upstream PR:** pending.
 
 # tree-sitter-go

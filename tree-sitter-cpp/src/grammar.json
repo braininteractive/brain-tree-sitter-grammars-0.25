@@ -13022,10 +13022,10 @@
           "type": "SEQ",
           "members": [
             {
-              "type": "FIELD",
-              "name": "designator",
+              "type": "REPEAT1",
               "content": {
-                "type": "REPEAT1",
+                "type": "FIELD",
+                "name": "designator",
                 "content": {
                   "type": "CHOICE",
                   "members": [

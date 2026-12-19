@@ -1235,7 +1235,13 @@ module.exports = grammar({
       'for',
       field('left', $._left_hand_side),
       'in',
-      field('right', commaSep1($._expression_within_for_in_clause)),
+      // Fork change (fork.24): `right` on each expression and comma, not on the hidden repeat
+      // (same tree and node types); a query `right: (_)` then matches every one (runtimes before
+      // tree-sitter#6042 stop at the first).
+      seq(
+        field('right', $._expression_within_for_in_clause),
+        repeat(field('right', seq(',', $._expression_within_for_in_clause))),
+      ),
       optional(','),
     )),
 

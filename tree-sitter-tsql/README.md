@@ -43,6 +43,12 @@
 > **Licence:** upstream BSD-2-Clause, kept unchanged in LICENSE.
 > **Rebase policy:** this fork extends the grammar significantly; if upstream moves,
 > changes will be merged manually rather than rebased mechanically.
+> **fork.24 (reported fault in runtimes): fields on each child, not on a hidden repeat:**
+> `try_block` / `catch_block` of `BEGIN TRY … END CATCH`, `groupBys` of `GROUP BY`, and the `body`
+> of `CREATE PROCEDURE` / `CREATE TRIGGER`. Trees and node types are the same; a query such as
+> `(try_catch_statement try_block: (_) @t)` now matches every one (runtimes up to 0.27 stop at the
+> first child under a field on a hidden rule; tree-sitter#6042 fixes it on master). node-types:
+> unchanged. Test: `tests/field_query.rs`. Parse states 16,028 → 16,035.
 > **Upstream PR:** pending (link will be added here once opened).
 
 T-SQL grammar for [tree-sitter](https://github.com/tree-sitter/tree-sitter).

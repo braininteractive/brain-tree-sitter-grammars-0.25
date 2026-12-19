@@ -1461,6 +1461,7 @@ x=${r#*{\"k\":}
     (heredoc_redirect
       (heredoc_start)
       (heredoc_body
+        (heredoc_content)
         (expansion
           (variable_name))
         (heredoc_content)
@@ -2648,6 +2649,7 @@ EOF
     (heredoc_redirect
       (heredoc_start)
       (heredoc_body
+        (heredoc_content)
         (simple_expansion
           (variable_name))
         (heredoc_content)
@@ -4729,3 +4731,470 @@ echo a:~/b x=a:~/b
       (word))
     (word)
     (word)))
+
+================================================================================
+Here-document text before the first expansion (fork.24)
+================================================================================
+
+cat <<EOF
+hello $name and
+more text
+EOF
+cat <<EOF
+a $x b $y c
+EOF
+cat <<EOF
+$x at the start
+EOF
+cat <<EOF
+a$b$c
+$d$e
+EOF
+
+--------------------------------------------------------------------------------
+
+(program
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body
+        (heredoc_content)
+        (simple_expansion
+          (variable_name))
+        (heredoc_content))
+      (heredoc_end)))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body
+        (heredoc_content)
+        (simple_expansion
+          (variable_name))
+        (heredoc_content)
+        (simple_expansion
+          (variable_name))
+        (heredoc_content))
+      (heredoc_end)))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body
+        (simple_expansion
+          (variable_name))
+        (heredoc_content))
+      (heredoc_end)))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body
+        (heredoc_content)
+        (simple_expansion
+          (variable_name))
+        (simple_expansion
+          (variable_name))
+        (heredoc_content)
+        (simple_expansion
+          (variable_name))
+        (simple_expansion
+          (variable_name))
+        (heredoc_content))
+      (heredoc_end))))
+
+================================================================================
+Here-document line break after the last expansion (fork.24)
+================================================================================
+
+r() {
+  cat <<END
+hello $x
+END
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (function_definition
+    (word)
+    (compound_statement
+      (redirected_statement
+        (command
+          (command_name
+            (word)))
+        (heredoc_redirect
+          (heredoc_start)
+          (heredoc_body
+            (heredoc_content)
+            (simple_expansion
+              (variable_name))
+            (heredoc_content))
+          (heredoc_end))))))
+
+================================================================================
+Here-document blanks, tabs and empty first lines are text (fork.24)
+================================================================================
+
+cat <<-EOF
+	hello $x
+		done
+	EOF
+cat <<EOF
+  $a
+EOF
+cat <<EOF
+
+$y z
+EOF
+cat <<-EOF
+	EOF
+
+--------------------------------------------------------------------------------
+
+(program
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body
+        (heredoc_content)
+        (simple_expansion
+          (variable_name))
+        (heredoc_content))
+      (heredoc_end)))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body
+        (heredoc_content)
+        (simple_expansion
+          (variable_name))
+        (heredoc_content))
+      (heredoc_end)))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body
+        (heredoc_content)
+        (simple_expansion
+          (variable_name))
+        (heredoc_content))
+      (heredoc_end)))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body)
+      (heredoc_end))))
+
+================================================================================
+Here-documents with quoted delimiters are one text (fork.24)
+================================================================================
+
+cat <<'EOF'
+hello $x $(y)
+EOF
+cat <<"EOF"
+a ${b}
+EOF
+cat <<\EOF
+c `d`
+EOF
+
+--------------------------------------------------------------------------------
+
+(program
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body)
+      (heredoc_end)))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body)
+      (heredoc_end)))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body)
+      (heredoc_end))))
+
+================================================================================
+Here-document substitutions between text (fork.24)
+================================================================================
+
+cat <<EOF
+a $(date) b ${v:-x} c `pwd` d $((1+2)) e
+EOF
+
+--------------------------------------------------------------------------------
+
+(program
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body
+        (heredoc_content)
+        (command_substitution
+          (command
+            (command_name
+              (word))))
+        (heredoc_content)
+        (expansion
+          (variable_name)
+          (word))
+        (heredoc_content)
+        (command_substitution
+          (command
+            (command_name
+              (word))))
+        (heredoc_content)
+        (arithmetic_expansion
+          (binary_expression
+            (number)
+            (number)))
+        (heredoc_content))
+      (heredoc_end))))
+
+================================================================================
+Several here-documents on one line (fork.24)
+================================================================================
+
+cat <<A <<B
+a $x
+A
+b $y
+B
+cat <<A; cat <<B
+$x
+A
+
+$y z
+B
+
+--------------------------------------------------------------------------------
+
+(program
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_redirect
+        (heredoc_start)
+        (heredoc_body
+          (heredoc_content)
+          (simple_expansion
+            (variable_name))
+          (heredoc_content))
+        (heredoc_end))
+      (heredoc_body
+        (heredoc_content)
+        (simple_expansion
+          (variable_name))
+        (heredoc_content))
+      (heredoc_end)))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (redirected_statement
+        (command
+          (command_name
+            (word)))
+        (heredoc_redirect
+          (heredoc_start)
+          (heredoc_body
+            (simple_expansion
+              (variable_name))
+            (heredoc_content))
+          (heredoc_end)))
+      (heredoc_body
+        (heredoc_content)
+        (simple_expansion
+          (variable_name))
+        (heredoc_content))
+      (heredoc_end))))
+
+================================================================================
+Here-documents before an ampersand, a pipe or a list (fork.24)
+================================================================================
+
+cat <<EOF &
+hi $x
+EOF
+cat <<EOF | grep h
+hi $x
+EOF
+cat <<EOF && echo ok
+hi $x
+EOF
+
+--------------------------------------------------------------------------------
+
+(program
+  (asynchronous_command
+    (redirected_statement
+      (command
+        (command_name
+          (word)))
+      (heredoc_redirect
+        (heredoc_start)
+        (heredoc_body
+          (heredoc_content)
+          (simple_expansion
+            (variable_name))
+          (heredoc_content))
+        (heredoc_end))))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (pipeline
+        (command
+          (command_name
+            (word))
+          (word)))
+      (heredoc_body
+        (heredoc_content)
+        (simple_expansion
+          (variable_name))
+        (heredoc_content))
+      (heredoc_end)))
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (command
+        (command_name
+          (word))
+        (word))
+      (heredoc_body
+        (heredoc_content)
+        (simple_expansion
+          (variable_name))
+        (heredoc_content))
+      (heredoc_end))))
+
+================================================================================
+Here-document delimiter after an expansion is text (fork.24)
+================================================================================
+
+cat <<EOF
+${x}EOF
+EOF
+
+--------------------------------------------------------------------------------
+
+(program
+  (redirected_statement
+    (command
+      (command_name
+        (word)))
+    (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body
+        (expansion
+          (variable_name))
+        (heredoc_content))
+      (heredoc_end))))
+
+================================================================================
+Fields on each word of a for list and on each redirection (fork.24)
+================================================================================
+
+for x in a b c; do echo $x; done
+echo a >x 2>y <z
+>out 2>&1
+for ((i=0, j=0; i<3; i++, j++)); do :; done
+
+--------------------------------------------------------------------------------
+
+(program
+  (for_statement
+    variable: (variable_name)
+    value: (word)
+    value: (word)
+    value: (word)
+    body: (do_group
+      (command
+        name: (command_name
+          (word))
+        argument: (simple_expansion
+          (variable_name)))))
+  (redirected_statement
+    body: (command
+      name: (command_name
+        (word))
+      argument: (word))
+    redirect: (file_redirect
+      destination: (word))
+    redirect: (file_redirect
+      descriptor: (file_descriptor)
+      destination: (word))
+    redirect: (file_redirect
+      destination: (word)))
+  (redirected_statement
+    redirect: (file_redirect
+      destination: (word))
+    redirect: (file_redirect
+      descriptor: (file_descriptor)
+      destination: (number)))
+  (c_style_for_statement
+    initializer: (variable_assignment
+      name: (variable_name)
+      value: (number))
+    initializer: (variable_assignment
+      name: (variable_name)
+      value: (number))
+    condition: (binary_expression
+      left: (word)
+      right: (number))
+    update: (postfix_expression
+      (word))
+    update: (postfix_expression
+      (word))
+    body: (do_group
+      (command
+        name: (command_name
+          (word))))))

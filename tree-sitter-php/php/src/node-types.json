@@ -1312,6 +1312,10 @@
         {
           "type": "statement",
           "named": true
+        },
+        {
+          "type": "text_interpolation",
+          "named": true
         }
       ]
     }
@@ -1656,6 +1660,10 @@
         {
           "type": "statement",
           "named": true
+        },
+        {
+          "type": "text_interpolation",
+          "named": true
         }
       ]
     }
@@ -1854,7 +1862,18 @@
   {
     "type": "declare_statement",
     "named": true,
-    "fields": {},
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "colon_block",
+            "named": true
+          }
+        ]
+      }
+    },
     "children": {
       "multiple": true,
       "required": true,
@@ -1880,6 +1899,10 @@
       "types": [
         {
           "type": "statement",
+          "named": true
+        },
+        {
+          "type": "text_interpolation",
           "named": true
         }
       ]
@@ -2267,9 +2290,13 @@
     "named": true,
     "fields": {
       "body": {
-        "multiple": true,
+        "multiple": false,
         "required": false,
         "types": [
+          {
+            "type": "colon_block",
+            "named": true
+          },
           {
             "type": "statement",
             "named": true

@@ -356,11 +356,11 @@ switch ($a) {
           (text)
           (php_tag))
         (break_statement))
-      (default_statement)
-      (text_interpolation
-        (php_end_tag)
-        (text)
-        (php_tag)))))
+      (default_statement
+        (text_interpolation
+          (php_end_tag)
+          (text)
+          (php_tag))))))
 
 ==================================================
 Close tag as the empty body of a control structure
@@ -1004,9 +1004,9 @@ Short echo tag in a control-structure body
       (comment)
       (echo_statement
         (variable_name
-          (name))))
-    (text_interpolation
-      (php_end_tag)
-      (php_tag)))
+          (name)))
+      (text_interpolation
+        (php_end_tag)
+        (php_tag))))
   (text_interpolation
     (php_end_tag)))

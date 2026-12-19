@@ -1705,7 +1705,10 @@ module.exports = grammar({
 
     initializer_pair: $ => choice(
       seq(
-        field('designator', repeat1(choice(
+        // Fork change (fork.24): the field is on each designator, not on the hidden
+        // repeat (same tree and node types); a query `designator: (field_designator)`
+        // then matches every one (runtimes before tree-sitter#6042 stop at the first).
+        repeat1(field('designator', choice(
           $.subscript_designator,
           $.field_designator,
           $.subscript_range_designator,

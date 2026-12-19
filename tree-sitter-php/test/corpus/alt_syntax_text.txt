@@ -1,0 +1,414 @@
+========================================================================
+Alternative if: text before endif is inside the block
+========================================================================
+
+<?php if ($a): ?>
+<p>in</p>
+<?php endif; ?>
+
+---
+
+(program
+  (php_tag)
+  (if_statement
+    condition: (parenthesized_expression
+      (variable_name
+        (name)))
+    body: (colon_block
+      (text_interpolation
+        (php_end_tag)
+        (text)
+        (php_tag))))
+  (text_interpolation
+    (php_end_tag)))
+
+========================================================================
+Alternative if: text after a statement is inside the block
+========================================================================
+
+<?php if ($b): echo 1; ?> tail <?php endif; ?>
+
+---
+
+(program
+  (php_tag)
+  (if_statement
+    condition: (parenthesized_expression
+      (variable_name
+        (name)))
+    body: (colon_block
+      (echo_statement
+        (integer))
+      (text_interpolation
+        (php_end_tag)
+        (text)
+        (php_tag))))
+  (text_interpolation
+    (php_end_tag)))
+
+========================================================================
+Alternative if: text between statements and before endif
+========================================================================
+
+<?php if ($a): ?> t <?php echo 2; ?> u <?php endif; ?>
+
+---
+
+(program
+  (php_tag)
+  (if_statement
+    condition: (parenthesized_expression
+      (variable_name
+        (name)))
+    body: (colon_block
+      (text_interpolation
+        (php_end_tag)
+        (text)
+        (php_tag))
+      (echo_statement
+        (integer))
+      (text_interpolation
+        (php_end_tag)
+        (text)
+        (php_tag))))
+  (text_interpolation
+    (php_end_tag)))
+
+========================================================================
+Alternative if: empty block holds only the tag pair
+========================================================================
+
+<?php if ($a): ?><?php endif; ?>
+
+---
+
+(program
+  (php_tag)
+  (if_statement
+    condition: (parenthesized_expression
+      (variable_name
+        (name)))
+    body: (colon_block
+      (text_interpolation
+        (php_end_tag)
+        (php_tag))))
+  (text_interpolation
+    (php_end_tag)))
+
+========================================================================
+Alternative if: text before elseif and else is inside each block
+========================================================================
+
+<?php if ($a): ?> a <?php elseif ($b): ?> b <?php else: ?> c <?php endif; ?>
+
+---
+
+(program
+  (php_tag)
+  (if_statement
+    condition: (parenthesized_expression
+      (variable_name
+        (name)))
+    body: (colon_block
+      (text_interpolation
+        (php_end_tag)
+        (text)
+        (php_tag)))
+    alternative: (else_if_clause
+      condition: (parenthesized_expression
+        (variable_name
+          (name)))
+      body: (colon_block
+        (text_interpolation
+          (php_end_tag)
+          (text)
+          (php_tag))))
+    alternative: (else_clause
+      body: (colon_block
+        (text_interpolation
+          (php_end_tag)
+          (text)
+          (php_tag)))))
+  (text_interpolation
+    (php_end_tag)))
+
+========================================================================
+Alternative if: nested blocks each hold their own text
+========================================================================
+
+<?php if ($a): ?> x <?php if ($b): ?> y <?php else: ?> z <?php endif; ?> w <?php endif; ?>
+
+---
+
+(program
+  (php_tag)
+  (if_statement
+    condition: (parenthesized_expression
+      (variable_name
+        (name)))
+    body: (colon_block
+      (text_interpolation
+        (php_end_tag)
+        (text)
+        (php_tag))
+      (if_statement
+        condition: (parenthesized_expression
+          (variable_name
+            (name)))
+        body: (colon_block
+          (text_interpolation
+            (php_end_tag)
+            (text)
+            (php_tag)))
+        alternative: (else_clause
+          body: (colon_block
+            (text_interpolation
+              (php_end_tag)
+              (text)
+              (php_tag)))))
+      (text_interpolation
+        (php_end_tag)
+        (text)
+        (php_tag))))
+  (text_interpolation
+    (php_end_tag)))
+
+========================================================================
+Alternative while: text is inside the block
+========================================================================
+
+<?php while ($a): ?> t <?php echo 1; ?> u <?php endwhile; ?>
+
+---
+
+(program
+  (php_tag)
+  (while_statement
+    condition: (parenthesized_expression
+      (variable_name
+        (name)))
+    body: (colon_block
+      (text_interpolation
+        (php_end_tag)
+        (text)
+        (php_tag))
+      (echo_statement
+        (integer))
+      (text_interpolation
+        (php_end_tag)
+        (text)
+        (php_tag))))
+  (text_interpolation
+    (php_end_tag)))
+
+========================================================================
+Alternative foreach: text is inside the block
+========================================================================
+
+<?php foreach ($a as $b): ?> t <?php echo $b; ?> u <?php endforeach; ?>
+
+---
+
+(program
+  (php_tag)
+  (foreach_statement
+    (variable_name
+      (name))
+    (variable_name
+      (name))
+    body: (colon_block
+      (text_interpolation
+        (php_end_tag)
+        (text)
+        (php_tag))
+      (echo_statement
+        (variable_name
+          (name)))
+      (text_interpolation
+        (php_end_tag)
+        (text)
+        (php_tag))))
+  (text_interpolation
+    (php_end_tag)))
+
+========================================================================
+Alternative for: text is inside the colon_block body, as for while and foreach
+========================================================================
+
+<?php for ($i = 0; $i < 3; $i++): ?> t <?php echo 1; ?> u <?php endfor; ?>
+
+---
+
+(program
+  (php_tag)
+  (for_statement
+    initialize: (assignment_expression
+      left: (variable_name
+        (name))
+      right: (integer))
+    condition: (binary_expression
+      left: (variable_name
+        (name))
+      right: (integer))
+    update: (update_expression
+      argument: (variable_name
+        (name)))
+    body: (colon_block
+      (text_interpolation
+        (php_end_tag)
+        (text)
+        (php_tag))
+      (echo_statement
+        (integer))
+      (text_interpolation
+        (php_end_tag)
+        (text)
+        (php_tag))))
+  (text_interpolation
+    (php_end_tag)))
+
+========================================================================
+Alternative declare: text is inside the colon_block body
+========================================================================
+
+<?php declare(ticks=1): ?> t <?php echo 1; ?> u <?php enddeclare; ?>
+
+---
+
+(program
+  (php_tag)
+  (declare_statement
+    (declare_directive
+      (integer))
+    body: (colon_block
+      (text_interpolation
+        (php_end_tag)
+        (text)
+        (php_tag))
+      (echo_statement
+        (integer))
+      (text_interpolation
+        (php_end_tag)
+        (text)
+        (php_tag))))
+  (text_interpolation
+    (php_end_tag)))
+
+========================================================================
+Alternative switch: text is inside the case or default that holds it
+========================================================================
+
+<?php switch ($x): ?>
+<?php case 1: ?> one <?php break; ?>
+<?php case 2: echo 2; ?> two <?php default: ?> d <?php endswitch; ?>
+
+---
+
+(program
+  (php_tag)
+  (switch_statement
+    condition: (parenthesized_expression
+      (variable_name
+        (name)))
+    body: (switch_block
+      (text_interpolation
+        (php_end_tag)
+        (php_tag))
+      (case_statement
+        value: (integer)
+        (text_interpolation
+          (php_end_tag)
+          (text)
+          (php_tag))
+        (break_statement)
+        (text_interpolation
+          (php_end_tag)
+          (php_tag)))
+      (case_statement
+        value: (integer)
+        (echo_statement
+          (integer))
+        (text_interpolation
+          (php_end_tag)
+          (text)
+          (php_tag)))
+      (default_statement
+        (text_interpolation
+          (php_end_tag)
+          (text)
+          (php_tag)))))
+  (text_interpolation
+    (php_end_tag)))
+
+========================================================================
+Brace switch: text before the next case is inside the case
+========================================================================
+
+<?php switch ($x) { case 1: ?> one <?php case 2: echo 2; ?> two <?php } ?>
+
+---
+
+(program
+  (php_tag)
+  (switch_statement
+    condition: (parenthesized_expression
+      (variable_name
+        (name)))
+    body: (switch_block
+      (case_statement
+        value: (integer)
+        (text_interpolation
+          (php_end_tag)
+          (text)
+          (php_tag)))
+      (case_statement
+        value: (integer)
+        (echo_statement
+          (integer))
+        (text_interpolation
+          (php_end_tag)
+          (text)
+          (php_tag)))))
+  (text_interpolation
+    (php_end_tag)))
+
+========================================================================
+Colon forms of for and declare have body: colon_block, as while and foreach
+========================================================================
+
+<?php
+for ($i = 0; $i < 2; $i++): echo $i; endfor;
+declare(ticks=1): echo 1; enddeclare;
+declare(ticks=1) echo 2;
+
+---
+
+(program
+  (php_tag)
+  (for_statement
+    initialize: (assignment_expression
+      left: (variable_name
+        (name))
+      right: (integer))
+    condition: (binary_expression
+      left: (variable_name
+        (name))
+      right: (integer))
+    update: (update_expression
+      argument: (variable_name
+        (name)))
+    body: (colon_block
+      (echo_statement
+        (variable_name
+          (name)))))
+  (declare_statement
+    (declare_directive
+      (integer))
+    body: (colon_block
+      (echo_statement
+        (integer))))
+  (declare_statement
+    (declare_directive
+      (integer))
+    (echo_statement
+      (integer))))

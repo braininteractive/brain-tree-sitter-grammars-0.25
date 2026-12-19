@@ -45,6 +45,7 @@ cat <<-EOF
         (heredoc_redirect
           (heredoc_start)
           (heredoc_body
+            (heredoc_content)
             (simple_expansion
               (variable_name))
             (heredoc_content)
@@ -59,6 +60,7 @@ cat <<-EOF
     (heredoc_redirect
       (heredoc_start)
       (heredoc_body
+        (heredoc_content)
         (simple_expansion
           (variable_name))
         (heredoc_content))

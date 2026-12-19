@@ -28,7 +28,8 @@ call sub.bat z
     argument: (argument
       (string))
     argument: (argument
-      (parameter)))
+      (parameter
+        number: (parameter_number))))
   (call_statement
     (keyword)
     target: (label_reference
@@ -63,7 +64,9 @@ call sub.bat z
         (keyword)
         target: (label_reference
           name: (label_name
-            (parameter_tilde)))
+            (parameter_tilde
+              modifiers: (parameter_modifiers)
+              number: (parameter_number))))
         argument: (argument
           (text)))))
   (call_statement

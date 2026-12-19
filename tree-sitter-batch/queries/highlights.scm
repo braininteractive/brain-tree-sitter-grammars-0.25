@@ -46,6 +46,7 @@
 ; Literals
 ; ---------------------------------------------------------------------------
 (string) @string
+(for_string) @string
 (escape_sequence) @string.escape
 (file_descriptor) @number
 

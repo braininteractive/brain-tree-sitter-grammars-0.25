@@ -211,7 +211,50 @@ cmd 2>&%~$PATH:1
 
 ---
 
-(program (command name: (command_name) redirect: (redirect_dup source: (file_descriptor) operator: (redirect_dup_operator) target: (parameter))) (command name: (command_name) redirect: (redirect_dup operator: (redirect_dup_operator) target: (variable))) (command name: (command_name) redirect: (redirect_dup source: (file_descriptor) operator: (redirect_dup_operator) target: (variable))) (command name: (command_name) redirect: (redirect_dup source: (file_descriptor) operator: (redirect_dup_operator) target: (all_arguments))) (command name: (command_name) redirect: (redirect_dup source: (file_descriptor) operator: (redirect_dup_operator) target: (parameter_tilde))) (command name: (command_name) redirect: (redirect_dup source: (file_descriptor) operator: (redirect_dup_operator) target: (parameter_tilde))))
+(program
+  (command
+    name: (command_name)
+    redirect: (redirect_dup
+      source: (file_descriptor)
+      operator: (redirect_dup_operator)
+      target: (parameter
+        number: (parameter_number))))
+  (command
+    name: (command_name)
+    redirect: (redirect_dup
+      operator: (redirect_dup_operator)
+      target: (variable
+        name: (variable_name))))
+  (command
+    name: (command_name)
+    redirect: (redirect_dup
+      source: (file_descriptor)
+      operator: (redirect_dup_operator)
+      target: (variable
+        name: (variable_name))))
+  (command
+    name: (command_name)
+    redirect: (redirect_dup
+      source: (file_descriptor)
+      operator: (redirect_dup_operator)
+      target: (all_arguments)))
+  (command
+    name: (command_name)
+    redirect: (redirect_dup
+      source: (file_descriptor)
+      operator: (redirect_dup_operator)
+      target: (parameter_tilde
+        modifiers: (parameter_modifiers)
+        number: (parameter_number))))
+  (command
+    name: (command_name)
+    redirect: (redirect_dup
+      source: (file_descriptor)
+      operator: (redirect_dup_operator)
+      target: (parameter_tilde
+        modifiers: (parameter_modifiers)
+        search: (parameter_search)
+        number: (parameter_number)))))
 
 ========================================================
 expanded destinations may contain structural punctuation
@@ -230,7 +273,8 @@ expanded destinations may contain structural punctuation
       redirect: (redirect_dup
         source: (file_descriptor)
         operator: (redirect_dup_operator)
-        target: (variable)))))
+        target: (variable
+          name: (variable_name))))))
 
 =========================================
 source descriptors and numeric arguments
@@ -322,7 +366,8 @@ cmd >& ; %FD%
     name: (command_name)
     redirect: (redirect_dup
       operator: (redirect_dup_operator)
-      target: (variable))))
+      target: (variable
+        name: (variable_name)))))
 
 ============================================================
 filename boundaries follow quote and continuation syntax
@@ -334,7 +379,32 @@ b,c tail
 
 ---
 
-(program (command name: (command_name) argument: (argument (text)) redirect: (redirect_file operator: (redirect_operator) target: (argument (string))) argument: (argument (text)) argument: (argument (text))) (command name: (command_name) argument: (argument (text)) redirect: (redirect_file operator: (redirect_operator) target: (argument (text) (escape_sequence))) argument: (argument (text)) argument: (argument (text))))
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (text))
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (string)))
+    argument: (argument
+      (text))
+    argument: (argument
+      (text)))
+  (command
+    name: (command_name)
+    argument: (argument
+      (text))
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (text)
+        (escape_sequence)))
+    argument: (argument
+      (text))
+    argument: (argument
+      (text))))
 
 ============================================================
 positional expansion does not pair with a later percent
@@ -344,7 +414,24 @@ echo hi >%1foo,bar echo %X%
 
 ---
 
-(program (command name: (command_name) argument: (argument (text)) redirect: (redirect_file operator: (redirect_operator) target: (argument (parameter) (text))) argument: (argument (text)) argument: (argument (text)) argument: (argument (variable))))
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (text))
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (parameter
+          number: (parameter_number))
+        (text)))
+    argument: (argument
+      (text))
+    argument: (argument
+      (text))
+    argument: (argument
+      (variable
+        name: (variable_name)))))
 
 ============================================================
 filename literal paren and following descriptor
@@ -355,7 +442,33 @@ echo >"out"2>err
 
 ---
 
-(program (block (command name: (command_name) argument: (argument (text)) redirect: (redirect_file operator: (redirect_operator) target: (argument (text) (text) (text))) argument: (argument (text)) argument: (argument (text)))) (command name: (command_name) redirect: (redirect_file operator: (redirect_operator) target: (argument (string))) redirect: (redirect_file source: (file_descriptor) operator: (redirect_operator) target: (argument (text)))))
+(program
+  (block
+    (command
+      name: (command_name)
+      argument: (argument
+        (text))
+      redirect: (redirect_file
+        operator: (redirect_operator)
+        target: (argument
+          (text)
+          (text)
+          (text)))
+      argument: (argument
+        (text))
+      argument: (argument
+        (text))))
+  (command
+    name: (command_name)
+    redirect: (redirect_file
+      operator: (redirect_operator)
+      target: (argument
+        (string)))
+    redirect: (redirect_file
+      source: (file_descriptor)
+      operator: (redirect_operator)
+      target: (argument
+        (text)))))
 
 ============================================================
 escaped ordinary text keeps a following digit in its word
@@ -373,36 +486,52 @@ echo a^b 2>out
 (program
   (command
     name: (command_name)
-    argument: (argument (text) (escape_sequence) (text))
+    argument: (argument
+      (text)
+      (escape_sequence)
+      (text))
     redirect: (redirect_file
       operator: (redirect_operator)
-      target: (argument (text))))
+      target: (argument
+        (text))))
   (command
     name: (command_name)
-    argument: (argument (text) (escape_sequence) (text))
+    argument: (argument
+      (text)
+      (escape_sequence)
+      (text))
     redirect: (redirect_file
       operator: (redirect_operator)
-      target: (argument (text))))
+      target: (argument
+        (text))))
   (command
     name: (command_name)
-    argument: (argument (text) (escape_sequence) (text))
+    argument: (argument
+      (text)
+      (escape_sequence)
+      (text))
     redirect: (redirect_dup
       operator: (redirect_dup_operator)
       target: (file_descriptor)))
   (command
     name: (command_name)
-    argument: (argument (string))
+    argument: (argument
+      (string))
     redirect: (redirect_file
       source: (file_descriptor)
       operator: (redirect_operator)
-      target: (argument (text))))
+      target: (argument
+        (text))))
   (command
     name: (command_name)
-    argument: (argument (text) (escape_sequence))
+    argument: (argument
+      (text)
+      (escape_sequence))
     redirect: (redirect_file
       source: (file_descriptor)
       operator: (redirect_operator)
-      target: (argument (text)))))
+      target: (argument
+        (text)))))
 
 ============================================================
 IF escaped operand keeps a spaced descriptor on its body
@@ -418,26 +547,36 @@ if x==a^b2>nul echo yes
     (keyword)
     condition: (unary_condition
       kind: (condition_keyword)
-      argument: (argument (text) (escape_sequence)))
+      argument: (argument
+        (text)
+        (escape_sequence)))
     consequence: (command
       redirect: (redirect_file
         source: (file_descriptor)
         operator: (redirect_operator)
-        target: (argument (text)))
+        target: (argument
+          (text)))
       name: (command_name)
-      argument: (argument (text))))
+      argument: (argument
+        (text))))
   (if_statement
     (keyword)
     condition: (comparison
-      left: (argument (text))
+      left: (argument
+        (text))
       operator: (comparison_operator)
-      right: (argument (text) (escape_sequence) (text)))
+      right: (argument
+        (text)
+        (escape_sequence)
+        (text)))
     consequence: (command
       redirect: (redirect_file
         operator: (redirect_operator)
-        target: (argument (text)))
+        target: (argument
+          (text)))
       name: (command_name)
-      argument: (argument (text)))))
+      argument: (argument
+        (text)))))
 
 =====================================
 argument punctuation exposes descriptor digits
@@ -481,7 +620,8 @@ echo %V%=2>out
   (command
     (command_name)
     (argument
-      (variable)
+      (variable
+        (variable_name))
       (text))
     (redirect_file
       (file_descriptor)

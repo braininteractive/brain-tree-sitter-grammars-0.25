@@ -141,6 +141,36 @@
 >     fork.20 with ASan: 0 regressions for both parsers; named nodes identical in every file
 >     except 479 `<?=` statements in 91 files (php_only: 4 in 2) that are now `echo_statement`; the
 >     other changed trees differ by the new fields only.
+> - fork.24 (requested; corpus `test/corpus/alt_syntax_text.txt`, 13 cases): the text of an
+>   alternative-syntax block is inside the block that holds it. `?>text<?php` is an extra
+>   (`text_interpolation`), and tree-sitter drops the extras that trail a node out of it: in
+>   `<?php if ($a): ?><p>in</p><?php endif; ?>` the text before `endif` (and before `else:` /
+>   `elseif:`) hung from the `if_statement`, beside `body: (colon_block)` that held only the `:` and
+>   the statements before it; the same for `while:` / `foreach:` bodies and for the last text of a
+>   `case` / `default` (switch with `:` or braces), which fell out to the `switch_block`. Statements
+>   after a text were always inside; only the trailing text was out (upstream behaviour, unchanged
+>   since the first version). Now `colon_block`, `case_statement` and `default_statement` list
+>   `text_interpolation` as an item of their statement list (a hidden `_block_text` with the tokens
+>   of `text_interpolation`, aliased to it; the rule itself cannot be both an extra and a list item:
+>   the generator then merges the two item sets and the parse breaks at `endif`). Text between
+>   `switch (...):` and the first `case` (PHP allows only whitespace there) stays an extra of the
+>   `switch_block`. `for ...: ... endfor` and `declare(...): ... enddeclare` now have
+>   `body: (colon_block)` like `while`, `foreach` and `if` (before, their statements were direct
+>   children with the field `body` on each, and the text beside them); `declare`'s plain-statement
+>   form keeps no `body` field (a field there costs 8 more parse states). `php_only` has the same
+>   `for` / `declare` shape and no inline text. Three existing
+>   cases moved the text into the block ("WordPress colon blocks", "Case label ended by a close
+>   tag", "Short echo tag in a control-structure body"; inputs and names unchanged).
+>   node-types.json: `colon_block`, `case_statement`, `default_statement` list
+>   `text_interpolation` among their children (php only); `for_statement`'s `body` also takes
+>   `colon_block`; `declare_statement` gains `body` (both parsers; additive). The "For statements"
+>   case now expects `body: (colon_block ...)` for the colon form. Parse states php 3,740 -> 4,113
+>   (+10.0%: text in the `for` body costs about 390 states, the generator splits states around the
+>   `for` head; same text in `if` / `while` costs none), php_only 3,658 -> 3,574. 3,000-file sample of the local corpus against fork.23: 0 regressions, 0 fixed;
+>   php: 8 clean trees changed (view templates; only the text moved into the block), php_only: 0
+>   changed; the 9 corpus files with `endfor;` / `enddeclare`: 0 regressions, 6 php trees changed
+>   (the new `colon_block`). Smoke file `template_alt_syntax.php` and a
+>   `tests/smoke.rs` test pin the placement.
 > - Crate: version 0.25.1 (unchanged), `links = "tree_sitter_php"`, dev-dependency
 >   `tree-sitter = "0.25"` (upstream 0.27), licence/authors/repository per the fork. Rust
 >   binding keeps upstream's `LANGUAGE_PHP`, `LANGUAGE_PHP_ONLY`, `PHP_NODE_TYPES`,
@@ -151,7 +181,7 @@
 > - Exported C symbols: `tree_sitter_php`, `tree_sitter_php_only`,
 >   `tree_sitter_php_external_scanner_*`, `tree_sitter_php_only_external_scanner_*` only.
 > - Added a synthetic smoke corpus and `tests/smoke.rs` (zero ERROR / zero MISSING per file,
->   plus expected node kinds): `test/corpus_smoke/*.php` (14 files, `LANGUAGE_PHP`: pure-PHP
+>   plus expected node kinds): `test/corpus_smoke/*.php` (15 files, `LANGUAGE_PHP`: pure-PHP
 >   files and mixed HTML + PHP templates) and `test/corpus_smoke/php_only/*.php` (4 files,
 >   `LANGUAGE_PHP_ONLY`), PHP 8.4 (property hooks, asymmetric visibility, `new Foo()->bar()`,
 >   `#[\Deprecated]`) plus 8.0-8.3 (match, enums, readonly, named arguments, nullsafe,
@@ -160,9 +190,9 @@
 >   byte ranges, starting at the first non-whitespace byte (whitespace right after `?>` is an
 >   extra and belongs to no node).
 >
-> **Upstream corpus:** 148/148 (197/197 with the 49 fork cases; plus 6/6 highlight and 2/2 tags
+> **Upstream corpus:** 148/148 (210/210 with the 62 fork cases; plus 6/6 highlight and 2/2 tags
 > test files).
-> **Smoke corpus:** 18 files (14 + 4), 0 ERROR / 0 MISSING nodes.
+> **Smoke corpus:** 19 files (15 + 4), 0 ERROR / 0 MISSING nodes.
 > **Known gaps** (parked in `test/corpus_gaps/`, not read by the smoke test):
 > - `cast_word_class_in_parens.php` — `(String::X)`: a parenthesised expression starting with a
 >   class named like a cast word (the `(` may open a cast). Pre-existing; 0.24.2 fails too.

@@ -729,17 +729,21 @@
                   "value": ":"
                 },
                 {
-                  "type": "FIELD",
-                  "name": "value",
-                  "content": {
-                    "type": "SEQ",
-                    "members": [
-                      {
+                  "type": "SEQ",
+                  "members": [
+                    {
+                      "type": "FIELD",
+                      "name": "value",
+                      "content": {
                         "type": "SYMBOL",
                         "name": "_value"
-                      },
-                      {
-                        "type": "REPEAT",
+                      }
+                    },
+                    {
+                      "type": "REPEAT",
+                      "content": {
+                        "type": "FIELD",
+                        "name": "value",
                         "content": {
                           "type": "SEQ",
                           "members": [
@@ -762,8 +766,8 @@
                           ]
                         }
                       }
-                    ]
-                  }
+                    }
+                  ]
                 }
               ]
             },

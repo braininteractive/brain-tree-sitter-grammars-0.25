@@ -239,6 +239,12 @@
 > node-types.json unchanged. Full local corpus (69,642 `.ts` files) against the pre-change parser:
 > 0 regressions, 0 changed trees. Test: `tests/node_types.rs` (both parsers: every visible named kind has a
 > node-types entry).
+> **fork.24 (reported fault in runtimes): fields on each child, not on a hidden repeat:** `body` of
+> a `case` and of `default`, generated from the fork.24 tree-sitter-javascript. Trees and node types
+> are the same; a query such as `(switch_case body: (_) @b)` now matches every one (runtimes up to
+> 0.27 stop at the first child under a field on a hidden rule; tree-sitter#6042 fixes it on master).
+> node-types: unchanged. Test: `tests/field_query.rs`. Parse states 8,012 (typescript), 8,226 (tsx)
+> → 8,014, 8,228.
 
 # tree-sitter-typescript
 

@@ -208,6 +208,11 @@
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** grammar fix + regenerated sources + Rust binding/test diff, rebased onto
 > upstream when it moves; the fix is dropped once upstream ships an equivalent.
+> **fork.24 (reported fault in runtimes): fields on each child, not on a hidden repeat:**
+> `initializer` and `update` of `for (i = 0, j = 1; ; i++, j--)`. Trees and node types are the same;
+> a query such as `(for_statement update: (_) @u)` now matches every one (runtimes up to 0.27 stop
+> at the first child under a field on a hidden rule; tree-sitter#6042 fixes it on master).
+> node-types: unchanged. Test: `tests/field_query.rs`. Parse states 12,993 → 12,996.
 > **Upstream PR:** pending.
 
 # tree-sitter-c-sharp

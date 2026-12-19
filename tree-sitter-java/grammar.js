@@ -454,7 +454,10 @@ module.exports = grammar({
       field('type', $._simple_type),
       choice(
         seq(
-          field('dimensions', repeat1($.dimensions_expr)),
+          // Fork change (fork.24): the field is on each `dimensions_expr`, not on the
+          // hidden repeat (same tree and node types); a query `dimensions: (dimensions_expr)`
+          // then matches every one (runtimes before tree-sitter#6042 stop at the first).
+          repeat1(field('dimensions', $.dimensions_expr)),
           field('dimensions', optional($.dimensions)),
         ),
         seq(

@@ -85,7 +85,8 @@ caret escape can begin a command name
   (command
     name: (command_name
       (escape_sequence)
-      (variable))
+      (variable
+        name: (variable_name)))
     argument: (argument
       (text))))
 
@@ -207,7 +208,8 @@ echo ^
     name: (command_name)
     argument: (argument
       (escape_sequence)
-      (variable))))
+      (variable
+        name: (variable_name)))))
 
 ============================================
 empty-line continuation keeps forced newline
@@ -291,7 +293,8 @@ echo ^%PATH%
     name: (command_name)
     argument: (argument
       (escape_sequence)
-      (variable))))
+      (variable
+        name: (variable_name)))))
 
 ============================================
 escaped angle brackets in usage text

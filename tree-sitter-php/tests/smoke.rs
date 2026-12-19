@@ -176,3 +176,34 @@ fn text_nodes_have_exact_byte_ranges() {
     texts.sort_unstable();
     assert_eq!(texts, ["<b>x</b>\n", "<p>a</p>\n", "tail"]);
 }
+
+/// The text of an alternative-syntax block is inside the block that holds it: the text before
+/// `endif` / `else` is a child of the `colon_block`, not of the `if_statement`; the text in a case
+/// is a child of the `case_statement`.
+#[test]
+fn text_of_alternative_syntax_blocks_is_inside_the_block() {
+    let source = "<?php if ($a): ?>\n<p>in</p>\n<?php else: echo 1; ?> tail <?php endif; ?>\
+                  <?php switch ($x): ?><?php case 1: ?> one <?php default: ?> d <?php endswitch; ?>";
+    let mut parser = new_parser(tree_sitter_php::LANGUAGE_PHP.into());
+    let tree = parser.parse(source, None).unwrap();
+    assert!(!tree.root_node().has_error());
+
+    let mut checked = 0;
+    let mut stack = vec![tree.root_node()];
+    while let Some(node) = stack.pop() {
+        let mut cursor = node.walk();
+        let children: Vec<Node> = node.children(&mut cursor).collect();
+        if matches!(node.kind(), "if_statement" | "else_clause" | "switch_block") {
+            // No text hangs directly from the statement, except before the first `case`.
+            let direct = children.iter().filter(|c| c.kind() == "text_interpolation").count();
+            assert_eq!(direct, usize::from(node.kind() == "switch_block"), "{}", node.to_sexp());
+            checked += 1;
+        }
+        if matches!(node.kind(), "colon_block" | "case_statement" | "default_statement") {
+            assert!(children.iter().any(|c| c.kind() == "text_interpolation"), "{}", node.to_sexp());
+            checked += 1;
+        }
+        stack.extend(children);
+    }
+    assert_eq!(checked, 7);
+}

@@ -80,7 +80,8 @@ if (%1) == () goto done
     condition: (comparison
       left: (argument
         (text)
-        (parameter)
+        (parameter
+          number: (parameter_number))
         (text))
       operator: (comparison_operator)
       right: (argument
@@ -360,7 +361,8 @@ call :sub <"%TEMP%\in.txt"
       operator: (redirect_operator)
       target: (argument
         (string
-          (variable))))))
+          (variable
+            name: (variable_name)))))))
 
 ===============================
 quoted set with embedded quotes
@@ -378,7 +380,8 @@ set "exe=call "%exe%.bat""
       value: (argument
         (text)
         (text)
-        (variable)
+        (variable
+          name: (variable_name))
         (text)
         (text)))))
 

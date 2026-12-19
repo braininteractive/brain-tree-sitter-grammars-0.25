@@ -41,10 +41,17 @@ const valueTerms = $ => [
 // Values side by side. Fork change (fork.23): outside a math function a `/` separates two of them
 // (CSS Values 4, "Component Value Combinators"; `font: 12px/1.5`, `grid-area: 1 / 2 / 3 / 4`,
 // `rgb(0 0 0 / 50%)`): it is an anonymous `/` between them, no longer a `binary_expression`.
-const valueList = ($, separator) => seq(
-  $._value,
-  repeat(seq(optional(separator ? choice(separator, $._slash) : $._slash), $._value)),
-);
+//
+// With `name`, that field is on each value and separator instead of on the whole list
+// (`field(name, valueList($))`). Fork change (fork.24): a field on a hidden repeat makes
+// a query pattern match only the first child in runtimes before tree-sitter#6042; the
+// tree and node types are the same.
+const valueList = ($, separator, name) => {
+  const item = seq(optional(separator ? choice(separator, $._slash) : $._slash), $._value);
+  return name
+    ? seq(field(name, $._value), repeat(field(name, item)))
+    : seq($._value, repeat(item));
+};
 
 // An at-rule name, in any letter case (`@MEDIA` is `@media`), as the anonymous `@name` node.
 function keyword(word) {
@@ -212,7 +219,7 @@ export default grammar({
     function_parameter: $ => seq(
       field('name', alias($.identifier, $.parameter_name)),
       optional(field('type', $._css_type)),
-      optional(seq(':', field('value', valueList($)))),
+      optional(seq(':', valueList($, undefined, 'value'))),
     ),
 
     _css_type: $ => choice($.syntax_type, $.type_function),

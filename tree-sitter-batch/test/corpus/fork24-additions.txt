@@ -1,0 +1,1077 @@
+=============================
+variable reference has a name
+=============================
+
+echo %x%
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (variable
+        name: (variable_name)))))
+
+==========================================
+variable name keeps spaces and parentheses
+==========================================
+
+echo %my var% %ProgramFiles(x86)%
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (variable
+        name: (variable_name)))
+    argument: (argument
+      (variable
+        name: (variable_name)))))
+
+=========================================
+colon without a replacement ends the name
+=========================================
+
+echo %a:b% !a:b! %a:%
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (variable
+        name: (variable_name)
+        operation: (variable_substitution
+          pattern: (substitution_pattern))))
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)
+        operation: (variable_substitution
+          pattern: (substitution_pattern))))
+    argument: (argument
+      (variable
+        name: (variable_name)
+        operation: (variable_substitution)))))
+
+=====================================================
+variable substitution has a pattern and a replacement
+=====================================================
+
+echo %PATH:a=b%
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (variable
+        name: (variable_name)
+        operation: (variable_substitution
+          pattern: (substitution_pattern)
+          replacement: (substitution_replacement))))))
+
+================================================================
+variable substitution with a wildcard pattern and no replacement
+================================================================
+
+echo %x:*a=%
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (variable
+        name: (variable_name)
+        operation: (variable_substitution
+          pattern: (substitution_pattern))))))
+
+=============================================
+variable substring has an offset and a length
+=============================================
+
+echo %x:~0,3%
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (variable
+        name: (variable_name)
+        operation: (variable_substring
+          offset: (substring_offset)
+          length: (substring_length))))))
+
+=======================================
+variable substring with negative values
+=======================================
+
+echo %x:~-3% %x:~0,-1%
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (variable
+        name: (variable_name)
+        operation: (variable_substring
+          offset: (substring_offset))))
+    argument: (argument
+      (variable
+        name: (variable_name)
+        operation: (variable_substring
+          offset: (substring_offset)
+          length: (substring_length))))))
+
+============================
+delayed reference has a name
+============================
+
+echo !x!
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)))))
+
+=====================================
+delayed reference with a substitution
+=====================================
+
+echo !x:a=b!
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)
+        operation: (variable_substitution
+          pattern: (substitution_pattern)
+          replacement: (substitution_replacement))))))
+
+==================================
+delayed reference with a substring
+==================================
+
+echo !x:~1,2!
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)
+        operation: (variable_substring
+          offset: (substring_offset)
+          length: (substring_length))))))
+
+=================================
+positional parameter has a number
+=================================
+
+echo %1
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (parameter
+        number: (parameter_number)))))
+
+=======================================================
+modified parameter has modifiers, a search and a number
+=======================================================
+
+echo %~1 %~dp0 %~$PATH:2 %~dp$PATH:3
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (parameter_tilde
+        modifiers: (parameter_modifiers)
+        number: (parameter_number)))
+    argument: (argument
+      (parameter_tilde
+        modifiers: (parameter_modifiers)
+        number: (parameter_number)))
+    argument: (argument
+      (parameter_tilde
+        modifiers: (parameter_modifiers)
+        search: (parameter_search)
+        number: (parameter_number)))
+    argument: (argument
+      (parameter_tilde
+        modifiers: (parameter_modifiers)
+        search: (parameter_search)
+        number: (parameter_number)))))
+
+===============================
+loop variables keep their kinds
+===============================
+
+for %%a in (x) do echo %%a %%~nxa
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable))
+      argument: (argument
+        (loop_variable)))))
+
+=============================================
+references in SET keep the binding name apart
+=============================================
+
+set x=%y:a=b%
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_assignment
+      name: (variable_name)
+      value: (argument
+        (variable
+          name: (variable_name)
+          operation: (variable_substitution
+            pattern: (substitution_pattern)
+            replacement: (substitution_replacement)))))))
+
+=============================
+FOR /F command in apostrophes
+=============================
+
+for /f "tokens=1" %%a in ('dir /b') do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      argument: (argument
+        (string)))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (command
+          name: (command_name
+            (text))
+          argument: (argument
+            (text)))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+==========================================
+FOR /F command in backquotes with USEBACKQ
+==========================================
+
+for /f "usebackq" %%a in (`ver`) do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      argument: (argument
+        (string)))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (command
+          name: (command_name
+            (text)))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+========================================================
+FOR /F USEBACKQ is found in any case among other options
+========================================================
+
+for /f "tokens=* USEBACKQ delims=" %%a in (`ver`) do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      argument: (argument
+        (string)))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (command
+          name: (command_name
+            (text)))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+===========================================================
+FOR /F option value that spells USEBACKQ does not select it
+===========================================================
+
+for /f "delims=usebackq" %%a in (`ver`) do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      argument: (argument
+        (string)))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+========================================
+FOR /F command with a caret-escaped pipe
+========================================
+
+for /f %%a in ('dir /b ^| find "x"') do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (pipeline
+          left: (command
+            name: (command_name
+              (text))
+            argument: (argument
+              (text)))
+          right: (command
+            name: (command_name
+              (text))
+            argument: (argument
+              (string))))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+=======================================
+FOR /F command with caret-escaped lists
+=======================================
+
+for /f %%a in ('a ^& b ^&^& c ^|^| d') do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (seq_list
+          left: (command
+            name: (command_name
+              (text)))
+          right: (or_list
+            left: (and_list
+              left: (command
+                name: (command_name
+                  (text)))
+              right: (command
+                name: (command_name
+                  (text))))
+            right: (command
+              name: (command_name
+                (text)))))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+==============================================
+FOR /F command with caret-escaped redirections
+==============================================
+
+for /f %%a in ('dir 2^>nul') do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (command
+          name: (command_name
+            (text))
+          redirect: (redirect_file
+            source: (file_descriptor)
+            operator: (redirect_operator)
+            target: (argument
+              (text))))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+===============================================
+FOR /F command with a caret-escaped duplication
+===============================================
+
+for /f %%a in ('java -version 2^>^&1') do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (command
+          name: (command_name
+            (text))
+          argument: (argument
+            (text))
+          redirect: (redirect_dup
+            source: (file_descriptor)
+            operator: (redirect_dup_operator)
+            target: (file_descriptor)))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+===========================================
+FOR /F command keeps expansions and strings
+===========================================
+
+for /f %%a in ('"%tool%" -x "%~dp0y" !z!') do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (command
+          name: (command_name
+            (string
+              (variable
+                name: (variable_name))))
+          argument: (argument
+            (text))
+          argument: (argument
+            (string
+              (parameter_tilde
+                modifiers: (parameter_modifiers)
+                number: (parameter_number))))
+          argument: (argument
+            (delayed_variable
+              name: (variable_name))))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+=============================================
+FOR /F command with caret-escaped parentheses
+=============================================
+
+for /f %%a in ('echo ^(hi^)') do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (command
+          name: (command_name
+            (text))
+          argument: (argument
+            (escape_sequence)
+            (text)
+            (escape_sequence)))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+=========================================
+FOR /F set with spaces around the command
+=========================================
+
+for /f %%a in ( 'dir' ) do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (command
+          name: (command_name
+            (text)))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+==============================
+FOR /F string in double quotes
+==============================
+
+for /f %%a in ("a b") do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_string
+        (string)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+==========================================
+FOR /F string in apostrophes with USEBACKQ
+==========================================
+
+for /f "usebackq" %%a in ('a b %x%') do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      argument: (argument
+        (string)))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_string
+        (text)
+        (variable
+          name: (variable_name))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+===============================================
+FOR /F file name in double quotes with USEBACKQ
+===============================================
+
+for /f "usebackq" %%a in ("a b.txt") do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      argument: (argument
+        (string)))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_file_name
+        (string)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+=======================================================
+FOR /F file names without a quoted whole stay arguments
+=======================================================
+
+for /f %%a in (list.txt "b c") do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text))
+      (argument
+        (string)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+========================================
+FOR without /F reads apostrophes as text
+========================================
+
+for %%a in ('dir /b') do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text))
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+=================================================
+FOR /F backquotes without USEBACKQ stay arguments
+=================================================
+
+for /f %%a in (`dir`) do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (argument
+        (text)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+=============================
+FOR /F command inside a block
+=============================
+
+if 1==1 (
+  for /f %%a in ('ver ^| find "x"') do (
+    echo %%a
+  )
+)
+
+---
+
+(program
+  (if_statement
+    (keyword)
+    condition: (comparison
+      left: (argument
+        (text))
+      operator: (comparison_operator)
+      right: (argument
+        (text)))
+    consequence: (block
+      (for_statement
+        (keyword)
+        option: (for_option
+          (for_flag))
+        variable: (loop_variable_declaration)
+        (keyword)
+        set: (for_set
+          (for_command
+            command: (pipeline
+              left: (command
+                name: (command_name
+                  (text)))
+              right: (command
+                name: (command_name
+                  (text))
+                argument: (argument
+                  (string))))))
+        (keyword)
+        body: (block
+          (command
+            name: (command_name)
+            argument: (argument
+              (loop_variable))))))))
+
+=================================
+delayed name takes the caret rule
+=================================
+
+echo !x^^:a=b! !x^:a=b! !x^!y!
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)))
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)
+        operation: (variable_substitution
+          pattern: (substitution_pattern)
+          replacement: (substitution_replacement))))
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)))))
+
+==============================
+FOR /F set on lines of its own
+==============================
+
+for /f "tokens=*" %%a in (
+  'dir /b'
+) do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      argument: (argument
+        (string)))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (command
+          name: (command_name
+            (text))
+          argument: (argument
+            (text)))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+==================================
+FOR /F set closed on the next line
+==================================
+
+for /f %%a in ('dir /b'
+) do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (command
+          name: (command_name
+            (text))
+          argument: (argument
+            (text)))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+==================================
+FOR /F string on a line of its own
+==================================
+
+for /f %%a in (
+"a b"
+) do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_string
+        (string)))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+======================================
+FOR /F command with apostrophes inside
+======================================
+
+for /f %%a in ('powershell -c Get-Date -Format 'yyyyMMdd'') do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (command
+          name: (command_name
+            (text))
+          argument: (argument
+            (text))
+          argument: (argument
+            (text))
+          argument: (argument
+            (text))
+          argument: (argument
+            (text)))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+==========================================
+FOR /F command with a quoted escaped value
+==========================================
+
+for /f %%a in ('wmic process where name^='x.exe' get id') do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (command
+          name: (command_name
+            (text))
+          argument: (argument
+            (text))
+          argument: (argument
+            (text))
+          argument: (argument
+            (text)
+            (escape_sequence)
+            (text))
+          argument: (argument
+            (text))
+          argument: (argument
+            (text)))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+======================================
+FOR /F command with doubled apostrophe
+======================================
+
+for /f %%a in ('echo it''s') do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (command
+          name: (command_name
+            (text))
+          argument: (argument
+            (text)))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+====================
+FOR /F empty command
+====================
+
+for /f %%a in ('') do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))
+
+================================================
+FOR /F backquoted command with backquotes inside
+================================================
+
+for /f "usebackq" %%a in (`echo a`b`) do echo %%a
+
+---
+
+(program
+  (for_statement
+    (keyword)
+    option: (for_option
+      (for_flag)
+      argument: (argument
+        (string)))
+    variable: (loop_variable_declaration)
+    (keyword)
+    set: (for_set
+      (for_command
+        command: (command
+          name: (command_name
+            (text))
+          argument: (argument
+            (text)))))
+    (keyword)
+    body: (command
+      name: (command_name)
+      argument: (argument
+        (loop_variable)))))

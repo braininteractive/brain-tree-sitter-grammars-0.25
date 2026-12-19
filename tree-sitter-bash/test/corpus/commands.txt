@@ -335,6 +335,7 @@ exit
     (heredoc_redirect
       (heredoc_start)
       (heredoc_body
+        (heredoc_content)
         (simple_expansion
           (variable_name))
         (heredoc_content)
@@ -369,6 +370,7 @@ wc -l $tmpfile
         (simple_expansion
           (variable_name)))
       (heredoc_body
+        (heredoc_content)
         (simple_expansion
           (variable_name))
         (heredoc_content)
@@ -535,6 +537,7 @@ usage() {
         (heredoc_redirect
           (heredoc_start)
           (heredoc_body
+            (heredoc_content)
             (expansion
               (variable_name)
               (regex))
@@ -740,6 +743,7 @@ OUTER
     (heredoc_redirect
       (heredoc_start)
       (heredoc_body
+        (heredoc_content)
         (command_substitution
           (redirected_statement
             (command
@@ -748,6 +752,7 @@ OUTER
             (heredoc_redirect
               (heredoc_start)
               (heredoc_body
+                (heredoc_content)
                 (command_substitution
                   (redirected_statement
                     (command

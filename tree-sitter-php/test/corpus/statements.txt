@@ -170,7 +170,7 @@ for($a=0;$a<5;$a++) {
       left: (variable_name (name))
       right: (integer))
     update: (update_expression argument: (variable_name (name)))
-    body: (echo_statement (variable_name (name))))
+    body: (colon_block (echo_statement (variable_name (name)))))
   (for_statement
     initialize: (assignment_expression
       left: (variable_name
