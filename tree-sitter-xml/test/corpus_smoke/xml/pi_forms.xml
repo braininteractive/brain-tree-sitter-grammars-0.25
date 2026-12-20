@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<?xml-model href="schema.rng" type="application/xml" schematypens="http://relaxng.org/ns/structure/1.0"?>
+<?xml-stylesheet href="a.css" type="text/css" media="screen"?>
+<?target?>
+<root>
+  <?multi line
+     instruction data ?>
+  <?pi x?>text right after
+  <?xml-stylesheet just some words?>
+  <?pi-with-markup <a b="c"> & more ?>
+</root>

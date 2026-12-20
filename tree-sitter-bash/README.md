@@ -351,6 +351,15 @@
 > fork.23: 3,000 files, 0 regressions, 232 trees changed, only by more `heredoc_content` nodes (760);
 > 2 files with errors have fewer error nodes. `tree-sitter fuzz` with seeds 1, 2 and 3: 0 failures.
 > Parse states 13,523 → 13,636 (+0.8 %).
+> **fork.25:**
+> 1. A single-quoted part of a `=~` regex is literal text up to its closing quote: its brackets and
+>    parentheses no longer open or close a group (`[[ $l =~ '^  ([^ ]+) \(([^)]+)\)' ]]`). Upstream
+>    counted the `)` of `[^)]`, ended the regex inside the quotes and gave a MISSING `]]`.
+> 2. Redirections with no command may end with a here-document (`>&2 <<-EOF`, `2>&1 <<EOF`), as bash
+>    accepts; upstream read `<<` as two `<` redirections and took the body for commands.
+> node-types: unchanged. Cases: `test/corpus/fork_additions.txt`. Real code against fork.24: 3,000
+> files, 0 regressions, 0 changed; ASan: 0 findings. `tree-sitter fuzz` with seeds 1, 2 and 3:
+> 0 failures. Parse states 13,636 → 12,927 (−5.2 %).
 > **Smoke set:** Bash 5.3, 17 synthetic files — indexed/associative arrays, `[[ ]]` with `=~`,
 > `(( ))`/`$(( ))`/`let`, process substitution, heredocs (`<<EOF`, `<<-EOF`, `<<'EOF'`,
 > `<<"EOF"`, piped, inside `$( )`), here-strings, parameter expansions (`${v:-d}`, `${v//a/b}`,

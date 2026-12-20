@@ -1,0 +1,4 @@
+<?xml encoding="ISO-8859-1"?>
+<!-- an external subset starts with an optional text declaration -->
+<?target data?>
+<!ELEMENT a EMPTY>

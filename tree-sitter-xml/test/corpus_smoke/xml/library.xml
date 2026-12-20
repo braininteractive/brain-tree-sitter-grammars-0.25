@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- a small catalogue -->
+<?xml-stylesheet type="text/xsl" href="catalogue.xsl"?>
+<!DOCTYPE catalogue [
+  <!ELEMENT catalogue (book+)>
+  <!ELEMENT book (title, author*, note?)>
+  <!ATTLIST book id ID #REQUIRED lang CDATA "en">
+  <!ENTITY pub "Example Press">
+  <!ENTITY % shared "title | author">
+  <!NOTATION gif SYSTEM "image/gif">
+]>
+<catalogue>
+  <book id="b1" lang='fr'>
+    <title>Le &pub; &amp; moi &#233; &#xE9;</title>
+    <author>A. Writer</author>
+    <note><![CDATA[1 < 2 && 3 > 2]]></note>
+  </book>
+  <book id="b2"><title/><?printer fast?></book>
+  <!-- trailing -->
+</catalogue>
+<!-- after the root -->

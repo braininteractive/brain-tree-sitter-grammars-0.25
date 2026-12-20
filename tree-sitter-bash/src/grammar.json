@@ -848,15 +848,44 @@
             "type": "PREC_RIGHT",
             "value": -1,
             "content": {
-              "type": "REPEAT1",
-              "content": {
-                "type": "FIELD",
-                "name": "redirect",
-                "content": {
-                  "type": "SYMBOL",
-                  "name": "_redirect"
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "REPEAT1",
+                  "content": {
+                    "type": "FIELD",
+                    "name": "redirect",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "_redirect"
+                    }
+                  }
+                },
+                {
+                  "type": "SEQ",
+                  "members": [
+                    {
+                      "type": "REPEAT1",
+                      "content": {
+                        "type": "FIELD",
+                        "name": "redirect",
+                        "content": {
+                          "type": "SYMBOL",
+                          "name": "_redirect"
+                        }
+                      }
+                    },
+                    {
+                      "type": "FIELD",
+                      "name": "redirect",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "heredoc_redirect"
+                      }
+                    }
+                  ]
                 }
-              }
+              ]
             }
           }
         },

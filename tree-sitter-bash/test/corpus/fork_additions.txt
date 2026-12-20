@@ -5198,3 +5198,49 @@ for ((i=0, j=0; i<3; i++, j++)); do :; done
       (command
         name: (command_name
           (word))))))
+
+================================================================================
+Single-quoted regex with brackets and escaped parentheses (fork.25)
+================================================================================
+
+[[ "$line" =~ '^  ([^ ]+) \(([^)]+)\) (.*)$' ]]
+
+--------------------------------------------------------------------------------
+
+(program
+  (test_command
+    (binary_expression
+      left: (string
+        (simple_expansion
+          (variable_name)))
+      right: (raw_string))))
+
+================================================================================
+Redirections with no command ending in a here-document (fork.25)
+================================================================================
+
+>&2 <<-EOF
+	hello
+	EOF
+2>&1 <<EOF
+x
+EOF
+
+--------------------------------------------------------------------------------
+
+(program
+  (redirected_statement
+    redirect: (file_redirect
+      destination: (number))
+    redirect: (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body)
+      (heredoc_end)))
+  (redirected_statement
+    redirect: (file_redirect
+      descriptor: (file_descriptor)
+      destination: (number))
+    redirect: (heredoc_redirect
+      (heredoc_start)
+      (heredoc_body)
+      (heredoc_end))))

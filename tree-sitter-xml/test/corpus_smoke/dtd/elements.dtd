@@ -1,0 +1,7 @@
+<!-- element declarations -->
+<!ELEMENT root (head, body?, (a | b)*, tail+)>
+<!ELEMENT head (#PCDATA)>
+<!ELEMENT body (#PCDATA | em | strong)*>
+<!ELEMENT em EMPTY>
+<!ELEMENT strong ANY>
+<!ELEMENT tail (x, (y | z)+)>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!ENTITY % draft "INCLUDE">
+<![%draft;[
+  <!ELEMENT note (#PCDATA)>
+]]>
+<![INCLUDE[
+  <!ELEMENT extra EMPTY>
+]]>
+<![IGNORE[
+  <!ELEMENT hidden (not <![IGNORE[ nested ]]> parsed
+]]>
+<!ELEMENT last EMPTY>

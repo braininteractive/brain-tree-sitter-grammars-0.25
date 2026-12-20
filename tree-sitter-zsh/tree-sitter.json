@@ -1,0 +1,50 @@
+{
+  "grammars": [
+    {
+      "name": "zsh",
+      "camelcase": "Zsh",
+      "scope": "source.zsh",
+      "path": ".",
+      "file-types": [
+        "zsh",
+        "zsh-theme",
+        ".zshrc",
+        ".zshenv",
+        ".zprofile",
+        ".zlogin",
+        ".zlogout"
+      ],
+      "injection-regex": "^zsh$",
+      "first-line-regex": "^#!.*\\bzsh\\b.*$"
+    }
+  ],
+  "metadata": {
+    "version": "0.25.0",
+    "license": "MIT",
+    "description": "Zsh grammar for tree-sitter",
+    "authors": [
+      {
+        "name": "braininteractive"
+      },
+      {
+        "name": "Max Brunsfeld",
+        "email": "maxbrunsfeld@gmail.com"
+      },
+      {
+        "name": "Amaan Qureshi",
+        "email": "amaanq12@gmail.com"
+      }
+    ],
+    "links": {
+      "repository": "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25"
+    }
+  },
+  "bindings": {
+    "c": true,
+    "go": true,
+    "node": true,
+    "python": true,
+    "rust": true,
+    "swift": true
+  }
+}

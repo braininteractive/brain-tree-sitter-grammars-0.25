@@ -1,0 +1,12 @@
+<!ATTLIST item
+  id ID #REQUIRED
+  ref IDREF #IMPLIED
+  refs IDREFS #IMPLIED
+  ent ENTITY #IMPLIED
+  ents ENTITIES #IMPLIED
+  tok NMTOKEN #IMPLIED
+  toks NMTOKENS #IMPLIED
+  kind (a|b|c) "a"
+  note NOTATION (gif | png) #IMPLIED
+  fixed CDATA #FIXED "x"
+  plain CDATA #IMPLIED>

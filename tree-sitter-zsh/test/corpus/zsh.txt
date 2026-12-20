@@ -1,0 +1,1071 @@
+================================================================================
+Length of a nested expansion with flags (Z-05)
+================================================================================
+
+n=${#${(z)buffer}}
+v=${${file#a}%b}
+
+--------------------------------------------------------------------------------
+
+(program
+  (variable_assignment
+    (variable_name)
+    (expansion
+      (expansion
+        (expansion_flags)
+        (variable_name))))
+  (variable_assignment
+    (variable_name)
+    (expansion
+      (expansion
+        (variable_name)
+        (regex))
+      (regex))))
+
+================================================================================
+Glob qualifier in a for list (Z-06)
+================================================================================
+
+for f in *.zsh(N); do echo $f; done
+
+--------------------------------------------------------------------------------
+
+(program
+  (for_statement
+    (variable_name)
+    (concatenation
+      (word)
+      (glob_qualifiers))
+    (do_group
+      (command
+        (command_name
+          (word))
+        (simple_expansion
+          (variable_name))))))
+
+================================================================================
+Anonymous function (Z-08)
+================================================================================
+
+() { echo hi }
+
+--------------------------------------------------------------------------------
+
+(program
+  (anonymous_function
+    (compound_statement
+      (command
+        (command_name
+          (word))
+        (word)))))
+
+================================================================================
+For with a parenthesized list and a short body (Z-09)
+================================================================================
+
+for x (a b c) echo $x
+
+--------------------------------------------------------------------------------
+
+(program
+  (for_statement
+    (variable_name)
+    (word)
+    (word)
+    (word)
+    (command
+      (command_name
+        (word))
+      (simple_expansion
+        (variable_name)))))
+
+================================================================================
+If with a brace body (Z-10)
+================================================================================
+
+if [[ -n $x ]] { echo y }
+
+--------------------------------------------------------------------------------
+
+(program
+  (if_statement
+    (test_command
+      (unary_expression
+        (test_operator)
+        (simple_expansion
+          (variable_name))))
+    (compound_statement
+      (command
+        (command_name
+          (word))
+        (word)))))
+
+================================================================================
+Subscript flags (Z-11)
+================================================================================
+
+i=${arr[(i)x]}
+v=${arr[(r)a*]}
+
+--------------------------------------------------------------------------------
+
+(program
+  (variable_assignment
+    (variable_name)
+    (expansion
+      (subscript
+        (variable_name)
+        (subscript_flags)
+        (word))))
+  (variable_assignment
+    (variable_name)
+    (expansion
+      (subscript
+        (variable_name)
+        (subscript_flags)
+        (word)))))
+
+================================================================================
+Always block (Z-13)
+================================================================================
+
+{ echo a } always { echo b }
+
+--------------------------------------------------------------------------------
+
+(program
+  (always_statement
+    (compound_statement
+      (command
+        (command_name
+          (word))
+        (word)))
+    (compound_statement
+      (command
+        (command_name
+          (word))
+        (word)))))
+
+================================================================================
+Set test on a subscript in arithmetic (Z-14)
+================================================================================
+
+if (( $+commands[git] )); then echo y; fi
+
+--------------------------------------------------------------------------------
+
+(program
+  (if_statement
+    (compound_statement
+      (simple_expansion
+        (subscript
+          (variable_name)
+          (word))))
+    (command
+      (command_name
+        (word))
+      (word))))
+
+================================================================================
+Background and disown (Z-15)
+================================================================================
+
+sleep 1 &!
+sleep 1 &|
+
+--------------------------------------------------------------------------------
+
+(program
+  (asynchronous_command
+    (command
+      (command_name
+        (word))
+      (number)))
+  (asynchronous_command
+    (command
+      (command_name
+        (word))
+      (number))))
+
+================================================================================
+Pattern group in a pattern comparison (Z-16)
+================================================================================
+
+[[ $a == (b|c)* ]] && echo y
+
+--------------------------------------------------------------------------------
+
+(program
+  (list
+    (test_command
+      (binary_expression
+        (simple_expansion
+          (variable_name))
+        (extglob_pattern)))
+    (command
+      (command_name
+        (word))
+      (word))))
+
+================================================================================
+Glob flags in a pattern comparison (Z-17)
+================================================================================
+
+[[ $a == (#i)abc ]] && echo y
+
+--------------------------------------------------------------------------------
+
+(program
+  (list
+    (test_command
+      (binary_expression
+        (simple_expansion
+          (variable_name))
+        (extglob_pattern)))
+    (command
+      (command_name
+        (word))
+      (word))))
+
+================================================================================
+Equals expansion and =(cmd) (Z-19)
+================================================================================
+
+p==ls
+echo =(echo x)
+
+--------------------------------------------------------------------------------
+
+(program
+  (variable_assignment
+    (variable_name)
+    (word))
+  (command
+    (command_name
+      (word))
+    (process_substitution
+      (command
+        (command_name
+          (word))
+        (word)))))
+
+================================================================================
+Case item ending with ;| (Z-21)
+================================================================================
+
+case $x in
+  a) echo a ;&
+  b) echo b ;|
+  *) echo c ;;
+esac
+
+--------------------------------------------------------------------------------
+
+(program
+  (case_statement
+    (simple_expansion
+      (variable_name))
+    (case_item
+      (word)
+      (command
+        (command_name
+          (word))
+        (word)))
+    (case_item
+      (word)
+      (command
+        (command_name
+          (word))
+        (word)))
+    (case_item
+      (extglob_pattern)
+      (command
+        (command_name
+          (word))
+        (word)))))
+
+================================================================================
+Function with several names (Z-22)
+================================================================================
+
+function a b { echo x }
+
+--------------------------------------------------------------------------------
+
+(program
+  (function_definition
+    (word)
+    (word)
+    (compound_statement
+      (command
+        (command_name
+          (word))
+        (word)))))
+
+================================================================================
+Anonymous function with arguments (Z-23)
+================================================================================
+
+() { echo $1 } arg
+
+--------------------------------------------------------------------------------
+
+(program
+  (anonymous_function
+    (compound_statement
+      (command
+        (command_name
+          (word))
+        (simple_expansion
+          (variable_name))))
+    (word)))
+
+================================================================================
+Forms that stay as in Bash
+================================================================================
+
+lines=(${(f)text})
+parts=(${(s:,:)csv})
+print ${(%):-%x}
+print ${path:t}
+files=(*.zsh(N))
+print $array[2]
+print <1-10>
+repeat 3 print hi
+cd ~[proj]
+
+--------------------------------------------------------------------------------
+
+(program
+  (variable_assignment
+    (variable_name)
+    (array
+      (expansion
+        (expansion_flags)
+        (variable_name))))
+  (variable_assignment
+    (variable_name)
+    (array
+      (expansion
+        (expansion_flags)
+        (variable_name))))
+  (command
+    (command_name
+      (word))
+    (expansion
+      (expansion_flags)
+      (word)))
+  (command
+    (command_name
+      (word))
+    (expansion
+      (variable_name)
+      (modifier)))
+  (variable_assignment
+    (variable_name)
+    (array
+      (concatenation
+        (word)
+        (glob_qualifiers))))
+  (command
+    (command_name
+      (word))
+    (simple_expansion
+      (subscript
+        (variable_name)
+        (number))))
+  (command
+    (command_name
+      (word))
+    (word))
+  (repeat_statement
+    (number)
+    (command
+      (command_name
+        (word))
+      (word)))
+  (command
+    (command_name
+      (word))
+    (tilde_expansion)))
+
+================================================================================
+Parameter expansion flags with arguments
+================================================================================
+
+print ${(j:,:)a} ${(s/ /)x} ${(l:5::0:)n} ${(k)h} ${(@k)h} ${(M)x:#pat}
+
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    (command_name
+      (word))
+    (expansion
+      (expansion_flags)
+      (variable_name))
+    (expansion
+      (expansion_flags)
+      (variable_name))
+    (expansion
+      (expansion_flags)
+      (variable_name))
+    (expansion
+      (expansion_flags)
+      (variable_name))
+    (expansion
+      (expansion_flags)
+      (variable_name))
+    (expansion
+      (expansion_flags)
+      (variable_name)
+      (regex))))
+
+================================================================================
+Prefix operators of parameter expansions
+================================================================================
+
+print ${^a} ${=x} ${~p} ${+v} $#a $+commands[git] $=x $#*
+
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    (command_name
+      (word))
+    (expansion
+      (variable_name))
+    (expansion
+      (variable_name))
+    (expansion
+      (variable_name))
+    (expansion
+      (variable_name))
+    (simple_expansion
+      (variable_name))
+    (simple_expansion
+      (subscript
+        (variable_name)
+        (word)))
+    (simple_expansion
+      (variable_name))
+    (simple_expansion
+      (special_variable_name))))
+
+================================================================================
+Modifiers
+================================================================================
+
+print $x:t $x:h:h "$x:r" ${x:A} ${x:s/a/b/} ${x:gs/a/b} $a[1]:u $p:$q
+
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    (command_name
+      (word))
+    (simple_expansion
+      (variable_name)
+      (modifier))
+    (simple_expansion
+      (variable_name)
+      (modifier)
+      (modifier))
+    (string
+      (simple_expansion
+        (variable_name)
+        (modifier)))
+    (expansion
+      (variable_name)
+      (modifier))
+    (expansion
+      (variable_name)
+      (modifier))
+    (expansion
+      (variable_name)
+      (modifier))
+    (simple_expansion
+      (subscript
+        (variable_name)
+        (number))
+      (modifier))
+    (concatenation
+      (simple_expansion
+        (variable_name))
+      (word)
+      (simple_expansion
+        (variable_name)))))
+
+================================================================================
+Subscripts and ranges
+================================================================================
+
+print $a[1] $a[2,-1] ${a[1][2]} ${${x}[1]} ${@[2,-1]} $a[(I)-*] $h[$k]
+
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    (command_name
+      (word))
+    (simple_expansion
+      (subscript
+        (variable_name)
+        (number)))
+    (simple_expansion
+      (subscript
+        (variable_name)
+        (number)
+        (unary_expression
+          (number))))
+    (expansion
+      (subscript
+        (subscript
+          (variable_name)
+          (number))
+        (number)))
+    (expansion
+      (subscript
+        (expansion
+          (variable_name))
+        (number)))
+    (expansion
+      (subscript
+        (special_variable_name)
+        (number)
+        (unary_expression
+          (number))))
+    (simple_expansion
+      (subscript
+        (variable_name)
+        (subscript_flags)
+        (word)))
+    (simple_expansion
+      (subscript
+        (variable_name)
+        (simple_expansion
+          (variable_name))))))
+
+================================================================================
+Zsh expansion operators
+================================================================================
+
+print ${x::=v} ${a:|b} ${a:*b} ${a:^b} ${x:/a/b} ${:-word}
+
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    (command_name
+      (word))
+    (expansion
+      (variable_name)
+      (word))
+    (expansion
+      (variable_name)
+      (variable_name))
+    (expansion
+      (variable_name)
+      (variable_name))
+    (expansion
+      (variable_name)
+      (variable_name))
+    (expansion
+      (variable_name)
+      (regex)
+      (word))
+    (expansion
+      (word))))
+
+================================================================================
+Glob qualifiers, flags and groups
+================================================================================
+
+print **/*.zsh(.om[1,3]) *(/) x(#q.) (#i)*.txt ^*.txt (a|b)* a<->b
+
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    (command_name
+      (word))
+    (concatenation
+      (word)
+      (glob_qualifiers))
+    (concatenation
+      (word)
+      (glob_qualifiers))
+    (concatenation
+      (word)
+      (glob_qualifiers))
+    (concatenation
+      (glob_flags)
+      (word))
+    (word)
+    (concatenation
+      (word)
+      (word))
+    (concatenation
+      (word)
+      (word)
+      (word))))
+
+================================================================================
+Brace ranges
+================================================================================
+
+print {a..e} {1..10..2} {-2..2} {01..3} {x,y}
+
+--------------------------------------------------------------------------------
+
+(program
+  (command
+    (command_name
+      (word))
+    (brace_expression
+      (word)
+      (word))
+    (brace_expression
+      (number)
+      (number)
+      (number))
+    (brace_expression
+      (number)
+      (number))
+    (brace_expression
+      (number)
+      (number))
+    (concatenation
+      (word)
+      (word)
+      (word))))
+
+================================================================================
+Arithmetic with floats and math functions
+================================================================================
+
+(( x = sin(1.0) + max(1,2) + 1.5e3 + .5 + 0b101 + 1_000 ))
+
+--------------------------------------------------------------------------------
+
+(program
+  (compound_statement
+    (binary_expression
+      (variable_name)
+      (binary_expression
+        (binary_expression
+          (binary_expression
+            (binary_expression
+              (binary_expression
+                (call_expression
+                  (word)
+                  (number))
+                (call_expression
+                  (word)
+                  (number)
+                  (number)))
+              (number))
+            (number))
+          (number))
+        (number)))))
+
+================================================================================
+Foreach and repeat
+================================================================================
+
+foreach x (a b c)
+  print $x
+end
+repeat 3 do print hi; done
+repeat 2 { print a }
+
+--------------------------------------------------------------------------------
+
+(program
+  (for_statement
+    (variable_name)
+    (word)
+    (word)
+    (word)
+    (do_group
+      (command
+        (command_name
+          (word))
+        (simple_expansion
+          (variable_name)))))
+  (repeat_statement
+    (number)
+    (do_group
+      (command
+        (command_name
+          (word))
+        (word))))
+  (repeat_statement
+    (number)
+    (compound_statement
+      (command
+        (command_name
+          (word))
+        (word)))))
+
+================================================================================
+Short loops
+================================================================================
+
+for x in a b; print $x
+while (( i-- )) print $i
+for ((i=0; i<3; i++)) print $i
+select x (a b) print $x
+
+--------------------------------------------------------------------------------
+
+(program
+  (for_statement
+    (variable_name)
+    (word)
+    (word)
+    (command
+      (command_name
+        (word))
+      (simple_expansion
+        (variable_name))))
+  (while_statement
+    (compound_statement
+      (postfix_expression
+        (variable_name)))
+    (command
+      (command_name
+        (word))
+      (simple_expansion
+        (variable_name))))
+  (c_style_for_statement
+    (variable_assignment
+      (variable_name)
+      (number))
+    (binary_expression
+      (word)
+      (number))
+    (postfix_expression
+      (word))
+    (command
+      (command_name
+        (word))
+      (simple_expansion
+        (variable_name))))
+  (for_statement
+    (variable_name)
+    (word)
+    (word)
+    (command
+      (command_name
+        (word))
+      (simple_expansion
+        (variable_name)))))
+
+================================================================================
+Brace if with elif and else
+================================================================================
+
+if [[ a ]] {
+  print 1
+} elif [[ b ]] {
+  print 2
+} else {
+  print 3
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (if_statement
+    (test_command
+      (word))
+    (compound_statement
+      (command
+        (command_name
+          (word))
+        (number)))
+    (elif_clause
+      (test_command
+        (word))
+      (compound_statement
+        (command
+          (command_name
+            (word))
+          (number))))
+    (else_clause
+      (compound_statement
+        (command
+          (command_name
+            (word))
+          (number))))))
+
+================================================================================
+Short if
+================================================================================
+
+if [[ -n $x ]] print yes
+
+--------------------------------------------------------------------------------
+
+(program
+  (if_statement
+    (test_command
+      (unary_expression
+        (test_operator)
+        (simple_expansion
+          (variable_name))))
+    (command
+      (command_name
+        (word))
+      (word))))
+
+================================================================================
+Case with braces
+================================================================================
+
+case $x {
+  a) print a ;;
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (case_statement
+    (simple_expansion
+      (variable_name))
+    (case_item
+      (word)
+      (command
+        (command_name
+          (word))
+        (word)))))
+
+================================================================================
+Function forms
+================================================================================
+
+function f () { : }
+f() print hi
+function g { : } >log
+$0_err() { : }
+
+--------------------------------------------------------------------------------
+
+(program
+  (function_definition
+    (word)
+    (compound_statement
+      (command
+        (command_name
+          (word)))))
+  (function_definition
+    (word)
+    (command
+      (command_name
+        (word))
+      (word)))
+  (function_definition
+    (word)
+    (compound_statement
+      (command
+        (command_name
+          (word))))
+    (file_redirect
+      (word)))
+  (function_definition
+    (concatenation
+      (simple_expansion
+        (variable_name))
+      (word))
+    (compound_statement
+      (command
+        (command_name
+          (word))))))
+
+================================================================================
+Redirections of zsh
+================================================================================
+
+print a >! f
+print a >>! f
+print a &>! f
+print a >| f
+print a |& cat
+
+--------------------------------------------------------------------------------
+
+(program
+  (redirected_statement
+    (command
+      (command_name
+        (word))
+      (word))
+    (file_redirect
+      (word)))
+  (redirected_statement
+    (command
+      (command_name
+        (word))
+      (word))
+    (file_redirect
+      (word)))
+  (redirected_statement
+    (command
+      (command_name
+        (word))
+      (word))
+    (file_redirect
+      (word)))
+  (redirected_statement
+    (command
+      (command_name
+        (word))
+      (word))
+    (file_redirect
+      (word)))
+  (pipeline
+    (command
+      (command_name
+        (word))
+      (word))
+    (command
+      (command_name
+        (word)))))
+
+================================================================================
+Condition that a closed test ends
+================================================================================
+
+if [[ a == a ]] then print; fi
+while [[ a ]] do print; done
+
+--------------------------------------------------------------------------------
+
+(program
+  (if_statement
+    (test_command
+      (binary_expression
+        (word)
+        (extglob_pattern)))
+    (command
+      (command_name
+        (word))))
+  (while_statement
+    (test_command
+      (word))
+    (do_group
+      (command
+        (command_name
+          (word))))))
+
+================================================================================
+Empty commands
+================================================================================
+
+while read; do ; done
+if true; then; :; fi
+
+--------------------------------------------------------------------------------
+
+(program
+  (while_statement
+    (command
+      (command_name
+        (word)))
+    (do_group))
+  (if_statement
+    (command
+      (command_name
+        (word)))
+    (command
+      (command_name
+        (word)))))
+
+================================================================================
+Groups glued to a condition word, character codes, output base, empty ends (zsh)
+================================================================================
+
+[[ $dir = $pfx/(#b)(*) ]]
+[[ $x == ${y}(a|b) ]]
+[[ -n $f(#qN.) ]]
+print $(( [##16] ##a + #name ))
+f() { a &| ; }
+function () { print $1 } x
+
+--------------------------------------------------------------------------------
+
+(program
+  (test_command
+    (binary_expression
+      left: (simple_expansion
+        (variable_name))
+      right: (concatenation
+        (simple_expansion
+          (variable_name))
+        (word)
+        (glob_flags)
+        (word))))
+  (test_command
+    (binary_expression
+      left: (simple_expansion
+        (variable_name))
+      right: (concatenation
+        (expansion
+          (variable_name))
+        (word))))
+  (test_command
+    (unary_expression
+      operator: (test_operator)
+      (concatenation
+        (simple_expansion
+          (variable_name))
+        (glob_qualifiers))))
+  (command
+    name: (command_name
+      (word))
+    argument: (arithmetic_expansion
+      (output_base)
+      (binary_expression
+        left: (unary_expression
+          (variable_name))
+        right: (unary_expression
+          (variable_name)))))
+  (function_definition
+    name: (word)
+    body: (compound_statement
+      (asynchronous_command
+        body: (command
+          name: (command_name
+            (word))))))
+  (anonymous_function
+    body: (compound_statement
+      (command
+        name: (command_name
+          (word))
+        argument: (simple_expansion
+          (variable_name))))
+    argument: (word)))
+
+================================================================================
+Substitution modifier with a blank inside braces (zsh)
+================================================================================
+
+tmp=${url:gs/+/ /}
+print $x:s/a/b/ next
+
+--------------------------------------------------------------------------------
+
+(program
+  (variable_assignment
+    name: (variable_name)
+    value: (expansion
+      (variable_name)
+      (modifier)))
+  (command
+    name: (command_name
+      (word))
+    argument: (simple_expansion
+      (variable_name)
+      (modifier))
+    argument: (word)))

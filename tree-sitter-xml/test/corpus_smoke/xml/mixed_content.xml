@@ -1,0 +1,3 @@
+<p>Mixed <b>bold</b>, <i>italic <b>and bold</b></i>&#160;and &lt;escaped&gt; text
+with a line break, a ] bracket, a ]] pair and a > sign.<br/>
+<!-- note --> tail <?pi data?> end</p>

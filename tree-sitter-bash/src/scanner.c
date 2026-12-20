@@ -1971,12 +1971,24 @@ regex:
                     advance(lexer);
                     continue;
                 }
+                // Fork change (fork.25): a single-quoted part is literal text up
+                // to its closing quote; its brackets and parentheses neither open
+                // nor close a group (`=~ '\(([^)]+)\)'`). Upstream counted them,
+                // so the `)` in `[^)]` ended the regex inside the quotes.
                 if (state.in_single_quote) {
-                    if (lexer->lookahead == '\'') {
-                        state.in_single_quote = false;
-                        advance(lexer);
-                        lexer->mark_end(lexer);
+                    if (lexer->eof(lexer)) {
+                        return false;
                     }
+                    if (lexer->lookahead != '\'') {
+                        advance(lexer);
+                        continue;
+                    }
+                    state.in_single_quote = false;
+                    advance(lexer);
+                    lexer->mark_end(lexer);
+                    last_char = '\'';
+                    state.last_was_escape = false;
+                    continue;
                 }
                 if (in_pattern && !prev_was_escape && !state.in_single_quote) {
                     bool stop = lexer->lookahead == '"' || lexer->lookahead == '\'' || lexer->lookahead == '`';

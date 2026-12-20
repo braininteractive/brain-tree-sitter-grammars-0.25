@@ -52,11 +52,14 @@ void main(){
             (switch_block
               (switch_statement_case
                 (case_builtin)
-                (relational_operator)
-                (identifier)
-                (logical_and_operator)
-                (relational_operator)
-                (identifier)
+                (logical_and_pattern
+                  (relational_pattern
+                    (relational_operator)
+                    (identifier))
+                  (logical_and_operator)
+                  (relational_pattern
+                    (relational_operator)
+                    (identifier)))
                 (expression_statement
                   (identifier)
                   (selector

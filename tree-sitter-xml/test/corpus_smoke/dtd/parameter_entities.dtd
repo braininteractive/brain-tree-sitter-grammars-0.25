@@ -1,0 +1,6 @@
+<!ENTITY % inline "em | strong | code">
+<!ENTITY % attrs "id ID #IMPLIED class CDATA #IMPLIED">
+%shared;
+<!ELEMENT p (#PCDATA | %inline;)*>
+<!ATTLIST p %attrs; align (left|%more;|right) #IMPLIED %tail;>
+%decls;<!ELEMENT q EMPTY>%more;

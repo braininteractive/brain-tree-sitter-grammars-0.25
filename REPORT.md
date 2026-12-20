@@ -1,7 +1,7 @@
 # Tree-sitter Grammar Collection — Delivery Report
 
 **Repository:** `github.com/braininteractive/brain-tree-sitter-grammars-0.25`
-**Authoritative tag:** `v0.25.0-fork.24` (the moving tag `latest` follows the newest release; VERSIONS.md has each release's notes)
+**Authoritative tag:** `v0.25.0-fork.25` (the moving tag `latest` follows the newest release; VERSIONS.md has each release's notes)
 **Report date:** 2026-08-01
 **Toolchain:** tree-sitter-cli 0.25.10 · Rust stable · clang
 
@@ -9,7 +9,7 @@
 
 ## 1. What this repository is
 
-A single monorepo of **96 grammar directories / 99 crates** (several are dual-grammar), each in its own top-level
+A single monorepo of **118 grammar directories / 120 crates** (several are dual-grammar), each in its own top-level
 `tree-sitter-<lang>/` directory, uniformly brought to one engineering standard:
 
 - **ABI 15** generated `parser.c`, committed in-repo (consumers never run a
@@ -33,7 +33,7 @@ A single monorepo of **96 grammar directories / 99 crates** (several are dual-gr
 Every grammar is one Cargo line:
 
 ```toml
-<crate-name> = { git = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25", tag = "v0.25.0-fork.24" }
+<crate-name> = { git = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25", tag = "v0.25.0-fork.25" }
 ```
 
 Cargo locates each crate inside the monorepo by package name. One tag pins the
@@ -58,12 +58,13 @@ so crates.io users migrate with a source-line change only):
 | tree-sitter-md | `tree-sitter-md` | `LANGUAGE` (block) + `INLINE_LANGUAGE` |
 | tree-sitter-jinja2 | `tree-sitter-jinja` + `tree-sitter-jinja-inline` | `LANGUAGE` each |
 | tree-sitter-asciidoc | `tree-sitter-asciidoc` + `tree-sitter-asciidoc-inline` | `LANGUAGE` each |
+| tree-sitter-xml | `tree-sitter-xml` | `LANGUAGE_XML` + `LANGUAGE_DTD` |
 | tree-sitter-gitignore | `tree-sitter-ignore` | `LANGUAGE` |
 | tree-sitter-proto | `tree-sitter-protobuf` | `LANGUAGE` |
 
 Everything else: crate name = directory name, constant = `LANGUAGE`.
 
-## 3. Language coverage (96 grammar families)
+## 3. Language coverage (118 grammar directories)
 
 **Systems / general-purpose:** swift, kotlin, dart, zig, nim, d, julia, fsharp,
 perl, powershell, elm, crystal, lua, r, groovy, objc, ada, clojure, commonlisp,
@@ -80,8 +81,8 @@ embedded-template (ERB + EJS), pug, scss, sass (indented), less
 **Markup / docs / config:** md (dual block+inline), rst, asciidoc (dual), latex,
 bibtex, typst, doxygen, jsdoc, graphql SDL, hcl/terraform, cmake, make, just,
 ninja, starlark/bazel, dockerfile, nginx, ssh-config, ini, dotenv, jsonc,
-requirements, the git quartet (ignore/attributes/config/commit), fish, elvish,
-nushell, awk, vim, nix, ragel, thrift, go-template, rbs, angular, protobuf
+requirements, the git quartet (ignore/attributes/config/commit), zsh, fish, elvish,
+nushell, awk, vim, nix, ragel, thrift, go-template, rbs, angular, protobuf, xml (dual XML + DTD)
 
 **Legacy / mainframe:** cobol (fixed-format COBOL-85, NIST-suite derived),
 abap, rpgle (free-form), hlasm
@@ -152,7 +153,7 @@ regression tests:
   provenance note in the LICENSE itself. Fine for git consumption; registry
   publication should wait for upstream's word.
 - **Languages with no viable tree-sitter grammar anywhere** (exhaustively searched):
-  Stylus, Velocity/VTL, zsh-specific, Windows batch. MDX was evaluated and rejected
+  Stylus, Velocity/VTL (zsh and Windows batch now ship as fork grammars). MDX was evaluated and rejected
   (stale markdown fork sharing tree-sitter-md's crate name and C symbols — guaranteed
   link collision); systemd unit files are INI-family — use `tree-sitter-ini`.
 
@@ -183,7 +184,8 @@ regression tests:
 | `v0.25.0-fork.21` | Reported Bash, JavaScript, PHP and Rust faults and requests |
 | `v0.25.0-fork.22` | TypeScript gets the JavaScript fixes; SQL, PL/SQL and T-SQL |
 | `v0.25.0-fork.23` | Reported C, C++, TypeScript and JavaScript faults; Bash, Ruby and CSS requests |
-| **`v0.25.0-fork.24`** | **PHP template text in its block; Batch variable parts and `for /f` commands; Bash here-document text; query fields on every child (current)** |
+| `v0.25.0-fork.24` | PHP template text in its block; Batch variable parts and `for /f` commands; Bash here-document text; query fields on every child |
+| **`v0.25.0-fork.25`** | **New zsh and XML/DTD grammars; Dart checked against the Dart analyzer; two Bash faults (current)** |
 
 Published tags are never moved; each fix ships as a new tag.
 

@@ -4,7 +4,7 @@
 // https://spec.dart.dev/DartLangSpecDraft.pdf
 
 const DIGITS = token(sep1(/[0-9]+/, /_+/))
-const HEX_DIGITS = token(sep1(/[A-Fa-f0-9]+/, '_'))
+const HEX_DIGITS = token(sep1(/[A-Fa-f0-9]+/, /_+/))
 
 //Everything above RelationalTypeCast was incremented from its original value
 //This was to get type casting issues finally fixed.
@@ -73,6 +73,11 @@ module.exports = grammar({
         $._template_chars_raw_slash,
         $._block_comment,
         $._documentation_block_comment,
+        // `<` opening type arguments after an expression; the scanner emits
+        // it only where Dart reads type arguments (see scanner.c).
+        $._generic_lt,
+        // `<` opening a local function's type parameters (`f<T>(T x) {}`).
+        $._local_type_parameters_lt,
     ],
 
     extras: $ => [
@@ -96,9 +101,14 @@ module.exports = grammar({
         $._ambiguous_name,
         $._class_member_definition,
         $._if_null_expression,
+        $._constructor_name,
+        $._class_name_maybe_primary,
     ],
 
     conflicts: $ => [
+        // `()` in `[()] = x`, `[()]` and `<()>`: a pattern, a literal or a type.
+        [$.record_pattern, $.record_type],
+        [$._record_literal_no_const, $.record_pattern, $.record_type],
         // `@override (X, Y) foo() { ... }` — the parser needs to keep
         // both stacks alive (annotation-with-args vs bare-annotation +
         // record-return method) until it sees what comes after `)`.
@@ -109,11 +119,15 @@ module.exports = grammar({
         [$.getter_signature, $.function_signature, $._var_or_type],
         [$.setter_signature, $.function_signature, $._var_or_type],
         [$.operator_signature, $._var_or_type],
-        [$._primary, $._type_not_void_not_function, $._function_type_tail],
-        [$._primary, $._function_type_tail],
+        // `Function` as an expression or as a type.
+        [$._postfix_expression, $._type_not_void_not_function, $._function_type_tail],
+        [$._postfix_expression, $._function_type_tail],
+        // `Function ? [` : a null-aware index or a conditional.
+        [$._postfix_expression],
         [$.block, $.set_or_map_literal],
-        [$._type_name, $._primary, $.function_signature],
-        [$._primary, $.function_signature],
+        [$._type_name, $._primary, $._local_function_signature],
+        [$._primary, $._local_function_signature],
+        [$._var_or_type, $._local_function_signature],
         [$._primary, $._type_name],
         [$._primary, $._simple_formal_parameter],
         [$._primary, $._type_name, $._function_formal_parameter],
@@ -129,10 +143,7 @@ module.exports = grammar({
         [$.declaration, $._external_and_static],
         [$.constructor_signature, $._formal_parameter_part],
         // [$._type_not_function, $._type_not_void],
-        [$._cascade_subsection],
-        [$._expression],
         // [$._real_expression, $._below_relational_expression],
-        [$._postfix_expression],
         [$.pattern_variable_declaration, $._var_or_type],
         [$._final_const_var_or_type, $.pattern_variable_declaration],
         [$.type_arguments, $.relational_operator],
@@ -144,8 +155,6 @@ module.exports = grammar({
         [$._primary, $.constant_pattern, $._type_name, $._simple_formal_parameter],
         [$._parenthesized_pattern, $._pattern_field],
         [$.record_type_field, $._var_or_type, $._final_var_or_type, $._function_formal_parameter],
-        [$._var_or_type, $._final_var_or_type],
-        [$._final_const_var_or_type, $._final_var_or_type],
         [$._var_or_type, $._for_loop_parts, $.pattern_variable_declaration],
         [$.pattern_variable_declaration, $._for_loop_parts, $._final_const_var_or_type],
         [$._var_or_type, $._final_var_or_type, $._function_formal_parameter],
@@ -177,7 +186,6 @@ module.exports = grammar({
         [$._type_name, $._function_formal_parameter],
         [$._type_name],
         // [$.assignment_expression, $._expression],
-        [$._primary, $._type_name, $.assignable_expression],
         [$._type_name, $.function_signature],
         // [$.relational_operator, $._shift_operator],
         [$.declaration, $._external],
@@ -187,6 +195,12 @@ module.exports = grammar({
         [$._type_not_void_not_function],
         [$.super_formal_parameter, $.unconditional_assignable_selector],
         [$.await_expression, $._primary],
+        // `[()] = x` (pattern assignment) or `[()]` (list of an empty record).
+        [$._record_literal_no_const, $.record_pattern],
+        [$._final_const_var_or_type, $._function_formal_parameter],
+        [$.representation_declaration, $._final_const_var_or_type, $._function_formal_parameter],
+        [$.representation_declaration, $._var_or_type, $._function_formal_parameter],
+        [$._final_const_var_or_type, $._final_var_or_type, $._function_formal_parameter],
     ],
 
     word: $ => $.identifier,
@@ -637,10 +651,12 @@ module.exports = grammar({
             $.assignment_expression,
             $.throw_expression,
             $.rethrow_expression,
-            seq(
+            // Cascades attach to the longest expression on their left: an
+            // arrow function's body keeps them (`(p) => p..a()..b = 1`).
+            prec.right(seq(
                 $._real_expression,
                 repeat($.cascade_section)
-            )
+            ))
         ),
         _expression_without_cascade: $ => choice(
             $.assignment_expression_without_cascade,
@@ -813,20 +829,28 @@ module.exports = grammar({
         // )),
 
         lambda_expression: $ => seq(
-            field('parameters', $.function_signature),
+            field('parameters', alias($._local_function_signature, $.function_signature)),
             field(
                 'body',
                 $.function_body
             )
         ),
 
+        // Dart.g: an arrow function (`functionExpression`) is an expression,
+        // never a primary, so its body extends as far as possible
+        // (`(p) => p..a(1)` calls `a` inside the body); only a block-bodied
+        // function (`functionPrimary`) is a primary that selectors may follow
+        // (`() {}()`). Both are `function_expression` nodes.
         function_expression: $ => seq(
             field('parameters', $._formal_parameter_part),
-            field(
-                'body',
-                $.function_expression_body
-            )
+            field('body', $.function_expression_body),
         ),
+
+        _function_primary: $ => seq(
+            field('parameters', $._formal_parameter_part),
+            field('body', alias($._function_primary_body, $.function_expression_body)),
+        ),
+
 
         inferred_parameters: $ => seq(
             '(',
@@ -1056,7 +1080,18 @@ module.exports = grammar({
                     $.selector
                 )
             ),
-            $.postfix_expression
+            $.postfix_expression,
+            // Per Dart spec, `Function` is a built-in identifier and may
+            // appear as an ordinary identifier (e.g. `Function.apply(...)`,
+            // referring to the `Function` class). Type arguments never follow
+            // it directly: `Function<T>(T x)` is a function type.
+            seq(
+                alias($._function_builtin_identifier, $.identifier),
+                optional(seq(alias($._assignable_selector, $.selector), repeat($.selector))),
+            ),
+            // An arrow function is an operand (`f ?? (x) => y`) but takes no
+            // selectors: its body is the longest expression that follows.
+            $.function_expression,
         ),
 
         postfix_expression: $ => prec.right(choice(
@@ -1091,7 +1126,7 @@ module.exports = grammar({
             $._exclamation_operator,
             $._assignable_selector,
             $.argument_part,
-            $.type_arguments,
+            alias($._expression_type_arguments, $.type_arguments),
         )),
 
         prefix_operator: $ => choice(
@@ -1170,15 +1205,11 @@ module.exports = grammar({
             $.identifier,
             alias($._get, $.identifier),
             alias($._set, $.identifier),
-            // Per Dart spec, `Function` is a built-in identifier and may
-            // appear as an ordinary identifier (e.g. `Function.apply(...)`,
-            // referring to the `Function` class).
-            alias($._function_builtin_identifier, $.identifier),
             // Outside async functions `await` is an ordinary identifier
             // (`final await = ...; '${await}'`). Lowest dynamic precedence
             // so an await expression always wins when both parse.
             prec.dynamic(-1, alias('await', $.identifier)),
-            $.function_expression,
+            alias($._function_primary, $.function_expression),
             $.new_expression,
             $.const_object_expression,
             $.parenthesized_expression,
@@ -1213,12 +1244,12 @@ module.exports = grammar({
         _compound_access: $ => choice('.', '?.'),
 
         constructor_invocation: $ => prec.right(choice(
-            seq($._type_name, $.type_arguments, '.', $.identifier, $.arguments),
+            seq($._type_name, alias($._expression_type_arguments, $.type_arguments), '.', $.identifier, $.arguments),
             seq($._type_name, '.', $._new_builtin, $.arguments),
         )),
 
         constructor_tearoff: $ => prec.right(seq(
-            $._type_name, optional($.type_arguments), '.', $._new_builtin,
+            $._type_name, optional(alias($._expression_type_arguments, $.type_arguments)), '.', $._new_builtin,
         )),
 
         arguments: $ => seq('(', optional($._argument_list), ')'),
@@ -1241,6 +1272,8 @@ module.exports = grammar({
                 // begin (e.g. `.._parent!.onChildrenChanged(...)`).
                 repeat(choice(
                     $.argument_part,
+                    // `..m<T>`: an instantiated tear-off (`..m<T>(x)` is a call)
+                    prec(-1, alias($._expression_type_arguments, $.type_arguments)),
                     $._exclamation_operator,
                 )),
                 repeat(
@@ -1260,13 +1293,16 @@ module.exports = grammar({
         // and argument parts) — matches the general `selector` form used in
         // non-cascade method chains. Without `!`, code like
         // `obj.._parent!.onChildrenChanged(...)` fails to parse.
-        _cascade_subsection: $ => seq(
+        // A cascade section holds selectors only, so what follows a selector
+        // (`<T>(...)`, `(...)`, `!`) always continues it.
+        _cascade_subsection: $ => prec.right(seq(
             $._assignable_selector,
             repeat(choice(
                 $.argument_part,
+                prec(-1, alias($._expression_type_arguments, $.type_arguments)),
                 $._exclamation_operator,
             ))
-        ),
+        )),
         _cascade_assignment_section: $ => seq(
             $._assignment_operator,
             $._expression_without_cascade
@@ -1287,7 +1323,7 @@ module.exports = grammar({
         // $.relational_operator]). Issue #103.
         argument_part: $ => prec.dynamic(1, seq(
             optional(
-                $.type_arguments
+                alias($._expression_type_arguments, $.type_arguments)
             ),
             // seq(
             //     $.type_arguments,
@@ -1309,6 +1345,17 @@ module.exports = grammar({
         _assignable_selector: $ => choice(
             $.unconditional_assignable_selector,
             $.conditional_assignable_selector
+        ),
+
+        // Type arguments of an expression (`f<T>(x)`, `C<T>.new`,
+        // `List<int>.filled(...)`): Dart reads `<` there as type arguments
+        // only when the matching `>` is followed by one of `( . == != ) ] } ;
+        // : ,` or the end of input; otherwise `<` is the relational operator
+        // (`f(a < b, c > -d)` has two arguments). The scanner applies the rule.
+        _expression_type_arguments: $ => seq(
+            alias($._generic_lt, '<'),
+            commaSep($._type),
+            '>',
         ),
 
         type_arguments: $ => choice( // was prec.right
@@ -1370,9 +1417,13 @@ module.exports = grammar({
             $.lambda_expression
         ),
 
-        block: $ => seq(
+        // An expression statement never starts with `{` (Dart spec), so where a
+        // statement may start, `{` opens a block: `for (...) {}` followed by
+        // `(x).f();` is two statements, not `{}(x).f();`. The dynamic
+        // precedence outweighs the argument parts of the literal reading.
+        block: $ => prec.dynamic(10, seq(
             '{', repeat($._statement), '}'
-        ),
+        )),
 
         expression_statement: $ => seq(
             $._expression,
@@ -1423,7 +1474,9 @@ module.exports = grammar({
             field('condition', $.parenthesized_expression),
             field('body',
                 seq('{',
-                    commaSep1TrailingComma($.switch_expression_case),
+                    // An empty body is valid when the scrutinee's type has
+                    // no values (e.g. `Never`, an empty sealed class).
+                    optional(commaSep1TrailingComma($.switch_expression_case)),
                     '}'
                 ))
         ),
@@ -1434,18 +1487,29 @@ module.exports = grammar({
             $._pattern, optional(seq('when', $._expression))
         ),
 
+        // Dart.g: logicalOrPattern > logicalAndPattern > relationalPattern >
+        // unaryPattern, each binary level left-associative.
         _pattern: $ => choice(
-            $._logical_or_pattern,
+            $.logical_or_pattern,
+            $.logical_and_pattern,
+            $.relational_pattern,
+            $._unary_pattern,
         ),
 
-        _logical_or_pattern: $ => seq($._logical_and_pattern, repeat(seq($.logical_or_operator, $._logical_and_pattern))),
-        _logical_and_pattern: $ => seq($._relational_pattern, repeat(seq($.logical_and_operator, $._relational_pattern))),
-        _relational_pattern: $ =>
-            prec(DART_PREC.Relational, choice(
-                seq(choice($.relational_operator, $.equality_operator), $._real_expression),
-                $._unary_pattern,
-            )
-            ),
+        logical_or_pattern: $ => prec.left(DART_PREC.Logical_OR, seq(
+            $._pattern, $.logical_or_operator, $._pattern,
+        )),
+
+        logical_and_pattern: $ => prec.left(DART_PREC.Logical_AND, seq(
+            $._pattern, $.logical_and_operator, $._pattern,
+        )),
+
+        // `< 0`, `== c`: the operand ends before `||` / `&&`, which continue
+        // the pattern.
+        relational_pattern: $ => prec(DART_PREC.Relational, seq(
+            choice($.relational_operator, $.equality_operator),
+            $._real_expression,
+        )),
 
         _unary_pattern: $ => choice(
             $.cast_pattern,
@@ -1484,9 +1548,9 @@ module.exports = grammar({
             // The context type of the matched value supplies the receiver
             // type. The `const` form (`const .new(...)` / `const .named(...)`)
             // is reached via `const_object_expression` above.
-            seq($.dot_shorthand, optional(seq(optional($.type_arguments), $.arguments))),
-            seq($.const_builtin, optional($.type_arguments), '[', commaSep1TrailingComma($._element), ']'),
-            seq($.const_builtin, optional($.type_arguments), '{', commaSep1TrailingComma($._element), '}'),
+            seq($.dot_shorthand, optional(seq(optional(alias($._expression_type_arguments, $.type_arguments)), $.arguments))),
+            seq($.const_builtin, optional($.type_arguments), '[', optional(commaSep1TrailingComma($._element)), ']'),
+            seq($.const_builtin, optional($.type_arguments), '{', optional(commaSep1TrailingComma($._element)), '}'),
             seq($.const_builtin, '(', $._expression, ')'),
         ),
 
@@ -1504,7 +1568,8 @@ module.exports = grammar({
 
         _map_pattern_entry: $ => choice(seq($._expression, ':', $._pattern), '...'),
 
-        record_pattern: $ => seq('(', commaSep1TrailingComma($._pattern_field), ')'),
+        // `()` matches the empty record (`case ():`).
+        record_pattern: $ => seq('(', optional(commaSep1TrailingComma($._pattern_field)), ')'),
 
         _pattern_field: $ => seq(optional(seq(optional($.identifier), ':')), $._pattern),
 
@@ -1516,12 +1581,14 @@ module.exports = grammar({
 
         pattern_assignment: $ => seq($._outer_pattern, '=', $._expression),
 
-        switch_block: $ => seq(
+        // A statement starting with `switch` is always a switch statement,
+        // never an (empty) switch expression statement.
+        switch_block: $ => prec(1, seq(
             '{',
             repeat($.switch_statement_case),
             optional($.switch_statement_default),
             '}'
-        ),
+        )),
 
         switch_statement_case: $ => seq(
             repeat($.label), $.case_builtin, $._guarded_pattern, ':', repeat($._statement),
@@ -1666,6 +1733,7 @@ module.exports = grammar({
                 commaSepTrailingComma(field('update', $._expression)),
             ),
             seq(
+                optional($._metadata),
                 choice($.final_builtin, $.inferred_type),
                 $._outer_pattern,
                 'in',
@@ -1686,7 +1754,12 @@ module.exports = grammar({
             '@',
             field('name', choice($.identifier, $.scoped_identifier)),
             choice(
-                optional(seq($.type_arguments, $.arguments)),
+                optional(seq(
+                    $.type_arguments,
+                    // `@C<int, String>.new()`, `@C<int>.named(1)`
+                    optional(seq('.', choice($.identifier, $._new_builtin))),
+                    $.arguments,
+                )),
                 optional($.arguments)
             )
         )),
@@ -1751,7 +1824,11 @@ module.exports = grammar({
             ),
             seq(
                 $._import,
-                $.uri,
+                choice(
+                    $.uri,
+                    // `import 'a.dart' if (dart.library.io) 'b.dart' deferred as d;`
+                    alias($._deferred_configurable_uri, $.configurable_uri),
+                ),
                 $._deferred,
                 $._as,
                 $.identifier,
@@ -1779,6 +1856,11 @@ module.exports = grammar({
         configurable_uri: $ => seq(
             $.uri,
             repeat($.configuration_uri)
+        ),
+
+        _deferred_configurable_uri: $ => seq(
+            $.uri,
+            repeat1($.configuration_uri)
         ),
 
         configuration_uri: $ => seq(
@@ -1811,18 +1893,15 @@ module.exports = grammar({
         enum_declaration: $ => seq(
             optional($._metadata),
             'enum',
-            optional($.const_builtin),
-            field('name', $.identifier),
-            optional($.type_parameters),
-            optional(field('primary_constructor', $.primary_constructor)),
+            $._class_name_maybe_primary,
             optional($.mixins),
             optional($.interfaces),
-            field('body', $.enum_body),
+            choice(field('body', $.enum_body), $._semicolon),
         ),
 
         enum_body: $ => seq(
             '{',
-            commaSep1TrailingComma($.enum_constant),
+            optional(commaSep1TrailingComma($.enum_constant)),
             optional(
                 seq(';', repeat(choice(
                     seq(optional($._metadata), $._class_member_definition),
@@ -1841,7 +1920,7 @@ module.exports = grammar({
             seq(
                 optional($._metadata),
                 field('name', $.identifier),
-                optional($.type_arguments),
+                optional(alias($._expression_type_arguments, $.type_arguments)),
                 '.',
                 choice($.identifier, $._new_builtin),
                 $.arguments,
@@ -1870,34 +1949,43 @@ module.exports = grammar({
             seq(
                 optional($._metadata),
                 choice($._class_modifiers, $._mixin_class_modifiers),
-                // Dart 3.13 primary constructors: `class const Point(...)`.
-                optional($.const_builtin),
-                field('name', $.identifier),
-                optional(field('type_parameters', $.type_parameters)),
-                optional(field('primary_constructor', $.primary_constructor)),
+                $._class_name_maybe_primary,
                 optional(field('superclass', $.superclass)),
                 optional(field('interfaces', $.interfaces)),
-                field('body', $.class_body)
+                choice(field('body', $.class_body), $._semicolon)
             ),
             seq(
                 optional($._metadata),
-                $._class_modifiers,
+                choice($._class_modifiers, $._mixin_class_modifiers),
                 $.mixin_application_class
             )
         ),
 
-        // Dart 3.13 primary constructor in a class / enum header:
-        // `class C.named(final int x, {required this.y})`. The `const`
-        // keyword (before the class name) and the class name / type
-        // parameters stay direct children of the declaration so the
-        // existing `name` / `type_parameters` fields are unchanged.
+        // Dart 3.13 primary constructors: the class/enum header may carry a
+        // constructor, e.g. `class const Point._(final int x, final int y)`.
+        // `const` and the type name stay direct children of the declaration
+        // so `name:` keeps pointing at the declared type.
+        _class_name_maybe_primary: $ => choice(
+            seq(
+                $.const_builtin,
+                field('name', $.identifier),
+                optional(field('type_parameters', $.type_parameters)),
+                field('primary_constructor', $.primary_constructor),
+            ),
+            seq(
+                field('name', $.identifier),
+                optional(field('type_parameters', $.type_parameters)),
+                optional(field('primary_constructor', $.primary_constructor)),
+            ),
+        ),
+
         primary_constructor: $ => seq(
             optional(seq('.', field('name', $._identifier_or_new))),
             field('parameters', $.formal_parameter_list),
         ),
 
-        // Body part of a primary constructor, declared in the class body:
-        // `this : assert(x > 0);` or `this { ... }`.
+        // The in-body part of a primary constructor: `this : x = 1 {...}`,
+        // `this;`.
         primary_constructor_body_signature: $ => seq(
             $.this,
             optional($.initializers),
@@ -1911,7 +1999,7 @@ module.exports = grammar({
                 optional(field('type_parameters', $.type_parameters)),
                 'on',
                 field('class', $._type),
-                field('body', $.extension_body)
+                choice(field('body', $.extension_body), $._semicolon)
             ),
         ),
 
@@ -1924,20 +2012,28 @@ module.exports = grammar({
             optional(field('type_parameters', $.type_parameters)),
             field('representation', $.representation_declaration),
             optional(field('interfaces', $.interfaces)),
-            field('body', $.class_body)
+            choice(field('body', $.class_body), $._semicolon)
         ),
 
         representation_declaration: $ => seq(
             optional(seq('.', choice($.identifier, $._new_builtin))),
-            '(',
-            optional($._metadata),
-            // Dart 3.13 (primary constructors): the representation is a
-            // declaring parameter, so `final` and a trailing comma are allowed.
-            optional($.final_builtin),
-            field('type', $._type),
-            field('name', $.identifier),
-            optional(','),
-            ')'
+            choice(
+                seq(
+                    '(',
+                    optional($._metadata),
+                    // Dart 3.13: the representation variable may be marked
+                    // `final`.
+                    optional($.final_builtin),
+                    field('type', $._type),
+                    field('name', $.identifier),
+                    optional(','),
+                    ')'
+                ),
+                // Since Dart 3.13 the header is a regular primary
+                // constructor, so any declaring parameter list is
+                // syntactically allowed (`(i)`, `({required int i})`).
+                prec.dynamic(-1, field('parameters', $.formal_parameter_list)),
+            ),
         ),
 
         _metadata: $ => prec.right(repeat1($.annotation)),
@@ -2004,7 +2100,7 @@ module.exports = grammar({
                 $._type_not_void_list
             )),
             optional($.interfaces),
-            $.class_body
+            choice($.class_body, $._semicolon)
         ),
         interfaces: $ => seq(
             $._implements,
@@ -2016,14 +2112,7 @@ module.exports = grammar({
             repeat(seq(',', $._type))
         ),
 
-        class_body: $ => choice(
-            // Dart 3.13: a class, mixin or extension type body may be `;`
-            // (same meaning as `{}`).
-            $._semicolon,
-            $._class_body_braces,
-        ),
-
-        _class_body_braces: $ => seq(
+        class_body: $ => seq(
             '{',
             repeat(
                 choice(
@@ -2151,8 +2240,11 @@ module.exports = grammar({
         ),
         method_signature: $ => choice(
             seq($.constructor_signature, optional($.initializers)),
-            $.primary_constructor_body_signature,
+            // `const C() {}`: parsed by Dart's parser, rejected later
+            // (CONST_CONSTRUCTOR_WITH_BODY).
+            seq($.constant_constructor_signature, optional($.initializers)),
             $.factory_constructor_signature,
+            $.primary_constructor_body_signature,
 
             seq(
                 optional($._static),
@@ -2306,6 +2398,8 @@ module.exports = grammar({
             // the `_external_and_static + _type + identifier` rule above.
             seq(
                 $._external,
+                // `external static final int x;`
+                optional($._static),
                 choice(
                     seq($.final_builtin, optional($._type), $.identifier_list),
                     seq($._covariant, $._var_or_type, $.identifier_list)
@@ -2435,8 +2529,8 @@ module.exports = grammar({
         //      // ))
         //  ),
 
-        // `factory C.name(...)`; Dart 3.13 also allows `factory name(...)`
-        // and the unnamed `factory(...)`.
+        // `factory C.name(...)`, or since Dart 3.13 the concise
+        // `factory name(...)` / `factory(...)` form.
         factory_constructor_signature: $ => seq(
             $._factory,
             optional(sep1($.identifier, '.')),
@@ -2450,7 +2544,7 @@ module.exports = grammar({
             $.formal_parameter_list,
             '=',
             $._type_not_void,
-            optional(seq('.', $.identifier)),
+            optional(seq('.', $._identifier_or_new)),
         ),
 
         redirection: $ => seq(
@@ -2463,34 +2557,25 @@ module.exports = grammar({
             $.arguments
         ),
 
-        constructor_signature: $ => choice(
-            seq(
-                field('name', seq($.identifier, optional(
-                    seq(
-                        '.',
-                        $._identifier_or_new
-                    )
-                ))),
-                field('parameters', $.formal_parameter_list)
-            ),
-            // Dart 3.13 abbreviated constructor heads: `new name(...)`
-            // and `new(...)` (the unnamed constructor; `new` is the name).
-            seq(
-                choice(
-                    seq($._new_builtin, field('name', $.identifier)),
-                    field('name', $._new_builtin),
-                ),
-                field('parameters', $.formal_parameter_list)
-            ),
+        constructor_signature: $ => seq(
+            $._constructor_name,
+            field('parameters', $.formal_parameter_list)
         ),
         constant_constructor_signature: $ => seq(
             $.const_builtin,
-            choice(
-                seq($.identifier, optional(seq('.', $._identifier_or_new))),
-                // Dart 3.13: `const new name(...)`, `const new(...)`.
-                seq($._new_builtin, optional($.identifier)),
-            ),
+            $._constructor_name,
             $.formal_parameter_list
+        ),
+
+        // `C`, `C.name`, or since Dart 3.13 the concise `new` / `new name`.
+        _constructor_name: $ => choice(
+            field('name', seq($.identifier, optional(
+                seq(
+                    '.',
+                    $._identifier_or_new
+                )
+            ))),
+            seq($._new_builtin, optional(field('name', $.identifier))),
         ),
 
         constructor_body: $ => seq(
@@ -2595,7 +2680,11 @@ module.exports = grammar({
         _type_not_void_not_function: $ => choice(
             seq(
                 $._type_name,
-                optional($.type_arguments),
+                // Where a type may be read either with type arguments or as
+                // a relational expression, Dart reads the type: in
+                // `g is List<Object> Function()` the `<` opens type arguments
+                // (not `(g is List) < Object > Function()`).
+                optional(prec.dynamic(2, $.type_arguments)),
                 optional($.nullable_type)
             ),
             // rewritten in accordance with the draft spec page 198
@@ -2688,7 +2777,8 @@ module.exports = grammar({
             // record_type as the return type.
             prec.dynamic(-20, seq('(', ')')),
             seq('(', commaSep1($.record_type_field), ',', '{', commaSep1TrailingComma($.record_type_named_field), '}', ')'),
-            seq('(', commaSep1TrailingComma($.record_type_field), ')'),
+            seq('(', $.record_type_field, ',', ')'),
+            seq('(', commaSep2TrailingComma($.record_type_field), ')'),
             seq('(', '{', commaSep1TrailingComma($.record_type_named_field), '}', ')'),
         ),
 
@@ -2793,20 +2883,19 @@ module.exports = grammar({
             )
         ),
 
-        function_expression_body: $ => choice(
-            seq(
-                optional('async'),
-                '=>',
-                $._expression
-            ),
-            seq(
-                optional(choice(
-                    'async',
-                    'async*',
-                    'sync*',
-                )),
-                $.block
-            )
+        function_expression_body: $ => seq(
+            optional('async'),
+            '=>',
+            $._expression
+        ),
+
+        _function_primary_body: $ => seq(
+            optional(choice(
+                'async',
+                'async*',
+                'sync*',
+            )),
+            $.block
         ),
         function_signature: $ => seq(
             // optional($._metadata),
@@ -2832,6 +2921,26 @@ module.exports = grammar({
         //         $.identifier, // this way the syntax still highlights consistently.
         //         $._get
         //     ),
+
+        // A local function's signature. In a block, `f<T>(...)` declares a
+        // function only when a body follows the parameters (`{`, `=>`, `async`,
+        // `sync*`); the scanner checks that before emitting this `<`, so
+        // `f<T>(x);` stays a generic call and `x = f<T>() {` in an initializer
+        // list stays a call.
+        _local_function_signature: $ => seq(
+            optional($._type),
+            field('name', choice(
+                alias($._get, $.identifier),
+                alias($._set, $.identifier),
+                $.identifier
+            )),
+            optional(alias($._local_type_parameters, $.type_parameters)),
+            $.formal_parameter_list,
+        ),
+
+        _local_type_parameters: $ => seq(
+            alias($._local_type_parameters_lt, '<'), commaSep1($.type_parameter), '>'
+        ),
 
         _formal_parameter_part: $ => seq(
             optional($.type_parameters),
@@ -2957,6 +3066,9 @@ module.exports = grammar({
             optional(
                 $._covariant
             ),
+            // Dart 3.13 declaring parameter of a primary constructor:
+            // `class C(final int f(int x))`.
+            optional(choice($.inferred_type, $.final_builtin)),
             optional(
                 $._type
             ),
@@ -2985,7 +3097,7 @@ module.exports = grammar({
             $.super,
             '.',
             $.identifier,
-            optional($._formal_parameter_part)
+            optional(seq($._formal_parameter_part, optional($.nullable_type)))
         ),
 
         //constructor param = field formal parameter
@@ -2994,7 +3106,8 @@ module.exports = grammar({
             $.this,
             '.',
             $.identifier,
-            optional($._formal_parameter_part)
+            // `this.f()?`: a nullable function-typed field parameter
+            optional(seq($._formal_parameter_part, optional($.nullable_type)))
         ),
 
         local_variable_declaration: $ => choice(
@@ -3197,6 +3310,10 @@ module.exports = grammar({
                 alias($._get, $.identifier),
                 alias($._set, $.identifier),
                 alias($._function_builtin_identifier, $.identifier),
+                // `await` is only reserved inside async bodies; it is a
+                // valid argument name, e.g. the public name of the private
+                // named parameter `this._await` (Dart 3.12).
+                alias('await', $.identifier),
             ),
             ':'
         ),

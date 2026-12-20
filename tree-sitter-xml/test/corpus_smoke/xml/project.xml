@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Condition>'$(Configuration)' == 'Debug' And $(X) &gt; 1</Condition>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Example.Lib" Version="1.2.3" />
+    <None Remove="*.tmp" />
+  </ItemGroup>
+</Project>

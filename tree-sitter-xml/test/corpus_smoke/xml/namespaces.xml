@@ -1,0 +1,7 @@
+<root xmlns="urn:example:default" xmlns:x="urn:example:x"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="urn:example:x x.xsd">
+  <x:item x:kind="a" plain="b">text</x:item>
+  <x:empty/>
+  <child xmlns="urn:example:other"><grand/></child>
+</root>

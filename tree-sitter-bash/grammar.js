@@ -389,7 +389,12 @@ module.exports = grammar({
       ))),
       // Fork change (fork.15): so do redirections alone (`>out 2>&1`, newline,
       // `cmd`); upstream took the next line's first word for their command.
-      prec.dynamic(1, prec.right(-1, repeat1(field('redirect', $._redirect)))),
+      // Fork change (fork.25): a here-document may end them (`>&2 <<-EOF`,
+      // `2>&1 <<EOF`), as bash accepts; upstream read `<<` as `<` twice.
+      prec.dynamic(1, prec.right(-1, choice(
+        repeat1(field('redirect', $._redirect)),
+        seq(repeat1(field('redirect', $._redirect)), field('redirect', $.heredoc_redirect)),
+      ))),
       prec.dynamic(-1, prec.right(-1, choice(
       seq(
         // Fork change (fork.15): a redirection binds to the command before it,

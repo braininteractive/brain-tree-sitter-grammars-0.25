@@ -1,0 +1,9 @@
+<!ENTITY copy "&#169;">
+<!ENTITY % common "id ID #IMPLIED">
+<!ENTITY ext SYSTEM "ext.xml">
+<!ENTITY pub PUBLIC "-//EX//EXT//EN" "pub.xml">
+<!ENTITY pic SYSTEM "pic.gif" NDATA gif>
+<!ENTITY markup "<b>bold</b>">
+<!NOTATION gif PUBLIC "-//EX//GIF//EN">
+<!NOTATION png SYSTEM "png">
+<!NOTATION bmp PUBLIC "-//EX//BMP//EN" "bmp.exe">

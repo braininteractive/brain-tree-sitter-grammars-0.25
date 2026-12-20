@@ -1,0 +1,559 @@
+================================================================================
+fork.24: an arrow body takes the whole cascade
+================================================================================
+
+var f = (p) => p..a(1)..b = 2;
+
+--------------------------------------------------------------------------------
+
+(program
+  (inferred_type)
+  (initialized_identifier_list
+    (initialized_identifier
+      (identifier)
+      (function_expression
+        parameters: (formal_parameter_list
+          (formal_parameter
+            (identifier)))
+        body: (function_expression_body
+          (identifier)
+          (cascade_section
+            (cascade_selector
+              (identifier))
+            (argument_part
+              (arguments
+                (argument
+                  (decimal_integer_literal)))))
+          (cascade_section
+            (cascade_selector
+              (identifier))
+            (decimal_integer_literal)))))))
+
+================================================================================
+fork.24: an arrow function as the right operand
+================================================================================
+
+var v = a ?? (x) => x + 1;
+
+--------------------------------------------------------------------------------
+
+(program
+  (inferred_type)
+  (initialized_identifier_list
+    (initialized_identifier
+      (identifier)
+      (if_null_expression
+        first: (identifier)
+        second: (function_expression
+          parameters: (formal_parameter_list
+            (formal_parameter
+              (identifier)))
+          body: (function_expression_body
+            (additive_expression
+              (identifier)
+              (additive_operator)
+              (decimal_integer_literal))))))))
+
+================================================================================
+fork.24: logical and relational patterns get their own nodes
+================================================================================
+
+void f(int x) {
+  switch (x) {
+    case > 0 && < 10 || == 42:
+      break;
+  }
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (function_signature
+    (void_type)
+    name: (identifier)
+    (formal_parameter_list
+      (formal_parameter
+        (type_identifier)
+        name: (identifier))))
+  (function_body
+    (block
+      (switch_statement
+        condition: (parenthesized_expression
+          (identifier))
+        body: (switch_block
+          (switch_statement_case
+            (case_builtin)
+            (logical_or_pattern
+              (logical_and_pattern
+                (relational_pattern
+                  (relational_operator)
+                  (decimal_integer_literal))
+                (logical_and_operator)
+                (relational_pattern
+                  (relational_operator)
+                  (decimal_integer_literal)))
+              (logical_or_operator)
+              (relational_pattern
+                (equality_operator)
+                (decimal_integer_literal)))
+            (break_statement
+              (break_builtin))))))))
+
+================================================================================
+fork.24: type arguments or comparisons, by the token after the closing angle
+================================================================================
+
+void f() {
+  Provider<Map<A, B>>.value(v);
+  g(a < b, c > -d);
+  g(a < b, c > (d));
+  g(a < this, c > (d));
+  x = a < b && c > .5;
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (function_signature
+    (void_type)
+    name: (identifier)
+    (formal_parameter_list))
+  (function_body
+    (block
+      (expression_statement
+        (identifier)
+        (selector
+          (type_arguments
+            (type_identifier)
+            (type_arguments
+              (type_identifier)
+              (type_identifier))))
+        (selector
+          (unconditional_assignable_selector
+            (identifier)))
+        (selector
+          (argument_part
+            (arguments
+              (argument
+                (identifier))))))
+      (expression_statement
+        (identifier)
+        (selector
+          (argument_part
+            (arguments
+              (argument
+                (relational_expression
+                  (identifier)
+                  (relational_operator)
+                  (identifier)))
+              (argument
+                (relational_expression
+                  (identifier)
+                  (relational_operator)
+                  (unary_expression
+                    (prefix_operator
+                      (minus_operator))
+                    (identifier))))))))
+      (expression_statement
+        (identifier)
+        (selector
+          (argument_part
+            (arguments
+              (argument
+                (identifier)
+                (selector
+                  (argument_part
+                    (type_arguments
+                      (type_identifier)
+                      (type_identifier))
+                    (arguments
+                      (argument
+                        (identifier))))))))))
+      (expression_statement
+        (identifier)
+        (selector
+          (argument_part
+            (arguments
+              (argument
+                (relational_expression
+                  (identifier)
+                  (relational_operator)
+                  (this)))
+              (argument
+                (relational_expression
+                  (identifier)
+                  (relational_operator)
+                  (parenthesized_expression
+                    (identifier))))))))
+      (expression_statement
+        (assignment_expression
+          left: (assignable_expression
+            (identifier))
+          right: (logical_and_expression
+            (relational_expression
+              (identifier)
+              (relational_operator)
+              (identifier))
+            (logical_and_operator)
+            (relational_expression
+              (identifier)
+              (relational_operator)
+              (decimal_floating_point_literal))))))))
+
+================================================================================
+fork.24: a generic type before Function in a type test
+================================================================================
+
+var b = g is List<Object> Function();
+
+--------------------------------------------------------------------------------
+
+(program
+  (inferred_type)
+  (initialized_identifier_list
+    (initialized_identifier
+      (identifier)
+      (type_test_expression
+        (identifier)
+        (type_test
+          (is_operator)
+          (function_type
+            (type_identifier)
+            (type_arguments
+              (type_identifier))
+            (parameter_type_list)))))))
+
+================================================================================
+fork.24: local generic functions and generic calls
+================================================================================
+
+class A {
+  A() : o = f<int>() {}
+}
+void main() {
+  T id<T>(T x) => x;
+  int k<@m T>(T x) {
+    return 0;
+  }
+  f<int>();
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_definition
+    name: (identifier)
+    body: (class_body
+      (method_signature
+        (constructor_signature
+          name: (identifier)
+          parameters: (formal_parameter_list))
+        (initializers
+          (initializer_list_entry
+            (field_initializer
+              (identifier)
+              (identifier)
+              (selector
+                (argument_part
+                  (type_arguments
+                    (type_identifier))
+                  (arguments)))))))
+      (function_body
+        (block))))
+  (function_signature
+    (void_type)
+    name: (identifier)
+    (formal_parameter_list))
+  (function_body
+    (block
+      (local_function_declaration
+        (lambda_expression
+          parameters: (function_signature
+            (type_identifier)
+            name: (identifier)
+            (type_parameters
+              (type_parameter
+                (type_identifier)))
+            (formal_parameter_list
+              (formal_parameter
+                (type_identifier)
+                name: (identifier))))
+          body: (function_body
+            (identifier))))
+      (local_function_declaration
+        (lambda_expression
+          parameters: (function_signature
+            (type_identifier)
+            name: (identifier)
+            (type_parameters
+              (type_parameter
+                (annotation
+                  name: (identifier))
+                (type_identifier)))
+            (formal_parameter_list
+              (formal_parameter
+                (type_identifier)
+                name: (identifier))))
+          body: (function_body
+            (block
+              (return_statement
+                (decimal_integer_literal))))))
+      (expression_statement
+        (identifier)
+        (selector
+          (argument_part
+            (type_arguments
+              (type_identifier))
+            (arguments)))))))
+
+================================================================================
+fork.24: Function used as an expression
+================================================================================
+
+var a = Function.apply(f, []);
+var b = T == Function ? 1 : 2;
+
+--------------------------------------------------------------------------------
+
+(program
+  (inferred_type)
+  (initialized_identifier_list
+    (initialized_identifier
+      (identifier)
+      (identifier)
+      (selector
+        (unconditional_assignable_selector
+          (identifier)))
+      (selector
+        (argument_part
+          (arguments
+            (argument
+              (identifier))
+            (argument
+              (list_literal)))))))
+  (inferred_type)
+  (initialized_identifier_list
+    (initialized_identifier
+      (identifier)
+      (conditional_expression
+        (equality_expression
+          (identifier)
+          (equality_operator)
+          (identifier))
+        consequence: (decimal_integer_literal)
+        alternative: (decimal_integer_literal)))))
+
+================================================================================
+fork.24: deferred import with configurations, annotation with type arguments, empty record pattern
+================================================================================
+
+import "a.dart" if (dart.library.io) "b.dart" deferred as d;
+@C<int>.new()
+var x = switch (r) { () => 0, _ => 1 };
+
+--------------------------------------------------------------------------------
+
+(program
+  (import_or_export
+    (library_import
+      (import_specification
+        (configurable_uri
+          (uri
+            (string_literal))
+          (configuration_uri
+            (configuration_uri_condition
+              (uri_test
+                (dotted_identifier_list
+                  (identifier)
+                  (identifier)
+                  (identifier))))
+            (uri
+              (string_literal))))
+        (identifier))))
+  (annotation
+    name: (identifier)
+    (type_arguments
+      (type_identifier))
+    (arguments))
+  (inferred_type)
+  (initialized_identifier_list
+    (initialized_identifier
+      (identifier)
+      (switch_expression
+        condition: (parenthesized_expression
+          (identifier))
+        body: (switch_expression_case
+          (record_pattern)
+          (decimal_integer_literal))
+        body: (switch_expression_case
+          (constant_pattern
+            (identifier))
+          (decimal_integer_literal))))))
+
+================================================================================
+fork.24: generic tear-off in a cascade
+================================================================================
+
+void f() {
+  o..m<int>;
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (function_signature
+    (void_type)
+    name: (identifier)
+    (formal_parameter_list))
+  (function_body
+    (block
+      (expression_statement
+        (identifier)
+        (cascade_section
+          (cascade_selector
+            (identifier))
+          (type_arguments
+            (type_identifier)))))))
+
+================================================================================
+fork.24: external static field, const constructor with a body, nullable function-typed field parameter, hex digit separators
+================================================================================
+
+class A {
+  external static final int a;
+  const A() : x = 1 {}
+  A.b(this.f()?);
+}
+var h = 0xFF_FF;
+
+--------------------------------------------------------------------------------
+
+(program
+  (class_definition
+    name: (identifier)
+    body: (class_body
+      (declaration
+        (final_builtin)
+        (type_identifier)
+        (identifier_list
+          (identifier)))
+      (method_signature
+        (constant_constructor_signature
+          (const_builtin)
+          name: (identifier)
+          (formal_parameter_list))
+        (initializers
+          (initializer_list_entry
+            (field_initializer
+              (identifier)
+              (decimal_integer_literal)))))
+      (function_body
+        (block))
+      (declaration
+        (constructor_signature
+          name: (identifier)
+          name: (identifier)
+          parameters: (formal_parameter_list
+            (formal_parameter
+              (constructor_param
+                (this)
+                (identifier)
+                (formal_parameter_list)
+                (nullable_type))))))))
+  (inferred_type)
+  (initialized_identifier_list
+    (initialized_identifier
+      (identifier)
+      (hex_integer_literal))))
+
+================================================================================
+fork.24: a block after a for loop is the loop body, not a map literal
+================================================================================
+
+void f() {
+  for (;;) {}
+  (x).f();
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (function_signature
+    (void_type)
+    name: (identifier)
+    (formal_parameter_list))
+  (function_body
+    (block
+      (for_statement
+        (for_loop_parts)
+        body: (block))
+      (expression_statement
+        (parenthesized_expression
+          (identifier))
+        (selector
+          (unconditional_assignable_selector
+            (identifier)))
+        (selector
+          (argument_part
+            (arguments)))))))
+
+================================================================================
+fork.24: metadata on a pattern in a for-in loop
+================================================================================
+
+void f(List l) {
+  for (@C(1) var [x] in l) {}
+}
+
+--------------------------------------------------------------------------------
+
+(program
+  (function_signature
+    (void_type)
+    name: (identifier)
+    (formal_parameter_list
+      (formal_parameter
+        (type_identifier)
+        name: (identifier))))
+  (function_body
+    (block
+      (for_statement
+        (for_loop_parts
+          (annotation
+            name: (identifier)
+            (arguments
+              (argument
+                (decimal_integer_literal))))
+          (inferred_type)
+          (list_pattern
+            (constant_pattern
+              (identifier)))
+          value: (identifier))
+        body: (block)))))
+
+================================================================================
+fork.24: const dot shorthand constructor call
+================================================================================
+
+var c = g(const .new(x: 1));
+
+--------------------------------------------------------------------------------
+
+(program
+  (inferred_type)
+  (initialized_identifier_list
+    (initialized_identifier
+      (identifier)
+      (identifier)
+      (selector
+        (argument_part
+          (arguments
+            (argument
+              (const_object_expression
+                (const_builtin)
+                (dot_shorthand)
+                (arguments
+                  (named_argument
+                    (label
+                      (identifier))
+                    (decimal_integer_literal)))))))))))

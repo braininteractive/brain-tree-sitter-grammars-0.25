@@ -92,8 +92,7 @@ class Panel({super.key, required final String title, final bool? open}) extends 
             (nullable_type)
             (identifier)))))
     (superclass
-      (type_identifier))
-    (class_body)))
+      (type_identifier))))
 
 ======================================
 Primary constructor body part
@@ -168,18 +167,15 @@ extension type const Meters(double value) implements double;
 
 (program
   (class_definition
-    (identifier)
-    (class_body))
+    (identifier))
   (class_definition
     (identifier)
     (superclass
-      (type_identifier))
-    (class_body))
+      (type_identifier)))
   (mixin_declaration
     (mixin)
     (identifier)
-    (type_identifier)
-    (class_body))
+    (type_identifier))
   (extension_type_declaration
     (const_builtin)
     (identifier)
@@ -187,8 +183,7 @@ extension type const Meters(double value) implements double;
       (type_identifier)
       (identifier))
     (interfaces
-      (type_identifier))
-    (class_body)))
+      (type_identifier))))
 
 ======================================
 Abbreviated constructor heads
@@ -413,5 +408,4 @@ extension type const Wrapper(final int raw);
     (representation_declaration
       (final_builtin)
       (type_identifier)
-      (identifier))
-    (class_body)))
+      (identifier))))

@@ -1,0 +1,21 @@
+<!DOCTYPE doc PUBLIC "-//EX//DTD Doc//EN" "doc.dtd" [
+  <!ENTITY % pe "<!ELEMENT extra (#PCDATA)>">
+  %pe;
+  <!ELEMENT doc (a | b | c)*>
+  <!ELEMENT a (#PCDATA | b)*>
+  <!ELEMENT b EMPTY>
+  <!ELEMENT c ANY>
+  <!ATTLIST a
+    kind (one|two|three) "one"
+    ref  IDREF #IMPLIED
+    fix  CDATA #FIXED "v"
+    nt   NOTATION (gif|png) #IMPLIED>
+  <!ENTITY ext SYSTEM "ext.xml">
+  <!ENTITY img SYSTEM "img.gif" NDATA gif>
+  <!ENTITY text "a &lt; b &#38; c">
+  <!NOTATION gif PUBLIC "-//EX//GIF//EN">
+  <!NOTATION png SYSTEM "png">
+  <!-- comment -->
+  <?pi in subset?>
+]>
+<doc><a kind="two">x<b/></a><c/></doc>

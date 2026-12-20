@@ -1,0 +1,10 @@
+<root>
+  <a><![CDATA[]]></a>
+  <b><![CDATA[x]]]></b>
+  <c><![CDATA[]]]]></c>
+  <d><![CDATA[a]]b] ]> c]]></d>
+  <e><![CDATA[
+    multi
+    line <tag attr="v"> &amp; ]]>text after</e>
+  <f>closing ]] and ] brackets and ]]&gt; escaped</f>
+</root>

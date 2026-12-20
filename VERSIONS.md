@@ -1,6 +1,38 @@
 # VERSIONS.md — Grammar Manifest
 
-**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.24`**, which the moving tag `latest` follows (fork.13 to fork.24: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.25`**, which the moving tag `latest` follows (fork.13 to fork.25: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+
+## fork.25 — new zsh and XML/DTD grammars; Dart checked against the Dart analyzer; two Bash faults (2026-12-20, tag `v0.25.0-fork.25`)
+
+**Follow the newest release:** the tag `latest` always points at the newest fork tag; pin the fork tag for a fixed version.
+
+- **zsh (`tree-sitter-zsh`, new; crate `tree-sitter-zsh`, constant `LANGUAGE`).** Derived from this collection's
+  tree-sitter-bash (upstream `a06c2e4`), so every kind and field shared with Bash is the same; zsh-only syntax has its
+  own kinds: expansion flags, nested expansions, prefix operators and modifiers (`${(f)x}`, `${^a}`, `${x:t}`,
+  `${x:|y}`), unbraced subscripts and subscript flags (`$a[1,-1]`, `$a[(r)x]`), glob qualifiers and flags (`*(.om[1])`,
+  `(#i)x`, `<1-10>`), `repeat`, `foreach`, `for x (…)`, short loop and `if` bodies, `case x {…}`, `always`, anonymous
+  functions, several function names, `&|` / `&!`, floats and `[#16]` in arithmetic, `=(cmd)`, `>!` / `>>|`. New kinds:
+  `always_statement`, `anonymous_function`, `call_expression`, `expansion_flags`, `glob_flags`, `glob_qualifiers`,
+  `modifier`, `output_base`, `repeat_statement`, `subscript_flags`. Public code: 2,450 of the 2,528 files `zsh -n`
+  accepts parse without error (96.9%). Known gaps are listed in its README. parser.c is 52 MB (24,366 states).
+- **XML (`tree-sitter-xml`, new; crate `tree-sitter-xml`, constants `LANGUAGE_XML` and `LANGUAGE_DTD`).** From
+  tree-sitter-grammars/tree-sitter-xml `5000ae8`, with 22 fixes: non-ASCII names, processing instructions, CDATA
+  edge cases in linear time, character and BOM rules, DTD entity values, notations, required attribute defaults,
+  IGNORE sections. On 36,406 local files, 35,707 of the 35,709 that xmllint accepts parse without error, and every
+  comparable tree agrees with expat. UTF-8 and UTF-16 are read natively; other encodings must be transcoded first.
+- **Dart (`tree-sitter-dart`).** Rebased onto upstream `0038280` (primary and concise constructors, record types need
+  a comma), then checked against the Dart analyzer (`parseString`): agreement on the SDK's `tests/language` rises from
+  96.40% to 99.98%, on 16,383 files of 16 public projects all but one agree. `<` after an expression opens type
+  arguments only where the analyzer does (`List<int>.filled(…)`, about 330 local calls, was a comparison); an arrow
+  body takes the whole cascade; patterns gain `logical_or_pattern`, `logical_and_pattern` and `relational_pattern`.
+  node-types: breaking changes listed in `tools/release-accepted-changes.txt`. Parse states 4,196 → 4,026.
+- **Bash (`tree-sitter-bash`), also in zsh.** A single-quoted part of a `=~` regex is literal up to its closing quote
+  (`[[ $l =~ '^  ([^ ]+) \(([^)]+)\)' ]]` gave a MISSING `]]`); redirections with no command may end with a
+  here-document (`>&2 <<-EOF`, `2>&1 <<EOF`). node-types unchanged; parse states 13,636 → 12,927.
+
+**Checks:** corpus tests, `cargo test`, generation from `grammar.js` byte for byte, `tree-sitter fuzz` with seeds 1, 2
+and 3, and local code under AddressSanitizer (Bash 3,000 files against fork.24: 0 regressions, 0 changed; zsh, XML
+and Dart: no crash, no finding).
 
 ## fork.24 — PHP template text inside its block; Batch variable parts and `for /f` commands; Bash here-document text; query fields on every child (2026-12-19, tag `v0.25.0-fork.24`)
 
