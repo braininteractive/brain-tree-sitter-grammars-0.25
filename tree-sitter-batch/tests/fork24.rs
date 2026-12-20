@@ -98,6 +98,27 @@ fn delayed_names_follow_the_caret_rule() {
 }
 
 #[test]
+fn percent_references_nest_in_delayed_references() {
+    let source = "echo !s:~%i%,%n%! !s:%a%=%b%! !%name%!\n";
+    let tree = parse(source);
+    let mut offsets = Vec::new();
+    find(tree.root_node(), "substring_offset", &mut offsets);
+    assert_eq!(offsets.len(), 1);
+    assert_eq!(&source[offsets[0].byte_range()], "%i%");
+    assert_eq!(offsets[0].named_child(0).unwrap().kind(), "variable");
+    assert_eq!(texts(source, "substring_length"), ["%n%"]);
+    assert_eq!(texts(source, "substitution_pattern"), ["%a%"]);
+    assert_eq!(texts(source, "substitution_replacement"), ["%b%"]);
+    let mut names = Vec::new();
+    find(tree.root_node(), "variable_name", &mut names);
+    let outer: Vec<_> = names.iter().filter(|n| n.named_child_count() > 0).collect();
+    assert_eq!(outer.len(), 1);
+    assert_eq!(&source[outer[0].byte_range()], "%name%");
+    // A delayed reference with no percent reference is unchanged.
+    assert!(texts("echo !s:~3,1!\n", "variable").is_empty());
+}
+
+#[test]
 fn parameters_share_the_number_node() {
     let source = "echo %1 %~1 %~dp0 %~$PATH:2\n";
     assert_eq!(texts(source, "parameter_number"), ["1", "1", "0", "2"]);

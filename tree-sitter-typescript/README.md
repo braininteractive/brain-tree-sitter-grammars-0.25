@@ -214,6 +214,14 @@
 > fork.22: `.ts` and `.tsx` 0 regressions, no tree changed. `tree-sitter fuzz` (seed 1, both parsers):
 > 0 failures.
 >
+> **fork.26 (the JavaScript fork's fork.26 fix):** an arrow function with a block body ends its statement
+> at a line break (`const f = () => {}` + line break + `/=+/.test(s)` is a regex call, `(a)` and
+> `[1].map(g)` new statements), as for tsc; see the JavaScript fork's README. The JavaScript fork's
+> in-free initializer of `for (var x = … in o)` is not taken: tsc rejects any initializer there (TS1189).
+> node-types unchanged. Parse states: typescript 8,014 → 8,044, tsx 8,228 → 8,258 (+0.4%). Real code,
+> 3,000-file samples against fork.25: `.ts` and `.tsx` 0 regressions, no tree changed; AddressSanitizer:
+> 0 findings. `tree-sitter fuzz` with seeds 1, 2 and 3, both parsers: 0 failures.
+>
 > **Known gaps** (snippets in `test/corpus_gaps/`, not read by the smoke test), all pre-existing
 > upstream, each < 0.03% of files: arbitrary expressions inside `@( ... )` (`@(list[0])`); a type
 > assertion in a destructuring target (`[a as T] = v`, 1 file); `export default abstract class {}`;

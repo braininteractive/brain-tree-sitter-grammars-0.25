@@ -209,7 +209,7 @@ enum TokenType {
 // A variable reference is verified as a whole, then handed out as a short plan
 // of tokens (delimiter, name, operation, ...). Each entry is a token type and
 // the number of characters it covers.
-#define REF_PLAN_MAX 8
+#define REF_PLAN_MAX 40
 
 typedef struct {
     uint32_t depth; // number of currently-open structural blocks
@@ -583,55 +583,111 @@ static void ref_shape_note(RefShape *shape, uint32_t idx, int32_t c) {
     }
 }
 
-static void plan_push(Scanner *s, enum TokenType tok, uint32_t len) {
-    s->plan_tok[s->plan_n] = (uint8_t)tok;
-    s->plan_len[s->plan_n] = (uint16_t)len;
-    s->plan_n++;
+// A plan under construction.
+typedef struct {
+    uint8_t n;
+    bool over; // more parts than the scanner can keep
+    uint8_t tok[REF_PLAN_MAX];
+    uint16_t len[REF_PLAN_MAX];
+} PlanBuf;
+
+// A percent reference inside a delayed one. Percent expansion runs first, so
+// `!s:~%i%,1!` has a reference in its offset. `start` and `len` count the
+// characters of the delayed text; `plan` holds the parts of the reference.
+#define NESTED_MAX 6
+typedef struct {
+    uint32_t start;
+    uint32_t len;
+    PlanBuf plan;
+} NestedRef;
+
+static void plan_push(PlanBuf *p, enum TokenType tok, uint32_t len) {
+    if (p->n >= REF_PLAN_MAX || len > 0xFFFF) {
+        p->over = true;
+        return;
+    }
+    p->tok[p->n] = (uint8_t)tok;
+    p->len[p->n] = (uint16_t)len;
+    p->n++;
+}
+
+// Hand a finished plan to the scanner.
+static void plan_install(Scanner *s, const PlanBuf *p) {
+    s->plan_n = p->n;
+    s->plan_i = 0;
+    memcpy(s->plan_tok, p->tok, p->n);
+    memcpy(s->plan_len, p->len, p->n * sizeof(uint16_t));
+}
+
+// The text part `tok` covering `len` characters from `start`, split around the
+// references nested in it.
+static void plan_text(PlanBuf *p, enum TokenType tok, uint32_t start,
+                      uint32_t len, const NestedRef *nest, uint32_t nest_n) {
+    uint32_t pos = start;
+    uint32_t end = start + len;
+    for (uint32_t k = 0; k < nest_n; k++) {
+        if (nest[k].start < start || nest[k].start >= end)
+            continue;
+        if (nest[k].start > pos)
+            plan_push(p, tok, nest[k].start - pos);
+        plan_push(p, REF_START, 0);
+        for (uint32_t e = 0; e < nest[k].plan.n; e++)
+            plan_push(p, (enum TokenType)nest[k].plan.tok[e],
+                      nest[k].plan.len[e]);
+        pos = nest[k].start + nest[k].len;
+    }
+    if (pos < end)
+        plan_push(p, tok, end - pos);
 }
 
 // Plan the parts of `%name...%` or `!name...!` whose `n` inner characters were
-// read. The delimiter is the first and the last part.
-static bool plan_variable(Scanner *s, const RefShape *shape, uint32_t n,
-                          int32_t delim) {
-    (void)delim;
+// read. The delimiter is the first and the last part. The references nested in
+// the text are planned inside the part that holds them.
+static bool plan_variable(PlanBuf *p, const RefShape *shape, uint32_t n,
+                          const NestedRef *nest, uint32_t nest_n) {
     if (n == 0)
         return false;
-    s->plan_n = 0;
-    s->plan_i = 0;
-    plan_push(s, REF_DELIM, 1);
+    p->n = 0;
+    p->over = false;
+    plan_push(p, REF_DELIM, 1);
     if (shape->colon > 0 && shape->tilde) {
         uint32_t offset_start = (uint32_t)shape->colon + 2;
-        plan_push(s, REF_NAME, (uint32_t)shape->colon);
-        plan_push(s, REF_MOD_SUBSTRING, 2);
+        plan_text(p, REF_NAME, 0, (uint32_t)shape->colon, nest, nest_n);
+        plan_push(p, REF_MOD_SUBSTRING, 2);
         uint32_t end = shape->comma >= 0 ? (uint32_t)shape->comma : n;
         if (end > offset_start)
-            plan_push(s, REF_PART_A, end - offset_start);
+            plan_text(p, REF_PART_A, offset_start, end - offset_start, nest,
+                      nest_n);
         if (shape->comma >= 0) {
-            plan_push(s, REF_SEP, 1);
+            plan_push(p, REF_SEP, 1);
             if (n > (uint32_t)shape->comma + 1)
-                plan_push(s, REF_PART_B, n - (uint32_t)shape->comma - 1);
+                plan_text(p, REF_PART_B, (uint32_t)shape->comma + 1,
+                          n - (uint32_t)shape->comma - 1, nest, nest_n);
         }
     } else if (shape->colon > 0 && shape->eq >= 0) {
-        plan_push(s, REF_NAME, (uint32_t)shape->colon);
-        plan_push(s, REF_MOD, 1);
+        plan_text(p, REF_NAME, 0, (uint32_t)shape->colon, nest, nest_n);
+        plan_push(p, REF_MOD, 1);
         if ((uint32_t)shape->eq > (uint32_t)shape->colon + 1)
-            plan_push(s, REF_PART_A,
-                      (uint32_t)shape->eq - (uint32_t)shape->colon - 1);
-        plan_push(s, REF_SEP, 1);
+            plan_text(p, REF_PART_A, (uint32_t)shape->colon + 1,
+                      (uint32_t)shape->eq - (uint32_t)shape->colon - 1, nest,
+                      nest_n);
+        plan_push(p, REF_SEP, 1);
         if (n > (uint32_t)shape->eq + 1)
-            plan_push(s, REF_PART_B, n - (uint32_t)shape->eq - 1);
+            plan_text(p, REF_PART_B, (uint32_t)shape->eq + 1,
+                      n - (uint32_t)shape->eq - 1, nest, nest_n);
     } else if (shape->colon > 0) {
         // A colon that starts neither a substring nor a replacement: cmd still
         // ends the name there, and the rest is a pattern with no replacement.
-        plan_push(s, REF_NAME, (uint32_t)shape->colon);
-        plan_push(s, REF_MOD, 1);
+        plan_text(p, REF_NAME, 0, (uint32_t)shape->colon, nest, nest_n);
+        plan_push(p, REF_MOD, 1);
         if (n > (uint32_t)shape->colon + 1)
-            plan_push(s, REF_PART_A, n - (uint32_t)shape->colon - 1);
+            plan_text(p, REF_PART_A, (uint32_t)shape->colon + 1,
+                      n - (uint32_t)shape->colon - 1, nest, nest_n);
     } else {
-        plan_push(s, REF_NAME, n);
+        plan_text(p, REF_NAME, 0, n, nest, nest_n);
     }
-    plan_push(s, REF_DELIM, 1);
-    return true;
+    plan_push(p, REF_DELIM, 1);
+    return !p->over;
 }
 
 // Emit the next planned part of a verified reference.
@@ -675,11 +731,11 @@ static bool scan_percent_ref(Scanner *s, TSLexer *lexer, uint32_t consumed) {
         consumed = 1;
     }
     int32_t c = lexer->lookahead;
+    PlanBuf plan = {0};
     if (consumed == 1 && c >= '0' && c <= '9') {
-        s->plan_n = 0;
-        s->plan_i = 0;
-        plan_push(s, REF_DELIM, 1);
-        plan_push(s, REF_NUMBER, 1);
+        plan_push(&plan, REF_DELIM, 1);
+        plan_push(&plan, REF_NUMBER, 1);
+        plan_install(s, &plan);
         lexer->result_symbol = REF_START;
         return true;
     }
@@ -709,13 +765,12 @@ static bool scan_percent_ref(Scanner *s, TSLexer *lexer, uint32_t consumed) {
         if (lexer->lookahead < '0' || lexer->lookahead > '9' ||
             len > 0xFFFF || search > 0xFFFF)
             return false;
-        s->plan_n = 0;
-        s->plan_i = 0;
-        plan_push(s, REF_DELIM, 1);
-        plan_push(s, REF_MOD, len);
+        plan_push(&plan, REF_DELIM, 1);
+        plan_push(&plan, REF_MOD, len);
         if (search > 0)
-            plan_push(s, REF_PATH, search);
-        plan_push(s, REF_NUMBER, 1);
+            plan_push(&plan, REF_PATH, search);
+        plan_push(&plan, REF_NUMBER, 1);
+        plan_install(s, &plan);
         lexer->result_symbol = REF_START;
         return true;
     }
@@ -732,11 +787,129 @@ static bool scan_percent_ref(Scanner *s, TSLexer *lexer, uint32_t consumed) {
         lexer->advance(lexer, false);
         idx++;
     }
-    if (lexer->eof(lexer) || !plan_variable(s, &shape, idx, '%'))
+    if (lexer->eof(lexer) || !plan_variable(&plan, &shape, idx, NULL, 0))
         return false;
+    plan_install(s, &plan);
     lexer->result_symbol = REF_START;
     return true;
 }
+
+// The percent reference that starts at `text[i]`, if one does: its length, and
+// its parts in `out`. The reading is the one `scan_percent_ref` makes of text
+// the lexer reads.
+static uint32_t nested_ref_at(const int32_t *text, uint32_t n, uint32_t i,
+                              PlanBuf *out) {
+    out->n = 0;
+    out->over = false;
+    if (i + 1 >= n)
+        return 0;
+    int32_t c = text[i + 1];
+    if (c >= '0' && c <= '9') {
+        plan_push(out, REF_DELIM, 1);
+        plan_push(out, REF_NUMBER, 1);
+        return 2;
+    }
+    if (c == '~') {
+        uint32_t j = i + 2;
+        uint32_t len = 1;
+        while (j < n && is_tilde_modifier(text[j])) {
+            j++;
+            len++;
+        }
+        uint32_t search = 0;
+        if (j < n && text[j] == '$') {
+            j++;
+            search = 1;
+            uint32_t name = 0;
+            while (j < n && text[j] != ':') {
+                j++;
+                search++;
+                name++;
+            }
+            if (name == 0 || j >= n)
+                return 0;
+            j++;
+            search++;
+        }
+        if (j >= n || text[j] < '0' || text[j] > '9')
+            return 0;
+        plan_push(out, REF_DELIM, 1);
+        plan_push(out, REF_MOD, len);
+        if (search > 0)
+            plan_push(out, REF_PATH, search);
+        plan_push(out, REF_NUMBER, 1);
+        return out->over ? 0 : j + 1 - i;
+    }
+    if (c == '%' || c == '*')
+        return 0;
+    RefShape shape = {.colon = -1, .eq = -1, .comma = -1};
+    uint32_t k = i + 1;
+    while (k < n && text[k] != '%') {
+        ref_shape_note(&shape, k - i - 1, text[k]);
+        k++;
+    }
+    if (k >= n || !plan_variable(out, &shape, k - i - 1, NULL, 0))
+        return 0;
+    return k + 1 - i;
+}
+
+// Plan a delayed reference from its `n` characters of text. `gone` marks the
+// ones that are not part of the expansion: the caret that cmd removed, and the
+// line break it escapes.
+static bool plan_delayed(PlanBuf *out, const int32_t *text,
+                         const uint8_t *gone, uint32_t n) {
+    RefShape shape = {.colon = -1, .eq = -1, .comma = -1};
+    NestedRef nest[NESTED_MAX];
+    uint32_t nest_n = 0;
+    // cmd removes an unquoted caret before delayed expansion runs, so the
+    // character after it is an ordinary one for the reference. A caret that
+    // is left, from `^^`, escapes the character after it in the expansion.
+    bool escaped = false;
+    for (uint32_t i = 0; i < n; i++) {
+        if (gone[i])
+            continue;
+        int32_t c = text[i];
+        if (c == '%') {
+            if (i + 1 < n && text[i + 1] == '%') {
+                // A doubled percent sign is one literal percent sign.
+                ref_shape_note(&shape, i, c);
+                ref_shape_note(&shape, i + 1, c);
+                i++;
+                continue;
+            }
+            PlanBuf scratch;
+            PlanBuf *into = nest_n < NESTED_MAX ? &nest[nest_n].plan : &scratch;
+            uint32_t len = nested_ref_at(text, n, i, into);
+            if (len > 0) {
+                if (nest_n >= NESTED_MAX)
+                    return false;
+                nest[nest_n].start = i;
+                nest[nest_n].len = len;
+                nest_n++;
+                escaped = false;
+                ref_shape_note(&shape, i, 'x');
+                i += len - 1;
+                continue;
+            }
+        }
+        if (escaped)
+            escaped = false;
+        else if (c == '^')
+            escaped = true;
+        else
+            ref_shape_note(&shape, i, c);
+    }
+    return plan_variable(out, &shape, n, nest, nest_n);
+}
+
+#define DELAYED_TEXT_MAX 4096
+#define DELAYED_NOTE(ch, flag)                                                 \
+    do {                                                                       \
+        if (idx < DELAYED_TEXT_MAX) {                                          \
+            text[idx] = (ch);                                                  \
+            gone[idx] = (flag);                                                \
+        }                                                                      \
+    } while (0)
 
 static bool scan_delayed_variable(Scanner *s, TSLexer *lexer, bool quoted,
                                   bool set_context,
@@ -750,12 +923,10 @@ static bool scan_delayed_variable(Scanner *s, TSLexer *lexer, bool quoted,
     lexer->mark_end(lexer);
     lexer->advance(lexer, false);
     bool has_content = false;
-    RefShape shape = {.colon = -1, .eq = -1, .comma = -1};
+    // The text of the reference, kept to plan it when the closing bang comes.
+    int32_t text[DELAYED_TEXT_MAX];
+    uint8_t gone[DELAYED_TEXT_MAX];
     uint32_t idx = 0;
-    // cmd removes an unquoted caret before delayed expansion runs, so the
-    // character after it is an ordinary one for the reference. A caret that
-    // is left, from `^^`, escapes the character after it in the expansion.
-    bool escaped = false;
     while (!lexer->eof(lexer)) {
         int32_t c = lexer->lookahead;
         if (c == '\r' || c == '\n')
@@ -797,8 +968,10 @@ static bool scan_delayed_variable(Scanner *s, TSLexer *lexer, bool quoted,
             }
             if (set_context)
                 s->set_in_quote = quoted;
-            if (split_ok && !saw_quote && idx <= 0xFFFF &&
-                plan_variable(s, &shape, idx, '!')) {
+            PlanBuf plan = {0};
+            if (split_ok && !saw_quote && idx <= DELAYED_TEXT_MAX &&
+                plan_delayed(&plan, text, gone, idx)) {
+                plan_install(s, &plan);
                 lexer->result_symbol = DELAYED_START;
                 return true;
             }
@@ -813,6 +986,7 @@ static bool scan_delayed_variable(Scanner *s, TSLexer *lexer, bool quoted,
             quoted = !quoted;
             has_content = true;
             lexer->advance(lexer, false);
+            DELAYED_NOTE(c, 0);
             idx++;
             continue;
         }
@@ -822,15 +996,18 @@ static bool scan_delayed_variable(Scanner *s, TSLexer *lexer, bool quoted,
                 return false;
             if (c == '^') {
                 lexer->advance(lexer, false);
+                DELAYED_NOTE(c, 1);
                 idx++;
                 if (lexer->lookahead == '\r') {
                     lexer->advance(lexer, false);
+                    DELAYED_NOTE('\r', 1);
                     idx++;
                     if (lexer->lookahead != '\n')
                         return false;
                 }
                 if (lexer->lookahead == '\n') {
                     lexer->advance(lexer, false);
+                    DELAYED_NOTE('\n', 1);
                     idx++;
                 }
                 if (lexer->eof(lexer))
@@ -838,14 +1015,9 @@ static bool scan_delayed_variable(Scanner *s, TSLexer *lexer, bool quoted,
                 c = lexer->lookahead;
             }
         }
-        if (escaped)
-            escaped = false;
-        else if (c == '^')
-            escaped = true;
-        else
-            ref_shape_note(&shape, idx, c);
         has_content = true;
         lexer->advance(lexer, false);
+        DELAYED_NOTE(c, 0);
         idx++;
     }
     return false;

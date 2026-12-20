@@ -121,6 +121,13 @@
 > four Rust tests that collect `variable_name`. Cases: `test/corpus/fork24-additions.txt`,
 > `tests/fork24.rs`, smoke file 16. Local corpus against fork.23: 0 regressions; every tree differs
 > only by these nodes (1,580 of 1,585 clean).
+> **fork.26 (percent references inside a delayed one):** cmd expands `%...%` before `!...!`, so in
+> `!s:~%i%,1!`, `!s:~%i%,%n%!`, `!s:%a%=%b%!` and `!%name%!` each `%i%` is a `variable` (or `parameter`,
+> `parameter_tilde`) node inside the `substring_offset`, `substring_length`, `substitution_pattern`,
+> `substitution_replacement` or `variable_name` that holds it, between the text of that part. A
+> reference with no percent reference inside, and `%s:~%i%%`, are as before. node-types: additive
+> (those five kinds gain the three reference kinds as children). Parse table 4,222 → 4,279 states
+> (+1.4%). Cases: `test/corpus/fork26-additions.txt`.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves.
 

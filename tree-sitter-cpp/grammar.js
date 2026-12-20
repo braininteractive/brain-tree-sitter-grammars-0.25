@@ -296,6 +296,57 @@ module.exports = grammar(C, {
 
     type_descriptor: (_, original) => prec.right(original),
 
+    // Fork addition (fork.26): in an alias declaration and a template argument, where only a type can
+    // stand, an annotation macro may end a pointer (`using p = const int* NN;`,
+    // `using f = int (*NN)(int);`, `box<const int* NN>`), as clang reads such a macro: nothing there
+    // can be a name. Not in casts, `sizeof` or compound literals: there a parenthesized type competes
+    // with a parameter list (`f(T* x) {`), and the extra readings crowd the right one out of long
+    // declarations. Parameters and members keep the name reading (`void f(int *p)`).
+    _type_only_descriptor: $ => prec.right(seq(
+      repeat($.type_qualifier),
+      field('type', $.type_specifier),
+      repeat($.type_qualifier),
+      field('declarator', optional($._type_descriptor_declarator)),
+    )),
+
+    _type_descriptor_declarator: $ => prec.right(choice(
+      $._abstract_declarator,
+      alias($._abstract_macro_pointer_declarator, $.abstract_pointer_declarator),
+      alias($._abstract_macro_parenthesized_declarator, $.abstract_parenthesized_declarator),
+      alias($._abstract_macro_function_declarator, $.abstract_function_declarator),
+      alias($._abstract_macro_array_declarator, $.abstract_array_declarator),
+    )),
+
+    // `* NN` ending the declarator: the macro stands where a qualifier does, and any other reading
+    // wins over it. A declarator after the macro is an `abstract_macro_declarator` (`* NN (*)[2]`).
+    _abstract_macro_pointer_declarator: $ => prec.dynamic(-3, prec.right(seq(
+      '*',
+      repeat($.ms_pointer_modifier),
+      repeat($.type_qualifier),
+      alias($._macro_modifier_name, $.macro_modifier),
+      repeat($.type_qualifier),
+    ))),
+
+    _abstract_macro_parenthesized_declarator: $ => prec(1, seq(
+      '(',
+      optional($.ms_call_modifier),
+      alias($._abstract_macro_pointer_declarator, $.abstract_pointer_declarator),
+      ')',
+    )),
+
+    _abstract_macro_function_declarator: $ => seq(
+      field('declarator', alias($._abstract_macro_parenthesized_declarator, $.abstract_parenthesized_declarator)),
+      $._function_declarator_seq,
+    ),
+
+    _abstract_macro_array_declarator: $ => prec(1, seq(
+      field('declarator', alias($._abstract_macro_parenthesized_declarator, $.abstract_parenthesized_declarator)),
+      '[',
+      repeat(choice($.type_qualifier, 'static')),
+      field('size', optional(choice($.expression, '*'))),
+      ']',
+    )),
+
     attribute: ($, original) => seq(
       optional(seq('using', field('namespace', $.identifier), ':')),
       ...original.members,
@@ -1127,7 +1178,7 @@ module.exports = grammar(C, {
     template_argument_list: $ => seq(
       '<',
       commaSep(choice(
-        prec.dynamic(3, $.type_descriptor),
+        prec.dynamic(3, alias($._type_only_descriptor, $.type_descriptor)),
         prec.dynamic(2, alias($.type_parameter_pack_expansion, $.parameter_pack_expansion)),
         prec.dynamic(1, $.expression),
       )),
@@ -1196,7 +1247,7 @@ module.exports = grammar(C, {
       // fork: also annotation macros, `using T ABSL_DEPRECATED("x") = int;`
       repeat(choice($.attribute_declaration, $.macro_modifier)),
       '=',
-      field('type', $.type_descriptor),
+      field('type', alias($._type_only_descriptor, $.type_descriptor)),
       ';',
     ),
 

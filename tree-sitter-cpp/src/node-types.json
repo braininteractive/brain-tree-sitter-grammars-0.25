@@ -672,6 +672,10 @@
       "required": false,
       "types": [
         {
+          "type": "macro_modifier",
+          "named": true
+        },
+        {
           "type": "ms_pointer_modifier",
           "named": true
         },

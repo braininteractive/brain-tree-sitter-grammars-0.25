@@ -6706,7 +6706,7 @@
             "type": "ALIAS",
             "content": {
               "type": "SYMBOL",
-              "name": "_ref_name"
+              "name": "_ref_name_parts"
             },
             "named": true,
             "value": "variable_name"
@@ -6775,7 +6775,7 @@
             "type": "ALIAS",
             "content": {
               "type": "SYMBOL",
-              "name": "_ref_name"
+              "name": "_ref_name_parts"
             },
             "named": true,
             "value": "variable_name"
@@ -6807,6 +6807,71 @@
           "value": "!"
         }
       ]
+    },
+    "_nested_reference": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "variable"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "parameter"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "parameter_tilde"
+        }
+      ]
+    },
+    "_ref_name_parts": {
+      "type": "REPEAT1",
+      "content": {
+        "type": "CHOICE",
+        "members": [
+          {
+            "type": "SYMBOL",
+            "name": "_ref_name"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "_nested_reference"
+          }
+        ]
+      }
+    },
+    "_ref_part_a_parts": {
+      "type": "REPEAT1",
+      "content": {
+        "type": "CHOICE",
+        "members": [
+          {
+            "type": "SYMBOL",
+            "name": "_ref_part_a"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "_nested_reference"
+          }
+        ]
+      }
+    },
+    "_ref_part_b_parts": {
+      "type": "REPEAT1",
+      "content": {
+        "type": "CHOICE",
+        "members": [
+          {
+            "type": "SYMBOL",
+            "name": "_ref_part_b"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "_nested_reference"
+          }
+        ]
+      }
     },
     "_reference_operation": {
       "type": "CHOICE",
@@ -6843,7 +6908,7 @@
                 "type": "ALIAS",
                 "content": {
                   "type": "SYMBOL",
-                  "name": "_ref_part_a"
+                  "name": "_ref_part_a_parts"
                 },
                 "named": true,
                 "value": "substitution_pattern"
@@ -6879,7 +6944,7 @@
                         "type": "ALIAS",
                         "content": {
                           "type": "SYMBOL",
-                          "name": "_ref_part_b"
+                          "name": "_ref_part_b_parts"
                         },
                         "named": true,
                         "value": "substitution_replacement"
@@ -6921,7 +6986,7 @@
                 "type": "ALIAS",
                 "content": {
                   "type": "SYMBOL",
-                  "name": "_ref_part_a"
+                  "name": "_ref_part_a_parts"
                 },
                 "named": true,
                 "value": "substring_offset"
@@ -6957,7 +7022,7 @@
                         "type": "ALIAS",
                         "content": {
                           "type": "SYMBOL",
-                          "name": "_ref_part_b"
+                          "name": "_ref_part_b_parts"
                         },
                         "named": true,
                         "value": "substring_length"

@@ -202,9 +202,13 @@ field, a `parameter_number`; `parameter_tilde` also has `modifiers`
 (`parameter_modifiers`: the tilde and its letters) and, for a path search,
 `search` (`parameter_search`: `$PATH:`). `%*`, loop variables and `%%` have no
 children. The scanner reads the whole reference before it starts it, so a lone
-percent sign is text, and hands out the parts. An expansion inside a delayed
-reference's operation (`!s:~%i%,1!`) is part of that text, not a node. A delayed
-reference whose text holds a quote
+percent sign is text, and hands out the parts. Percent expansion runs before
+delayed expansion, so a delayed reference can hold percent references (`!s:~%i%,1!`,
+`!%name%!`): each is a `variable`, `parameter` or `parameter_tilde` child of the part
+that holds it (`variable_name`, `substitution_pattern`, `substitution_replacement`,
+`substring_offset`, `substring_length`), between that part's text. The reference is opaque to
+the delayed one's own colon, equals sign and comma. At most six are nested; more leave the
+delayed reference without children. A delayed reference whose text holds a quote
 keeps the quote-splitting described above and has no children.
 
 Delayed references cannot hide active outer operators. A reference that would

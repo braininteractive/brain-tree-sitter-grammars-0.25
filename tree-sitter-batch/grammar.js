@@ -1833,7 +1833,7 @@ module.exports = grammar({
       seq(
         $._ref_start,
         alias($._ref_delim, '%'),
-        field('name', alias($._ref_name, $.variable_name)),
+        field('name', alias($._ref_name_parts, $.variable_name)),
         optional(field('operation', $._reference_operation)),
         alias($._ref_delim, '%'),
       ),
@@ -1845,10 +1845,21 @@ module.exports = grammar({
       seq(
         $._delayed_start,
         alias($._ref_delim, '!'),
-        field('name', alias($._ref_name, $.variable_name)),
+        field('name', alias($._ref_name_parts, $.variable_name)),
         optional(field('operation', $._reference_operation)),
         alias($._ref_delim, '!'),
       ),
+    // Percent expansion runs before delayed expansion, so the text of a
+    // delayed reference can hold percent references: `!s:~%i%,1!`. The scanner
+    // plans each of them inside the part that holds it.
+    _nested_reference: ($) =>
+      choice($.variable, $.parameter, $.parameter_tilde),
+    _ref_name_parts: ($) =>
+      repeat1(choice($._ref_name, $._nested_reference)),
+    _ref_part_a_parts: ($) =>
+      repeat1(choice($._ref_part_a, $._nested_reference)),
+    _ref_part_b_parts: ($) =>
+      repeat1(choice($._ref_part_b, $._nested_reference)),
     _reference_operation: ($) =>
       choice($.variable_substitution, $.variable_substring),
     // `:pattern=replacement`; either part may be empty, and the pattern may
@@ -1858,7 +1869,7 @@ module.exports = grammar({
       seq(
         alias($._ref_mod, ':'),
         optional(
-          field('pattern', alias($._ref_part_a, $.substitution_pattern)),
+          field('pattern', alias($._ref_part_a_parts, $.substitution_pattern)),
         ),
         optional(
           seq(
@@ -1866,7 +1877,7 @@ module.exports = grammar({
             optional(
               field(
                 'replacement',
-                alias($._ref_part_b, $.substitution_replacement),
+                alias($._ref_part_b_parts, $.substitution_replacement),
               ),
             ),
           ),
@@ -1876,12 +1887,12 @@ module.exports = grammar({
     variable_substring: ($) =>
       seq(
         alias($._ref_mod_substring, ':~'),
-        optional(field('offset', alias($._ref_part_a, $.substring_offset))),
+        optional(field('offset', alias($._ref_part_a_parts, $.substring_offset))),
         optional(
           seq(
             alias($._ref_sep, ','),
             optional(
-              field('length', alias($._ref_part_b, $.substring_length)),
+              field('length', alias($._ref_part_b_parts, $.substring_length)),
             ),
           ),
         ),

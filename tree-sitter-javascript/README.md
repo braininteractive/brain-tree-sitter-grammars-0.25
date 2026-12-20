@@ -171,6 +171,26 @@
 > as `(switch_case body: (_) @b)` now matches every one (runtimes up to 0.27 stop at the first child
 > under a field on a hidden rule; tree-sitter#6042 fixes it on master). node-types: unchanged. Test:
 > `tests/field_query.rs`. Parse states 2,360 → 2,362.
+>
+> **fork.26 (reported cases):**
+> 1. An arrow function with a block body ends its statement at a line break: an arrow function is an
+>    AssignmentExpression, which no operator, call, member access or template can continue, so after
+>    `() => {}` a line break and anything but `,` `)` `]` `:` `;` `}` start the next statement
+>    (`const f = () => {}` + line break + `/=+/.test(s)` is a regex call; `(a)` and `[1].map(g)` are new
+>    statements). Upstream took `/=` for an assignment (ERROR) and a regex for two divisions. The scanner
+>    produces an empty `_arrow_body_end` there and then the semicolon; the decision is kept in the
+>    serialized scanner state, so an arrow function reused by an incremental parse still ends the
+>    statement.
+> 2. The initializer of `for (var x = … in o)` (Annex B.3.5) is an AssignmentExpression[~In]: an `in`
+>    at its top level ends it, so `for (var x = y = z in q)`, `a || b`, `a ? b : c` and `y += z` there
+>    initialize `x` (they were ERRORs). The in-free rules (`_expression_no_in` and its forms) keep the
+>    usual node names; both readings of `for (var x = …` are kept until the `;` or the `in`. Not yet: an
+>    arrow function as that initializer (`for (var x = () => 1 in q)`).
+>
+> node-types: `for_in_statement.value` lists the members of `expression` one by one (the same kinds).
+> Cases: `test/corpus/semicolon_insertion.txt` and `test/corpus/statements.txt` "(fork.26)". Real code,
+> 3,000-file sample against fork.25: 0 regressions, 0 changed; AddressSanitizer: 0 findings.
+> `tree-sitter fuzz` with seeds 1, 2 and 3: 0 failures. Parse states 2,362 → 2,451 (+3.8%).
 
 # tree-sitter-javascript
 

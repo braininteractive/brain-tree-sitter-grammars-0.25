@@ -300,3 +300,74 @@ static ElfW(Addr) base;
       type: (type_descriptor
         type: (type_identifier)))
     declarator: (identifier)))
+
+================================================================================
+Annotation macro ending a pointer where only a type can stand (fork.26)
+================================================================================
+
+template <class T> struct box {};
+using ptr_t = const int* NN;
+using fn_t = int (*NN)(int);
+box<const int* NN> b;
+void f(const char *NN);
+box<A * B> d;
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (template_declaration
+    parameters: (template_parameter_list
+      (type_parameter_declaration
+        (type_identifier)))
+    (struct_specifier
+      name: (type_identifier)
+      body: (field_declaration_list)))
+  (alias_declaration
+    name: (type_identifier)
+    type: (type_descriptor
+      (type_qualifier)
+      type: (primitive_type)
+      declarator: (abstract_pointer_declarator
+        (macro_modifier
+          name: (identifier)))))
+  (alias_declaration
+    name: (type_identifier)
+    type: (type_descriptor
+      type: (primitive_type)
+      declarator: (abstract_function_declarator
+        declarator: (abstract_parenthesized_declarator
+          (abstract_pointer_declarator
+            (macro_modifier
+              name: (identifier))))
+        parameters: (parameter_list
+          (parameter_declaration
+            type: (primitive_type))))))
+  (declaration
+    type: (template_type
+      name: (type_identifier)
+      arguments: (template_argument_list
+        (type_descriptor
+          (type_qualifier)
+          type: (primitive_type)
+          declarator: (abstract_pointer_declarator
+            (macro_modifier
+              name: (identifier))))))
+    declarator: (identifier))
+  (declaration
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          (type_qualifier)
+          type: (primitive_type)
+          declarator: (pointer_declarator
+            declarator: (identifier))))))
+  (declaration
+    type: (template_type
+      name: (type_identifier)
+      arguments: (template_argument_list
+        (binary_expression
+          left: (identifier)
+          right: (identifier))))
+    declarator: (identifier)))

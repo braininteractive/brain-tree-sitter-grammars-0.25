@@ -1,6 +1,7 @@
 #include "tree_sitter/parser.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <wctype.h>
 
 enum TokenType {
@@ -20,15 +21,33 @@ enum TokenType {
     LET_BINDING,
     FIELD_NAME_END,
     PROPERTY_NAME_FOLLOWS,
+    ARROW_BODY_END,
 };
 
-void *tree_sitter_javascript_external_scanner_create() { return NULL; }
+// Fork addition (fork.26): set when `ARROW_BODY_END` is produced; the next call then inserts the
+// semicolon that ends the statement. It is part of the serialized state, so after an arrow
+// function reused by an incremental parse the decision taken at its end still applies.
+typedef struct {
+    bool semicolon_pending;
+} Scanner;
 
-void tree_sitter_javascript_external_scanner_destroy(void *p) {}
+void *tree_sitter_javascript_external_scanner_create() { return calloc(1, sizeof(Scanner)); }
 
-unsigned tree_sitter_javascript_external_scanner_serialize(void *payload, char *buffer) { return 0; }
+void tree_sitter_javascript_external_scanner_destroy(void *p) { free(p); }
 
-void tree_sitter_javascript_external_scanner_deserialize(void *p, const char *b, unsigned n) {}
+unsigned tree_sitter_javascript_external_scanner_serialize(void *payload, char *buffer) {
+    Scanner *scanner = (Scanner *)payload;
+    if (!scanner->semicolon_pending) {
+        return 0;
+    }
+    buffer[0] = 1;
+    return 1;
+}
+
+void tree_sitter_javascript_external_scanner_deserialize(void *payload, const char *buffer, unsigned length) {
+    Scanner *scanner = (Scanner *)payload;
+    scanner->semicolon_pending = length > 0 && buffer[0] == 1;
+}
 
 static inline void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
 
@@ -197,6 +216,7 @@ typedef struct {
     bool let_binding;      // right after the `let` of a declaration
     bool field_name_end;   // right after the name of a class field (fork.23)
     bool property_name_follows; // where a property name may start (fork.23)
+    bool arrow_body_end;   // right after the block body of an arrow function (fork.26)
 } AsiContext;
 
 // Fork addition (fork.21): the decision after a `/` that opens no comment, at the start of the
@@ -205,6 +225,11 @@ static bool regex_or_division_on_next_line(TSLexer *lexer, bool bracket_ends_sta
     // `await /=/g`: the operand of `await`, a regex (`/=` would make `await` a name).
     if (context->await_operand && lexer->lookahead == '=') {
         lexer->result_symbol = AWAIT_OPERAND;
+        return true;
+    }
+    // After the block body of an arrow function, a regex at the start of the next statement.
+    if (context->arrow_body_end) {
+        lexer->result_symbol = ARROW_BODY_END;
         return true;
     }
     // A division, or a regex at the start of the next statement.
@@ -294,6 +319,27 @@ static bool scan_automatic_semicolon(TSLexer *lexer, bool comment_condition, boo
     if (scan_whitespace_and_comments(lexer, scanned_comment, true, NULL) == REJECT) {
         // A `/` that opens no comment: a division, or a regex at the start of the next statement.
         return regex_or_division_on_next_line(lexer, bracket_ends_statement, context);
+    }
+
+    // Fork addition (fork.26): an arrow function is an AssignmentExpression, which no operator, call,
+    // member access or template can continue; after its block body only `,` `)` `]` `:` `;` `}` can
+    // follow. A line break then anything else ends the statement (ECMAScript 12.10.1), so the next
+    // line starts a statement (`() => {}` + line break + `/=+/.test(s)`, `(a)`, `[1].map(f)`).
+    // The empty `ARROW_BODY_END` closes the arrow function, and the next call inserts the semicolon.
+    if (context->arrow_body_end) {
+        switch (lexer->lookahead) {
+            case ',':
+            case ')':
+            case ']':
+            case ':':
+            case ';':
+            case '}':
+            case 0:
+                break;
+            default:
+                lexer->result_symbol = ARROW_BODY_END;
+                return true;
+        }
     }
 
     // After `await` (an operator in modules and async functions), its operand may start on the
@@ -679,6 +725,15 @@ static bool scan_jsx_text(TSLexer *lexer) {
 }
 
 bool tree_sitter_javascript_external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
+    Scanner *scanner = (Scanner *)payload;
+    bool semicolon_pending = scanner->semicolon_pending;
+    scanner->semicolon_pending = false;
+    if (semicolon_pending && valid_symbols[AUTOMATIC_SEMICOLON]) {
+        lexer->mark_end(lexer);
+        lexer->result_symbol = AUTOMATIC_SEMICOLON;
+        return true;
+    }
+
     // Inside a string literal (only one of the two is valid; both are during error recovery).
     if (valid_symbols[DOUBLE_STRING_FRAGMENT] != valid_symbols[SINGLE_STRING_FRAGMENT]) {
         return valid_symbols[DOUBLE_STRING_FRAGMENT] ? scan_string_fragment(lexer, '"', DOUBLE_STRING_FRAGMENT)
@@ -704,11 +759,15 @@ bool tree_sitter_javascript_external_scanner_scan(void *payload, TSLexer *lexer,
             .let_binding = valid_symbols[LET_BINDING],
             .field_name_end = valid_symbols[FIELD_NAME_END],
             .property_name_follows = valid_symbols[PROPERTY_NAME_FOLLOWS],
+            .arrow_body_end = valid_symbols[ARROW_BODY_END],
         };
         bool ret = scan_automatic_semicolon(
             lexer, !valid_symbols[LOGICAL_OR],
             valid_symbols[AUTOMATIC_SEMICOLON_BEFORE_BRACKET] && !valid_symbols[LOGICAL_OR], &context,
             &scanned_comment);
+        if (ret && lexer->result_symbol == ARROW_BODY_END) {
+            scanner->semicolon_pending = true;
+        }
         if (!ret && !scanned_comment && valid_symbols[TERNARY_QMARK] && lexer->lookahead == '?') {
             return scan_ternary_qmark(lexer);
         }

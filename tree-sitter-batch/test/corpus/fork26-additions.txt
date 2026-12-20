@@ -1,0 +1,256 @@
+=======================================
+percent reference in a substring offset
+=======================================
+
+echo !s:~%i%,1!
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)
+        operation: (variable_substring
+          offset: (substring_offset
+            (variable
+              name: (variable_name)))
+          length: (substring_length))))))
+
+===================================================
+percent references in a substring offset and length
+===================================================
+
+echo !s:~%i%,%n%!
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)
+        operation: (variable_substring
+          offset: (substring_offset
+            (variable
+              name: (variable_name)))
+          length: (substring_length
+            (variable
+              name: (variable_name))))))))
+
+====================================
+percent references in a substitution
+====================================
+
+echo !s:%a%=%b%!
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)
+        operation: (variable_substitution
+          pattern: (substitution_pattern
+            (variable
+              name: (variable_name)))
+          replacement: (substitution_replacement
+            (variable
+              name: (variable_name))))))))
+
+===================================
+percent reference as the whole name
+===================================
+
+echo !%name%!
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (delayed_variable
+        name: (variable_name
+          (variable
+            name: (variable_name)))))))
+
+=============================================
+percent reference inside a name and a pattern
+=============================================
+
+echo !a%x%b:%y:c=d%=e!
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (delayed_variable
+        name: (variable_name
+          (variable
+            name: (variable_name)))
+        operation: (variable_substitution
+          pattern: (substitution_pattern
+            (variable
+              name: (variable_name)
+              operation: (variable_substitution
+                pattern: (substitution_pattern)
+                replacement: (substitution_replacement))))
+          replacement: (substitution_replacement))))))
+
+=====================================
+parameters inside a delayed reference
+=====================================
+
+echo !%1! !s:~%~dp0,%2!
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (delayed_variable
+        name: (variable_name
+          (parameter
+            number: (parameter_number)))))
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)
+        operation: (variable_substring
+          offset: (substring_offset
+            (parameter_tilde
+              modifiers: (parameter_modifiers)
+              number: (parameter_number)))
+          length: (substring_length
+            (parameter
+              number: (parameter_number))))))))
+
+==========================================
+percent reference beside text in an offset
+==========================================
+
+echo !s:~1%i%,2!
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)
+        operation: (variable_substring
+          offset: (substring_offset
+            (variable
+              name: (variable_name)))
+          length: (substring_length))))))
+
+==========================================================
+delayed reference without a percent reference is as before
+==========================================================
+
+echo !s:~3,1! !a:b=c!
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)
+        operation: (variable_substring
+          offset: (substring_offset)
+          length: (substring_length))))
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)
+        operation: (variable_substitution
+          pattern: (substitution_pattern)
+          replacement: (substitution_replacement))))))
+
+========================================
+percent substring ends its own reference
+========================================
+
+echo %s:~%i%%
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (variable
+        name: (variable_name)
+        operation: (variable_substring))
+      (text)
+      (percent_literal))))
+
+===================================================
+unmatched percent stays text in a delayed reference
+===================================================
+
+echo !a%b! !a%%b!
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)))
+    argument: (argument
+      (delayed_variable
+        name: (variable_name)))))
+
+================================================
+delayed reference with percent references in SET
+================================================
+
+set a=!s:~%i%,1!
+
+---
+
+(program
+  (set_statement
+    (keyword)
+    (set_assignment
+      name: (variable_name)
+      value: (argument
+        (delayed_variable
+          name: (variable_name)
+          operation: (variable_substring
+            offset: (substring_offset
+              (variable
+                name: (variable_name)))
+            length: (substring_length)))))))
+
+=====================================================
+delayed reference with percent references in a string
+=====================================================
+
+echo "!s:~%i%,1!"
+
+---
+
+(program
+  (command
+    name: (command_name)
+    argument: (argument
+      (string
+        (delayed_variable
+          name: (variable_name)
+          operation: (variable_substring
+            offset: (substring_offset
+              (variable
+                name: (variable_name)))
+            length: (substring_length)))))))

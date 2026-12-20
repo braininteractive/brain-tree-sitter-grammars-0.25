@@ -307,3 +307,75 @@ b
     (statement_block))))
   (expression_statement
     (member_expression (identifier) (comment) (property_identifier))))
+
+================================================================================
+Arrow function with a block body ends the statement at a line break (fork.26)
+================================================================================
+
+const f = () => {}
+/=+/.test(s)
+x = () => {}
+(a)
+y = () => {}
+[1].map(g)
+z = () => a
+/ 2
+g(() => {}
+, 1)
+
+---
+
+(program
+  (lexical_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (arrow_function
+        parameters: (formal_parameters)
+        body: (statement_block))))
+  (expression_statement
+    (call_expression
+      function: (member_expression
+        object: (regex
+          pattern: (regex_pattern))
+        property: (property_identifier))
+      arguments: (arguments
+        (identifier))))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (arrow_function
+        parameters: (formal_parameters)
+        body: (statement_block))))
+  (expression_statement
+    (parenthesized_expression
+      (identifier)))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (arrow_function
+        parameters: (formal_parameters)
+        body: (statement_block))))
+  (expression_statement
+    (call_expression
+      function: (member_expression
+        object: (array
+          (number))
+        property: (property_identifier))
+      arguments: (arguments
+        (identifier))))
+  (expression_statement
+    (assignment_expression
+      left: (identifier)
+      right: (arrow_function
+        parameters: (formal_parameters)
+        body: (binary_expression
+          left: (identifier)
+          right: (number)))))
+  (expression_statement
+    (call_expression
+      function: (identifier)
+      arguments: (arguments
+        (arrow_function
+          parameters: (formal_parameters)
+          body: (statement_block))
+        (number)))))

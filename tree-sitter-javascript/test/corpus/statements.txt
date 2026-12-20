@@ -1462,3 +1462,45 @@ let x = { a: //  3
           (property_identifier)
           (comment)
           (number))))))
+
+================================================================================
+For-in with an in-free initializer (Annex B, fork.26)
+================================================================================
+
+for (var x = y = z in q);
+for (var x = a || b in q);
+for (var x = a ? b : c in q);
+for (var x = y += z in q);
+
+---
+
+(program
+  (for_in_statement
+    left: (identifier)
+    value: (assignment_expression
+      left: (identifier)
+      right: (identifier))
+    right: (identifier)
+    body: (empty_statement))
+  (for_in_statement
+    left: (identifier)
+    value: (binary_expression
+      left: (identifier)
+      right: (identifier))
+    right: (identifier)
+    body: (empty_statement))
+  (for_in_statement
+    left: (identifier)
+    value: (ternary_expression
+      condition: (identifier)
+      consequence: (identifier)
+      alternative: (identifier))
+    right: (identifier)
+    body: (empty_statement))
+  (for_in_statement
+    left: (identifier)
+    value: (augmented_assignment_expression
+      left: (identifier)
+      right: (identifier))
+    right: (identifier)
+    body: (empty_statement)))

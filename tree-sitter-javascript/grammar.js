@@ -8,6 +8,35 @@
 /// <reference types="tree-sitter-cli/dsl" />
 // @ts-check
 
+// Binary operators with their precedence and, for `**`, associativity.
+const BINARY_OPERATORS = [
+  ['&&', 'logical_and'],
+  ['||', 'logical_or'],
+  ['>>', 'binary_shift'],
+  ['>>>', 'binary_shift'],
+  ['<<', 'binary_shift'],
+  ['&', 'bitwise_and'],
+  ['^', 'bitwise_xor'],
+  ['|', 'bitwise_or'],
+  ['+', 'binary_plus'],
+  ['-', 'binary_plus'],
+  ['*', 'binary_times'],
+  ['/', 'binary_times'],
+  ['%', 'binary_times'],
+  ['**', 'binary_exp', 'right'],
+  ['<', 'binary_relation'],
+  ['<=', 'binary_relation'],
+  ['==', 'binary_equality'],
+  ['===', 'binary_equality'],
+  ['!=', 'binary_equality'],
+  ['!==', 'binary_equality'],
+  ['>=', 'binary_relation'],
+  ['>', 'binary_relation'],
+  ['??', 'ternary'],
+  ['instanceof', 'binary_relation'],
+  ['in', 'binary_relation'],
+];
+
 module.exports = grammar({
   name: 'javascript',
 
@@ -45,6 +74,10 @@ module.exports = grammar({
     // Never produced: valid where a property name may start, as after a class member's `static`,
     // `get` or `set`, which a name may follow on the next line (`static` + line break + `*a() {}`).
     $._property_name_follows,
+    // Produced (empty) right after the block body of an arrow function, when a line break and a
+    // token that cannot continue it follow: the scanner then inserts the semicolon that ends the
+    // statement (`() => {}` + line break + `/=+/.test(s)` starts a regex, not `/=`).
+    $._arrow_body_end,
   ],
 
   extras: $ => [
@@ -165,6 +198,7 @@ module.exports = grammar({
     [$.primary_expression, $.rest_pattern],
     [$.primary_expression, $.pattern],
     [$.primary_expression, $._for_header],
+    [$.expression, $._expression_no_in],
     [$.array, $.array_pattern],
     [$.object, $.object_pattern],
     [$.assignment_expression, $.pattern],
@@ -475,7 +509,7 @@ module.exports = grammar({
             alias('of', $.identifier),
             $._destructuring_pattern,
           )),
-          optional($._initializer),
+          optional($._initializer_no_in),
         ),
         seq(
           field('kind', choice('let', 'const')),
@@ -943,10 +977,11 @@ module.exports = grammar({
         seq('async', field('parameter', alias('of', $.identifier))),
       ),
       '=>',
-      field('body', choice(
-        $.expression,
-        $.statement_block,
-      )),
+      choice(
+        field('body', $.expression),
+        // Fork change (fork.26): see `_arrow_body_end`.
+        seq(field('body', $.statement_block), optional($._arrow_body_end)),
+      ),
     ),
 
     // Override
@@ -1045,6 +1080,63 @@ module.exports = grammar({
       field('value', $.expression),
     ),
 
+    // Fork addition (fork.26): the initializer of `for (var x = … in o)` (Annex B.3.5) is an
+    // AssignmentExpression[~In]: an `in` at its top level ends it and starts the for-in, so
+    // `for (var x = y = z in q)` initializes `x` with `y = z`, and `a || b` or `a ? b : c` may stand
+    // there too. These rules are the expression forms that can hold an `in` at their top level,
+    // without it; trees name them as usual.
+    _initializer_no_in: $ => seq(
+      '=',
+      field('value', $._expression_no_in),
+    ),
+
+    // `for (var x = a - 1;` and `for (var x = a - 1 in` share their start: both readings are kept
+    // (see `conflicts`) until the `;` or the `in`.
+    _expression_no_in: $ => choice(
+      $.primary_expression,
+      $._jsx_element,
+      alias($._assignment_expression_no_in, $.assignment_expression),
+      alias($._augmented_assignment_expression_no_in, $.augmented_assignment_expression),
+      $.await_expression,
+      $.unary_expression,
+      alias($._binary_expression_no_in, $.binary_expression),
+      alias($._ternary_expression_no_in, $.ternary_expression),
+      $.update_expression,
+      $.new_expression,
+      $.yield_expression,
+    ),
+
+    _assignment_expression_no_in: $ => prec.right('assign', seq(
+      field('left', choice($.parenthesized_expression, $._lhs_expression, $.call_expression)),
+      '=',
+      field('right', $._expression_no_in),
+    )),
+
+    _augmented_assignment_expression_no_in: $ => prec.right('assign', seq(
+      field('left', $._augmented_assignment_lhs),
+      field('operator', choice('+=', '-=', '*=', '/=', '%=', '^=', '&=', '|=', '>>=', '>>>=',
+        '<<=', '**=', '&&=', '||=', '??=')),
+      field('right', $._expression_no_in),
+    )),
+
+    _ternary_expression_no_in: $ => prec.right('ternary', seq(
+      field('condition', $._expression_no_in),
+      alias($._ternary_qmark, '?'),
+      field('consequence', $.expression),
+      ':',
+      field('alternative', $._expression_no_in),
+    )),
+
+    _binary_expression_no_in: $ => choice(
+      ...BINARY_OPERATORS.filter(([operator]) => operator !== 'in').map(([operator, precedence, associativity]) =>
+        (associativity === 'right' ? prec.right : prec.left)(precedence, seq(
+          field('left', $._expression_no_in),
+          field('operator', operator),
+          field('right', $._expression_no_in),
+        )),
+      ),
+    ),
+
     _destructuring_pattern: $ => choice(
       $.object_pattern,
       $.array_pattern,
@@ -1061,33 +1153,7 @@ module.exports = grammar({
     )),
 
     binary_expression: $ => choice(
-      ...[
-        ['&&', 'logical_and'],
-        ['||', 'logical_or'],
-        ['>>', 'binary_shift'],
-        ['>>>', 'binary_shift'],
-        ['<<', 'binary_shift'],
-        ['&', 'bitwise_and'],
-        ['^', 'bitwise_xor'],
-        ['|', 'bitwise_or'],
-        ['+', 'binary_plus'],
-        ['-', 'binary_plus'],
-        ['*', 'binary_times'],
-        ['/', 'binary_times'],
-        ['%', 'binary_times'],
-        ['**', 'binary_exp', 'right'],
-        ['<', 'binary_relation'],
-        ['<=', 'binary_relation'],
-        ['==', 'binary_equality'],
-        ['===', 'binary_equality'],
-        ['!=', 'binary_equality'],
-        ['!==', 'binary_equality'],
-        ['>=', 'binary_relation'],
-        ['>', 'binary_relation'],
-        ['??', 'ternary'],
-        ['instanceof', 'binary_relation'],
-        ['in', 'binary_relation'],
-      ].map(([operator, precedence, associativity]) =>
+      ...BINARY_OPERATORS.map(([operator, precedence, associativity]) =>
         (associativity === 'right' ? prec.right : prec.left)(precedence, seq(
           field('left', operator === 'in' ? choice($.expression, $.private_property_identifier) : $.expression),
           field('operator', operator),

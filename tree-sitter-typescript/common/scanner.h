@@ -1,5 +1,6 @@
 #include "tree_sitter/parser.h"
 
+#include <stdlib.h>
 #include <wctype.h>
 
 enum TokenType {
@@ -28,6 +29,9 @@ enum TokenType {
     // name (`?`, `!` or type) of a class field, and where a property name may start.
     FIELD_NAME_END,
     PROPERTY_NAME_FOLLOWS,
+    // Declared by the JavaScript grammar (fork.26 there): produced (empty) right after the block
+    // body of an arrow function, when a line break and a token that cannot continue it follow.
+    ARROW_BODY_END,
     FUNCTION_SIGNATURE_AUTOMATIC_SEMICOLON,
     ERROR_RECOVERY,
     LESS_THAN,
@@ -35,6 +39,31 @@ enum TokenType {
     // Zero-width, after a `>` comparison operator (see scan_comparison_line_break).
     COMPARISON_LINE_BREAK,
 };
+
+// Fork addition (fork.26, from the JavaScript fork): set when `ARROW_BODY_END` is produced; the next
+// call then inserts the semicolon that ends the statement. It is part of the serialized state, so
+// after an arrow function reused by an incremental parse the decision taken at its end still applies.
+typedef struct {
+    bool semicolon_pending;
+} Scanner;
+
+static inline void *scanner_create(void) { return calloc(1, sizeof(Scanner)); }
+
+static inline void scanner_destroy(void *payload) { free(payload); }
+
+static inline unsigned scanner_serialize(void *payload, char *buffer) {
+    Scanner *scanner = (Scanner *)payload;
+    if (!scanner->semicolon_pending) {
+        return 0;
+    }
+    buffer[0] = 1;
+    return 1;
+}
+
+static inline void scanner_deserialize(void *payload, const char *buffer, unsigned length) {
+    Scanner *scanner = (Scanner *)payload;
+    scanner->semicolon_pending = length > 0 && buffer[0] == 1;
+}
 
 static void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
 
@@ -138,6 +167,11 @@ static bool regex_or_division_on_next_line(TSLexer *lexer, const bool *valid_sym
         lexer->result_symbol = AWAIT_OPERAND;
         return true;
     }
+    // After the block body of an arrow function, a regex at the start of the next statement.
+    if (valid_symbols[ARROW_BODY_END] && valid_symbols[AUTOMATIC_SEMICOLON]) {
+        lexer->result_symbol = ARROW_BODY_END;
+        return true;
+    }
     // A division, or a regex at the start of the next statement.
     if (statement_ends) {
         lexer->result_symbol = AUTOMATIC_SEMICOLON_BEFORE_BRACKET;
@@ -234,6 +268,27 @@ static bool scan_automatic_semicolon(TSLexer *lexer, const bool *valid_symbols, 
     if (!scan_whitespace_and_comments(lexer, scanned_comment)) {
         // A `/` that opens no comment: a division, or a regex at the start of the next statement.
         return regex_or_division_on_next_line(lexer, valid_symbols, statement_ends);
+    }
+
+    // Fork addition (fork.26, from the JavaScript fork): an arrow function is an
+    // AssignmentExpression, which no operator, call, member access or template can continue; after
+    // its block body only `,` `)` `]` `:` `;` `}` can follow. A line break then anything else ends
+    // the statement, so the next line starts a statement (`() => {}` + line break + `/=+/.test(s)`).
+    // The empty `ARROW_BODY_END` closes the arrow function, and the next call inserts the semicolon.
+    if (valid_symbols[ARROW_BODY_END] && valid_symbols[AUTOMATIC_SEMICOLON]) {
+        switch (lexer->lookahead) {
+            case ',':
+            case ')':
+            case ']':
+            case ':':
+            case ';':
+            case '}':
+            case 0:
+                break;
+            default:
+                lexer->result_symbol = ARROW_BODY_END;
+                return true;
+        }
     }
 
     if (statement_ends) {
@@ -761,6 +816,15 @@ static bool scan_comparison_line_break(TSLexer *lexer) {
 }
 
 static inline bool external_scanner_scan(void *payload, TSLexer *lexer, const bool *valid_symbols) {
+    Scanner *scanner = (Scanner *)payload;
+    bool semicolon_pending = scanner->semicolon_pending;
+    scanner->semicolon_pending = false;
+    if (semicolon_pending && valid_symbols[AUTOMATIC_SEMICOLON]) {
+        lexer->mark_end(lexer);
+        lexer->result_symbol = AUTOMATIC_SEMICOLON;
+        return true;
+    }
+
     // Inside a string literal (only one of the two is valid; both are during error recovery).
     if (valid_symbols[DOUBLE_STRING_FRAGMENT] != valid_symbols[SINGLE_STRING_FRAGMENT]) {
         return valid_symbols[DOUBLE_STRING_FRAGMENT] ? scan_string_fragment(lexer, '"', DOUBLE_STRING_FRAGMENT)
@@ -792,6 +856,9 @@ static inline bool external_scanner_scan(void *payload, TSLexer *lexer, const bo
         valid_symbols[TYPE_MEMBER_AUTOMATIC_SEMICOLON]) {
         bool scanned_comment = false;
         bool ret = scan_automatic_semicolon(lexer, valid_symbols, &scanned_comment);
+        if (ret && lexer->result_symbol == ARROW_BODY_END) {
+            scanner->semicolon_pending = true;
+        }
         if (!ret && !scanned_comment && valid_symbols[TERNARY_QMARK] && lexer->lookahead == '?') {
             return scan_ternary_qmark(lexer);
         }

@@ -171,10 +171,9 @@
 > sample: 0 regressions, 111 files fixed, 11 clean trees changed (a macro line before a declaration of
 > a qualified type is now that declaration's `macro_modifier`, `!operator==(o)` a call, a `#define` in an
 > enum a `preproc_def`, a group nested in a group read with its first branch active is read so too).
-> Not taken: a nullability macro after `*` with nothing after it (`const int* NONNULL`): as an
-> alternative of `abstract_pointer_declarator` it forks every `T *name` parameter, which crowds correct
-> parse versions out of long macro-heavy declarations; it needs an abstract declarator of its own for
-> type-only places. Cases in `test/corpus/fork_macros.txt`, `fork_cpp23.txt`, `fork_conditionals.txt`.
+> A nullability macro after `*` with nothing after it (`const int* NONNULL`) came in fork.26 for aliases
+> and template arguments, with an abstract declarator of its own (as an alternative of
+> `abstract_pointer_declarator` it would fork every `T *name` parameter). Cases in `test/corpus/fork_macros.txt`, `fork_cpp23.txt`, `fork_conditionals.txt`.
 > **Ceiling:** without macro expansion the rest stays out of reach: upper-case macros inside expressions
 > or declarations, or standing for members or statements in forms a lexical rule cannot tell apart from
 > code (5.3% of the sample), conditionals splitting a construct where a structural group is valid (0.2% after fork.14), other preprocessor lines (0.9%),
@@ -193,6 +192,17 @@
 > (field_designator) @d)` now matches every one (runtimes up to 0.27 stop at the first child under a
 > field on a hidden rule; tree-sitter#6042 fixes it on master). node-types: unchanged. Test:
 > `tests/field_query.rs`. Parse states 15,022 → 15,023.
+> **fork.26 (reported case): an annotation macro ending a pointer in an alias or a template argument**
+> (`using p = const int* NN;`, `using f = int (*NN)(int);`, `using a = int (*NN)[3];`,
+> `box<const int* NN>`, `static_cast<const char* NN>(v)`; `NN` a nullability macro such as `_Nonnull`),
+> which fork.25 gave ERRORs for. There only a type can stand, and the type takes a declarator of its own:
+> a pointer whose qualifiers may include a `macro_modifier`, alone or in parentheses before a parameter
+> list or a size. Not in casts, `sizeof` or compound literals: there a parenthesized type competes with a
+> parameter list (`f(T* x) {`), and the extra readings crowded the right one out of long declarations (2
+> ICU files changed when it was tried). Parameters and members keep the name reading
+> (`void f(const char *NN)`), and an expression still wins where it is valid (`box<A * B>` stays
+> `A * B`). node-types: additive (`abstract_pointer_declarator` may hold a `macro_modifier`). Case
+> `test/corpus/fork_macros.txt` "(fork.26)". Parse states 15,023 → 15,135 (+0.7%).
 > **Upstream PR:** pending.
 
 # tree-sitter-cpp
