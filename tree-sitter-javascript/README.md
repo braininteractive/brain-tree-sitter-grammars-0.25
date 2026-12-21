@@ -184,12 +184,20 @@
 > 2. The initializer of `for (var x = … in o)` (Annex B.3.5) is an AssignmentExpression[~In]: an `in`
 >    at its top level ends it, so `for (var x = y = z in q)`, `a || b`, `a ? b : c` and `y += z` there
 >    initialize `x` (they were ERRORs). The in-free rules (`_expression_no_in` and its forms) keep the
->    usual node names; both readings of `for (var x = …` are kept until the `;` or the `in`. Not yet: an
->    arrow function as that initializer (`for (var x = () => 1 in q)`).
+>    usual node names; both readings of `for (var x = …` are kept until the `;` or the `in`. An arrow
+>    function as that initializer came in fork.27 (below).
 >
 > node-types: `for_in_statement.value` lists the members of `expression` one by one (the same kinds).
 > Cases: `test/corpus/semicolon_insertion.txt` and `test/corpus/statements.txt` "(fork.26)". Real code,
 > 3,000-file sample against fork.25: 0 regressions, 0 changed; AddressSanitizer: 0 findings.
+>
+> **fork.27: an arrow function as the initializer of `for (var x = … in o)`** (`for (var f = () => 1 in q)`,
+> `for (var g = x => x in q)`, `for (var k = () => {} in q)` were ERRORs). Its concise body is in-free
+> there too (ConciseBody[~In]), so the `in` ends the initializer: `_arrow_function_no_in` takes the same
+> parameters as `arrow_function` and an in-free body, and trees name it `arrow_function`. Elsewhere
+> `x => x in o` keeps `x in o` as the body. node-types: unchanged. Case `test/corpus/statements.txt`
+> "(fork.27)". Parse states 2,451 → 2,517 (+2.7%). TypeScript: its parsers are unchanged (tsc rejects
+> any initializer there). Real code, 3,000-file sample against fork.26: 0 regressions, 0 changed.
 > `tree-sitter fuzz` with seeds 1, 2 and 3: 0 failures. Parse states 2,362 → 2,451 (+3.8%).
 
 # tree-sitter-javascript

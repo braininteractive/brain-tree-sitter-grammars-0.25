@@ -176,6 +176,7 @@ module.exports = grammar({
       'ternary',
       $.sequence_expression,
       $.arrow_function,
+      'arrow_no_in',
     ],
     ['assign', $.primary_expression],
     ['member', 'template_call', 'new', 'call', $.expression],
@@ -199,6 +200,8 @@ module.exports = grammar({
     [$.primary_expression, $.pattern],
     [$.primary_expression, $._for_header],
     [$.expression, $._expression_no_in],
+    // `for (var x = async of …`: an arrow function's parameter, or `of` heading a (wrong) for-of
+    [$.primary_expression, $.arrow_function, $._arrow_function_no_in],
     [$.array, $.array_pattern],
     [$.object, $.object_pattern],
     [$.assignment_expression, $.pattern],
@@ -959,23 +962,7 @@ module.exports = grammar({
     )),
 
     arrow_function: $ => seq(
-      choice(
-        seq(
-          optional('async'),
-          choice(
-            field('parameter', choice(
-              alias($._reserved_identifier, $.identifier),
-              alias('yield', $.identifier),
-              $.identifier,
-            )),
-            $._call_signature,
-          ),
-        ),
-        // After `async` at the start of a for statement's header, `of` is read as the keyword (it
-        // may continue a for-of head); `for (async of => 1;;)` is an arrow function, as a for-of
-        // head never starts with `async of`.
-        seq('async', field('parameter', alias('of', $.identifier))),
-      ),
+      arrowParameters($),
       '=>',
       choice(
         field('body', $.expression),
@@ -1101,6 +1088,7 @@ module.exports = grammar({
       $.unary_expression,
       alias($._binary_expression_no_in, $.binary_expression),
       alias($._ternary_expression_no_in, $.ternary_expression),
+      alias($._arrow_function_no_in, $.arrow_function),
       $.update_expression,
       $.new_expression,
       $.yield_expression,
@@ -1125,6 +1113,18 @@ module.exports = grammar({
       field('consequence', $.expression),
       ':',
       field('alternative', $._expression_no_in),
+    )),
+
+    // `for (var f = x => x in q)`: a concise body is in-free too, so the `in` ends the initializer.
+    // (a named precedence, ordered as `arrow_function`: TypeScript, which does not use this rule,
+    // extends the precedence list)
+    _arrow_function_no_in: $ => prec('arrow_no_in', seq(
+      arrowParameters($),
+      '=>',
+      choice(
+        field('body', $._expression_no_in),
+        seq(field('body', $.statement_block), optional($._arrow_body_end)),
+      ),
     )),
 
     _binary_expression_no_in: $ => choice(
@@ -1522,4 +1522,31 @@ function commaSep1(rule) {
  */
 function commaSep(rule) {
   return optional(commaSep1(rule));
+}
+
+/**
+ * The parameters of an arrow function, up to the `=>`.
+ *
+ * @param {GrammarSymbols<string>} $
+ *
+ * @returns {ChoiceRule}
+ */
+function arrowParameters($) {
+  return choice(
+    seq(
+      optional('async'),
+      choice(
+        field('parameter', choice(
+          alias($._reserved_identifier, $.identifier),
+          alias('yield', $.identifier),
+          $.identifier,
+        )),
+        $._call_signature,
+      ),
+    ),
+    // After `async` at the start of a for statement's header, `of` is read as the keyword (it
+    // may continue a for-of head); `for (async of => 1;;)` is an arrow function, as a for-of
+    // head never starts with `async of`.
+    seq('async', field('parameter', alias('of', $.identifier))),
+  );
 }

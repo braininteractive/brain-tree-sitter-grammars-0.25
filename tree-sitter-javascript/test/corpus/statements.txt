@@ -1504,3 +1504,45 @@ for (var x = y += z in q);
       right: (identifier))
     right: (identifier)
     body: (empty_statement)))
+
+============================================
+For-in initializer: an arrow function (fork.27)
+============================================
+
+for (var f = () => 1 in q);
+for (var g = x => x in q);
+for (var k = () => {} in q);
+var t = x => x in o;
+
+---
+
+(program
+  (for_in_statement
+    left: (identifier)
+    value: (arrow_function
+      parameters: (formal_parameters)
+      body: (number))
+    right: (identifier)
+    body: (empty_statement))
+  (for_in_statement
+    left: (identifier)
+    value: (arrow_function
+      parameter: (identifier)
+      body: (identifier))
+    right: (identifier)
+    body: (empty_statement))
+  (for_in_statement
+    left: (identifier)
+    value: (arrow_function
+      parameters: (formal_parameters)
+      body: (statement_block))
+    right: (identifier)
+    body: (empty_statement))
+  (variable_declaration
+    (variable_declarator
+      name: (identifier)
+      value: (arrow_function
+        parameter: (identifier)
+        body: (binary_expression
+          left: (identifier)
+          right: (identifier))))))

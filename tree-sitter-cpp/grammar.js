@@ -147,6 +147,8 @@ module.exports = grammar(C, {
     [$._macro_member_line],
     [$._macro_modifier_name, $._declarator, $.type_specifier, $._macro_member_call],
     [$._macro_modifier_name, $._type_declarator],
+    [$.type_specifier, $._macro_pointer_type_descriptor],
+    [$.type_specifier, $.call_expression, $._macro_pointer_type_descriptor],
     [$._macro_modifier_name, $.init_declarator],
     [$._macro_modifier_name, $._class_name],
     [$._macro_modifier_name, $._declarator],
@@ -307,6 +309,26 @@ module.exports = grammar(C, {
       field('type', $.type_specifier),
       repeat($.type_qualifier),
       field('declarator', optional($._type_descriptor_declarator)),
+    )),
+
+    // fork (fork.27): a type whose declarator ends in such a macro, offered beside `type_descriptor`
+    // in casts, `sizeof` and `alignof` (`(const char* NN)p`, `sizeof(int* NN)`) when the text in
+    // parentheses cannot be an expression: the type has a qualifier or is a built-in type. With a
+    // plain name, `(T * NN)` is also a product, and the extra reading of every such parenthesis
+    // crowds the right reading of a long declaration out (`U_CAPI UDate U_EXPORT2 f(ZTrans* t);`).
+    // Not in compound literals: `(T* x) {` there would also read a parameter list and a body.
+    _macro_pointer_type_descriptor: $ => prec.right(seq(
+      choice(
+        seq(repeat1($.type_qualifier), field('type', $.type_specifier), repeat($.type_qualifier)),
+        seq(field('type', $.type_specifier), repeat1($.type_qualifier)),
+        field('type', choice($.primitive_type, $.sized_type_specifier)),
+      ),
+      field('declarator', choice(
+        alias($._abstract_macro_pointer_declarator, $.abstract_pointer_declarator),
+        alias($._abstract_macro_parenthesized_declarator, $.abstract_parenthesized_declarator),
+        alias($._abstract_macro_function_declarator, $.abstract_function_declarator),
+        alias($._abstract_macro_array_declarator, $.abstract_array_declarator),
+      )),
     )),
 
     _type_descriptor_declarator: $ => prec.right(choice(
@@ -1757,8 +1779,38 @@ module.exports = grammar(C, {
       '...',
     ),
 
-    sizeof_expression: ($, original) => prec.right(PREC.SIZEOF, choice(
-      original,
+    // fork (fork.27): the type of a cast, `sizeof` and `alignof` takes an annotation macro after `*`
+    // as well (`(const char* NN)p`, `sizeof(int* NN)`); see `_type_only_descriptor`
+    cast_expression: $ => prec(PREC.CAST, seq(
+      '(',
+      field('type', choice(
+        $.type_descriptor,
+        alias($._macro_pointer_type_descriptor, $.type_descriptor),
+        prec.dynamic(-2, alias($._macro_cast_type, $.type_descriptor)),
+      )),
+      ')',
+      field('value', $.expression),
+    )),
+
+    alignof_expression: $ => prec(PREC.SIZEOF, seq(
+      choice('__alignof__', '__alignof', '_alignof', 'alignof', '_Alignof'),
+      seq('(', field('type', choice(
+        $.type_descriptor,
+        alias($._macro_pointer_type_descriptor, $.type_descriptor),
+      )), ')'),
+    )),
+
+    sizeof_expression: $ => prec.right(PREC.SIZEOF, choice(
+      prec(PREC.SIZEOF, seq(
+        'sizeof',
+        choice(
+          field('value', $.expression),
+          seq('(', field('type', choice(
+            $.type_descriptor,
+            alias($._macro_pointer_type_descriptor, $.type_descriptor),
+          )), ')'),
+        ),
+      )),
       seq(
         'sizeof', '...',
         '(',

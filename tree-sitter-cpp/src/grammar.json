@@ -11234,6 +11234,15 @@
                   "name": "type_descriptor"
                 },
                 {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_macro_pointer_type_descriptor"
+                  },
+                  "named": true,
+                  "value": "type_descriptor"
+                },
+                {
                   "type": "PREC_DYNAMIC",
                   "value": -2,
                   "content": {
@@ -11401,8 +11410,22 @@
                           "type": "FIELD",
                           "name": "type",
                           "content": {
-                            "type": "SYMBOL",
-                            "name": "type_descriptor"
+                            "type": "CHOICE",
+                            "members": [
+                              {
+                                "type": "SYMBOL",
+                                "name": "type_descriptor"
+                              },
+                              {
+                                "type": "ALIAS",
+                                "content": {
+                                  "type": "SYMBOL",
+                                  "name": "_macro_pointer_type_descriptor"
+                                },
+                                "named": true,
+                                "value": "type_descriptor"
+                              }
+                            ]
                           }
                         },
                         {
@@ -11490,8 +11513,22 @@
                 "type": "FIELD",
                 "name": "type",
                 "content": {
-                  "type": "SYMBOL",
-                  "name": "type_descriptor"
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "type_descriptor"
+                    },
+                    {
+                      "type": "ALIAS",
+                      "content": {
+                        "type": "SYMBOL",
+                        "name": "_macro_pointer_type_descriptor"
+                      },
+                      "named": true,
+                      "value": "type_descriptor"
+                    }
+                  ]
                 }
               },
               {
@@ -14973,6 +15010,129 @@
                 },
                 {
                   "type": "BLANK"
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "_macro_pointer_type_descriptor": {
+      "type": "PREC_RIGHT",
+      "value": 0,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "REPEAT1",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "type_qualifier"
+                    }
+                  },
+                  {
+                    "type": "FIELD",
+                    "name": "type",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "type_specifier"
+                    }
+                  },
+                  {
+                    "type": "REPEAT",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "type_qualifier"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "FIELD",
+                    "name": "type",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "type_specifier"
+                    }
+                  },
+                  {
+                    "type": "REPEAT1",
+                    "content": {
+                      "type": "SYMBOL",
+                      "name": "type_qualifier"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "FIELD",
+                "name": "type",
+                "content": {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "primitive_type"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "sized_type_specifier"
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "type": "FIELD",
+            "name": "declarator",
+            "content": {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_abstract_macro_pointer_declarator"
+                  },
+                  "named": true,
+                  "value": "abstract_pointer_declarator"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_abstract_macro_parenthesized_declarator"
+                  },
+                  "named": true,
+                  "value": "abstract_parenthesized_declarator"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_abstract_macro_function_declarator"
+                  },
+                  "named": true,
+                  "value": "abstract_function_declarator"
+                },
+                {
+                  "type": "ALIAS",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_abstract_macro_array_declarator"
+                  },
+                  "named": true,
+                  "value": "abstract_array_declarator"
                 }
               ]
             }
@@ -23186,6 +23346,15 @@
     [
       "_macro_modifier_name",
       "_type_declarator"
+    ],
+    [
+      "type_specifier",
+      "_macro_pointer_type_descriptor"
+    ],
+    [
+      "type_specifier",
+      "call_expression",
+      "_macro_pointer_type_descriptor"
     ],
     [
       "_macro_modifier_name",

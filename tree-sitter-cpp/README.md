@@ -172,7 +172,7 @@
 > a qualified type is now that declaration's `macro_modifier`, `!operator==(o)` a call, a `#define` in an
 > enum a `preproc_def`, a group nested in a group read with its first branch active is read so too).
 > A nullability macro after `*` with nothing after it (`const int* NONNULL`) came in fork.26 for aliases
-> and template arguments, with an abstract declarator of its own (as an alternative of
+> and template arguments and in fork.27 for casts, `sizeof` and `alignof`, with an abstract declarator of its own (as an alternative of
 > `abstract_pointer_declarator` it would fork every `T *name` parameter). Cases in `test/corpus/fork_macros.txt`, `fork_cpp23.txt`, `fork_conditionals.txt`.
 > **Ceiling:** without macro expansion the rest stays out of reach: upper-case macros inside expressions
 > or declarations, or standing for members or statements in forms a lexical rule cannot tell apart from
@@ -197,12 +197,20 @@
 > `box<const int* NN>`, `static_cast<const char* NN>(v)`; `NN` a nullability macro such as `_Nonnull`),
 > which fork.25 gave ERRORs for. There only a type can stand, and the type takes a declarator of its own:
 > a pointer whose qualifiers may include a `macro_modifier`, alone or in parentheses before a parameter
-> list or a size. Not in casts, `sizeof` or compound literals: there a parenthesized type competes with a
-> parameter list (`f(T* x) {`), and the extra readings crowded the right one out of long declarations (2
-> ICU files changed when it was tried). Parameters and members keep the name reading
+> list or a size. (Casts, `sizeof` and `alignof`: fork.27, below.) Parameters and members keep the name reading
 > (`void f(const char *NN)`), and an expression still wins where it is valid (`box<A * B>` stays
 > `A * B`). node-types: additive (`abstract_pointer_declarator` may hold a `macro_modifier`). Case
 > `test/corpus/fork_macros.txt` "(fork.26)". Parse states 15,023 → 15,135 (+0.7%).
+> **fork.27: the same macro in casts, `sizeof` and `alignof`** (`(const char* NN)p`, `(char const* NN)p`,
+> `(int* NN)p`, `(unsigned* NN)p`, `(int (*NN)(int))p`, `sizeof(int* NN)`, `alignof(const int* NN)`).
+> The type there may also be `_macro_pointer_type_descriptor`, a type whose declarator ends in the macro,
+> offered when the text in parentheses cannot be an expression: the type has a qualifier or is a built-in
+> type. With a plain name, `(T * NN)` is also a product; keeping that reading beside the others at every
+> such parenthesis pushed the right reading of long declarations past the parser's version limit
+> (`U_CAPI UDate U_EXPORT2 f(ZTrans* t);` became macro declarators in 2 ICU files), so `(T* NN)p` stays an
+> ERROR. Not in compound literals, where `(T* x) {` would also read a parameter list and a body.
+> node-types: unchanged. Case `test/corpus/fork_macros.txt` "(fork.27)". Parse states 15,135 → 15,263
+> (+0.8%). Real code, 3,000-file sample against fork.26: 0 regressions, 0 changed.
 > **Upstream PR:** pending.
 
 # tree-sitter-cpp

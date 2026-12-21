@@ -371,3 +371,70 @@ box<A * B> d;
           left: (identifier)
           right: (identifier))))
     declarator: (identifier)))
+
+================================================================================
+Annotation macro ending a pointer in a cast, sizeof and alignof (fork.27)
+================================================================================
+
+const char *s = (const char* NN)v;
+size_t n = sizeof(int* NN);
+size_t m = alignof(int* NN);
+int x = (a * b) - c;
+size_t k = sizeof(a * b);
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (type_qualifier)
+    type: (primitive_type)
+    declarator: (init_declarator
+      declarator: (pointer_declarator
+        declarator: (identifier))
+      value: (cast_expression
+        type: (type_descriptor
+          (type_qualifier)
+          type: (primitive_type)
+          declarator: (abstract_pointer_declarator
+            (macro_modifier
+              name: (identifier))))
+        value: (identifier))))
+  (declaration
+    type: (primitive_type)
+    declarator: (init_declarator
+      declarator: (identifier)
+      value: (sizeof_expression
+        type: (type_descriptor
+          type: (primitive_type)
+          declarator: (abstract_pointer_declarator
+            (macro_modifier
+              name: (identifier)))))))
+  (declaration
+    type: (primitive_type)
+    declarator: (init_declarator
+      declarator: (identifier)
+      value: (alignof_expression
+        type: (type_descriptor
+          type: (primitive_type)
+          declarator: (abstract_pointer_declarator
+            (macro_modifier
+              name: (identifier)))))))
+  (declaration
+    type: (primitive_type)
+    declarator: (init_declarator
+      declarator: (identifier)
+      value: (binary_expression
+        left: (parenthesized_expression
+          (binary_expression
+            left: (identifier)
+            right: (identifier)))
+        right: (identifier))))
+  (declaration
+    type: (primitive_type)
+    declarator: (init_declarator
+      declarator: (identifier)
+      value: (sizeof_expression
+        value: (parenthesized_expression
+          (binary_expression
+            left: (identifier)
+            right: (identifier)))))))
