@@ -133,6 +133,8 @@ module.exports = function defineGrammar(dialect) {
       [$.array, $.tuple_type],
       [$.array, $.array_pattern, $.tuple_type],
       [$.array_pattern, $.tuple_type],
+      // `[x as T` is an array element or a destructuring target until `=` (fork.30).
+      [$.expression, $._assertion_target],
 
       [$.template_literal_type, $.template_string],
     ]).concat(
@@ -267,6 +269,39 @@ module.exports = function defineGrammar(dialect) {
       _augmented_assignment_lhs: ($, previous) => choice(previous, $.non_null_expression),
 
       _lhs_expression: ($, previous) => choice(previous, $.non_null_expression),
+
+      // Fork change (fork.30): a destructuring target may carry a type assertion
+      // (`[, x as T] = f()`, `({ a: o.b satisfies U } = g())`, `[...r as T[]] = a`, and in
+      // typescript `[<T>x] = h()`): tsc parses the left side as an array or object literal and
+      // its checkReferenceExpression looks through assertions, as for `(x as T) = 1`. Never
+      // before a default: `[x as T = 1]` is a syntax error in tsc, so `assignment_pattern`
+      // keeps `pattern` alone.
+      _assertion_target: $ => choice(
+        $.as_expression,
+        $.satisfies_expression,
+        ...(dialect === 'typescript' ? [$.type_assertion] : []),
+      ),
+
+      array_pattern: $ => seq(
+        '[',
+        commaSep(optional(choice(
+          $.pattern,
+          $.assignment_pattern,
+          $._assertion_target,
+        ))),
+        ']',
+      ),
+
+      pair_pattern: $ => seq(
+        field('key', $._property_name),
+        ':',
+        field('value', choice($.pattern, $.assignment_pattern, $._assertion_target)),
+      ),
+
+      rest_pattern: $ => prec.right(seq(
+        '...',
+        choice($._assignment_target, $._assertion_target),
+      )),
 
       primary_expression: ($, previous) => choice(
         previous,

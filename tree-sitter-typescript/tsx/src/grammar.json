@@ -3324,6 +3324,10 @@
                         {
                           "type": "SYMBOL",
                           "name": "assignment_pattern"
+                        },
+                        {
+                          "type": "SYMBOL",
+                          "name": "_assertion_target"
                         }
                       ]
                     },
@@ -3354,6 +3358,10 @@
                               {
                                 "type": "SYMBOL",
                                 "name": "assignment_pattern"
+                              },
+                              {
+                                "type": "SYMBOL",
+                                "name": "_assertion_target"
                               }
                             ]
                           },
@@ -9036,8 +9044,17 @@
             "value": "..."
           },
           {
-            "type": "SYMBOL",
-            "name": "_assignment_target"
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "_assignment_target"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_assertion_target"
+              }
+            ]
           }
         ]
       }
@@ -9221,6 +9238,10 @@
               {
                 "type": "SYMBOL",
                 "name": "assignment_pattern"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_assertion_target"
               }
             ]
           }
@@ -9722,6 +9743,19 @@
           ]
         }
       }
+    },
+    "_assertion_target": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "as_expression"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "satisfies_expression"
+        }
+      ]
     },
     "_jsx_start_opening_element": {
       "type": "SEQ",
@@ -14188,6 +14222,10 @@
     [
       "array_pattern",
       "tuple_type"
+    ],
+    [
+      "expression",
+      "_assertion_target"
     ],
     [
       "template_literal_type",

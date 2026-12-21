@@ -1316,3 +1316,85 @@ class C {
         (property_identifier)
         (formal_parameters)
         (statement_block)))))
+
+================================================================================
+Type assertions as destructuring targets (fork.30)
+================================================================================
+
+[, a as T] = f();
+[b satisfies U, ...c as V[]] = g();
+({ x: o.p as T, ...r as U } = h());
+for ([d as T] of xs) {}
+
+---
+
+(program
+  (expression_statement
+    (assignment_expression
+      left: (array_pattern
+        (as_expression
+          (identifier)
+          (type_identifier)))
+      right: (call_expression
+        function: (identifier)
+        arguments: (arguments))))
+  (expression_statement
+    (assignment_expression
+      left: (array_pattern
+        (satisfies_expression
+          (identifier)
+          (type_identifier))
+        (rest_pattern
+          (as_expression
+            (identifier)
+            (array_type
+              (type_identifier)))))
+      right: (call_expression
+        function: (identifier)
+        arguments: (arguments))))
+  (expression_statement
+    (parenthesized_expression
+      (assignment_expression
+        left: (object_pattern
+          (pair_pattern
+            key: (property_identifier)
+            value: (as_expression
+              (member_expression
+                object: (identifier)
+                property: (property_identifier))
+              (type_identifier)))
+          (rest_pattern
+            (as_expression
+              (identifier)
+              (type_identifier))))
+        right: (call_expression
+          function: (identifier)
+          arguments: (arguments)))))
+  (for_in_statement
+    left: (array_pattern
+      (as_expression
+        (identifier)
+        (type_identifier)))
+    right: (identifier)
+    body: (statement_block)))
+
+================================================================================
+Angle-bracket type assertion as a destructuring target (fork.30)
+:language(typescript)
+================================================================================
+
+[<T>a] = f();
+
+---
+
+(program
+  (expression_statement
+    (assignment_expression
+      left: (array_pattern
+        (type_assertion
+          (type_arguments
+            (type_identifier))
+          (identifier)))
+      right: (call_expression
+        function: (identifier)
+        arguments: (arguments)))))

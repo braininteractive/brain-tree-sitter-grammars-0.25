@@ -727,11 +727,19 @@
       "required": false,
       "types": [
         {
+          "type": "as_expression",
+          "named": true
+        },
+        {
           "type": "assignment_pattern",
           "named": true
         },
         {
           "type": "pattern",
+          "named": true
+        },
+        {
+          "type": "satisfies_expression",
           "named": true
         }
       ]
@@ -4509,11 +4517,19 @@
         "required": true,
         "types": [
           {
+            "type": "as_expression",
+            "named": true
+          },
+          {
             "type": "assignment_pattern",
             "named": true
           },
           {
             "type": "pattern",
+            "named": true
+          },
+          {
+            "type": "satisfies_expression",
             "named": true
           }
         ]
@@ -4890,6 +4906,10 @@
           "named": true
         },
         {
+          "type": "as_expression",
+          "named": true
+        },
+        {
           "type": "identifier",
           "named": true
         },
@@ -4907,6 +4927,10 @@
         },
         {
           "type": "parenthesized_expression",
+          "named": true
+        },
+        {
+          "type": "satisfies_expression",
           "named": true
         },
         {

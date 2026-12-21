@@ -234,9 +234,20 @@
 > or fewer. Real code, 3,000-file samples against fork.28: `.ts` and `.tsx` 0 regressions, 0 changed;
 > AddressSanitizer: 0 findings. `tree-sitter fuzz` with seeds 1, 2 and 3, both parsers: 0 failures.
 >
+> **fork.30: type assertions as destructuring targets.** `[, x as T] = f()`, `[a satisfies U, ...r as V[]] = g()`,
+> `({ k: o.p as T, ...rest as U } = h())`, `for ([d as T] of xs)` and, in typescript, `[<T>a] = f()`: tsc
+> parses the left side as an array or object literal, and its checkReferenceExpression looks through
+> assertions, as for `(x as T) = 1`. An `as_expression`, `satisfies_expression` or (typescript)
+> `type_assertion` may now stand as an element of `array_pattern`, the value of a `pair_pattern` and
+> after `...` in `rest_pattern`. Not before a default (`[x as T = 1]`, a syntax error in tsc, stays an
+> ERROR). Upstream 0.23.2 had the same gap. node-types: additions only. Parse states 8,044 → 8,165
+> (typescript), 8,258 → 8,262 (tsx); lexers unchanged (221 and 296 states, under the 300 limit). Real
+> code, 3,000-file samples against fork.29: `.ts` 0 regressions, 2 fixed, 0 changed; `.tsx` 0 changed;
+> AddressSanitizer: 0 findings. `tree-sitter fuzz` with seeds 1, 2 and 3, both parsers: 0 failures.
+>
 > **Known gaps** (snippets in `test/corpus_gaps/`, not read by the smoke test), all pre-existing
-> upstream, each < 0.03% of files: arbitrary expressions inside `@( ... )` (`@(list[0])`); a type
-> assertion in a destructuring target (`[a as T] = v`, 1 file); `export default abstract class {}`;
+> upstream, each < 0.03% of files: arbitrary expressions inside `@( ... )` (`@(list[0])`);
+> `export default abstract class {}`;
 > `new new C()()` (the outer `new` takes the call of the inner one as its constructor); `namespace N` +
 > line break + `{` (the braces become a separate block, 1 file); source phase imports
 > (`import source x from`, not supported by TypeScript either). New with the `<` line rule (none seen in
