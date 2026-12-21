@@ -143,3 +143,35 @@ A (note) here: text
       value: (list_lit
         value: (sym_lit))
       value: (num_lit))))
+
+================================================================================
+fork28 caret is a symbol constituent
+================================================================================
+
+'((^ x y) (expt x y))
+(list a^b ^c (^ x (/ 1 2)))
+
+--------------------------------------------------------------------------------
+
+(source
+  (quoting_lit
+    value: (list_lit
+      value: (list_lit
+        value: (sym_lit)
+        value: (sym_lit)
+        value: (sym_lit))
+      value: (list_lit
+        value: (sym_lit)
+        value: (sym_lit)
+        value: (sym_lit))))
+  (list_lit
+    value: (sym_lit)
+    value: (sym_lit)
+    value: (sym_lit)
+    value: (list_lit
+      value: (sym_lit)
+      value: (sym_lit)
+      value: (list_lit
+        value: (sym_lit)
+        value: (num_lit)
+        value: (num_lit)))))

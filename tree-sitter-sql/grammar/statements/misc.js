@@ -307,6 +307,8 @@ export default {
   prepare_statement: $ => seq(
     $.keyword_prepare,
     field('name', $.identifier),
+    // PostgreSQL: PREPARE s (int, text) AS ...
+    optional(paren_list($._type, true)),
     choice(
       seq(
         $.keyword_from,

@@ -44,6 +44,8 @@ export default grammar({
     [$.between_expression, $.binary_expression],
     [$.time],
     [$.timestamp],
+    // UPDATE t SET (a, b) = ... against SET (a).b = ...: the token after `)` tells
+    [$._column, $.object_reference],
   ],
 
   precedences: $ => [
@@ -113,7 +115,7 @@ export default grammar({
       ),
       // optionally, a single statement without a terminating ;
       optional(
-        $.statement,
+        $._any_statement,
       ),
     ),
 

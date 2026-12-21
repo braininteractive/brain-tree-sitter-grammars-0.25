@@ -348,3 +348,46 @@ Switch with fall-through labels and a single-statement @if in code
     (razor_switch_case
       (razor_case_condition)
       (element))))
+
+===
+@code as a name in an MVC view, and the @code block before a brace
+===
+@{
+    var code = 404;
+}
+<h1>Error @code</h1>
+<p>@code.ToString()</p>
+@code {
+    int n = 1;
+}
+@code
+{
+}
+---
+
+(compilation_unit
+  (razor_block
+    (field_declaration
+      (variable_declaration
+        type: (implicit_type)
+        (variable_declarator
+          name: (identifier)
+          (integer_literal)))))
+  (element
+    (razor_implicit_expression
+      (identifier)))
+  (element
+    (razor_implicit_expression
+      (invocation_expression
+        function: (member_access_expression
+          expression: (identifier)
+          name: (identifier))
+        arguments: (argument_list))))
+  (razor_block
+    (field_declaration
+      (variable_declaration
+        type: (predefined_type)
+        (variable_declarator
+          name: (identifier)
+          (integer_literal)))))
+  (razor_block))

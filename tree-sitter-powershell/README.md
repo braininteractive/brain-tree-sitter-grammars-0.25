@@ -98,6 +98,15 @@
 >   Design differences: a bare word holding `$var` or `$(...)` stays one `generic_token` (pwsh nests an
 >   expandable string); comma-separated command arguments stay flat (pwsh builds an array literal).
 >   Workflows and DSC `Configuration` blocks are not checked (pwsh 7 on this machine rejects them).
+> **fork.28: a dash word starting a command is its name.** pwsh reads `-Name $v` where a command
+> starts as a command named `-Name` (it fails only when it runs: "The term '-Name' is not recognized");
+> it happens after a blank line that ends a backtick continuation, the 2 copies of a script left in
+> fork.18. The new hidden token `_dash_command_name` (a parameter's characters) is a `command_name`; it
+> is the last token of the grammar, so a unary operator of the same length wins (`-not $x`, `-bnot 5`,
+> `-split $s`, `-join $a`) and a longer word is a name (`-notify`). node-types: unchanged. Case
+> `test/corpus/fork28.txt`. Parse states 3,278 → 3,278. Local corpus (2,658 files) against fork.27:
+> 2,622 → 2,624 clean, 0 regressions, 0 changed; the 34 left are files pwsh rejects. `tree-sitter fuzz`
+> with seeds 1, 2 and 3: 0 failures.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-powershell

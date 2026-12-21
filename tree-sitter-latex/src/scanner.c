@@ -16,6 +16,7 @@ enum TokenType {
   TRIVIA_RAW_ENV_LUACODE_STAR,
   TRIVIA_RAW_ENV_SAGESILENT,
   TRIVIA_RAW_ENV_SAGEBLOCK,
+  GROUP_END,
 };
 
 static bool find_verbatim(TSLexer *lexer, const char *keyword,
@@ -107,6 +108,25 @@ bool tree_sitter_latex_external_scanner_scan(void *payload, TSLexer *lexer,
         type = i;
       }
     }
+  }
+
+  if (!found) {
+    // Zero-width, before the `}` that closes the enclosing group. Error recovery is
+    // excluded above: it marks every raw-text token valid at once.
+    if (!valid_symbols[GROUP_END]) {
+      return false;
+    }
+    while (lexer->lookahead == ' ' || lexer->lookahead == '\t' ||
+           lexer->lookahead == '\r' || lexer->lookahead == '\n' ||
+           lexer->lookahead == '\f' || lexer->lookahead == '\v') {
+      lexer->advance(lexer, true);
+    }
+    if (lexer->lookahead != '}') {
+      return false;
+    }
+    lexer->mark_end(lexer);
+    lexer->result_symbol = GROUP_END;
+    return true;
   }
 
   lexer->result_symbol = type;

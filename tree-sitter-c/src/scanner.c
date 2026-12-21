@@ -20,6 +20,7 @@ enum TokenType {
     PREPROC_INACTIVE_BRANCH,
     PREPROC_ENDIF_DIRECTIVE,
     KNOWN_MACRO_NAME,
+    FUNCTION_MACRO_NAME,
 };
 
 static const PPSymbols PP_SYMBOLS = {
@@ -60,11 +61,14 @@ bool tree_sitter_c_external_scanner_scan(void *payload, TSLexer *lexer, const bo
         lexer->result_symbol = MACRO_LINE_ARGUMENTS;
         return ml_scan_arguments(lexer, false);
     }
+    // where a directive line has yet to end, none of these tokens can start (a directive starts on
+    // a line of its own, and no macro token is valid inside one): leave its blanks to the grammar
+    // rather than read them twice (`#define REG__FIELD_MASK                 0x0000FFFFL`)
+    if (valid_symbols[PREPROC_LINE_END]) return false;
     bool newline = false;
     uint32_t skipped = ml_skip_blanks(lexer, &newline);
     if (lexer->lookahead == '#') {
-        // not where a directive line has yet to end
-        if (valid_symbols[PREPROC_LINE_END] || !valid_symbols[PREPROC_INACTIVE_BRANCH]) return false;
+        if (!valid_symbols[PREPROC_INACTIVE_BRANCH]) return false;
         return ml_line_start(lexer, newline, skipped) && pp_scan(lexer, valid_symbols, state, PP_SYMBOLS);
     }
     // fork: an annotation macro that takes arguments, inside a declaration (known_macros.h); a
@@ -72,6 +76,26 @@ bool tree_sitter_c_external_scanner_scan(void *payload, TSLexer *lexer, const bo
     if (valid_symbols[KNOWN_MACRO_NAME] && lexer->lookahead == '_' && !ml_line_start(lexer, newline, skipped)) {
         lexer->result_symbol = KNOWN_MACRO_NAME;
         return km_scan_annotation(lexer);
+    }
+    // fork: a macro that expands to a function head, `SYSCALL_DEFINE1(close, unsigned int, fd) {`
+    // (known_macros.h), at the start of its line; any other word may still start a macro line, as below
+    if (valid_symbols[FUNCTION_MACRO_NAME] && (lexer->lookahead == 'S' || lexer->lookahead == 'C') &&
+        ml_line_start(lexer, newline, skipped)) {
+        char word[49];
+        bool upper;
+        unsigned n = ml_read_word(lexer, word, 48, &upper);
+        lexer->mark_end(lexer);
+        word[n < 48 ? n : 48] = 0;
+        if (n <= 48 && km_function_macro(lexer, word)) {
+            lexer->result_symbol = FUNCTION_MACRO_NAME;
+            return true;
+        }
+        if (!valid_symbols[MACRO_LINE_NAME] || !upper) return false;
+        int found = ml_scan_line_rest(lexer, 0, n <= 48 && ml_scope_name(word, n),
+                                      valid_symbols[MACRO_LINE_STATEMENT_NAME], false);
+        if (found == 0) return false;
+        lexer->result_symbol = found == 1 ? MACRO_LINE_NAME : found == 2 ? MACRO_LINE_CALL_NAME : MACRO_LINE_STATEMENT_NAME;
+        return true;
     }
     if (valid_symbols[MACRO_LINE_NAME]) {
         int found = ml_scan(lexer, valid_symbols[MACRO_LINE_STATEMENT_NAME], false, newline, skipped);

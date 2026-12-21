@@ -149,11 +149,13 @@ def main() -> int:
     ap.add_argument("--push", action="store_true")
     ap.add_argument("--skip-cargo", action="store_true", help="skip cargo test (only for a quick dry run)")
     ap.add_argument("--message", default="", help="first line of the commit message")
+    ap.add_argument("--exclude", action="append", default=[], metavar="DIR",
+                    help="a grammar dir with unfinished work: neither checked nor committed (repeatable)")
     args = ap.parse_args()
 
     prev, n = previous_tag()
     tag = f"{PREFIX}{n + 1}"
-    grammars = changed_grammars(prev)
+    grammars = [g for g in changed_grammars(prev) if g not in args.exclude]
     print(f"previous {prev} → next {tag}; {len(grammars)} grammar dirs changed", flush=True)
 
     problems = []
@@ -200,7 +202,7 @@ def main() -> int:
         print(f"(dry run) would commit and tag {tag}")
         return 0
 
-    sh("git", "add", "-A")
+    sh("git", "add", "-A", "--", ".", *[f":(exclude){d}" for d in args.exclude])
     title = args.message or f"Release {tag}"
     body = f"{title}\n\nGrammar dirs changed since {prev}: {len(grammars)}.\n\n{TRAILER}\n"
     subprocess.run(["git", "commit", "-q", "-F", "-"], cwd=REPO, input=body, text=True, check=True)

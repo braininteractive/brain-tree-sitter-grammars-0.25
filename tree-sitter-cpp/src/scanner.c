@@ -26,6 +26,8 @@ enum TokenType {
     KNOWN_MACRO_NAME,
     QT_ACCESS_WORD,
     MOCK_METHOD_NAME,
+    TYPE_MACRO_NAME,
+    FUNCTION_MACRO_NAME,
 };
 
 static const PPSymbols PP_SYMBOLS = {
@@ -161,12 +163,15 @@ bool tree_sitter_cpp_external_scanner_scan(void *payload, TSLexer *lexer, const 
         return scan_raw_string_content(scanner, lexer);
     }
 
+    // fork: where a directive line has yet to end, none of the tokens below can start (a directive
+    // starts on a line of its own, and no macro token is valid inside one): leave its blanks to the
+    // grammar rather than read them twice (`#define REG__FIELD_MASK                 0x0000FFFFL`)
+    if (valid_symbols[PREPROC_LINE_END]) return false;
     bool newline = false;
     uint32_t skipped = ml_skip_blanks(lexer, &newline);
     // fork: conditional groups the grammar cannot take where they stand (preproc.h)
     if (lexer->lookahead == '#') {
-        // not where a directive line has yet to end
-        if (valid_symbols[PREPROC_LINE_END] || !valid_symbols[PREPROC_INACTIVE_BRANCH]) return false;
+        if (!valid_symbols[PREPROC_INACTIVE_BRANCH]) return false;
         return ml_line_start(lexer, newline, skipped) &&
                pp_scan(lexer, valid_symbols, &scanner->preproc, PP_SYMBOLS);
     }
@@ -177,12 +182,13 @@ bool tree_sitter_cpp_external_scanner_scan(void *payload, TSLexer *lexer, const 
         lexer->result_symbol = KNOWN_MACRO_NAME;
         return km_scan_annotation(lexer);
     }
-    // fork: Qt's access words in a class body and gMock's `MOCK_METHOD(...)` (known_macros.h); any
-    // other word may still start a macro line, as below
+    // fork: Qt's access words in a class body, gMock's `MOCK_METHOD(...)` and OpenSSL's `STACK_OF(T)`
+    // where a type may start (known_macros.h); any other word may still start a macro line, as below
     bool qt = valid_symbols[QT_ACCESS_WORD] && (lexer->lookahead == 's' || lexer->lookahead == 'Q');
     bool mock = valid_symbols[MOCK_METHOD_NAME] && lexer->lookahead == 'M' &&
                 ml_line_start(lexer, newline, skipped);
-    if (qt || mock) {
+    bool type_macro = valid_symbols[TYPE_MACRO_NAME] && (lexer->lookahead == 'S' || lexer->lookahead == 'L');
+    if (qt || mock || type_macro) {
         bool macro_line = valid_symbols[MACRO_LINE_NAME] && ml_is_upper(lexer->lookahead) &&
                           ml_line_start(lexer, newline, skipped);
         char word[49];
@@ -197,6 +203,10 @@ bool tree_sitter_cpp_external_scanner_scan(void *payload, TSLexer *lexer, const 
         if (mock && strcmp(word, "MOCK_METHOD") == 0) {
             lexer->result_symbol = MOCK_METHOD_NAME;
             return km_mock_method(lexer);
+        }
+        if (type_macro && n <= 8 && km_type_macro(lexer, word)) {
+            lexer->result_symbol = TYPE_MACRO_NAME;
+            return true;
         }
         if (!macro_line || !upper) return false;
         int found = ml_scan_line_rest(lexer, 0, n <= 48 && ml_scope_name(word, n),

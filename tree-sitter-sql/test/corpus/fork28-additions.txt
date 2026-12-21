@@ -1,0 +1,629 @@
+================================================================================
+fork.28: unary minus and plus, exponents, null-safe equality
+================================================================================
+
+SELECT -key, +key, -(a + b), - -1, -x * y FROM t WHERE x = -y;
+UPDATE t SET deleted_at = -id WHERE deleted_at = 0;
+SELECT 2.35E10 * 1.0, 1E3, 5e-2, a <=> b FROM t;
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (select
+      (keyword_select)
+      (select_expression
+        (term
+          (unary_expression
+            (field
+              (identifier))))
+        (term
+          (unary_expression
+            (field
+              (identifier))))
+        (term
+          (unary_expression
+            (parenthesized_expression
+              (binary_expression
+                (field
+                  (identifier))
+                (field
+                  (identifier))))))
+        (term
+          (unary_expression
+            (literal)))
+        (term
+          (binary_expression
+            (unary_expression
+              (field
+                (identifier)))
+            (field
+              (identifier))))))
+    (from
+      (keyword_from)
+      (relation
+        (object_reference
+          (identifier)))
+      (where
+        (keyword_where)
+        (binary_expression
+          (field
+            (identifier))
+          (unary_expression
+            (field
+              (identifier)))))))
+  (statement
+    (update
+      (keyword_update)
+      (relation
+        (object_reference
+          (identifier)))
+      (keyword_set)
+      (assignment
+        (field
+          (identifier))
+        (unary_expression
+          (field
+            (identifier))))
+      (where
+        (keyword_where)
+        (binary_expression
+          (field
+            (identifier))
+          (literal)))))
+  (statement
+    (select
+      (keyword_select)
+      (select_expression
+        (term
+          (binary_expression
+            (literal)
+            (literal)))
+        (term
+          (literal))
+        (term
+          (literal))
+        (term
+          (binary_expression
+            (field
+              (identifier))
+            (field
+              (identifier))))))
+    (from
+      (keyword_from)
+      (relation
+        (object_reference
+          (identifier))))))
+
+================================================================================
+fork.28: tables after joins in FROM, OFFSET without LIMIT
+================================================================================
+
+SELECT * FROM a LEFT OUTER JOIN b ON (a.id = b.id), c, d WHERE a.x = c.x;
+SELECT * FROM t1 USE INDEX (i1), t2 JOIN t3 ON t2.id = t3.id;
+SELECT * FROM t ORDER BY name OFFSET 10;
+SELECT * FROM t ORDER BY name OFFSET 10 LIMIT 5;
+SELECT * FROM t ORDER BY name OFFSET @offset_opt LIMIT $1;
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (select
+      (keyword_select)
+      (select_expression
+        (term
+          (all_fields))))
+    (from
+      (keyword_from)
+      (relation
+        (object_reference
+          (identifier)))
+      (join
+        (keyword_left)
+        (keyword_outer)
+        (keyword_join)
+        (relation
+          (object_reference
+            (identifier)))
+        (keyword_on)
+        (parenthesized_expression
+          (binary_expression
+            (field
+              (object_reference
+                (identifier))
+              (identifier))
+            (field
+              (object_reference
+                (identifier))
+              (identifier)))))
+      (relation
+        (object_reference
+          (identifier)))
+      (relation
+        (object_reference
+          (identifier)))
+      (where
+        (keyword_where)
+        (binary_expression
+          (field
+            (object_reference
+              (identifier))
+            (identifier))
+          (field
+            (object_reference
+              (identifier))
+            (identifier))))))
+  (statement
+    (select
+      (keyword_select)
+      (select_expression
+        (term
+          (all_fields))))
+    (from
+      (keyword_from)
+      (relation
+        (object_reference
+          (identifier)))
+      (index_hint
+        (keyword_use)
+        (keyword_index)
+        (identifier))
+      (relation
+        (object_reference
+          (identifier)))
+      (join
+        (keyword_join)
+        (relation
+          (object_reference
+            (identifier)))
+        (keyword_on)
+        (binary_expression
+          (field
+            (object_reference
+              (identifier))
+            (identifier))
+          (field
+            (object_reference
+              (identifier))
+            (identifier))))))
+  (statement
+    (select
+      (keyword_select)
+      (select_expression
+        (term
+          (all_fields))))
+    (from
+      (keyword_from)
+      (relation
+        (object_reference
+          (identifier)))
+      (order_by
+        (keyword_order)
+        (keyword_by)
+        (order_target
+          (field
+            (identifier))))
+      (offset
+        (keyword_offset)
+        (literal))))
+  (statement
+    (select
+      (keyword_select)
+      (select_expression
+        (term
+          (all_fields))))
+    (from
+      (keyword_from)
+      (relation
+        (object_reference
+          (identifier)))
+      (order_by
+        (keyword_order)
+        (keyword_by)
+        (order_target
+          (field
+            (identifier))))
+      (offset
+        (keyword_offset)
+        (literal))
+      (limit
+        (keyword_limit)
+        (literal))))
+  (statement
+    (select
+      (keyword_select)
+      (select_expression
+        (term
+          (all_fields))))
+    (from
+      (keyword_from)
+      (relation
+        (object_reference
+          (identifier)))
+      (order_by
+        (keyword_order)
+        (keyword_by)
+        (order_target
+          (field
+            (identifier))))
+      (offset
+        (keyword_offset)
+        (field
+          (identifier)))
+      (limit
+        (keyword_limit)
+        (parameter)))))
+
+================================================================================
+fork.28: UPDATE SET (columns), DROP lists, PREPARE with types, EXPLAIN PLAN FOR
+================================================================================
+
+UPDATE resources SET (pinned, comment) = (p.version, p.text) FROM p WHERE resources.id = p.id;
+DROP MATERIALIZED VIEW a, b CASCADE;
+DROP SEQUENCE s1, s2;
+PREPARE upsert (uuid, text) AS SELECT 1;
+EXPLAIN PLAN FOR SELECT sum(a) OVER () FROM t;
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (update
+      (keyword_update)
+      (relation
+        (object_reference
+          (identifier)))
+      (keyword_set)
+      (assignment
+        (list
+          (column
+            (identifier))
+          (column
+            (identifier)))
+        (list
+          (field
+            (object_reference
+              (identifier))
+            (identifier))
+          (field
+            (object_reference
+              (identifier))
+            (identifier))))
+      (from
+        (keyword_from)
+        (relation
+          (object_reference
+            (identifier)))
+        (where
+          (keyword_where)
+          (binary_expression
+            (field
+              (object_reference
+                (identifier))
+              (identifier))
+            (field
+              (object_reference
+                (identifier))
+              (identifier)))))))
+  (statement
+    (drop_materialized_view
+      (keyword_drop)
+      (keyword_materialized)
+      (keyword_view)
+      (object_reference
+        (identifier))
+      (object_reference
+        (identifier))
+      (keyword_cascade)))
+  (statement
+    (drop_sequence
+      (keyword_drop)
+      (keyword_sequence)
+      (object_reference
+        (identifier))
+      (object_reference
+        (identifier))))
+  (statement
+    (prepare_statement
+      (keyword_prepare)
+      (identifier)
+      (keyword_uuid)
+      (keyword_text)
+      (keyword_as)
+      (statement
+        (select
+          (keyword_select)
+          (select_expression
+            (term
+              (literal)))))))
+  (statement
+    (keyword_explain)
+    (keyword_plan)
+    (keyword_for)
+    (select
+      (keyword_select)
+      (select_expression
+        (term
+          (window_function
+            (invocation
+              (object_reference
+                (identifier))
+              (term
+                (field
+                  (identifier))))
+            (keyword_over)
+            (window_specification)))))
+    (from
+      (keyword_from)
+      (relation
+        (object_reference
+          (identifier))))))
+
+================================================================================
+fork.28: PL/pgSQL empty DECLARE, SQL bodies with several statements, DO at the end
+================================================================================
+
+CREATE FUNCTION f() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+BEGIN
+  DELETE FROM api_keys WHERE id = OLD.id;
+  RETURN OLD;
+END;
+$$;
+CREATE FUNCTION save(IN k varchar(50), IN v varchar(500)) RETURNS void AS $$
+UPDATE properties SET value = v WHERE id = k;
+INSERT INTO properties (id, value) SELECT k, v WHERE NOT EXISTS (SELECT 1 FROM properties WHERE id = k);
+$$ LANGUAGE sql;
+DO $$ BEGIN RAISE NOTICE 'x'; END $$
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (create_function
+      (keyword_create)
+      (keyword_function)
+      (object_reference
+        (identifier))
+      (function_arguments)
+      (keyword_returns)
+      (keyword_trigger)
+      (function_language
+        (keyword_language)
+        (identifier))
+      (function_body
+        (keyword_as)
+        (dollar_quote)
+        (keyword_declare)
+        (keyword_begin)
+        (statement
+          (delete
+            (keyword_delete))
+          (from
+            (keyword_from)
+            (object_reference
+              (identifier))
+            (where
+              (keyword_where)
+              (binary_expression
+                (field
+                  (identifier))
+                (field
+                  (object_reference
+                    (identifier))
+                  (identifier))))))
+        (keyword_return)
+        (field
+          (identifier))
+        (keyword_end)
+        (dollar_quote))))
+  (statement
+    (create_function
+      (keyword_create)
+      (keyword_function)
+      (object_reference
+        (identifier))
+      (function_arguments
+        (function_argument
+          (keyword_in)
+          (identifier)
+          (varchar
+            (keyword_varchar)
+            (literal)))
+        (function_argument
+          (keyword_in)
+          (identifier)
+          (varchar
+            (keyword_varchar)
+            (literal))))
+      (keyword_returns)
+      (object_reference
+        (identifier))
+      (function_body
+        (keyword_as)
+        (dollar_quote)
+        (statement
+          (update
+            (keyword_update)
+            (relation
+              (object_reference
+                (identifier)))
+            (keyword_set)
+            (assignment
+              (field
+                (identifier))
+              (field
+                (identifier)))
+            (where
+              (keyword_where)
+              (binary_expression
+                (field
+                  (identifier))
+                (field
+                  (identifier))))))
+        (statement
+          (insert
+            (keyword_insert)
+            (keyword_into)
+            (object_reference
+              (identifier))
+            (list
+              (column
+                (identifier))
+              (column
+                (identifier)))
+            (select
+              (keyword_select)
+              (select_expression
+                (term
+                  (field
+                    (identifier)))
+                (term
+                  (field
+                    (identifier)))))
+            (where
+              (keyword_where)
+              (unary_expression
+                (keyword_not)
+                (exists
+                  (keyword_exists)
+                  (subquery
+                    (select
+                      (keyword_select)
+                      (select_expression
+                        (term
+                          (literal))))
+                    (from
+                      (keyword_from)
+                      (relation
+                        (object_reference
+                          (identifier)))
+                      (where
+                        (keyword_where)
+                        (binary_expression
+                          (field
+                            (identifier))
+                          (field
+                            (identifier)))))))))))
+        (dollar_quote))
+      (function_language
+        (keyword_language)
+        (identifier))))
+  (statement
+    (do_statement
+      (keyword_do)
+      (literal))))
+
+================================================================================
+fork.28: ALTER COLUMN with a type or RESTART, IDENTITY columns
+================================================================================
+
+ALTER TABLE t ALTER COLUMN name VARCHAR(128) NOT NULL;
+ALTER TABLE t ALTER COLUMN id RESTART WITH 1;
+ALTER SEQUENCE s RESTART;
+CREATE TABLE t (id INTEGER NOT NULL IDENTITY, n int IDENTITY(1, 1) PRIMARY KEY);
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (alter_table
+      (keyword_alter)
+      (keyword_table)
+      (object_reference
+        (identifier))
+      (alter_column
+        (keyword_alter)
+        (keyword_column)
+        (identifier)
+        (varchar
+          (keyword_varchar)
+          (literal))
+        (keyword_not)
+        (keyword_null))))
+  (statement
+    (alter_table
+      (keyword_alter)
+      (keyword_table)
+      (object_reference
+        (identifier))
+      (alter_column
+        (keyword_alter)
+        (keyword_column)
+        (identifier)
+        (keyword_restart)
+        (keyword_with)
+        (literal))))
+  (statement
+    (alter_sequence
+      (keyword_alter)
+      (keyword_sequence)
+      (object_reference
+        (identifier))
+      (keyword_restart)))
+  (statement
+    (create_table
+      (keyword_create)
+      (keyword_table)
+      (object_reference
+        (identifier))
+      (column_definitions
+        (column_definition
+          (identifier)
+          (int
+            (keyword_int))
+          (keyword_not)
+          (keyword_null)
+          (keyword_identity))
+        (column_definition
+          (identifier)
+          (int
+            (keyword_int))
+          (keyword_identity)
+          (literal)
+          (literal)
+          (keyword_primary)
+          (keyword_key))))))
+
+================================================================================
+fork.28: SQLite single-quoted names
+================================================================================
+
+CREATE TABLE 'logs' (id INTEGER PRIMARY KEY, name 'text' NOT NULL);
+INSERT INTO 'logs' (id) VALUES (1);
+
+--------------------------------------------------------------------------------
+
+(program
+  (statement
+    (create_table
+      (keyword_create)
+      (keyword_table)
+      (object_reference
+        (identifier))
+      (column_definitions
+        (column_definition
+          (identifier)
+          (int
+            (keyword_int))
+          (keyword_primary)
+          (keyword_key))
+        (column_definition
+          (identifier)
+          (object_reference
+            (identifier))
+          (keyword_not)
+          (keyword_null)))))
+  (statement
+    (insert
+      (keyword_insert)
+      (keyword_into)
+      (object_reference
+        (identifier))
+      (list
+        (column
+          (identifier)))
+      (keyword_values)
+      (list
+        (literal)))))

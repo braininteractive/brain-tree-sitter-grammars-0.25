@@ -273,7 +273,8 @@ def build_parser(p: Parser, rt: Path, rt_objs: dict) -> dict:
     key = f"{source_key(p.src)}\n{rt.resolve()}"
     key_file = bdir / "source.key"
     if not key_file.exists() or key_file.read_text() != key:
-        for old in bdir.glob("harness-*"):
+        # other sources: nothing built from the old ones may be reused
+        for old in [*bdir.glob("harness-*"), *bdir.glob("parser-*.o"), *bdir.glob("scanner-*.o")]:
             old.unlink()
         key_file.write_text(key)
     out = {}
@@ -283,21 +284,30 @@ def build_parser(p: Parser, rt: Path, rt_objs: dict) -> dict:
         out[v] = {"exe": exe, **objs}
         if exe.exists() and exe.stat().st_mtime > stamp:
             continue
+        # The key covers every source file, so objects that exist were built from these very
+        # sources: a change to harness.c alone relinks the harness without recompiling parser.c.
+        # Each object is written under a temporary name and renamed once complete.
         common = ["cc", "-c", "-std=c11", "-w", "-I", p.src, "-I", rt / "include"]
-        steps = [[*common, *cfg["cflags"], cfg["parser_opt"], p.src / "parser.c", "-o", objs["parser"]]]
+        steps = []
+        if not objs["parser"].exists():
+            steps.append(([*common, *cfg["cflags"], cfg["parser_opt"], p.src / "parser.c"], objs["parser"]))
         link = [objs["parser"]]
         if (p.src / "scanner.c").exists():
-            steps.append([*common, *cfg["cflags"], p.src / "scanner.c", "-o", objs["scanner"]])
+            if not objs["scanner"].exists():
+                steps.append(([*common, *cfg["cflags"], p.src / "scanner.c"], objs["scanner"]))
             link.append(objs["scanner"])
         elif objs["scanner"].exists():
             objs["scanner"].unlink()
         hobj = bdir / f"harness-{v}.o"
-        steps.append([*common, *cfg["cflags"], f"-DLANG_FN={p.symbol}", HERE / "harness.c", "-o", hobj])
-        steps.append(["cc", *cfg["ldflags"], hobj, *link, rt_objs[v], "-o", exe])
-        for cmd in steps:
-            res = run(cmd)
+        steps.append(([*common, *cfg["cflags"], f"-DLANG_FN={p.symbol}", HERE / "harness.c"], hobj))
+        steps.append((["cc", *cfg["ldflags"], hobj, *link, rt_objs[v]], exe))
+        for cmd, target in steps:
+            tmp = target.with_name(target.name + ".tmp")
+            res = run([*cmd, "-o", tmp])
             if res.returncode:
+                tmp.unlink(missing_ok=True)
                 return {"error": f"{' '.join(map(str, cmd[:3]))} ...: {res.stderr[-800:]}"}
+            tmp.replace(target)
     return out
 
 

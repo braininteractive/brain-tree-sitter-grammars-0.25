@@ -438,3 +438,159 @@ size_t k = sizeof(a * b);
           (binary_expression
             left: (identifier)
             right: (identifier)))))))
+
+================================================================================
+OpenSSL type macros wherever a type may stand (fork.28)
+================================================================================
+
+STACK_OF(SCT) *o2i_SCT_LIST(STACK_OF(SCT) **a, long len);
+typedef LHASH_OF(CONF_VALUE) CONF_VALUES;
+struct pkcs7_signer_info_st {
+  STACK_OF(X509_ATTRIBUTE) *auth_attr;
+};
+void g(void *p) {
+  STACK_OF(X509) *chain = nullptr;
+  free_names((STACK_OF(GENERAL_NAME) *)p);
+  n = STACK_SIZE(x) * 2;
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (macro_type_specifier
+      (identifier)
+      (type_descriptor
+        (type_identifier)))
+    (pointer_declarator
+      (function_declarator
+        (identifier)
+        (parameter_list
+          (parameter_declaration
+            (macro_type_specifier
+              (identifier)
+              (type_descriptor
+                (type_identifier)))
+            (pointer_declarator
+              (pointer_declarator
+                (identifier))))
+          (parameter_declaration
+            (sized_type_specifier)
+            (identifier))))))
+  (type_definition
+    (macro_type_specifier
+      (identifier)
+      (type_descriptor
+        (type_identifier)))
+    (type_identifier))
+  (struct_specifier
+    (type_identifier)
+    (field_declaration_list
+      (field_declaration
+        (macro_type_specifier
+          (identifier)
+          (type_descriptor
+            (type_identifier)))
+        (pointer_declarator
+          (field_identifier)))))
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type)
+          (pointer_declarator
+            (identifier)))))
+    (compound_statement
+      (declaration
+        (macro_type_specifier
+          (identifier)
+          (type_descriptor
+            (type_identifier)))
+        (init_declarator
+          (pointer_declarator
+            (identifier))
+          (null)))
+      (expression_statement
+        (call_expression
+          (identifier)
+          (argument_list
+            (cast_expression
+              (type_descriptor
+                (macro_type_specifier
+                  (identifier)
+                  (type_descriptor
+                    (type_identifier)))
+                (abstract_pointer_declarator))
+              (identifier)))))
+      (expression_statement
+        (assignment_expression
+          (identifier)
+          (binary_expression
+            (call_expression
+              (identifier)
+              (argument_list
+                (identifier)))
+            (number_literal)))))))
+
+================================================================================
+Macro declarators with an initializer (fork.28)
+================================================================================
+
+static DEFINE_PER_CPU(int, irq) = -1;
+DEFINE_PER_CPU(struct cpu_hw_events, events) = { .enabled = 1, };
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (storage_class_specifier)
+    (init_declarator
+      (call_expression
+        (identifier)
+        (argument_list
+          (type_descriptor
+            (primitive_type))
+          (identifier)))
+      (number_literal)))
+  (declaration
+    (init_declarator
+      (call_expression
+        (identifier)
+        (argument_list
+          (type_descriptor
+            (struct_specifier
+              (type_identifier)))
+          (identifier)))
+      (initializer_list
+        (initializer_pair
+          (field_designator
+            (field_identifier))
+          (number_literal))))))
+
+================================================================================
+Annotation macro before an OpenSSL type macro (fork.28)
+================================================================================
+
+__owur STACK_OF(X509_NAME) *SSL_load_client_CA_file(const char *file);
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (macro_modifier
+      (identifier))
+    (macro_type_specifier
+      (identifier)
+      (type_descriptor
+        (type_identifier)))
+    (pointer_declarator
+      (function_declarator
+        (identifier)
+        (parameter_list
+          (parameter_declaration
+            (type_qualifier)
+            (primitive_type)
+            (pointer_declarator
+              (identifier))))))))

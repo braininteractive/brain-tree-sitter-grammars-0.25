@@ -1032,6 +1032,10 @@
           {
             "type": "argc",
             "named": true
+          },
+          {
+            "type": "placeholder",
+            "named": true
           }
         ]
       }
@@ -1743,7 +1747,7 @@
       },
       "keys": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "curly_group_text_list",
@@ -2193,6 +2197,10 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "command_name",
+            "named": true
+          },
           {
             "type": "curly_group_word",
             "named": true
@@ -2681,6 +2689,10 @@
         "types": [
           {
             "type": "command_name",
+            "named": true
+          },
+          {
+            "type": "placeholder",
             "named": true
           }
         ]
@@ -3278,6 +3290,14 @@
         "required": true,
         "types": [
           {
+            "type": "command_name",
+            "named": true
+          },
+          {
+            "type": "placeholder",
+            "named": true
+          },
+          {
             "type": "value_literal",
             "named": true
           }
@@ -3293,6 +3313,14 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "command_name",
+            "named": true
+          },
+          {
+            "type": "placeholder",
+            "named": true
+          },
           {
             "type": "word",
             "named": true
@@ -3649,6 +3677,10 @@
         "required": false,
         "types": [
           {
+            "type": "brack_group",
+            "named": true
+          },
+          {
             "type": "brack_group_text",
             "named": true
           }
@@ -3984,6 +4016,16 @@
           }
         ]
       },
+      "default": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "brack_group",
+            "named": true
+          }
+        ]
+      },
       "end": {
         "multiple": false,
         "required": false,
@@ -4058,7 +4100,7 @@
       },
       "end": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "end",
@@ -5429,6 +5471,10 @@
           {
             "type": "command_name",
             "named": true
+          },
+          {
+            "type": "letter",
+            "named": true
           }
         ]
       }
@@ -5942,7 +5988,7 @@
       },
       "end": {
         "multiple": false,
-        "required": true,
+        "required": false,
         "types": [
           {
             "type": "end",

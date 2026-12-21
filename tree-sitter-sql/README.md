@@ -73,6 +73,25 @@
 > a parenthesized expression around a subquery; only the token after the inner `)` tells (`>` vs `)` or
 > UNION), one token too late for LR(1), and the upstream precedence picks the parenthesized query.
 > Plan: one rule for a parenthesized query that both readings share, decided by what follows.
+> **fork.28:** unary `-`/`+` on any operand (`-x`, `-(a + b)`: `unary_expression`), exponents
+> (`1e10`, `2.5E-3`), MySQL `<=>`, more tables after a join (`FROM a JOIN b ON ..., c`), `OFFSET n`
+> before LIMIT, `UPDATE t SET (a, b) = (...)`, `DROP MATERIALIZED VIEW | SEQUENCE a, b`, `PREPARE p
+> (int, text) AS`, `EXPLAIN PLAN FOR`, PL/pgSQL `DECLARE` with no declarations, several statements in
+> a `LANGUAGE sql` `$$` body, `DO $$ ... $$` (and the other statements outside `statement`) last in a
+> file without `;`, `ALTER COLUMN c type [NULL | NOT NULL]`, `ALTER COLUMN c RESTART [WITH n]`, `ALTER
+> SEQUENCE s RESTART`, `IDENTITY(1, 1)`, SQLite table and type names in single quotes (`CREATE TABLE
+> 'gpkg_contents'`, `INSERT INTO 'x'`). A sign directly before the digits is part of the number
+> token: `-1` is still one `literal`, without the anonymous `-` child; `a -1` is still a subtraction.
+> The number of `ALTER ... SET STATISTICS n` is now a visible `literal` (field `statistics`), so the
+> upstream expectation "Alter Column Set Statistics" of `test/corpus/alter.txt` shows it. Parse table:
+> the words before a unary operand are one hidden rule (`_unary_prefix`), the tables, joins and index
+> hints of FROM one repeat, and quoted SQLite names go through the hidden `_table_name`, so no
+> statement gets a second copy of its states: 36.0k → 35.3k states, 57.6k → 57.3k of the 65.5k
+> action slots, `parser.c` 48.9 MiB (unchanged). Left out for size: `WITHIN GROUP (ORDER BY ...)`
+> (6 files; +2.2k states, about 5 MB more `parser.c`, over the 50 MiB limit) and the standard
+> `SUBSTRING(x FROM a FOR b)` / `TRIM(BOTH ... FROM x)` forms (up to 6 files; +2.7k states). Real-world
+> corpus: 8,812 → 8,924 of 10,748 files clean (82.0% → 83.0%), 112 fixed, none newly failing; parse
+> speed unchanged. Cases in `test/corpus/fork28-additions.txt`.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-sql

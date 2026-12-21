@@ -341,7 +341,7 @@ export const rules = {
       choice(
         $.EntityValue,
         seq(
-          $.ExternalID,
+          ref($, $.ExternalID),
           O($.NDataDecl)
         )
       ),
@@ -357,10 +357,9 @@ export const rules = {
       $._S,
       $.Name,
       $._S,
-      choice(
-        $.EntityValue,
-        $.ExternalID
-      ),
+      // in the external subset a parameter entity reference may stand for the definition
+      // (`<!ENTITY % m.mod %m.decl;>`, the XHTML and SVG modularization drivers)
+      ref($, $.EntityValue, $.ExternalID),
       O($._S),
       '>'
     ),

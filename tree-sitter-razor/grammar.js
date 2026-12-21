@@ -68,6 +68,8 @@ module.exports = grammar(CSHARP, {
       $._razor_implicit_question,
       // never produced; see `_razor_implicit_body`
       $._razor_never,
+      // `code` right after `@` when no `{` follows (see `_razor_implicit_chain`)
+      $._razor_code_name,
     ]),
 
   rules: {
@@ -410,6 +412,9 @@ module.exports = grammar(CSHARP, {
     _razor_implicit_chain: ($) =>
       choice(
         $.identifier,
+        // `<h1>Error @code</h1>`: in an MVC view `code` is a name (`var code =
+        // ...`); before `{` it stays the `@code { }` block of a component
+        alias($._razor_code_name, $.identifier),
         // `@Parent?.Title`
         alias($._razor_implicit_conditional_access, $.conditional_access_expression),
         $.boolean_literal,

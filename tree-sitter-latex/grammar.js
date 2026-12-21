@@ -5,7 +5,7 @@ const sepBy1 = (rule, sep) => seq(rule, repeat(seq(sep, rule)));
 
 const sepBy = (rule, sep) => optional(sepBy1(rule, sep));
 
-const specialEnvironment = ({ rule, name, content, options }) => {
+const specialEnvironment = ({ rule, name, content, options, implicitEnd }) => {
   const beginRule = `_${rule}_begin`;
   const endRule = `_${rule}_end`;
   const groupRule = `_${rule}_group`;
@@ -15,7 +15,9 @@ const specialEnvironment = ({ rule, name, content, options }) => {
       seq(
         field('begin', alias($[beginRule], $.begin)),
         content($),
-        field('end', alias($[endRule], $.end)),
+        implicitEnd
+          ? choice(field('end', alias($[endRule], $.end)), $._group_end)
+          : field('end', alias($[endRule], $.end)),
       ),
 
     [beginRule]: $ =>
@@ -53,6 +55,10 @@ module.exports = grammar({
     $._trivia_raw_env_luacode_star,
     $._trivia_raw_env_sagesilent,
     $._trivia_raw_env_sageblock,
+    // Zero-width, right before the `}` that closes the enclosing group: a macro body can
+    // end inside an environment it only begins (`\def\be{\begin{equation}}`) or right
+    // after a command whose arguments come at the call site (`\def\citeNP{\cite*}`).
+    $._group_end,
   ],
   word: $ => $.command_name,
   rules: {
@@ -299,7 +305,7 @@ module.exports = grammar({
       prec.right(
         seq(
           field('command', choice('\\item', '\\item*')),
-          field('label', optional($.brack_group_text)),
+          field('label', optional(choice($.brack_group_text, $.brack_group))),
         ),
       ),
 
@@ -318,9 +324,15 @@ module.exports = grammar({
 
     curly_group_text: $ => seq('{', field('text', $.text), '}'),
 
-    curly_group_word: $ => seq('{', field('word', $.word), '}'),
+    curly_group_word: $ =>
+      seq('{', field('word', choice($.word, $.placeholder, $.command_name)), '}'),
 
-    curly_group_value: $ => seq('{', field('value', $.value_literal), '}'),
+    curly_group_value: $ =>
+      seq(
+        '{',
+        field('value', choice($.value_literal, $.placeholder, $.command_name)),
+        '}',
+      ),
 
     curly_group_spec: $ =>
       seq('{', repeat(choice($._text_content, '=')), '}'),
@@ -341,7 +353,7 @@ module.exports = grammar({
     curly_group_uri: $ => seq('{', field('uri', $.uri), '}'),
 
     curly_group_command_name: $ =>
-      seq('{', field('command', $.command_name), '}'),
+      seq('{', field('command', choice($.command_name, $.placeholder)), '}'),
 
     curly_group_key_value: $ =>
       seq('{', sepBy(field('pair', $.key_value_pair), ','), '}'),
@@ -356,7 +368,7 @@ module.exports = grammar({
       seq(
         '{',
         sepBy(
-          alias(repeat1($._text_content), $.author),
+          alias(repeat1(choice($._text_content, ',')), $.author),
           alias('\\and', $.command_name),
         ),
         '}',
@@ -365,11 +377,13 @@ module.exports = grammar({
     brack_group: $ =>
       seq('[', repeat(choice($._text_with_env_content, $.brack_group)), ']'),
 
-    brack_group_text: $ => seq('[', field('text', $.text), ']'),
+    // Preferred to brack_group where both fit (an item label): plain text stays brack_group_text.
+    brack_group_text: $ => prec(2, seq('[', field('text', $.text), ']')),
 
     brack_group_word: $ => seq('[', field('word', $.word), ']'),
 
-    brack_group_argc: $ => seq('[', field('value', $.argc), ']'),
+    brack_group_argc: $ =>
+      seq('[', field('value', choice($.argc, $.placeholder)), ']'),
 
     brack_group_key_value: $ =>
       seq('[', sepBy(field('pair', $.key_value_pair), ','), ']'),
@@ -384,6 +398,7 @@ module.exports = grammar({
             choice(
               $.operator,
               $.word,
+              alias($._caret_notation, $.word),
               $.placeholder,
               $.delimiter,
               $.block_comment,
@@ -397,9 +412,12 @@ module.exports = grammar({
 
     word: $ => /[^\s\\%\{\},\$\[\]\(\)=\#&_\^\-\+\/\*]+/,
 
+    // `^^J` is TeX's notation for one character (here a newline), not two superscripts.
+    _caret_notation: $ => /\^\^[^\s\\%\{\}]/,
+
     placeholder: $ => /#+\d/,
 
-    value_literal: $ => /(\d+\.)?\d+/,
+    value_literal: $ => /[+-]?(\d+\.)?\d+/,
 
     delimiter: $ => /&/,
 
@@ -409,7 +427,7 @@ module.exports = grammar({
     uri: $ => /[^\[\]\{\}]+/,
 
     // `_` is literal in a label key (`fig:sample_data`).
-    label: $ => /[^\\\[\]\{\}\$\(\)=&%\s\^\#\~,]+/,
+    label: $ => /([^\\\[\]\{\}\$\(\)=&%\s\^\#\~,]|#+\d)+/,
 
     argc: $ => /\d/,
 
@@ -510,7 +528,7 @@ module.exports = grammar({
       seq(
         field('begin', $.begin),
         repeat($._root_content),
-        field('end', $.end),
+        choice(field('end', $.end), $._group_end),
       ),
 
     //--- Trivia environments
@@ -642,6 +660,7 @@ module.exports = grammar({
       ),
       content: $ => repeat($._flat_content),
       options: undefined,
+      implicitEnd: true,
     }),
 
     //--- Command
@@ -768,7 +787,7 @@ module.exports = grammar({
     counter_increment: $ =>
       seq(
         field('command', choice('\\stepcounter', '\\refstepcounter')),
-        field('counter', $.curly_group_word),
+        field('counter', choice($.curly_group_word, $.command_name)),
       ),
 
     // NOTE: It is not the rule of the grammar tree to check if the counter
@@ -960,13 +979,18 @@ module.exports = grammar({
             '\\fnotecite',
           ),
         ),
-        optional(
+        choice(
           seq(
-            field('prenote', $.brack_group),
-            field('postnote', optional($.brack_group)),
+            optional(
+              seq(
+                field('prenote', $.brack_group),
+                field('postnote', optional($.brack_group)),
+              ),
+            ),
+            field('keys', $.curly_group_text_list),
           ),
+          $._group_end,
         ),
-        field('keys', $.curly_group_text_list),
       ),
 
     label_definition: $ =>
@@ -1107,7 +1131,8 @@ module.exports = grammar({
         field('command', choice('\\let', '\\glet')),
         field('declaration', $.command_name),
         optional('='),
-        field('implementation', $.command_name),
+        // `\let` takes any single token: `\let\@period=.`
+        field('implementation', choice($.command_name, $.letter)),
       ),
 
     paired_delimiter_definition: $ =>
@@ -1138,7 +1163,12 @@ module.exports = grammar({
           ),
         ),
         field('name', $.curly_group_text),
-        field('argc', optional($.brack_group_argc)),
+        optional(
+          seq(
+            field('argc', $.brack_group_argc),
+            field('default', optional($.brack_group)),
+          ),
+        ),
         field('begin', $.curly_group_impl),
         field('end', $.curly_group_impl),
       ),

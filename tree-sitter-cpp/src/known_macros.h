@@ -12,6 +12,12 @@
 //  - gMock's `MOCK_METHOD(int, F, (int a, int b), (const, override));` in a class body, when an
 //    argument cannot be a parameter: a parenthesized argument that is empty or holds more than one
 //    word, or a return type with `::`, `<`, `*` or `&`.
+//  - Linux's `SYSCALL_DEFINE0` ... `SYSCALL_DEFINE6` and `COMPAT_SYSCALL_DEFINE0` ... at the start of a
+//    line, which expand to a function's type, name and parameters (C only: tree-sitter-cpp reads
+//    `NAME(...) {` as a constructor-like definition).
+//  - in C++, OpenSSL's macros that expand to a type, where a type may start: `STACK_OF(X509) *chain`,
+//    `typedef LHASH_OF(CONF_VALUE) CONF_VALUES;` (C++ reads `F(T) *x` as a call or a declarator, and
+//    takes `NAME(type)` by its shape only after a qualifier or a storage class).
 
 #ifndef TREE_SITTER_KNOWN_MACROS_H_
 #define TREE_SITTER_KNOWN_MACROS_H_
@@ -187,6 +193,24 @@ static inline bool km_mock_method(TSLexer *lexer) {
         lexer->advance(lexer, false);
     }
     return claim;
+}
+
+// `STACK_OF` / `LHASH_OF` followed by `(` (the word has been read and the token's end marked).
+static inline bool km_type_macro(TSLexer *lexer, const char *w) {
+    if (strcmp(w, "STACK_OF") != 0 && strcmp(w, "LHASH_OF") != 0) return false;
+    km_skip_hspace(lexer);
+    return lexer->lookahead == '(';
+}
+
+// `SYSCALL_DEFINE<n>` / `COMPAT_SYSCALL_DEFINE<n>` (n = 0 to 6) followed by `(` (the word has been
+// read and the token's end marked).
+static inline bool km_function_macro(TSLexer *lexer, const char *w) {
+    const char *name = strncmp(w, "COMPAT_", 7) == 0 ? w + 7 : w;
+    if (strncmp(name, "SYSCALL_DEFINE", 14) != 0 || name[14] < '0' || name[14] > '6' || name[15] != 0) {
+        return false;
+    }
+    km_skip_hspace(lexer);
+    return lexer->lookahead == '(';
 }
 
 #endif // TREE_SITTER_KNOWN_MACROS_H_

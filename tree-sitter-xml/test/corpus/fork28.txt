@@ -1,0 +1,37 @@
+================================================================================
+fork28 parameter entity reference as the definition of an entity
+
+:language(dtd)
+================================================================================
+<!ENTITY % m.decl 'PUBLIC "-//X//ENTITIES M//EN" "m.mod"'>
+<!ENTITY % m.mod
+    %m.decl;
+>
+<!ENTITY % SVG.dtd %SVG.dtd.decl; >
+<!ENTITY g %g.decl;>
+<!ENTITY u %u.id; NDATA gif>
+
+--------------------------------------------------------------------------------
+
+(extSubset
+  (PEDecl
+    (Name)
+    (EntityValue))
+  (PEDecl
+    (Name)
+    (PEReference
+      (Name)))
+  (PEDecl
+    (Name)
+    (PEReference
+      (Name)))
+  (GEDecl
+    (Name)
+    (PEReference
+      (Name)))
+  (GEDecl
+    (Name)
+    (PEReference
+      (Name))
+    (NDataDecl
+      (Name))))

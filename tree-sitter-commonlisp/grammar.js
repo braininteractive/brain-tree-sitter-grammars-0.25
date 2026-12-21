@@ -24,12 +24,12 @@ const PREC = {
     META_LIT: 6,
 }
 
-// `[` and `]` are constituent characters in Common Lisp (`whitespace[2]p`).
+// `[`, `]` and `^` are constituent characters in Common Lisp (`whitespace[2]p`, `(^ x 2)`, `a^b`).
 const SYMBOL_HEAD =
-    /[^:\f\n\r\t (){}"^;`\\,#'\u000B\u001C\u001D\u001E\u001F\u2028\u2029\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2008\u2009\u200a\u205f\u3000]/;
+    /[^:\f\n\r\t (){}";`\\,#'\u000B\u001C\u001D\u001E\u001F\u2028\u2029\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2008\u2009\u200a\u205f\u3000]/;
 
 const SYMBOL_WITHOUT_SLASH =
-    /[^:\f\n\r\t (){}"^;/`\\,#'\u000B\u001C\u001D\u001E\u001F\u2028\u2029\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2008\u2009\u200a\u205f\u3000]/;
+    /[^:\f\n\r\t (){}";/`\\,#'\u000B\u001C\u001D\u001E\u001F\u2028\u2029\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2008\u2009\u200a\u205f\u3000]/;
 
 const SYMBOL_BODY =
     choice(SYMBOL_HEAD,
@@ -145,6 +145,17 @@ module.exports = grammar(clojure, {
 
         _ws: _ =>
             WHITESPACE,
+
+        // A token that starts with `^` is a symbol (see SYMBOL_HEAD). The Clojure metadata marker
+        // inherited from the base grammar ranks below symbols, so it never applies.
+        meta_lit: $ =>
+            seq(field('marker', token(prec(-1, '^'))),
+                repeat($._gap),
+                field('value', choice($.read_cond_lit,
+                    $.map_lit,
+                    $.str_lit,
+                    $.kwd_lit,
+                    $.sym_lit))),
 
         unquoting_lit: $ =>
             seq(field('marker', ","),

@@ -80,6 +80,17 @@
 > internal subset, names allowed only by the fourth edition's tables, XML 1.1 constructs, errors
 > inside external files, and an IGNORE-valued parameter-entity keyword section that holds
 > non-declarations.
+>
+> **fork.28: a parameter-entity reference as the definition of an entity** (`<!ENTITY % m.mod %m.decl;>`
+> in the driver files of the XHTML, SVG and MathML modularization; `<!ENTITY g %g.decl;>`, optionally
+> followed by `NDATA`). In the external subset a reference may stand for tokens of a declaration;
+> `PEDecl` and `GEDecl` now take it where `EntityValue` or `ExternalID` stands (common code, both
+> parsers). node-types additive: `PEDecl` gains a `PEReference` child. Parse states unchanged (dtd 361,
+> xml 506). Case `test/corpus/fork28.txt`. Real code against fork.27: `.dtd`/`.mod`/`.ent` files 650 →
+> 656 of 676 clean, the 5,000-file XML sample unchanged; 0 regressions, 0 changed trees. Of the 20 DTD
+> files left, 16 are not XML DTDs (xmllint rejects them: HTML 4.01 SGML DTDs and entity sets, an SGML
+> content model, a `<!DOCTYPE` fragment, text stubs) and 4 are Shift_JIS, EUC-JP, ISO-2022-JP or UTF-16
+> text (see Encodings). `tree-sitter fuzz` with seeds 1, 2 and 3: 0 failures.
 
 A tree-sitter parser for XML & DTD files.
 

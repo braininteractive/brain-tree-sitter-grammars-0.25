@@ -39,7 +39,7 @@ export default {
         $.keyword_overwrite, // Spark SQL
       ),
     ),
-    $.object_reference,
+    $._table_name,
     optional($.table_partition), // Spark SQL
     optional(
       seq(
@@ -97,9 +97,13 @@ export default {
 
   assignment: $ => seq(
     field('left',
-      alias(
-        $._qualified_field,
-        $.field,
+      choice(
+        alias(
+          $._qualified_field,
+          $.field,
+        ),
+        // PostgreSQL / SQL standard: UPDATE t SET (a, b) = (1, 2) | (SELECT ...)
+        alias($._column_list, $.list),
       ),
     ),
     '=',

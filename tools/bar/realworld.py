@@ -354,6 +354,13 @@ ELVISH_LUA = re.compile(rb"\b(describe|require)\(")
 # SQL dialects: Oracle scripts named after Oracle (e.g. jsr352-oracle.sql) are PL/SQL; for T-SQL, files under a
 # postgres/ directory are PostgreSQL and files with backtick identifiers are MySQL
 SQL_ORACLE_PATH = re.compile(r"(?i)(^|/)[^/]*oracle[^/]*\.sql$")
+# H2 database test scripts: statements followed by `> ok`, `> rows: 1`, `> exception ...` result lines
+SQL_H2_TEST_SCRIPT = re.compile(rb"^(>{1,2} (ok|rows(?: \(ordered\))?:|update count:|exception\b)|>> \S)", re.M)
+# Objective-C grammar: MATLAB/Octave `.m` files, and Objective-C++ in a `.m` (`.mm` always is). Not
+# CPP_MARKERS: its `::` also matches plain Objective-C.
+OBJC_MATLAB = re.compile(rb"\A(?:\s*\n)*[ \t]*(?:%|function\b)")
+OBJC_CPP = re.compile(rb"^\s*(using\s+namespace\b|namespace\s+\w*\s*\{|template\s*<|"
+                      rb"#include\s*<(iostream|string|vector|memory|map|sstream)>)|\bstd::", re.M)
 TSQL_POSTGRES_PATH = re.compile(r"(^|/)postgres(ql)?/")
 TSQL_MYSQL_BACKTICK = re.compile(rb"`[^`\n]+`")
 CAIRO0 = re.compile(rb"^%(lang|builtins)\b|^from starkware\.\S+ import\b", re.M)  # Cairo 0, not Cairo 1+
@@ -369,6 +376,25 @@ CPP_MARKERS = re.compile(rb"^\s*(class|namespace|template\s*<|public:|private:|p
 TEMPLATE_LANGS = {"tree-sitter-html", "tree-sitter-css", "tree-sitter-scss", "tree-sitter-less", "tree-sitter-sass",
                   "tree-sitter-yaml", "tree-sitter-json", "tree-sitter-toml", "tree-sitter-dockerfile",
                   "tree-sitter-md/tree-sitter-markdown"}
+# Perl `.t` files that are not Perl: Hygen templates, cram tests, shell scripts
+PERL_T_HYGEN = re.compile(rb"\A---\r?\n(?:[\w-]+:.*\r?\n)*?to:")
+PERL_T_CRAM = re.compile(rb"^  \$ \S", re.M)
+PERL_MARKER = re.compile(rb"\buse\s+(strict|warnings|lib)\b|\bTest::|\A#!.*\bperl\b")
+PERL_T_SHELL = re.compile(rb"\A#!\s*(/usr)?/bin/(env\s+)?(ba|da|z|k)?sh\b")
+# `.pro` files that are not Prolog: ProGuard rules and indent profiles (options starting with `-`),
+# qmake projects (`QT += …`, `SOURCES = …` at the start of a line)
+PRO_NOT_PROLOG = re.compile(rb"^[ \t]*-[a-zA-Z]|^(QT|TEMPLATE|TARGET|CONFIG|SOURCES|HEADERS|FORMS|INCLUDEPATH|LIBS|"
+                            rb"DEFINES|RESOURCES|SUBDIRS|DESTDIR)[ \t]*[+\-*]?=", re.M)
+# `.m` files that are Objective-C, not MATLAB
+MATLAB_OBJC = re.compile(rb"^[ \t]*(#[ \t]*(import|include)\b|@(import|interface|implementation|end|protocol)\b)", re.M)
+XML_DECL_ENCODING = re.compile(rb"\A\s*<\?xml[^>]*encoding=[\"']([\w.:-]+)", re.I)
+CL_OPENCL = re.compile(rb"__kernel\b|^[ \t]*#[ \t]*(pragma|define|include)\b", re.M)
+ADOC_FREEMARKER = re.compile(rb"^[ \t]*(<#(macro|list|if|assign)\b|</#)", re.M)
+ADOC_JBAKE = re.compile(rb"\A(?:[\w.-]+=.*\r?\n)+~~~~~~\r?\n")
+MUSTACHE_HANDLEBARS = re.compile(rb"\{\{~|~\}\}|\{\{else\}\}")
+ELM_MAIL = re.compile(rb"\A(?:(?:From|Date|Message-ID|To|Subject|Received|Return-Path|MIME-Version):[^\n]*\r?\n)+", re.I)
+GLIMMER_OTHER_OUTPUT = re.compile(r"\.(js|mjs|cjs|ts|json|css|scss|html|md|txt|yml|yaml)\.hbs$")
+MATLAB_OCTAVE = re.compile(rb"^[ \t]*(endif|endfor|endwhile|endfunction|end_try_catch|end_unwind_protect)\b", re.M)
 
 
 INVALID_LIST = Path(__file__).resolve().parents[2] / "target" / "realworld" / "invalid-inputs.tsv"
@@ -405,8 +431,8 @@ def categorize(label: str, path: str, data: bytes) -> str:
         return "invalid"
     if label in TEMPLATE_LANGS and any(m in data for m in TEMPLATE_MARKERS):
         return "template"
-    if TEMPLATE_PATH.search(path):
-        return "template"
+    if TEMPLATE_PATH.search(path) or "/archetype-resources/" in path:
+        return "template"  # (Maven archetype resources are Velocity templates)
     if MERGE_CONFLICT.search(data):
         return "invalid"
     if label.startswith("tree-sitter-php") and data.lstrip().startswith(b"<?hh"):
@@ -442,8 +468,55 @@ def categorize(label: str, path: str, data: bytes) -> str:
             return "template"  # project generators with `<placeholder>` text
     if label == "tree-sitter-bash" and SH_OTHER.search(data):
         return "other-format"
-    if label == "tree-sitter-bash" and SH_TEMPLATE.search(data):
+    if label in ("tree-sitter-bash", "tree-sitter-zsh") and SH_TEMPLATE.search(data):
         return "template"
+    if label == "tree-sitter-prolog" and path.endswith(".pro") and (
+            PRO_NOT_PROLOG.search(data) or "proguard" in path.lower()
+            or all(l.lstrip().startswith(b"#") for l in data.splitlines() if l.strip())):
+        return "other-format"  # ProGuard rules, indent profiles, qmake projects
+    if label == "tree-sitter-matlab" and MATLAB_OBJC.search(data):
+        return "other-format"  # Objective-C
+    if label == "tree-sitter-d" and data.lstrip().startswith(b"<"):
+        return "other-format"  # `.di` diagram files in XML (Eclipse Papyrus), not D interface files
+    if label == "tree-sitter-perl" and path.endswith(".t"):
+        if "/_templates/" in path or PERL_T_HYGEN.match(data):
+            return "template"  # Hygen generator templates
+        if (PERL_T_CRAM.search(data) and not PERL_MARKER.search(data)) or PERL_T_SHELL.match(data):
+            return "other-format"  # cram tests, shell scripts
+    if label == "tree-sitter-objc" and (path.endswith(".mm") or OBJC_CPP.search(data)):
+        return "other-format"  # Objective-C++: C++ syntax, which the C-based grammar does not parse
+    if label == "tree-sitter-objc" and path.endswith(".m") and OBJC_MATLAB.match(data):
+        return "other-format"  # MATLAB/Octave
+    if label in ("tree-sitter-xml/xml", "tree-sitter-xml/dtd"):
+        m = XML_DECL_ENCODING.search(data)
+        if m and not re.match(rb"(?i)utf-?(8|16)", m.group(1)):
+            try:
+                data.decode("utf-8")
+                ok = b"\x1b" not in data
+            except UnicodeDecodeError:
+                ok = False
+            if not ok:
+                return "encoding"  # Shift_JIS, EUC-JP, ISO-2022-JP, …: tree-sitter reads UTF-8 only
+    if label == "tree-sitter-commonlisp" and path.endswith(".cl") and CL_OPENCL.search(data):
+        return "other-format"  # OpenCL kernels
+    if label.startswith("tree-sitter-asciidoc") and ADOC_FREEMARKER.search(data):
+        return "template"  # FreeMarker
+    if label.startswith("tree-sitter-asciidoc") and ADOC_JBAKE.match(data):
+        return "template"  # JBake page header
+    if label == "tree-sitter-mustache" and MUSTACHE_HANDLEBARS.search(data):
+        return "other-format"  # Handlebars (`{{~`, `{{else}}`), not Mustache
+    if label == "tree-sitter-elm" and ELM_MAIL.match(data):
+        return "other-format"  # e-mail messages (mail test data), not Elm
+    if label == "tree-sitter-glimmer" and GLIMMER_OTHER_OUTPUT.search(path):
+        return "template"  # a Handlebars template producing another language
+    if label == "tree-sitter-matlab" and MATLAB_OCTAVE.search(data):
+        return "other-format"  # Octave-only syntax; the grammar is MATLAB
+    if label == "tree-sitter-xml/xml" and not data.strip():
+        return "invalid"  # empty: xmllint says "Document is empty"
+    if label == "tree-sitter-xml/xml" and re.match(rb"---[ \t]*\r?\n", data):
+        return "template"  # Jekyll front matter
+    if label == "tree-sitter-hcl" and "github.com/hashicorp/hcl/" in path and "/v2/" not in path:
+        return "other-format"  # HCL 1 test data: its `${}` contents are not HCL 2
     if label == "tree-sitter-sass" and (SASS_RUBY_DIALECT.search(data) or SASS_SCSS_BRACES.search(data)):
         return "other-format"
     if label == "tree-sitter-batch" and (CMD_OTHER.match(data) or CMD_WSF_HYBRID.search(data)):
@@ -459,6 +532,8 @@ def categorize(label: str, path: str, data: bytes) -> str:
         return "other-format"
     if label == "tree-sitter-sql" and SQL_ORACLE_PATH.search(path):
         return "other-format"
+    if label == "tree-sitter-sql" and SQL_H2_TEST_SCRIPT.search(data):
+        return "other-format"  # H2 test scripts: SQL with `> ok` / `> rows: 1` result lines
     if label == "tree-sitter-tsql" and (TSQL_POSTGRES_PATH.search(path) or TSQL_MYSQL_BACKTICK.search(data)):
         return "other-format"
     if label == "tree-sitter-cairo" and CAIRO0.search(data):

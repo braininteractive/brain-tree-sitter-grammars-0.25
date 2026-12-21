@@ -25,6 +25,7 @@ enum TokenType {
     SINGLE_QUOTED_ATTRIBUTE_TEXT,
     RAZOR_IMPLICIT_QUESTION,
     RAZOR_NEVER,  // never returned
+    RAZOR_CODE_NAME,
 };
 
 typedef enum {
@@ -332,6 +333,30 @@ bool tree_sitter_razor_external_scanner_scan(void *payload, TSLexer *lexer, cons
                 return false;
             }
         }
+    }
+
+    // Razor: `code` right after `@` is a name (`<h1>Error @code</h1>` in an MVC
+    // view) unless a `{` follows: then it is the `@code { }` block keyword,
+    // which the grammar's own lexer returns.
+    if (valid_symbols[RAZOR_CODE_NAME] && !valid_symbols[OPT_SEMI] && lexer->lookahead == 'c') {
+        for (const char *p = "code"; *p; p++) {
+            if (lexer->lookahead != *p) {
+                return false;
+            }
+            advance(lexer);
+        }
+        if (iswalnum(lexer->lookahead) || lexer->lookahead == '_') {
+            return false;
+        }
+        lexer->mark_end(lexer);
+        while (iswspace(lexer->lookahead)) {
+            advance(lexer);
+        }
+        if (lexer->lookahead == '{') {
+            return false;
+        }
+        lexer->result_symbol = RAZOR_CODE_NAME;
+        return true;
     }
 
     if (valid_symbols[OPT_SEMI]) {

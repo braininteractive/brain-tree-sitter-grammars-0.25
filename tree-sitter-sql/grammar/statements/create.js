@@ -45,7 +45,7 @@ export default {
       ),
       $.keyword_table,
       optional($._if_not_exists),
-      $.object_reference,
+      $._table_name,
       choice(
         seq(
           $.column_definitions,

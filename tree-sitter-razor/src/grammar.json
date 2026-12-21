@@ -13415,6 +13415,15 @@
           "type": "ALIAS",
           "content": {
             "type": "SYMBOL",
+            "name": "_razor_code_name"
+          },
+          "named": true,
+          "value": "identifier"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
             "name": "_razor_implicit_conditional_access"
           },
           "named": true,
@@ -16360,6 +16369,10 @@
     {
       "type": "SYMBOL",
       "name": "_razor_never"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_razor_code_name"
     }
   ],
   "inline": [

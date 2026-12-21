@@ -148,7 +148,8 @@ export default {
       optional(
         seq(
           $.keyword_declare,
-          repeat1(
+          // PL/pgSQL: the DECLARE section may be empty
+          repeat(
             $.function_declaration,
           ),
         ),
@@ -179,7 +180,9 @@ export default {
     seq(
       $.keyword_as,
       alias($._dollar_quoted_string_start_tag, $.dollar_quote),
+      // LANGUAGE sql: one or more statements
       $._function_body_statement,
+      repeat(seq(';', $._function_body_statement)),
       optional(';'),
       alias($._dollar_quoted_string_end_tag, $.dollar_quote),
     ),

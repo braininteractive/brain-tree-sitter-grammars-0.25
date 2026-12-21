@@ -1022,3 +1022,371 @@ int z;
   (declaration
     type: (primitive_type)
     declarator: (identifier)))
+
+================================================================================
+Annotation macros with expression arguments after a definition's parameters (fork.28)
+================================================================================
+
+void unlock(struct s *p) __releases(&p->lock)
+{
+  spin_unlock(&p->lock);
+}
+static int poll(struct q *cq) __must_hold(&cq->lock) __cold { return 0; }
+int f(a) int a; { return a; }
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (struct_specifier
+            (type_identifier))
+          (pointer_declarator
+            (identifier))))
+      (call_expression
+        (identifier)
+        (argument_list
+          (pointer_expression
+            (field_expression
+              (identifier)
+              (field_identifier))))))
+    (compound_statement
+      (expression_statement
+        (call_expression
+          (identifier)
+          (argument_list
+            (pointer_expression
+              (field_expression
+                (identifier)
+                (field_identifier))))))))
+  (function_definition
+    (storage_class_specifier)
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (struct_specifier
+            (type_identifier))
+          (pointer_declarator
+            (identifier))))
+      (call_expression
+        (identifier)
+        (argument_list
+          (pointer_expression
+            (field_expression
+              (identifier)
+              (field_identifier)))))
+      (identifier))
+    (compound_statement
+      (return_statement
+        (number_literal))))
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (identifier)))
+    (declaration
+      (primitive_type)
+      (identifier))
+    (compound_statement
+      (return_statement
+        (identifier)))))
+
+================================================================================
+Macro calls and names beside strings (fork.28)
+================================================================================
+
+MODULE_PARM_DESC(nowayout, "stopped (default=" __MODULE_STRING(WATCHDOG_NOWAYOUT) ")");
+void f(void) {
+  printk(KERN_INFO PFX "bound %p\n", p);
+  T x;
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier)
+        (concatenated_string
+          (string_literal
+            (string_content))
+          (call_expression
+            (identifier)
+            (argument_list
+              (identifier)))
+          (string_literal
+            (string_content))))))
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type))))
+    (compound_statement
+      (expression_statement
+        (call_expression
+          (identifier)
+          (argument_list
+            (concatenated_string
+              (identifier)
+              (identifier)
+              (string_literal
+                (string_content)
+                (escape_sequence)))
+            (identifier))))
+      (declaration
+        (type_identifier)
+        (identifier)))))
+
+================================================================================
+Macro declarators with an initializer (fork.28)
+================================================================================
+
+static DEFINE_PER_CPU(int, irq) = -1;
+DEFINE_PER_CPU(struct cpu_hw_events, events) = { .enabled = 1, };
+void f(void) {
+  DECLARE_BITMAP(map, NR) = { 0 };
+  F(x) = 1;
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (storage_class_specifier)
+    (init_declarator
+      (call_expression
+        (identifier)
+        (argument_list
+          (identifier)
+          (identifier)))
+      (number_literal)))
+  (declaration
+    (init_declarator
+      (call_expression
+        (identifier)
+        (argument_list
+          (type_descriptor
+            (struct_specifier
+              (type_identifier)))
+          (identifier)))
+      (initializer_list
+        (initializer_pair
+          (field_designator
+            (field_identifier))
+          (number_literal)))))
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type))))
+    (compound_statement
+      (declaration
+        (init_declarator
+          (call_expression
+            (identifier)
+            (argument_list
+              (identifier)
+              (identifier)))
+          (initializer_list
+            (number_literal))))
+      (expression_statement
+        (assignment_expression
+          (call_expression
+            (identifier)
+            (argument_list
+              (identifier)))
+          (number_literal))))))
+
+================================================================================
+Function definitions headed by SYSCALL_DEFINE (fork.28)
+================================================================================
+
+SYSCALL_DEFINE2(stat, const char __user *, filename,
+		struct stat __user *, statbuf)
+{
+	return 0;
+}
+COMPAT_SYSCALL_DEFINE1(sysinfo, struct compat_sysinfo __user *, info) { return 0; }
+SYSCALL_DEFINE_MAXARGS(x);
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (type_identifier))
+        (parameter_declaration
+          (type_qualifier)
+          (primitive_type)
+          (macro_declarator
+            (macro_modifier
+              (identifier))
+            (abstract_pointer_declarator)))
+        (parameter_declaration
+          (type_identifier))
+        (parameter_declaration
+          (struct_specifier
+            (type_identifier))
+          (macro_declarator
+            (macro_modifier
+              (identifier))
+            (abstract_pointer_declarator)))
+        (parameter_declaration
+          (type_identifier))))
+    (compound_statement
+      (return_statement
+        (number_literal))))
+  (function_definition
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (type_identifier))
+        (parameter_declaration
+          (struct_specifier
+            (type_identifier))
+          (macro_declarator
+            (macro_modifier
+              (identifier))
+            (abstract_pointer_declarator)))
+        (parameter_declaration
+          (type_identifier))))
+    (compound_statement
+      (return_statement
+        (number_literal))))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier)))))
+
+================================================================================
+Lines of macro calls before a declaration (fork.28)
+================================================================================
+
+NORETURN(__fortify_panic)
+NORETURN(__ia32_sys_exit)
+NORETURN(__kunit_abort)
+NORETURN(__module_put_and_kthread_exit)
+NORETURN(__stack_chk_fail)
+NORETURN(__tdx_hypercall_failed)
+NORETURN(__ubsan_handle_builtin_unreachable)
+NORETURN(do_exit)
+DECLARE_X(a)
+DECLARE_Y(b)
+void f(void);
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier))))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier))))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier))))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier))))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier))))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier))))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier))))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier))))
+  (expression_statement
+    (call_expression
+      (identifier)
+      (argument_list
+        (identifier))))
+  (declaration
+    (macro_type_specifier
+      (identifier)
+      (type_descriptor
+        (type_identifier)))
+    (identifier)
+    (macro_modifier
+      (identifier)
+      (argument_list
+        (identifier)))))
+
+================================================================================
+Annotation macro before a macro type (fork.28)
+================================================================================
+
+__owur STACK_OF(X509_NAME) *SSL_load_client_CA_file(const char *file);
+static __always_inline TYPEOF(int) f(void);
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (declaration
+    (macro_modifier
+      (identifier))
+    (macro_type_specifier
+      (identifier)
+      (type_descriptor
+        (type_identifier)))
+    (pointer_declarator
+      (function_declarator
+        (identifier)
+        (parameter_list
+          (parameter_declaration
+            (type_qualifier)
+            (primitive_type)
+            (pointer_declarator
+              (identifier)))))))
+  (declaration
+    (storage_class_specifier)
+    (macro_modifier
+      (identifier))
+    (macro_type_specifier
+      (identifier)
+      (type_descriptor
+        (primitive_type)))
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type))))))

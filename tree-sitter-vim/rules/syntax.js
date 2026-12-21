@@ -6,6 +6,11 @@ import {
   command,
 } from "./utils.js";
 
+// :h :syn-keyword — Vim takes a keyword up to the next white space (`js-implicit`, `a.b`, `ü`); a
+// `"` or `|` in front of it ends the command instead. `=` and `,` are left to the arguments and
+// their group lists (`nextgroup=a,b`).
+const SYN_KEYWORD = /[^\s"|=,][^\s=,]*/;
+
 export default {
   // :h :syn-define
 
@@ -91,11 +96,11 @@ export default {
       $.hl_group,
       repeat(alias($._syn_arguments_keyword, $.syntax_argument)),
       // The list of keyword cannot be empty, but we can have arguments anywhere on the line
-      alias(/[a-zA-Z0-9\[\]_]+/, $.keyword),
+      alias(SYN_KEYWORD, $.keyword),
       repeat(
         choice(
           alias($._syn_arguments_keyword, $.syntax_argument),
-          alias(/[a-zA-Z0-9\[\]_]+/, $.keyword)
+          alias(SYN_KEYWORD, $.keyword)
         )
       )
     ),

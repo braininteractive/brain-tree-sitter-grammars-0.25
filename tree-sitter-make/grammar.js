@@ -119,6 +119,7 @@ export default grammar({
     $._target_or_pattern_assignment,
 
     $._primary,
+    $._list_item,
     $._name,
     $._string,
   ],
@@ -702,13 +703,23 @@ export default grammar({
     // }}}
     // Primary and lists {{{
     list: $ => prec(1, seq(
-      $._primary,
+      $._list_item,
       repeat(seq(
         repeat1(choice(WS, SPLIT)),
-        $._primary,
+        $._list_item,
       )),
       repeat(choice(WS, SPLIT)),
     )),
+
+    _list_item: $ => choice($._primary, alias($._comma_name, $.concatenation)),
+
+    // Outside function arguments a comma is an ordinary character: make splits
+    // a list at blanks only, so `.PHONY: a, b` names `a,` and `b`. Not part of
+    // `word` (a second word token would push the lexer past 300 states).
+    _comma_name: $ => seq(
+      optional($._primary),
+      repeat1(seq(alias(',', $.word), optional($._primary))),
+    ),
 
     paths: $ => seq(
       // `VPATH = :src`: an empty first directory

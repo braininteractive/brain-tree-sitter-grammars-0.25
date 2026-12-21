@@ -19,6 +19,15 @@
 > only. sbcl contrib + alexandria + cl-ppcre + hunchentoot 318 → 348/353 (left: 3 non-format strings
 > containing `~/`, `'(defun defmethod)`, `(loop nil)`); local 11 → 12/18 (the other 6 are OpenCL
 > `.cl` and Venice files, not Common Lisp). 0 regressions.
+> **fork.28: `^` is a constituent character** (`(^ x y)`, `a^b`, `^c`): a token that starts with or holds
+> `^` is a symbol, as the Lisp reader reads it (it was the Clojure metadata marker inherited from the
+> base grammar, so `(^ x y)` was an ERROR). That marker now ranks below symbols (lexical precedence -1)
+> and never applies; `meta_lit` is kept so that node-types lose nothing. node-types: unchanged. Parse
+> states 6,275 → 6,169. Case "fork28 caret is a symbol constituent" in `test/corpus/fork.txt`. Local
+> corpus against fork.27: 12 → 13 of 18 clean, 0 regressions, 0 changed trees. Venice's
+> `doc/examples/scripts/matcher.lisp` is a Common Lisp program after all (a symbolic differentiator with
+> a `^` operator); the other 5 files are OpenCL `.cl`. `tree-sitter fuzz` with seeds 1, 2 and 3: 0
+> failures.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-commonlisp

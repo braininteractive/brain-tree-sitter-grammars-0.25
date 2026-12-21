@@ -108,3 +108,398 @@ FOUNDATION_EXPORT double Version;
     (storage_class_specifier)
     (primitive_type)
     (identifier)))
+
+================================================================================
+Annotation macros after a method selector
+================================================================================
+
+@interface Pool ()
+- (instancetype)initWithCapacity:(NSUInteger)capacity NS_DESIGNATED_INITIALIZER;
+- (void)reload NS_REQUIRES_SUPER;
+@end
+
+@implementation Convert
++ (UIKeyboardType)UIKeyboardType:(id)json RCT_DYNAMIC
+{
+  return [self type:json];
+}
+@end
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (class_interface
+    (identifier)
+    (method_declaration
+      (method_type
+        (type_name
+          (type_identifier)))
+      (identifier)
+      (method_parameter
+        (method_type
+          (type_name
+            (type_identifier)))
+        (identifier))
+      (attribute_macro
+        (identifier)))
+    (method_declaration
+      (method_type
+        (type_name
+          (primitive_type)))
+      (identifier)
+      (attribute_macro
+        (identifier))))
+  (class_implementation
+    (identifier)
+    (implementation_definition
+      (method_definition
+        (method_type
+          (type_name
+            (type_identifier)))
+        (identifier)
+        (method_parameter
+          (method_type
+            (type_name
+              (typedefed_specifier)))
+          (identifier))
+        (attribute_macro
+          (identifier))
+        (compound_statement
+          (return_statement
+            (message_expression
+              (identifier)
+              (identifier)
+              (identifier))))))))
+
+================================================================================
+Conditional members of an interface and an implementation
+================================================================================
+
+@interface Socket
+#ifdef DEBUG
+- (void)dump;
+#else
+@property (nonatomic) int level;
+#endif
+@end
+
+@implementation Socket
+#ifndef NDEBUG
+- (void)setReadyState:(int)state
+{
+  [self willChangeValueForKey:@"readyState"];
+}
+#endif
+@end
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (class_interface
+    (identifier)
+    (preproc_ifdef
+      (identifier)
+      (method_declaration
+        (method_type
+          (type_name
+            (primitive_type)))
+        (identifier))
+      (preproc_else
+        (property_declaration
+          (property_attributes_declaration
+            (property_attribute
+              (identifier)))
+          (struct_declaration
+            (primitive_type)
+            (struct_declarator
+              (identifier)))))))
+  (class_implementation
+    (identifier)
+    (implementation_definition
+      (preproc_ifdef
+        (identifier)
+        (implementation_definition
+          (method_definition
+            (method_type
+              (type_name
+                (primitive_type)))
+            (identifier)
+            (method_parameter
+              (method_type
+                (type_name
+                  (primitive_type)))
+              (identifier))
+            (compound_statement
+              (expression_statement
+                (message_expression
+                  (identifier)
+                  (identifier)
+                  (string_literal
+                    (string_content)))))))))))
+
+================================================================================
+Attributes between a declarator and its initializer
+================================================================================
+
+void seed(NSData *keyBytes)
+{
+  int result __unused = SecRandomCopyBytes(kSecRandomDefault, keyBytes.length, keyBytes.mutableBytes);
+  BOOL ok __attribute__((unused)) = [keyBytes isEqual:nil];
+}
+NSString *const RCTKey API_AVAILABLE(ios(13)) = @"key";
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (type_identifier)
+          (pointer_declarator
+            (identifier)))))
+    (compound_statement
+      (declaration
+        (primitive_type)
+        (init_declarator
+          (identifier)
+          (type_qualifier)
+          (call_expression
+            (identifier)
+            (argument_list
+              (identifier)
+              (field_expression
+                (identifier)
+                (field_identifier))
+              (field_expression
+                (identifier)
+                (field_identifier))))))
+      (declaration
+        (typedefed_specifier)
+        (init_declarator
+          (identifier)
+          (attribute_specifier
+            (argument_list
+              (identifier)))
+          (message_expression
+            (identifier)
+            (identifier)
+            (identifier))))))
+  (declaration
+    (type_identifier)
+    (init_declarator
+      (pointer_declarator
+        (type_qualifier)
+        (identifier))
+      (availability_attribute_specifier
+        (version
+          (platform)
+          (number_literal)))
+      (string_literal
+        (string_content)))))
+
+================================================================================
+Empty declaration in an implementation
+================================================================================
+
+@implementation View
+static CGFloat RCTDefaultIfNegativeTo(CGFloat defaultValue, CGFloat x)
+{
+  return x >= 0 ? x : defaultValue;
+};
+- (void)layout {}
+@end
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (class_implementation
+    (identifier)
+    (implementation_definition
+      (function_definition
+        (storage_class_specifier)
+        (type_identifier)
+        (function_declarator
+          (identifier)
+          (parameter_list
+            (parameter_declaration
+              (type_identifier)
+              (identifier))
+            (parameter_declaration
+              (type_identifier)
+              (identifier))))
+        (compound_statement
+          (return_statement
+            (conditional_expression
+              (binary_expression
+                (identifier)
+                (number_literal))
+              (identifier)
+              (identifier))))))
+    (implementation_definition
+      (method_definition
+        (method_type
+          (type_name
+            (primitive_type)))
+        (identifier)
+        (compound_statement)))))
+
+================================================================================
+Quoted header names in preprocessor conditions
+================================================================================
+
+#if __has_include("RCTDevMenu.h")
+#import "RCTDevMenu.h"
+#endif
+
+void pressed(void)
+{
+#if __has_include(<React/RCTDevMenu.h>) && RCT_DEV
+  show();
+#endif
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (preproc_if
+    (call_expression
+      (identifier)
+      (argument_list
+        (string_literal
+          (string_content))))
+    (preproc_include
+      (string_literal
+        (string_content))))
+  (function_definition
+    (primitive_type)
+    (function_declarator
+      (identifier)
+      (parameter_list
+        (parameter_declaration
+          (primitive_type))))
+    (compound_statement
+      (preproc_if
+        (binary_expression
+          (call_expression
+            (identifier)
+            (argument_list
+              (system_lib_string)))
+          (identifier))
+        (expression_statement
+          (call_expression
+            (identifier)
+            (argument_list)))))))
+
+================================================================================
+Upper-case words starting members of an implementation
+================================================================================
+
+@implementation Bridge
+NS_INLINE void clamp(void) {}
+MY_TYPE *cache;
+NS_VALID_UNTIL_END_OF_SCOPE id keep;
+FOUNDATION_EXPORT NSString *const BridgeKey;
+UIKIT_EXTERN NSString *const BridgeName;
+RCT_EXTERN void reset(void);
+RCT_EXPORT_MODULE()
+RCT_EXTERN_METHOD(add:(id)x)
+RCT_EXPORT_METHOD(run:(id)x) { }
+- (void)start {}
+@end
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (class_implementation
+    (identifier)
+    (implementation_definition
+      (function_definition
+        (storage_class_specifier)
+        (primitive_type)
+        (function_declarator
+          (identifier)
+          (parameter_list
+            (parameter_declaration
+              (primitive_type))))
+        (compound_statement)))
+    (implementation_definition
+      (declaration
+        (type_identifier)
+        (pointer_declarator
+          (identifier))))
+    (implementation_definition
+      (declaration
+        (storage_class_specifier)
+        (typedefed_specifier)
+        (identifier)))
+    (implementation_definition
+      (declaration
+        (storage_class_specifier)
+        (type_identifier)
+        (pointer_declarator
+          (type_qualifier)
+          (identifier))))
+    (implementation_definition
+      (declaration
+        (storage_class_specifier)
+        (type_identifier)
+        (pointer_declarator
+          (type_qualifier)
+          (identifier))))
+    (implementation_definition
+      (declaration
+        (storage_class_specifier)
+        (primitive_type)
+        (function_declarator
+          (identifier)
+          (parameter_list
+            (parameter_declaration
+              (primitive_type))))))
+    (implementation_definition
+      (macro_member
+        (identifier)))
+    (implementation_definition
+      (macro_member
+        (identifier)))
+    (implementation_definition
+      (macro_member
+        (identifier)
+        (compound_statement)))
+    (implementation_definition
+      (method_definition
+        (method_type
+          (type_name
+            (primitive_type)))
+        (identifier)
+        (compound_statement)))))
+
+================================================================================
+Upper-case words starting members of an interface
+================================================================================
+
+@interface Bridge
+NS_ASSUME_NONNULL_BEGIN
+MY_TYPE *cache;
+- (void)start;
+NS_ASSUME_NONNULL_END
+@end
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (class_interface
+    (identifier)
+    (nullability_region)
+    (declaration
+      (type_identifier)
+      (pointer_declarator
+        (identifier)))
+    (method_declaration
+      (method_type
+        (type_name
+          (primitive_type)))
+      (identifier))
+    (nullability_region)))

@@ -74,7 +74,7 @@ export default {
     $.keyword_materialized,
     $.keyword_view,
     optional($._if_exists),
-    $.object_reference,
+    comma_list($.object_reference, true),
     optional($._drop_behavior),
   ),
 
@@ -119,7 +119,7 @@ export default {
     $.keyword_drop,
     $.keyword_sequence,
     optional($._if_exists),
-    $.object_reference,
+    comma_list($.object_reference, true),
     optional($._drop_behavior),
   ),
 

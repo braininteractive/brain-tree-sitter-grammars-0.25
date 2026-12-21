@@ -89,6 +89,19 @@
 > and eShop (3,534 files) 68.1% → 99.09% (99.63% of the valid files, 19 UTF-16 files
 > excluded); nopCommerce, Radzen Blazor and Orchard Core (4,560 files) 54.4% → 99.76%.
 >
+> ### fork.28 — `@code` as a name
+>
+> `@code` is a directive only in components, and only before `{`; in an MVC view it is an
+> implicit expression (`var code = ...;` then `<h1>Error @code</h1>`, the file fork.13 left).
+> A new external token `_razor_code_name` (`src/scanner.c`) reads `code` right after `@` when
+> no `{` follows (blanks skipped) and is an `identifier`; before `{` the grammar's own lexer
+> keeps the `@code { }` keyword. `@functions` stays a directive (it is one in both file kinds).
+> node-types: unchanged. Case `test/corpus/fork_realworld.txt` "@code as a name ...". Parse
+> states 25,790 → 25,790. Local corpus (578 files) against fork.27: 577 → 578 clean,
+> 0 regressions, 0 changed; AddressSanitizer: 0 findings. `tree-sitter fuzz` with seeds 1, 2
+> and 3: one failure, which fork.27 has too ("Code Block with HTML", seed 9: an incremental
+> reparse reads `var inCSharp = true;` in `@{ }` as a local declaration, not a field).
+>
 > ### Packaging changes
 >
 > - Modern `tree-sitter-language` `LanguageFn` Rust binding (already present

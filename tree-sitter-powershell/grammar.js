@@ -863,6 +863,13 @@ export default grammar({
           field('command_name', $.command_name),
           field('command_elements', optional($.command_elements)),
         ),
+        // a dash word where a command starts is its name (pwsh): a blank line
+        // after a backtick ends the command, and the next line `-Name $v` is a
+        // command named `-Name` (an error only when it runs)
+        seq(
+          field('command_name', alias($._dash_command_name, $.command_name)),
+          field('command_elements', optional($.command_elements)),
+        ),
         seq(
           $.command_invokation_operator,
           // optional($.command_module),
@@ -1756,6 +1763,13 @@ export default grammar({
         $._expression,
         seq($.simple_name, optional(seq('=', $._expression))),
       ),
+
+    // The name of a command led by a dash (see `command`): the characters of a
+    // parameter. Last in the grammar, so that a unary operator of the same
+    // length wins (`-not $x`, `-split $s`); a longer word is a name, as pwsh
+    // reads it (`-notify`).
+    _dash_command_name: (_) =>
+      token(/[-\u2013\u2014\u2015][a-zA-Z\u0080-\u009f\u00a1-\u200a\u200c-\u2012\u2016\u2017\u201f-\u205f\u2061-\ufefe\uff00-\uffff_?][^\s\u00a0\(\)\{\}\|;&,:\[\]"'`=>\u201c\u201d\u201e\u2018\u2019\u201a\u201b]*/),
   },
 });
 

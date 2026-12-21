@@ -164,8 +164,7 @@
 > `test/corpus/fork_conditionals.txt`, `fork_macros.txt` and `fork_c23.txt`.
 > **Ceiling:** tree-sitter does not expand macros, so the rest of this kernel-heavy sample stays out of
 > reach: macros that only their expansion makes valid (kernel tracepoint headers, macros standing for
-> declarations or statements in unusual places, `__acquires(&x)`-style annotations, `printk(KERN_INFO PFX
-> "...")`), conditionals that split a construct where a structural group is valid (#if/#else/#endif around half
+> declarations or statements in unusual places), conditionals that split a construct where a structural group is valid (#if/#else/#endif around half
 > a statement, 0.4% of the sample after fork.14), Objective-C headers (0.4%). Measured on valid C: 91.2% (full corpus, census rule), 79.9% (redis/zstd/lua/jq),
 > 87.5% (tmux/nginx/raylib), 87.3% (libuv/zlib/stb); synthetic examples of what stays unparsed are in
 > `test/corpus_gaps/`.
@@ -178,6 +177,31 @@
 > (runtimes up to 0.27 stop at the first child under a field on a hidden rule; tree-sitter#6042
 > fixes it on master). node-types: unchanged. Test: `tests/field_query.rs`. Parse states 4,165 →
 > 4,166.
+> **fork.28: speed, same trees** (`src/scanner.c`, `src/preproc.h`). The external scanner runs before
+> every token (the conditional-group tokens are extras). About four fifths of the blanks it skipped lay
+> inside directive lines, where none of its tokens can start; it now leaves them to the grammar at once
+> (`#define REG__FIELD_MASK                 0x0000FFFFL`), and reads a directive's name only until a
+> letter rules out every conditional directive. On the files both parse cleanly: 4.6% fewer instructions,
+> 4% fewer cycles (0.89× → 0.93× upstream tree-sitter-c 0.24.1). Trees identical on 20,000 files;
+> node-types and parse states unchanged. Case `test/corpus/fork_conditionals.txt` "(fork.28)".
+> **fork.28: kernel macro forms** (`grammar.js`, `src/scanner.c`, `src/known_macros.h`): an
+> annotation macro after a definition's parameters takes expression arguments (`void unlock(struct s
+> *p) __releases(&p->lock) {`, where upstream's `preproc_call_expression` takes `#if` operands only). A
+> macro call or several names beside strings (`"(default=" __MODULE_STRING(1) ")"`, `printk(KERN_INFO
+> PFX "bound\n")`). A macro declarator with an initializer, an `init_declarator` whose declarator is a
+> `call_expression` (`static DEFINE_PER_CPU(int, irq) = -1;`, `DECLARE_BITMAP(map, N) = { 0 };`; with no
+> storage class only before an initializer list, so `F(x) = 1;` stays an assignment). A function
+> definition headed by `SYSCALL_DEFINE0`...`6` or `COMPAT_SYSCALL_DEFINE0`...`6`, named by the scanner,
+> read as tree-sitter-cpp reads it (its arguments as parameters). A macro type after an annotation
+> macro, `__owur STACK_OF(X509_NAME) *names(void);`. Annotation macros after a function
+> declaration's parameters (`void do_exit(long code) __noreturn;`) stay out: a run of macro lines ending
+> in a call, `module_init(f)` / `module_exit(g)` / `MODULE_LICENSE("GPL");`, would read as one
+> declaration. node-types: `concatenated_string` may hold a `call_expression`, `init_declarator`'s
+> `declarator` may be a `call_expression`, `function_definition`'s `type` is optional (as in
+> tree-sitter-cpp). Parse states 4,166 → 4,237 (+1.7%); instructions on clean files −1.0%. Real code, 3,000-file
+> sample against fork.27: 0 regressions, 31 files fixed, 4 clean trees changed (three `"str"
+> __stringify(X)` that read as a call of a string, one `COMPAT_SYSCALL_DEFINE5` definition). Cases `test/corpus/fork_macros.txt`
+> "(fork.28)".
 > **Upstream PR:** pending.
 
 # tree-sitter-c

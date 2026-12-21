@@ -6424,7 +6424,7 @@
         "members": [
           {
             "type": "SYMBOL",
-            "name": "_primary"
+            "name": "_list_item"
           },
           {
             "type": "REPEAT",
@@ -6469,7 +6469,7 @@
                 },
                 {
                   "type": "SYMBOL",
-                  "name": "_primary"
+                  "name": "_list_item"
                 }
               ]
             }
@@ -6512,6 +6512,70 @@
           }
         ]
       }
+    },
+    "_list_item": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "_primary"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "SYMBOL",
+            "name": "_comma_name"
+          },
+          "named": true,
+          "value": "concatenation"
+        }
+      ]
+    },
+    "_comma_name": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "_primary"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "REPEAT1",
+          "content": {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "ALIAS",
+                "content": {
+                  "type": "STRING",
+                  "value": ","
+                },
+                "named": true,
+                "value": "word"
+              },
+              {
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "SYMBOL",
+                    "name": "_primary"
+                  },
+                  {
+                    "type": "BLANK"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
     },
     "paths": {
       "type": "SEQ",
@@ -9358,6 +9422,7 @@
     "_order_only_prerequisites",
     "_target_or_pattern_assignment",
     "_primary",
+    "_list_item",
     "_name",
     "_string"
   ],

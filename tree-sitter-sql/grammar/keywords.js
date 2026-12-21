@@ -35,6 +35,8 @@ export default {
   keyword_quarter: _ => make_keyword("quarter"),
   keyword_microsecond: _ => make_keyword("microsecond"),
   keyword_publication: _ => make_keyword("publication"),
+  // fork.28: EXPLAIN PLAN FOR
+  keyword_plan: _ => make_keyword("plan"),
 
   keyword_select: _ => make_keyword("select"),
   keyword_delete: _ => make_keyword("delete"),

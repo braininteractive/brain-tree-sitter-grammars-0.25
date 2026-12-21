@@ -132,6 +132,16 @@
           }
         ]
       },
+      "restart": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "literal",
+            "named": true
+          }
+        ]
+      },
       "size": {
         "multiple": false,
         "required": false,
@@ -147,12 +157,8 @@
         "required": false,
         "types": [
           {
-            "type": "+",
-            "named": false
-          },
-          {
-            "type": "-",
-            "named": false
+            "type": "literal",
+            "named": true
           }
         ]
       },
@@ -494,6 +500,10 @@
           "named": true
         },
         {
+          "type": "keyword_restart",
+          "named": true
+        },
+        {
           "type": "keyword_set",
           "named": true
         },
@@ -511,6 +521,10 @@
         },
         {
           "type": "keyword_using",
+          "named": true
+        },
+        {
+          "type": "keyword_with",
           "named": true
         },
         {
@@ -2390,6 +2404,10 @@
           {
             "type": "field",
             "named": true
+          },
+          {
+            "type": "list",
+            "named": true
           }
         ]
       },
@@ -2951,6 +2969,10 @@
           },
           {
             "type": "<=",
+            "named": false
+          },
+          {
+            "type": "<=>",
             "named": false
           },
           {
@@ -10122,6 +10144,10 @@
           "named": true
         },
         {
+          "type": "offset",
+          "named": true
+        },
+        {
           "type": "order_by",
           "named": true
         },
@@ -14684,12 +14710,42 @@
     "type": "prepare_statement",
     "named": true,
     "fields": {
+      "custom_type": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "object_reference",
+            "named": true
+          }
+        ]
+      },
       "name": {
         "multiple": false,
         "required": true,
         "types": [
           {
             "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "precision": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "literal",
+            "named": true
+          }
+        ]
+      },
+      "size": {
+        "multiple": true,
+        "required": false,
+        "types": [
+          {
+            "type": "literal",
             "named": true
           }
         ]
@@ -14700,7 +14756,51 @@
       "required": true,
       "types": [
         {
+          "type": "array_size_definition",
+          "named": true
+        },
+        {
+          "type": "bigint",
+          "named": true
+        },
+        {
+          "type": "binary",
+          "named": true
+        },
+        {
+          "type": "bit",
+          "named": true
+        },
+        {
+          "type": "char",
+          "named": true
+        },
+        {
+          "type": "datetimeoffset",
+          "named": true
+        },
+        {
+          "type": "decimal",
+          "named": true
+        },
+        {
+          "type": "double",
+          "named": true
+        },
+        {
+          "type": "enum",
+          "named": true
+        },
+        {
+          "type": "float",
+          "named": true
+        },
+        {
           "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "int",
           "named": true
         },
         {
@@ -14708,7 +14808,79 @@
           "named": true
         },
         {
+          "type": "keyword_bigserial",
+          "named": true
+        },
+        {
+          "type": "keyword_boolean",
+          "named": true
+        },
+        {
+          "type": "keyword_box2d",
+          "named": true
+        },
+        {
+          "type": "keyword_box3d",
+          "named": true
+        },
+        {
+          "type": "keyword_bytea",
+          "named": true
+        },
+        {
+          "type": "keyword_date",
+          "named": true
+        },
+        {
+          "type": "keyword_datetime",
+          "named": true
+        },
+        {
+          "type": "keyword_datetime2",
+          "named": true
+        },
+        {
           "type": "keyword_from",
+          "named": true
+        },
+        {
+          "type": "keyword_geography",
+          "named": true
+        },
+        {
+          "type": "keyword_geometry",
+          "named": true
+        },
+        {
+          "type": "keyword_image",
+          "named": true
+        },
+        {
+          "type": "keyword_inet",
+          "named": true
+        },
+        {
+          "type": "keyword_interval",
+          "named": true
+        },
+        {
+          "type": "keyword_json",
+          "named": true
+        },
+        {
+          "type": "keyword_jsonb",
+          "named": true
+        },
+        {
+          "type": "keyword_money",
+          "named": true
+        },
+        {
+          "type": "keyword_name",
+          "named": true
+        },
+        {
+          "type": "keyword_oid",
           "named": true
         },
         {
@@ -14716,11 +14888,103 @@
           "named": true
         },
         {
+          "type": "keyword_regclass",
+          "named": true
+        },
+        {
+          "type": "keyword_regnamespace",
+          "named": true
+        },
+        {
+          "type": "keyword_regproc",
+          "named": true
+        },
+        {
+          "type": "keyword_regtype",
+          "named": true
+        },
+        {
+          "type": "keyword_serial",
+          "named": true
+        },
+        {
+          "type": "keyword_smalldatetime",
+          "named": true
+        },
+        {
+          "type": "keyword_smallmoney",
+          "named": true
+        },
+        {
+          "type": "keyword_smallserial",
+          "named": true
+        },
+        {
+          "type": "keyword_string",
+          "named": true
+        },
+        {
+          "type": "keyword_text",
+          "named": true
+        },
+        {
+          "type": "keyword_timestamptz",
+          "named": true
+        },
+        {
+          "type": "keyword_uuid",
+          "named": true
+        },
+        {
+          "type": "keyword_xml",
+          "named": true
+        },
+        {
           "type": "literal",
           "named": true
         },
         {
+          "type": "mediumint",
+          "named": true
+        },
+        {
+          "type": "nchar",
+          "named": true
+        },
+        {
+          "type": "numeric",
+          "named": true
+        },
+        {
+          "type": "nvarchar",
+          "named": true
+        },
+        {
+          "type": "smallint",
+          "named": true
+        },
+        {
           "type": "statement",
+          "named": true
+        },
+        {
+          "type": "time",
+          "named": true
+        },
+        {
+          "type": "timestamp",
+          "named": true
+        },
+        {
+          "type": "tinyint",
+          "named": true
+        },
+        {
+          "type": "varbinary",
+          "named": true
+        },
+        {
+          "type": "varchar",
           "named": true
         }
       ]
@@ -16931,6 +17195,10 @@
           "named": true
         },
         {
+          "type": "keyword_plan",
+          "named": true
+        },
+        {
           "type": "keyword_procedure",
           "named": true
         },
@@ -18496,6 +18764,14 @@
         "multiple": false,
         "required": true,
         "types": [
+          {
+            "type": "+",
+            "named": false
+          },
+          {
+            "type": "-",
+            "named": false
+          },
           {
             "type": "bang",
             "named": true
@@ -20365,6 +20641,10 @@
     "named": false
   },
   {
+    "type": "<=>",
+    "named": false
+  },
+  {
     "type": "<>",
     "named": false
   },
@@ -21607,6 +21887,10 @@
   },
   {
     "type": "keyword_plain",
+    "named": true
+  },
+  {
+    "type": "keyword_plan",
     "named": true
   },
   {

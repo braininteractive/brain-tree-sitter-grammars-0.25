@@ -211,6 +211,26 @@
 > ERROR. Not in compound literals, where `(T* x) {` would also read a parameter list and a body.
 > node-types: unchanged. Case `test/corpus/fork_macros.txt` "(fork.27)". Parse states 15,135 → 15,263
 > (+0.8%). Real code, 3,000-file sample against fork.26: 0 regressions, 0 changed.
+> **fork.28: speed, same trees**: the scanner of the fork.28 tree-sitter-c (`src/scanner.c`,
+> `src/preproc.h`) leaves the blanks of a directive line to the grammar and reads a directive's name
+> only as far as it must. On the files both parse cleanly: 5.5% fewer instructions, 3.9% fewer cycles
+> (0.84× → 0.88× upstream tree-sitter-cpp 0.23.4). Trees identical on 20,000 files; parse states
+> unchanged. Case `test/corpus/fork_conditionals.txt` "(fork.28)".
+> **fork.28: OpenSSL's type macros.** `STACK_OF(X509) *chain`, `typedef LHASH_OF(CONF_VALUE)
+> CONF_VALUES;`, `(STACK_OF(GENERAL_NAME) *)p`: wherever a type may stand, a `macro_type_specifier`
+> whose name the scanner recognises (`src/known_macros.h`: `STACK_OF` or `LHASH_OF` before `(`), since
+> C++ reads any other `F(T) *x` there as a call or a declarator; no new GLR split; also after an
+> annotation macro, `__owur STACK_OF(X509_NAME) *names(void);`. From the fork.28
+> tree-sitter-c, a macro declarator with an initializer at namespace scope (`static DEFINE_PER_CPU(int,
+> irq) = -1;`; not in a block, where `range.dim(0) = {0, n, 1};` assigns a braced list), and not its
+> `SYSCALL_DEFINE1(...) {` definition, which C++ reads as a constructor-like definition. More than one
+> annotation macro after a function's parameters (`) SECP256K1_ARG_NONNULL(1) SECP256K1_ARG_NONNULL(2);`)
+> stays out: a run of `NAME(args)` macro lines before a macro-headed definition would read as that
+> function's annotations. node-types: `macro_type_specifier` joins the `type_specifier` supertype
+> (fields that listed both now list `type_specifier`), `init_declarator`'s `declarator` may be a
+> `call_expression`. Parse states 15,263 → 15,529 (+1.7%); instructions on clean files unchanged. Real
+> code, 3,000-file sample against fork.27: 0 regressions, 49 files fixed, 0 changed. Cases
+> `test/corpus/fork_macros.txt` "(fork.28)".
 > **Upstream PR:** pending.
 
 # tree-sitter-cpp

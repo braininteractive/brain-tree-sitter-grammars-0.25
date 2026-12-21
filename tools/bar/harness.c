@@ -12,6 +12,7 @@
 //                             and print aggregate counts: node kinds, forms (parent kind,
 //                             cursor field, child kind) and where ERROR nodes stand.
 //                             Names are printed as hex bytes (the caller escapes them).
+//                             `X <n>` marks the n-th input line (from 0) as a file with an ERROR.
 //   harness batch MS          read file paths from stdin; for each, print one JSON
 //                             line (flushed) with the stats of a parse cancelled
 //                             after MS milliseconds. Line `i` is the i-th path.
@@ -227,7 +228,7 @@ static void *thread_main(void *arg) {
 
 
 // ---------------------------------------------------------------- census
-// Counts only: no text and no path ever leaves this mode.
+// Counts and input line numbers only: no text and no path ever leaves this mode.
 
 typedef struct { uint64_t key, nodes, files; uint32_t last; uint8_t used; } Slot;
 typedef struct { Slot *s; size_t cap, n; } Map;
@@ -335,6 +336,7 @@ static int census(double budget_ms) {
     ts_tree_cursor_delete(&c);
     with_error += has_err;
     with_missing += has_miss;
+    if (has_err) printf("X\t%u\n", fid);  // the input line of a file with an ERROR: its index, never its path
     ts_tree_delete(t);
     free(buf);
   }

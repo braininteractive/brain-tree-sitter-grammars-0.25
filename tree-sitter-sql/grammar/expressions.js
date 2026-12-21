@@ -1,5 +1,12 @@
 import { optional_parenthesis, paren_list, wrapped_in_parenthesis } from "./helpers.js";
 
+// A sign directly before the digits is part of the number token: at the start of an
+// expression `-1` is one literal (longest match), and `- 1` or `-x` is a unary minus.
+// After an operand only the binary `-` is valid, so `a -1` is still a subtraction.
+function signed_number(digits) {
+  return token(seq(optional(choice("-", "+")), digits));
+}
+
 export default {
 
   _expression: $ => prec(1,
@@ -268,6 +275,8 @@ export default {
       ['>=', 'binary_relation'],
       ['>', 'binary_relation'],
       ['<>', 'binary_relation'],
+      // MySQL: null-safe equality
+      ['<=>', 'binary_relation'],
       [$.op_other, 'binary_other'],
       // PostgreSQL: ts AT TIME ZONE 'UTC'
       [$.at_time_zone, 'binary_other'],
@@ -332,10 +341,7 @@ export default {
   unary_expression: $ => choice(
     ...[
       [$.keyword_not, 'unary_not'],
-      [$.bang, 'unary_not'],
-      [$.keyword_any, 'unary_not'],
-      [$.keyword_some, 'unary_not'],
-      [$.keyword_all, 'unary_not'],
+      [$._unary_prefix, 'unary_not'],
       [$.op_unary_other, 'unary_other'],
     ].map(([operator, precedence]) =>
       prec.left(precedence, seq(
@@ -344,6 +350,17 @@ export default {
       ))
     ),
   ),
+
+  // !x, ANY (...), SOME (...), ALL (...), -x, +x: one hidden rule, so all of them share the
+  // states that read the operand (a sign before a number literal stays part of the literal)
+  _unary_prefix: $ => prec('unary_not', choice(
+    $.bang,
+    $.keyword_any,
+    $.keyword_some,
+    $.keyword_all,
+    '-',
+    '+',
+  )),
 
   // PostgreSQL: INTERVAL '1 day'; SQL standard: INTERVAL '90' DAY,
   // INTERVAL '1-2' YEAR TO MONTH; MySQL: INTERVAL 1 DAY, INTERVAL n MINUTE
@@ -443,14 +460,12 @@ export default {
     ),
   ),
   _natural_number: _ => /\d+/,
-  _integer: $ => seq(
-    optional(choice("-", "+")),
-    /(0[xX][0-9A-Fa-f]+(_[0-9A-Fa-f]+)*)|(0[oO][0-7]+(_[0-7]+)*)|(0[bB][01]+(_[01]+)*)|(\d+(_\d+)*(e[+-]?\d+(_\d+)*)?)/
+  // Exponents: 1e10, 2.5E-3
+  _integer: $ => signed_number(
+    /(0[xX][0-9A-Fa-f]+(_[0-9A-Fa-f]+)*)|(0[oO][0-7]+(_[0-7]+)*)|(0[bB][01]+(_[01]+)*)|(\d+(_\d+)*([eE][+-]?\d+(_\d+)*)?)/
   ),
-  _decimal_number: $ => seq(
-    optional(
-      choice("-", "+")),
-    /((\d+(_\d+)*)?[.]\d+(_\d+)*(e[+-]?\d+(_\d+)*)?)|(\d+(_\d+)*[.](e[+-]?\d+(_\d+)*)?)/
+  _decimal_number: $ => signed_number(
+    /((\d+(_\d+)*)?[.]\d+(_\d+)*([eE][+-]?\d+(_\d+)*)?)|(\d+(_\d+)*[.]([eE][+-]?\d+(_\d+)*)?)/
   ),
   _bit_string: $ => seq(/[bBxX]'([^']|'')*'/, repeat(/'([^']|'')*'/)),
   // The identifier should be followed by a string (no parenthesis allowed)

@@ -472,6 +472,10 @@
         "named": true
       },
       {
+        "type": "macro_type_specifier",
+        "named": true
+      },
+      {
         "type": "placeholder_type_specifier",
         "named": true
       },
@@ -2312,10 +2316,6 @@
         "required": false,
         "types": [
           {
-            "type": "macro_type_specifier",
-            "named": true
-          },
-          {
             "type": "type_specifier",
             "named": true
           }
@@ -2818,10 +2818,6 @@
         "required": true,
         "types": [
           {
-            "type": "macro_type_specifier",
-            "named": true
-          },
-          {
             "type": "type_specifier",
             "named": true
           }
@@ -3066,10 +3062,6 @@
         "multiple": false,
         "required": true,
         "types": [
-          {
-            "type": "macro_type_specifier",
-            "named": true
-          },
           {
             "type": "type_specifier",
             "named": true
@@ -3569,10 +3561,6 @@
         "required": true,
         "types": [
           {
-            "type": "macro_type_specifier",
-            "named": true
-          },
-          {
             "type": "type_specifier",
             "named": true
           }
@@ -3831,10 +3819,6 @@
         "multiple": false,
         "required": false,
         "types": [
-          {
-            "type": "macro_type_specifier",
-            "named": true
-          },
           {
             "type": "type_specifier",
             "named": true
@@ -4270,6 +4254,10 @@
         "types": [
           {
             "type": "_declarator",
+            "named": true
+          },
+          {
+            "type": "call_expression",
             "named": true
           }
         ]
@@ -5220,10 +5208,6 @@
         "required": true,
         "types": [
           {
-            "type": "macro_type_specifier",
-            "named": true
-          },
-          {
             "type": "type_specifier",
             "named": true
           }
@@ -5332,10 +5316,6 @@
         "required": true,
         "types": [
           {
-            "type": "macro_type_specifier",
-            "named": true
-          },
-          {
             "type": "type_specifier",
             "named": true
           }
@@ -5421,10 +5401,6 @@
         "multiple": false,
         "required": true,
         "types": [
-          {
-            "type": "macro_type_specifier",
-            "named": true
-          },
           {
             "type": "type_specifier",
             "named": true
@@ -7586,10 +7562,6 @@
         "required": false,
         "types": [
           {
-            "type": "macro_type_specifier",
-            "named": true
-          },
-          {
             "type": "type_specifier",
             "named": true
           }
@@ -8419,10 +8391,6 @@
         "multiple": false,
         "required": true,
         "types": [
-          {
-            "type": "macro_type_specifier",
-            "named": true
-          },
           {
             "type": "type_specifier",
             "named": true

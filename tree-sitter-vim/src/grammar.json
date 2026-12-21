@@ -13048,7 +13048,7 @@
           "type": "ALIAS",
           "content": {
             "type": "PATTERN",
-            "value": "[a-zA-Z0-9\\[\\]_]+"
+            "value": "[^\\s\"|=,][^\\s=,]*"
           },
           "named": true,
           "value": "keyword"
@@ -13071,7 +13071,7 @@
                 "type": "ALIAS",
                 "content": {
                   "type": "PATTERN",
-                  "value": "[a-zA-Z0-9\\[\\]_]+"
+                  "value": "[^\\s\"|=,][^\\s=,]*"
                 },
                 "named": true,
                 "value": "keyword"

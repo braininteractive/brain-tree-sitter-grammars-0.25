@@ -230,10 +230,12 @@ export default {
     optional(
       $.keyword_only,
     ),
-    comma_list($.relation, true),
-    optional($.index_hint),
+    $.relation,
+    // tables and joins in any order: FROM a JOIN b ON ..., c (SQL standard)
     repeat(
       choice(
+        seq(',', $.relation),
+        $.index_hint,
         $.join,
         $.cross_join,
         $.lateral_join,
@@ -245,7 +247,13 @@ export default {
     optional($.having),
     optional($.window_clause),
     optional($.order_by),
-    optional($.limit),
+    optional(
+      choice(
+        $.limit,
+        // PostgreSQL: OFFSET without LIMIT, or before it
+        seq(alias($._leading_offset, $.offset), optional($.limit)),
+      ),
+    ),
     repeat($._locking_clause),
   ),
 
@@ -518,6 +526,18 @@ export default {
   offset: $ => seq(
     $.keyword_offset,
     $._expression,
+    optional(choice($.keyword_row, $.keyword_rows)),
+  ),
+
+  // OFFSET before LIMIT takes a number, a parameter or a name (not any expression: that
+  // would repeat the expression states for every context a FROM clause can end in)
+  _leading_offset: $ => seq(
+    $.keyword_offset,
+    choice(
+      alias($._integer, $.literal),
+      $.parameter,
+      alias($._qualified_field, $.field),
+    ),
     optional(choice($.keyword_row, $.keyword_rows)),
   ),
 

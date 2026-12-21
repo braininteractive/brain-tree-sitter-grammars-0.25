@@ -60,7 +60,26 @@ new `macro_enum_definition`; all-caps function-like macros used as members of an
 specifiers. node-types additive. Local `.m`/`.mm`: 178 -> 257 of 390 files clean (121 of
 the 133 left are Objective-C++); headers: 326 -> 377 of 455.
 
-REBASE POLICY: re-apply the two grammar.js additions above onto upstream, then
+fork.28: `#ifdef`/`#ifndef` groups inside an `@implementation` or `@interface` hold its
+members, as `#if` groups already did (a method definition there was an ERROR, a method
+declaration a unary expression); a `;` alone is an empty declaration in an `@implementation`
+(`static CGFloat f(CGFloat x) { … };`); a bare annotation macro after a method's selector is an
+`attribute_macro` (`+ (T)T:(id)json RCT_DYNAMIC { … }`, and `- (instancetype)init
+NS_DESIGNATED_INITIALIZER;`, where it was read as a second selector); attributes and
+attribute-like qualifiers may stand between a declarator and its initializer (`int result
+__unused = f();`); `__has_include("RCTDevMenu.h")` takes a quoted header name. Inside an
+`@implementation`/`@interface`, an upper-case word names a `macro_member` only when `(` follows
+it, which the new `src/scanner.c` checks; any other upper-case word is a type or a keyword as
+elsewhere (`NS_INLINE void f(void) {}`, `MY_TYPE *x;`, `NS_VALID_UNTIL_END_OF_SCOPE id y;` were
+ERRORs there since fork.14), and `NS_ASSUME_NONNULL_BEGIN`/`_END` may stand there. What follows
+a method's selector is its own hidden rule, so the optional parts no longer multiply parse
+states (7519 -> 7867 states with all of the above). node-types additive. Local `.m`/`.mm`:
+258 -> 260 of 402 clean, 0 regressions; of the 142 left, 122 are `.mm` (Objective-C++), 10 are
+MATLAB/Octave `.m`, 1 is Objective-C++ in a `.m`, and the 8 Objective-C files left need macro
+expansion (macro arguments that are not C, macros expanding to methods) or split a statement
+with `#if`. The grammar builds on `tree-sitter-c` 0.23.4 from npm (package-lock.json).
+
+REBASE POLICY: re-apply the grammar.js additions above and src/scanner.c onto upstream, then
 `tree-sitter generate`. As-is, no support (see "Maintenance & support" below).
 ================================================================================
 -->

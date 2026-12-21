@@ -1716,6 +1716,10 @@
           "named": true
         },
         {
+          "type": "nullability_region",
+          "named": true
+        },
+        {
           "type": "parameterized_arguments",
           "named": true
         },
@@ -3269,6 +3273,10 @@
           "named": true
         },
         {
+          "type": "nullability_region",
+          "named": true
+        },
+        {
           "type": "preproc_call",
           "named": true
         },
@@ -3337,11 +3345,31 @@
       }
     },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
         {
+          "type": "attribute_declaration",
+          "named": true
+        },
+        {
           "type": "attribute_specifier",
+          "named": true
+        },
+        {
+          "type": "availability_attribute_specifier",
+          "named": true
+        },
+        {
+          "type": "ms_declspec_modifier",
+          "named": true
+        },
+        {
+          "type": "storage_class_specifier",
+          "named": true
+        },
+        {
+          "type": "type_qualifier",
           "named": true
         }
       ]
@@ -3766,6 +3794,10 @@
       "types": [
         {
           "type": "attribute_declaration",
+          "named": true
+        },
+        {
+          "type": "attribute_macro",
           "named": true
         },
         {
@@ -5233,11 +5265,23 @@
           "named": true
         },
         {
+          "type": "implementation_definition",
+          "named": true
+        },
+        {
           "type": "linkage_specification",
           "named": true
         },
         {
           "type": "macro_enum_definition",
+          "named": true
+        },
+        {
+          "type": "macro_member",
+          "named": true
+        },
+        {
+          "type": "method_declaration",
           "named": true
         },
         {
@@ -5278,6 +5322,10 @@
         },
         {
           "type": "preproc_undef",
+          "named": true
+        },
+        {
+          "type": "property_declaration",
           "named": true
         },
         {
@@ -5567,6 +5615,10 @@
           "named": true
         },
         {
+          "type": "nullability_region",
+          "named": true
+        },
+        {
           "type": "preproc_call",
           "named": true
         },
@@ -5702,6 +5754,10 @@
         },
         {
           "type": "method_declaration",
+          "named": true
+        },
+        {
+          "type": "nullability_region",
           "named": true
         },
         {

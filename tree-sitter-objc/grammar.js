@@ -19,6 +19,12 @@ module.exports = grammar(C, {
     $.comment,
   ],
 
+  // The name of a macro member is an upper-case word followed by `(`, which
+  // src/scanner.c checks; any other upper-case word is lexed by the grammar.
+  externals: $ => [
+    $._macro_member_name,
+  ],
+
   conflicts: ($, original) => original.filter(
     (e) => !(e.length == 2 && e[0].name == 'type_qualifier' && e[1].name == 'extension_expression'),
   ).concat([
@@ -32,6 +38,7 @@ module.exports = grammar(C, {
     [$.extension_expression, $.range_expression],
     [$.abstract_array_declarator, $.array_type_specifier],
     [$._type_definition_type],
+    [$.init_declarator, $._trailing_declaration_modifiers],
   ]),
 
   inline: ($, original) => original.concat([
@@ -427,6 +434,13 @@ module.exports = grammar(C, {
       $.system_lib_string,
     ),
 
+    // A quoted header name as an argument, `#if __has_include("RCTDevMenu.h")`.
+    preproc_argument_list: $ => seq(
+      '(',
+      commaSep(choice($._preproc_expression, $.string_literal)),
+      ')',
+    ),
+
     preproc_params: $ => seq(
       token.immediate('('), commaSep(choice($.identifier, '...')), optional('...'), ')',
     ),
@@ -591,16 +605,17 @@ module.exports = grammar(C, {
       optional($._type_params),
       optional($._class_implementation_inheritance),
       optional($.instance_variables),
-      repeat($.implementation_definition),
+      // a `;` alone is an empty declaration, `static int f(void) { … };`
+      repeat(choice($.implementation_definition, ';')),
       '@end',
     ),
 
-    _class_implementation_header: $ => seq(
+    _class_implementation_header: $ => prec.right(seq(
       repeat($._declaration_modifiers),
       '@implementation',
       $.identifier,
       optional(';'),
-    ),
+    )),
 
     _class_implementation_inheritance: $ => prec(1, choice(
       seq(':', field('superclass', $.identifier)),
@@ -624,7 +639,7 @@ module.exports = grammar(C, {
 
     generic_arguments: $ => prec.right(seq('(', commaSep1($._type_identifier), ')')),
 
-    instance_variables: $ => seq(
+    instance_variables: $ => prec.right(seq(
       '{',
       repeat(seq(
         optional(choice($.attribute_specifier, $.attribute_declaration)),
@@ -632,7 +647,7 @@ module.exports = grammar(C, {
       )),
       '}',
       optional(';'),
-    ),
+    )),
 
     instance_variable: $ => choice(
       $.visibility_specification,
@@ -666,6 +681,7 @@ module.exports = grammar(C, {
     ),
 
     interface_declaration: $ => choice(
+      $.nullability_region,
       $.macro_member,
       $.macro_enum_definition,
       $.declaration,
@@ -675,7 +691,7 @@ module.exports = grammar(C, {
       $.type_definition,
       alias($.preproc_if_in_interface_declaration, $.preproc_if),
       $.preproc_def,
-      $.preproc_ifdef,
+      alias($.preproc_ifdef_in_interface_declaration, $.preproc_ifdef),
       $.preproc_undef,
       $.preproc_call,
       seq($.struct_specifier, ';'),
@@ -687,6 +703,7 @@ module.exports = grammar(C, {
     ),
 
     implementation_definition: $ => prec(1, choice(
+      $.nullability_region,
       $.macro_member,
       $.macro_enum_definition,
       $.function_definition,
@@ -698,7 +715,7 @@ module.exports = grammar(C, {
       $.macro_type_specifier,
       $.type_definition,
       alias($.preproc_if_in_implementation_definition, $.preproc_if),
-      $.preproc_ifdef,
+      alias($.preproc_ifdef_in_implementation_definition, $.preproc_ifdef),
       $.preproc_undef,
       $.preproc_def,
       $.preproc_call,
@@ -707,7 +724,9 @@ module.exports = grammar(C, {
     // A function-like macro used as a member of an @interface / @implementation,
     // whose arguments are not C expressions: RCT_EXPORT_MODULE(),
     // RCT_NOT_IMPLEMENTED(- (instancetype)init), RCT_EXPORT_METHOD(run:(id)x) { … }.
-    // Only an ALL_CAPS name with an underscore starts one.
+    // Its name is an upper-case word with an underscore that `(` follows
+    // (src/scanner.c); without the `(`, the word is a type (`MY_TYPE *x;`) or a
+    // keyword (`NS_INLINE void f(void) { … }`).
     macro_member: $ => prec.right(seq(
       field('name', alias($._macro_member_name, $.identifier)),
       '(',
@@ -715,8 +734,6 @@ module.exports = grammar(C, {
       ')',
       optional(choice(';', field('body', $.compound_statement))),
     )),
-
-    _macro_member_name: _ => token(prec(1, /[A-Z][A-Z0-9]*_[A-Z0-9_]*/)),
 
     _macro_member_argument: $ => choice(
       /[^()]+/,
@@ -766,12 +783,24 @@ module.exports = grammar(C, {
         ),
       ),
       optional(seq(',', choice('...', commaSep1(alias($.c_method_parameter, $.method_parameter))))),
+      $._method_definition_body,
+    ),
+
+    // What follows the selector, in its own rule so that the optional parts of
+    // the selector and of the body do not multiply each other's states.
+    _method_definition_body: $ => prec.right(seq(
       repeat($.declaration),
       repeat($._declaration_modifiers),
+      optional(alias($._bare_attribute_macro, $.attribute_macro)),
       optional(';'),
       $.compound_statement,
       optional(';'),
-    ),
+    )),
+
+    // An annotation macro without arguments after a method's selector,
+    // `+ (UIKeyboardType)UIKeyboardType:(id)json RCT_DYNAMIC { … }`,
+    // `- (instancetype)init NS_DESIGNATED_INITIALIZER;`.
+    _bare_attribute_macro: $ => prec(1, field('name', $.identifier)),
 
     method_type: $ => seq(
       '(',
@@ -831,7 +860,7 @@ module.exports = grammar(C, {
         $.method_parameter,
       )),
       optional(seq(',', choice('...', commaSep1(alias($.c_method_parameter, $.method_parameter))))),
-      repeat($._trailing_declaration_modifiers),
+      repeat(choice($._trailing_declaration_modifiers, alias($._bare_attribute_macro, $.attribute_macro))),
       repeat1(prec.right(';')),
     ),
 
@@ -1085,9 +1114,11 @@ module.exports = grammar(C, {
       field('declarator', optional($._abstract_declarator)),
     ))),
 
+    // Attributes and attribute-like qualifiers may follow the declarator:
+    // `int result __unused = f();`, `NSString *const k API_AVAILABLE(ios(13)) = @"";`
     init_declarator: $ => seq(
       field('declarator', $._declarator),
-      optional($.attribute_specifier),
+      repeat($._declaration_modifiers),
       '=',
       field('value', choice($.initializer_list, $.expression)),
     ),

@@ -11,6 +11,17 @@
 > **fork.13:** `_` allowed in label keys (`\label{tab:sample_data}`), `:` in paths (`C:/img.png`).
 > node-types unchanged. Local corpus 28 → 37 of 64 clean (the rest: Apex `.cls` files and TeX
 > macro internals in `.sty`/`.cls`).
+> **fork.28:** a macro body can end inside an environment it only begins
+> (`\newcommand{\be}{\begin{equation}}`) or right after a citation command
+> (`\def\citeNP{\cite*}`); `#1` or a macro as a counter, counter value, label, declared name or
+> argument count (`\refstepcounter{#1}`, `\setcounter{x}{\maxdepth}`, `\ref{fig:#1}`,
+> `\newcommand{#1}[#2]`); `\stepcounter\@mpfn`; signed counter values
+> (`\addtocounter{equation}{-1}`); commas in `\author{A, B}`; any bracket group as an item label
+> (`\item[]`, `\item[$\bullet$]`); `\newenvironment{x}[1][0]`; `\let\x=.`; `^^J`. node-types: new
+> field `environment_definition.default`, new types in eight fields; `generic_environment.end`,
+> `math_environment.end` and `citation.keys` are now optional (absent only where trees used to
+> hold an ERROR). Local corpus 37 → 53 of 64 clean, 66.1% → 94.6% of valid files (the rest:
+> Apex `.cls`, plain-TeX internals in IEEEtran.cls, a bare `#` in an argument).
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 # tree-sitter-latex

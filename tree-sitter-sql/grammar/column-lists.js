@@ -29,9 +29,16 @@ export default {
       alias($.keyword_key, $.identifier),
       alias($.keyword_index, $.identifier),
     )),
-    field('type', choice($._type, $._parametric_custom_type)),
+    field('type', choice($._type, $._parametric_custom_type, $._string_custom_type)),
     repeat($._column_constraint),
   )),
+
+  // SQLite reads a single-quoted string as a name where only a name may stand:
+  // CREATE TABLE 'logs' ('id' is still a string there), INSERT INTO 'logs', a type 'text'
+  _string_name: $ => field('name', alias($._single_quote_string, $.identifier)),
+  // one hidden rule, so the rest of CREATE TABLE and INSERT follows a single symbol
+  _table_name: $ => choice($.object_reference, alias($._string_name, $.object_reference)),
+  _string_custom_type: $ => field('custom_type', alias($._string_name, $.object_reference)),
 
   _column_comment: $ => seq(
     $.keyword_comment,
@@ -52,6 +59,11 @@ export default {
     $._default_expression,
     $._primary_key,
     $.keyword_auto_increment,
+    // T-SQL, Sybase: IDENTITY [(seed, increment)]; HSQLDB, H2: IDENTITY
+    prec.right(seq(
+      $.keyword_identity,
+      optional(wrapped_in_parenthesis(seq(alias($._integer, $.literal), ',', alias($._integer, $.literal)))),
+    )),
     // MySQL: varchar(10) BINARY (binary collation), TEXT ASCII (latin1)
     $.keyword_binary,
     $.keyword_ascii,

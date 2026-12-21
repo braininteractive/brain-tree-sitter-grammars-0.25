@@ -63,6 +63,17 @@
 > would hold two nodes); braces in a replacement (`$(X:%=\in{%})`, +3% states); directive names as
 > variable names (`export = 1`); recipe lines after a line that expands to a rule header or to nothing
 > (`$(call rule,x)`); free text in a conditional branch make never reads (`ifneq (,)`).
+> **fork.28: a comma in a list item** (targets, prerequisites, `include` file names, `export` lists):
+> make splits these lists at blanks only, so `.PHONY: fluent-bit-image, fluent-bit-push` names
+> `fluent-bit-image,` and `fluent-bit-push` (was an ERROR at each comma). The comma is a `word` inside
+> a `concatenation` (`a,` → `(concatenation (word) (word))`, as `$(X)y` is one), added by the parser,
+> not by the `word` token: the lexer stays at 276 states (below the 300 where optimization is turned
+> off). Commas keep splitting function arguments and `ifeq` arguments; a comma in a variable name
+> (`, := ,`) and `|`, `<`, `(` in names stay known differences. node-types: unchanged. Case
+> `test/corpus/fork28.mk`. Parse states 2,905 → 2,921 (+0.6%). Local corpus (9,245 files) against
+> fork.27: 9,242 → 9,244 clean, 0 regressions, 0 changed; the last file is a kernel Makefile whose
+> `// SPDX...` lines make reads as rules with a `(c)` prerequisite. `tree-sitter fuzz` with seeds 1, 2
+> and 3: 0 failures.
 
 # tree-sitter-make
 Tree-sitter-make is a Make parser intended to be used for syntax highlighting.

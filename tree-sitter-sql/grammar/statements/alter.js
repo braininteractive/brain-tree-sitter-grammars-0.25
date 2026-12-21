@@ -205,7 +205,7 @@ export default {
         choice(
           seq(
             $.keyword_statistics,
-            field('statistics', $._integer)
+            field('statistics', alias($._integer, $.literal))
           ),
           seq(
             $.keyword_storage,
@@ -233,6 +233,13 @@ export default {
       seq(
         $.keyword_drop,
         $.keyword_default,
+      ),
+      // PostgreSQL (identity column), H2: RESTART [WITH n]
+      seq($.keyword_restart, optional(seq(optional($.keyword_with), field('restart', alias($._integer, $.literal))))),
+      // T-SQL, H2, HSQLDB: ALTER COLUMN c VARCHAR(64) [NOT NULL]
+      seq(
+        field('type', $._type),
+        optional(choice($.keyword_null, $._not_null)),
       ),
     ),
   )),
@@ -432,7 +439,8 @@ export default {
           seq($.keyword_minvalue, choice($.literal, seq($.keyword_no, $.keyword_minvalue))),
           seq($.keyword_maxvalue, choice($.literal, seq($.keyword_no, $.keyword_maxvalue))),
           seq($.keyword_start, optional($.keyword_with), field("start", alias($._integer, $.literal))),
-          seq($.keyword_restart, optional($.keyword_with), field("restart", alias($._integer, $.literal))),
+          // RESTART [[WITH] n]: without a value, from the start value
+          seq($.keyword_restart, optional(seq(optional($.keyword_with), field("restart", alias($._integer, $.literal))))),
           seq($.keyword_cache, field("cache", alias($._integer, $.literal))),
           seq(optional($.keyword_no), $.keyword_cycle),
           seq($.keyword_owned, $.keyword_by, choice($.keyword_none, $.object_reference)),

@@ -35,8 +35,14 @@ export default {
   statement: $ => seq(
     optional(seq(
       $.keyword_explain,
-      optional($.keyword_analyze),
-      optional($.keyword_verbose),
+      choice(
+        seq(
+          optional($.keyword_analyze),
+          optional($.keyword_verbose),
+        ),
+        // Oracle, H2, Calcite: EXPLAIN PLAN FOR statement
+        seq($.keyword_plan, $.keyword_for),
+      ),
     )),
     choice(
       $._ddl_statement,

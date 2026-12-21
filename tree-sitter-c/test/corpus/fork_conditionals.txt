@@ -437,3 +437,50 @@ int r(void);
           type: (primitive_type)))))
   (preproc_ifdef
     name: (identifier)))
+
+================================================================================
+Directive lines beside a group read with its first branch active (fork.28)
+================================================================================
+
+#define REG__FIELD_MASK                 0x0000FFFFL
+#ident "v1"
+int f(void) {
+  return g(a,
+#ifdef A
+           b,
+#elifdef B
+#define B_MASK                          0x3
+#include "b.h"
+#ifndef C
+           c,
+#endif
+#endif
+           d);
+}
+
+--------------------------------------------------------------------------------
+
+(translation_unit
+  (preproc_def
+    name: (identifier)
+    value: (preproc_arg))
+  (preproc_call
+    directive: (preproc_directive)
+    argument: (preproc_arg))
+  (function_definition
+    type: (primitive_type)
+    declarator: (function_declarator
+      declarator: (identifier)
+      parameters: (parameter_list
+        (parameter_declaration
+          type: (primitive_type))))
+    body: (compound_statement
+      (return_statement
+        (call_expression
+          function: (identifier)
+          arguments: (argument_list
+            (identifier)
+            (preproc_if_directive)
+            (identifier)
+            (preproc_inactive_branch)
+            (identifier)))))))

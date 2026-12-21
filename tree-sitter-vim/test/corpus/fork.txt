@@ -215,3 +215,36 @@ python3 << trim EOF
       (marker_definition)
       (body)
       (endmarker))))
+
+================================================================================
+fork28 syntax keywords with punctuation
+================================================================================
+
+syn keyword torqueKeyword unsafe_cast js-implicit implicit
+syn keyword k a.b contained nextgroup=x,@y ü " comment
+syn keyword k a | syn keyword j b
+
+--------------------------------------------------------------------------------
+
+(script_file
+  (syntax_statement
+    (hl_group)
+    (keyword)
+    (keyword)
+    (keyword))
+  (syntax_statement
+    (hl_group)
+    (keyword)
+    (syntax_argument)
+    (syntax_argument
+      val: (hl_groups
+        (hl_group)
+        (hl_group)))
+    (keyword))
+  (comment)
+  (syntax_statement
+    (hl_group)
+    (keyword))
+  (syntax_statement
+    (hl_group)
+    (keyword)))

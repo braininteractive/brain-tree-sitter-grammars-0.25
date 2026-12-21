@@ -1,6 +1,52 @@
 # VERSIONS.md — Grammar Manifest
 
-**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.27`**, which the moving tag `latest` follows (fork.13 to fork.27: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.28`**, which the moving tag `latest` follows (fork.13 to fork.28: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+
+## fork.28 — C and C++ faster, with kernel and OpenSSL macros; SQL dialect forms; Objective-C, LaTeX, PowerShell, make, Razor, Common Lisp, Vim and DTD fixes (2026-12-21, tag `v0.25.0-fork.28`)
+
+**Follow the newest release:** the tag `latest` always points at the newest fork tag; pin the fork tag for a fixed version.
+
+- **C and C++ (`tree-sitter-c`, `tree-sitter-cpp`): faster, trees unchanged.** The external scanner runs before every
+  token; it now gives up at once inside a preprocessor directive line (four fifths of its blank-skipping was there)
+  and reads a directive name only as far as needed to tell a conditional. On code both parse cleanly, about 0.9 of
+  the upstream crates' speed (from about 0.85, by instruction and cycle counts); identical trees on 20,000 files each.
+- **C: kernel and OpenSSL macros.** Annotation calls after a definition's parameters (`__releases(&p->lock) {`,
+  `__must_hold(…)`), `printk(KERN_INFO PFX "…")` and `"a" __stringify(X) "b"`, `static DEFINE_PER_CPU(int, x) = -1;`
+  and `DECLARE_BITMAP(m, N) = { 0 };` as declarations, `SYSCALL_DEFINE0`–`6` and `COMPAT_SYSCALL_DEFINE0`–`6` heads as
+  function definitions, `__owur STACK_OF(X) *f();`. node-types: `function_definition.type` is optional (as in C++),
+  `init_declarator.declarator` and `concatenated_string` may hold a `call_expression`. Parse states 4,166 → 4,237.
+- **C++: `STACK_OF(T)` and `LHASH_OF(T)` are macro types** wherever a type stands; `macro_type_specifier` joins the
+  `type_specifier` supertype (fields that listed both list it alone: the same kinds). Parse states 15,263 → 15,529.
+- **SQL (`tree-sitter-sql`): common forms of PostgreSQL, MySQL, SQLite and standard SQL.** Unary `+`/`-` on any
+  operand, exponents (`1e10`), `<=>`, tables after a join (`JOIN b ON …, c`), `OFFSET` before `LIMIT`,
+  `UPDATE … SET (a, b) = …`, `EXPLAIN PLAN FOR`, `DROP MATERIALIZED VIEW`/`SEQUENCE` lists, `PREPARE p(types)`,
+  `ALTER COLUMN c TYPE …`/`RESTART`, `ALTER SEQUENCE s RESTART`, `IDENTITY(1,1)`, an empty PL/pgSQL `DECLARE`, several
+  statements in a `$$` body, SQLite table and type names in single quotes. A sign right before digits belongs to the
+  number (`-1` is one `literal`). Local `.sql` files: 88.6% → 89.7% of valid files parse clean. Parse states
+  36,043 → 35,332.
+- **Objective-C (`tree-sitter-objc`).** An argument-less macro after a method's selector is an `attribute_macro`
+  (`- (id)init NS_DESIGNATED_INITIALIZER;`); `#ifdef` around methods in `@implementation`/`@interface`; attributes
+  before an initializer (`int r __unused = f();`); a stray `;` after a function; `#if __has_include("x.h")`. A new
+  scanner reads an uppercase word starting a member as a macro member only before `(`, so `NS_INLINE void f(void) {}`,
+  `MY_TYPE *x;` and `NS_VALID_UNTIL_END_OF_SCOPE id y;` are declarations again; `NS_ASSUME_NONNULL_BEGIN`/`END`
+  inside containers. 96.3% → 97.0% of valid files. node-types: additions. Parse states 7,519 → 7,867.
+- **LaTeX (`tree-sitter-latex`).** An environment begun inside a macro body ends where the group closes
+  (`\def\x{\end{tabular}\begin{tabular}…}`), `\cite*` may end a body without keys, `#1` and macros stand in typed
+  arguments (`\refstepcounter{#1}`, `\setcounter{x}{\@listdepth}`), `\item[]` and any bracket label, `\stepcounter\@mpfn`,
+  `\let\x=.`, `^^J`, `\newenvironment{x}[1][0]` (field `default`), commas in `\author`. 66.1% → 94.6% of valid files.
+  node-types: `generic_environment.end`, `math_environment.end` and `citation.keys` become optional (they are absent
+  only where the text was an ERROR before), plus additions. Parse states +2.8% (large states).
+- **Smaller fixes.** PowerShell: a dash word starting a command after a blank line ends a continuation is a
+  `command_name` (`-not`, `-join` stay operators). make: a comma inside a list item (`.PHONY: a, b`). Razor: `@code`
+  used as a name (`<h1>Error @code</h1>`). Common Lisp: `^` is a symbol character (`(^ x y)`). Vim: keywords with
+  `-` (`syn keyword g js-implicit`). XML/DTD: a parameter-entity reference as an entity's definition
+  (`<!ENTITY % m.mod %m.decl;>`). node-types: unchanged except `PEDecl` may hold a `PEReference`.
+
+**Checks:** corpus tests, `cargo build`, generation from `grammar.js` byte for byte, `tree-sitter fuzz` with seeds 1, 2
+and 3, and local code against fork.27 (3,000–20,000-file samples per grammar; AddressSanitizer where a scanner changed):
+0 regressions, 0 sanitizer findings; every changed tree was read. Each remaining file with an ERROR in the main
+grammars was checked: almost all are not valid input for the grammar (other formats, templates, test fixtures,
+broken files) by the language's own tools.
 
 ## fork.27 — JavaScript arrow functions as for-in initializers; C++ annotation macros after `*` in casts, `sizeof` and `alignof` (2026-12-20, tag `v0.25.0-fork.27`)
 

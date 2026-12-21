@@ -79,6 +79,10 @@ module.exports = grammar(C, {
     $._known_macro_name,
     $._qt_access_word,
     $._mock_method_name,
+    // fork: OpenSSL's `STACK_OF(T)` / `LHASH_OF(T)`, where a type may start (src/known_macros.h)
+    $._type_macro_name,
+    // fork: the C grammar's `SYSCALL_DEFINE1(...)` function head (not read in C++, see `_top_level_item`)
+    $._function_macro_name,
   ],
 
   conflicts: $ => [
@@ -187,7 +191,11 @@ module.exports = grammar(C, {
 
   rules: {
     _top_level_item: ($, original) => choice(
-      ...original.members.filter((member) => member.content?.name != '_old_style_function_definition'),
+      ...original.members.filter((member) =>
+        member.content?.name != '_old_style_function_definition' &&
+        // fork: `SYSCALL_DEFINE1(close, unsigned int, fd) {` is a `constructor_or_destructor_definition`
+        member.content?.name != '_macro_function_definition',
+      ),
       $.namespace_definition,
       $.concept_definition,
       $.namespace_alias_definition,
@@ -213,6 +221,10 @@ module.exports = grammar(C, {
         // fork: not the C grammar's `MACRO(args)` statement line without `;`: on long template-heavy
         // calls its extra GLR versions crowd out the right parse
         member.content?.name != '_macro_invocation_call' &&
+        // fork: nor its macro declarator with an initializer list: in C++, `range.dim(0) = {0, n, 1};`
+        // and `at(i) = {a, b};` assign a braced list
+        member.content?.name != '_macro_initialized_declaration' &&
+        member.content?.name != '_macro_function_definition' &&
         !(member.name || '').startsWith('preproc_if'), // fork: aliased members have no name
       ),
       $.namespace_definition,
@@ -283,10 +295,22 @@ module.exports = grammar(C, {
       $.splice_type_specifier,
       $.placeholder_type_specifier,
       $.decltype,
+      alias($._known_type_macro, $.macro_type_specifier), // fork
       prec.right(choice(
         alias($.qualified_type_identifier, $.qualified_identifier),
         $._type_identifier,
       )),
+    ),
+
+    // fork: OpenSSL's macros that expand to a type, wherever a type may stand, `STACK_OF(X509) *chain`,
+    // `typedef LHASH_OF(CONF_VALUE) CONF_VALUES;`, `(STACK_OF(GENERAL_NAME) *)names`: the C grammar's
+    // `macro_type_specifier`, named by src/scanner.c, as C++ reads any other `F(T) *x` first as a call
+    // or a declarator
+    _known_type_macro: $ => seq(
+      field('name', alias($._type_macro_name, $.identifier)),
+      '(',
+      field('type', $.type_descriptor),
+      ')',
     ),
 
     type_qualifier: (_, original) => choice(
@@ -420,8 +444,11 @@ module.exports = grammar(C, {
     // fork: an annotation macro before a declaration whose type is a qualified name,
     // `EXPORT ns::T x;` (after a type `EXPORT`, the qualified name would be a declarator that
     // another name cannot follow)
+    // fork: and a macro type only when the scanner names it, `__owur STACK_OF(X509_NAME) *f(void);`
+    // (any `NAME(` there may also open a declarator or the annotation's arguments)
     _leading_macro_type: ($, original) => choice(
-      original,
+      ...original.members.filter((member) => member.name != 'macro_type_specifier'),
+      alias($._known_type_macro, $.macro_type_specifier),
       alias($.qualified_type_identifier, $.qualified_identifier),
     ),
 

@@ -112,6 +112,9 @@ module.exports = grammar({
     // fork: a well-known annotation macro that takes arguments, `__printf(1, 2)`, `__aligned(8)`,
     // recognised by name by src/scanner.c (see src/known_macros.h)
     $._known_macro_name,
+    // fork: a macro that expands to a function head, `SYSCALL_DEFINE1(close, unsigned int, fd) {`
+    // (src/known_macros.h)
+    $._function_macro_name,
   ],
 
   extras: $ => [
@@ -170,6 +173,8 @@ module.exports = grammar({
       alias($._macro_line, $.expression_statement),
       alias($._macro_line_statement, $.expression_statement),
       alias($._macro_declaration, $.declaration),
+      alias($._macro_initialized_declaration, $.declaration),
+      alias($._macro_function_definition, $.function_definition),
       alias($._extern_c_open, $.preproc_ifdef),
       alias($._extern_c_close, $.preproc_ifdef),
       alias($._extern_c_open_if, $.preproc_if),
@@ -180,9 +185,44 @@ module.exports = grammar({
     // `static const DECLARE_TLV_DB_SCALE(tlv, -4650, 150, 0);`
     _macro_declaration: $ => prec.dynamic(-15, seq(
       repeat1(choice($.storage_class_specifier, $.type_qualifier)),
-      field('declarator', alias($._macro_name_call, $.call_expression)),
+      field('declarator', choice(
+        alias($._macro_name_call, $.call_expression),
+        // fork: with an initializer, `static DEFINE_PER_CPU(int, irq) = -1;`
+        alias($._macro_init_declarator, $.init_declarator),
+      )),
       ';',
     )),
+    // fork: a macro that expands to a variable's declarator, with an initializer list and no storage
+    // class, `DEFINE_PER_CPU(struct cpu_hw_events, events) = { .enabled = 1 };`,
+    // `DECLARE_BITMAP(map, NR) = { 0 };` (with an expression, `F(x) = 1;` stays an assignment)
+    _macro_initialized_declaration: $ => prec.dynamic(-15, seq(
+      field('declarator', alias($._macro_init_list_declarator, $.init_declarator)),
+      ';',
+    )),
+    _macro_init_declarator: $ => seq(
+      field('declarator', alias($._macro_name_call, $.call_expression)),
+      repeat($.macro_modifier),
+      '=',
+      field('value', choice($.initializer_list, $.expression)),
+    ),
+    _macro_init_list_declarator: $ => seq(
+      field('declarator', $.call_expression),
+      '=',
+      field('value', $.initializer_list),
+    ),
+
+    // fork: a function definition headed by a macro that expands to a function's type, name and
+    // parameters, `SYSCALL_DEFINE2(stat, const char __user *, filename, struct stat __user *, statbuf) {`,
+    // named by src/scanner.c (src/known_macros.h), read as tree-sitter-cpp reads it: the macro's
+    // arguments as parameters
+    _macro_function_definition: $ => seq(
+      field('declarator', alias($._macro_function_declarator, $.function_declarator)),
+      field('body', $.compound_statement),
+    ),
+    _macro_function_declarator: $ => seq(
+      field('declarator', alias($._function_macro_name, $.identifier)),
+      field('parameters', $.parameter_list),
+    ),
     // a plain `NAME(args)`: no template or other expression may follow the storage class
     _macro_name_call: $ => seq(field('function', $.identifier), field('arguments', $.argument_list)),
 
@@ -279,6 +319,8 @@ module.exports = grammar({
       alias($._macro_line, $.expression_statement), // fork
       alias($._macro_line_statement, $.expression_statement), // fork
       alias($._macro_declaration, $.declaration), // fork
+      alias($._macro_initialized_declaration, $.declaration), // fork
+      alias($._macro_function_definition, $.function_definition), // fork: as a top-level item
       // fork: also inside an include guard (whose body is made of block items)
       alias($._extern_c_open, $.preproc_ifdef),
       alias($._extern_c_close, $.preproc_ifdef),
@@ -512,6 +554,7 @@ module.exports = grammar({
       $.struct_specifier,
       $.union_specifier,
       $.enum_specifier,
+      $.macro_type_specifier, // fork: `__owur STACK_OF(X509_NAME) *names(void);`
     ),
 
     // fork: an identifier (or `NAME(args)`) that the preprocessor turns into an attribute or into
@@ -765,7 +808,7 @@ module.exports = grammar({
         repeat(choice(
           $.attribute_specifier,
           $.identifier,
-          alias($.preproc_call_expression, $.call_expression),
+          alias($._annotation_macro_call, $.call_expression), // fork: expression arguments
         )),
       ),
     ),
@@ -777,6 +820,14 @@ module.exports = grammar({
         optional($.gnu_asm_expression),
         repeat($.attribute_specifier),
       )),
+
+    // fork: an annotation macro after a definition's parameters, `__acquires(&cq->lock) {`, whose
+    // arguments are expressions (upstream's `preproc_call_expression` takes `#if` operands only);
+    // `(` after the name opens them, as there
+    _annotation_macro_call: $ => prec(PREC.CALL, seq(
+      field('function', $.identifier),
+      field('arguments', $.argument_list),
+    )),
 
     function_field_declarator: $ => prec(1, seq(
       field('declarator', $._field_declarator),
@@ -1776,8 +1827,18 @@ module.exports = grammar({
         seq($.identifier, $.string_literal),
         seq($.string_literal, $.string_literal),
         seq($.string_literal, $.identifier),
+        // fork: a macro call between strings, `"(default=" __MODULE_STRING(1) ")"`
+        seq($.string_literal, alias($._string_macro_call, $.call_expression)),
+        // fork: names before the first string, `printk(KERN_INFO PFX "bound\n")` (where a
+        // declaration may start, `T x` stays one)
+        prec(-1, seq($.identifier, repeat1($.identifier), $.string_literal)),
       ),
-      repeat(choice($.string_literal, $.identifier)),
+      repeat(choice($.string_literal, $.identifier, alias($._string_macro_call, $.call_expression))),
+    )),
+    // (`(` after the name opens its arguments: a string is never called)
+    _string_macro_call: $ => prec(PREC.CALL, seq(
+      field('function', $.identifier),
+      field('arguments', $.argument_list),
     )),
 
     string_literal: $ => seq(

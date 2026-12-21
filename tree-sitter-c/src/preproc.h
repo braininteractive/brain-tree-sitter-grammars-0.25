@@ -45,18 +45,36 @@ static bool pp_name_is(const char *w, unsigned n, const char *name) {
     return name[i] == 0;
 }
 
-// At `#`: the directive name, consumed with the `#` and the blanks before the name.
+// The names of the conditional directives, the only ones pp_read_directive_name tells apart.
+static const char *const PP_CONDITIONAL_NAMES[] = {
+    "if", "ifdef", "ifndef", "elif", "elifdef", "elifndef", "else", "endif", NULL,
+};
+
+// Whether the `n` characters of `w` begin the name of a conditional directive.
+static bool pp_conditional_prefix(const char *w, unsigned n) {
+    for (const char *const *name = PP_CONDITIONAL_NAMES; *name; name++) {
+        unsigned i = 0;
+        while (i < n && (*name)[i] == w[i]) i++;
+        if (i == n) return true;
+    }
+    return false;
+}
+
+// At `#`: the kind of a conditional directive, its name consumed with the `#` and the blanks
+// before it. Any other directive is PP_OTHER, its name read only as far as it differs from every
+// conditional directive's (`#define`, `#include` and `#pragma` lines are the most frequent ones).
 static PPKind pp_read_directive_name(TSLexer *lexer) {
     pp_advance(lexer);
     while (pp_is_space(lexer->lookahead)) pp_advance(lexer);
     char name[8];
     unsigned n = 0;
     while (pp_is_word(lexer->lookahead)) {
-        if (n < sizeof name) name[n] = (char)lexer->lookahead;
+        if (n == sizeof name) return PP_OTHER;
+        name[n] = (char)lexer->lookahead;
+        if (!pp_conditional_prefix(name, n + 1)) return PP_OTHER;
         n++;
         pp_advance(lexer);
     }
-    if (n > sizeof name) return PP_OTHER;
     if (pp_name_is(name, n, "if")) return PP_IF;
     if (pp_name_is(name, n, "ifdef")) return PP_IFDEF;
     if (pp_name_is(name, n, "ifndef")) return PP_IFNDEF;
@@ -65,7 +83,6 @@ static PPKind pp_read_directive_name(TSLexer *lexer) {
     }
     if (pp_name_is(name, n, "else")) return PP_ELSE;
     if (pp_name_is(name, n, "endif")) return PP_ENDIF;
-    if (pp_name_is(name, n, "define")) return PP_DEFINE;
     return PP_OTHER;
 }
 

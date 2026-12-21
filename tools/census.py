@@ -8,10 +8,14 @@ For every parser it parses a fixed sample of the corpus and writes, under
   forms.tsv   parent_kind, field, child_kind, named, nodes, files
               (field = what the tree cursor reports for the child, or -)
   errors.tsv  parent_kind, field, errors, files    where ERROR nodes stand,
-              then two summary lines: files with an ERROR node, with a MISSING node
+              then summary lines: files with an ERROR node (all of them, those where
+              the grammar is the suspect, those that are not valid input for it), with
+              a MISSING node
   files.tsv   file_type, files_in_corpus, files_in_census
               (the file endings / file names assigned to the grammar)
-  header.txt  grammar, crate, tag, commit, corpus and sample, date
+  header.txt  grammar, crate, tag, commit, corpus and sample, the files with ERROR by
+              cause (tools/bar/realworld.py's categories), clean % of all and of
+              valid files, date
   node-types.json and changes.md (node kinds / fields / supertypes changed since the
               previous census of this language)
 
@@ -183,16 +187,19 @@ def run_census(exe: Path, files: list[str], jobs: int) -> dict:
                              capture_output=True, text=True, errors="replace")
         if res.returncode:
             raise RuntimeError(f"census failed (exit {res.returncode}): {res.stderr[-300:]}")
-        return res.stdout
+        return chunk, res.stdout
 
     kinds, forms, errs = collections.Counter(), collections.Counter(), collections.Counter()
     kfiles, ffiles, efiles = collections.Counter(), collections.Counter(), collections.Counter()
     summary = collections.Counter()
+    error_files = []
     with cf.ThreadPoolExecutor(max_workers=jobs) as pool:
-        for out in pool.map(one, chunks):
+        for chunk, out in pool.map(one, chunks):
             for line in out.splitlines():
                 f = line.split("\t")
-                if f[0] == "K":
+                if f[0] == "X":
+                    error_files.append(chunk[int(f[1])])
+                elif f[0] == "K":
                     key = (unhex(f[1]), f[2])
                     kinds[key] += int(f[3]); kfiles[key] += int(f[4])
                 elif f[0] == "F":
@@ -204,7 +211,22 @@ def run_census(exe: Path, files: list[str], jobs: int) -> dict:
                 elif f[0] == "S":
                     for name, v in zip(("files", "with_error", "with_missing", "cancelled"), f[1:]):
                         summary[name] += int(v)
-    return {"kinds": (kinds, kfiles), "forms": (forms, ffiles), "errors": (errs, efiles), "summary": summary}
+    return {"kinds": (kinds, kfiles), "forms": (forms, ffiles), "errors": (errs, efiles), "summary": summary,
+            "error_files": error_files}
+
+
+def error_causes(label: str, root: Path, error_files: list[str]) -> collections.Counter:
+    """Why each file with an ERROR has one, by realworld.py's rules: `grammar?` when the grammar is
+    the suspect, otherwise a cause outside it (not valid input: invalid, fixture, template, ...)."""
+    causes = collections.Counter()
+    for f in error_files:
+        try:
+            data = open(f, "rb").read()
+        except OSError:
+            causes["unreadable"] += 1
+            continue
+        causes[rw.categorize(label, os.path.relpath(f, root), data)] += 1
+    return causes
 
 
 def write_tsv(path: Path, header: list[str], rows: list[list]) -> None:
@@ -278,7 +300,15 @@ def main() -> int:
         errs, efiles = res["errors"]
         s = res["summary"]
         rows = sorted([[esc(a), esc(b), errs[(a, b)], efiles[(a, b)]] for (a, b) in errs])
-        rows += [["files_with_ERROR", "", "", s["with_error"]], ["files_with_MISSING", "", "", s["with_missing"]]]
+        causes = error_causes(label, root, res["error_files"])
+        suspect = causes.get("grammar?", 0)
+        outside = sum(causes.values()) - suspect
+        valid = s["files"] - outside
+        clean = s["files"] - s["with_error"]
+        rows += [["files_with_ERROR", "", "", s["with_error"]],
+                 ["files_with_ERROR_grammar_suspect", "", "", suspect],
+                 ["files_with_ERROR_not_valid_input", "", "", outside],
+                 ["files_with_MISSING", "", "", s["with_missing"]]]
         write_tsv(out / "errors.tsv", ["parent_kind", "field", "errors", "files"], rows)
         corpus_types = collections.Counter(file_type(os.path.basename(f), types) for f in matching)
         sample_types = collections.Counter(file_type(os.path.basename(f), types) for f in sample)
@@ -314,6 +344,12 @@ def main() -> int:
             f"the same files are reused from one tag to the next",
             f"missing\tMISSING nodes (zero-width placeholders) are not counted as kinds or forms; "
             f"ERROR nodes are counted as the kind ERROR",
+            f"errors\t{s['with_error']} files with ERROR: {suspect} where the grammar is the suspect, {outside} that "
+            f"are not valid input for it ("
+            + (", ".join(f"{k} {v}" for k, v in sorted(causes.items()) if k != "grammar?") or "none")
+            + "; classified by tools/bar/realworld.py)",
+            f"clean\t{100 * clean / max(1, s['files']):.2f}% of all files, {100 * clean / max(1, valid):.2f}% of valid "
+            f"files ({valid} valid)",
             f"date\t{date}",
         ]
         if shared:
@@ -324,7 +360,8 @@ def main() -> int:
             latest.unlink()
         latest.symlink_to(tag)
         print(f"{lang}: {s['files']} files, {len(kinds)} kinds, {len(forms)} forms, "
-              f"{s['with_error']} files with ERROR, {s['with_missing']} with MISSING", flush=True)
+              f"{s['with_error']} files with ERROR ({suspect} grammar suspect), {s['with_missing']} with MISSING; "
+              f"clean {100 * clean / max(1, valid):.2f}% of valid", flush=True)
     return 0
 
 

@@ -23,6 +23,14 @@
 > mappings whose lhs is `<Plug>Name`; `\\|` in mapping rhs. node-types additive only. neovim runtime
 > + tpope + vim-plug 669 → 694/713; local 20 → 22/23. 0 regressions; 1 changed tree is a mis-parse
 > fixed. Left: Vim9 `def` code, `:execute`-built heredocs, `v:lua.require'm'`, `:insert` text.
+> **fork.28: `:syntax keyword` words with punctuation** (`js-implicit`, `a.b`, `ü`; the `syn keyword
+> torqueKeyword` line of V8's `torque.vim` was an ERROR): Vim takes a keyword up to the next white space
+> (`syn_cmd_keyword`), the grammar took `[a-zA-Z0-9\[\]_]+`. A keyword is now a run of non-blank
+> characters that does not start with `"` or `|` (a comment, the next command) and holds no `=` or `,`,
+> which stay with the arguments and their group lists (`nextgroup=a,b`). node-types: unchanged. Parse
+> states 3,374 → 3,385. Case "fork28 syntax keywords with punctuation" in `test/corpus/fork.txt`. Local
+> corpus against fork.27: 22 → 23 of 23 clean, 0 regressions, 0 changed trees. `tree-sitter fuzz` with
+> seeds 1, 2 and 3: 0 failures.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 
 
