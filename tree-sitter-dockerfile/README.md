@@ -9,6 +9,14 @@ tree-sitter-dockerfile
 > smoke-test corpus (`test/corpus_smoke/`) and `tests/smoke.rs`. Grammar changes: see fork.13.
 > **Rebase policy:** grammar diff since fork.13, rebased onto upstream when it moves; retired if
 > upstream ships equivalent fixes.
+> **fork.29 — optimized lexer, same trees:** the instruction names (`FROM`, `RUN`, … in any case)
+> are read by the external scanner instead of the generated lexer, where as case-insensitive
+> regexes they took a third of its states. Lex states 349 → 242: under 300, so `tree-sitter generate`
+> no longer turns compiler optimizations off in `parser.c`. About 5% fewer instructions per parse
+> on real Dockerfiles. Parse states 415 → 415; node-types unchanged; token symbol ids renumbered
+> (names unchanged). Local corpus (4,982 files, 111 with errors): every tree identical, error trees
+> included. One test changed, an error tree: in `CMD ["serve", 8080]` the skipped `8080` now shows
+> as an `unquoted_string` inside the ERROR.
 > **fork.24 (reported fault in runtimes): fields on each child, not on a hidden repeat:** `value` of
 > `--mount=type=cache,target=/x`. Trees and node types are the same; a query such as `(mount_param
 > value: (mount_param_param) @v)` now matches every one (runtimes up to 0.27 stop at the first child

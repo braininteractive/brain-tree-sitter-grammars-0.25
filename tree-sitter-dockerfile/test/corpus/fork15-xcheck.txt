@@ -202,7 +202,8 @@ CMD ["serve", 8080]
 
 (source_file
   (ERROR
-    (json_string)))
+    (json_string)
+    (unquoted_string)))
 
 ================================================================================
 Pairs continued on an unindented line

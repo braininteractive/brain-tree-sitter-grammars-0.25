@@ -354,6 +354,17 @@ bool tree_sitter_python_external_scanner_scan(void *payload, TSLexer *lexer, con
             }
             if (first_comment_indent_length == -1) {
                 first_comment_indent_length = (int32_t)indent_length;
+                // Fork fix (fork.29): where no INDENT or NEWLINE can be returned and the comment
+                // is not to the left of the current block (so no DEDENT either), the outcome is
+                // already known: nothing, and the comment is left to the lexer. Reading on through
+                // the following comments to the next line of code, as fork.14 to fork.28 did here,
+                // read a run of N whole-line comments again for each of them (N^2/2 lines: 5,000
+                // comment lines at the top of a module took 2.9 s, 500 times upstream's time).
+                if (!valid_symbols[INDENT] && !(valid_symbols[NEWLINE] && !error_recovery_mode) &&
+                    (scanner->indents.size == 0 ||
+                     first_comment_indent_length >= (int32_t)*array_back(&scanner->indents))) {
+                    return false;
+                }
             }
             while (lexer->lookahead && lexer->lookahead != '\n') {
                 skip(lexer);

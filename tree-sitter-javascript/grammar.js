@@ -78,6 +78,12 @@ module.exports = grammar({
     // token that cannot continue it follow: the scanner then inserts the semicolon that ends the
     // statement (`() => {}` + line break + `/=+/.test(s)` starts a regex, not `/=`).
     $._arrow_body_end,
+    // An `&` in a JSX string that starts no complete character reference (`title="R&D"`), with
+    // the letters, digits and `#` after it: one token per quote, so the scanner knows which quote
+    // ends the string (`"ends with &"`). A lexer token there, overlapping `html_character_reference`,
+    // took 44 lexer states (see `_jsx_string`).
+    $._unescaped_double_jsx_ampersand_fragment,
+    $._unescaped_single_jsx_ampersand_fragment,
   ],
 
   extras: $ => [
@@ -871,7 +877,7 @@ module.exports = grammar({
         '"',
         repeat(choice(
           alias($.unescaped_double_jsx_string_fragment, $.string_fragment),
-          alias($.unescaped_jsx_ampersand_fragment, $.string_fragment),
+          alias($._unescaped_double_jsx_ampersand_fragment, $.string_fragment),
           $.html_character_reference,
         )),
         '"',
@@ -880,7 +886,7 @@ module.exports = grammar({
         '\'',
         repeat(choice(
           alias($.unescaped_single_jsx_string_fragment, $.string_fragment),
-          alias($.unescaped_jsx_ampersand_fragment, $.string_fragment),
+          alias($._unescaped_single_jsx_ampersand_fragment, $.string_fragment),
           $.html_character_reference,
         )),
         '\'',
@@ -895,10 +901,6 @@ module.exports = grammar({
 
     // same here
     unescaped_single_jsx_string_fragment: _ => token.immediate(prec(1, /([^'&]|&[^#A-Za-z'])+/)),
-
-    // An `&` that does not start a complete character reference, e.g. `title="R&D"`.
-    // It never reaches a `;`, so a valid `html_character_reference` is always the longer match.
-    unescaped_jsx_ampersand_fragment: _ => token.immediate(/&[#A-Za-z0-9]*/),
 
     _jsx_attribute_value: $ => choice(
       alias($._jsx_string, $.string),

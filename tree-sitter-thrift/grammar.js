@@ -271,7 +271,13 @@ module.exports = grammar({
 
     namespace_declaration: $ => seq(
       'namespace',
-      $.namespace_scope,
+      // Fork change (fork.29): an undotted scope that is no known generator is
+      // the word token, aliased to the same `namespace_scope` leaf. Matching it
+      // with a regex of its own kept every scope keyword (`java`, `rs`, ...)
+      // out of the keyword lexer and pushed the main lexer far above 300
+      // states, where `tree-sitter generate` compiles parser.c without
+      // optimization.
+      choice($.namespace_scope, alias($.identifier, $.namespace_scope)),
       // Fork change (fork.14): the namespace is one token, Thrift's
       // Identifier (dots included), instead of `alias($._type_identifier,
       // $.namespace)`. `_type_identifier` is inlined, so the alias fell on
@@ -301,12 +307,13 @@ module.exports = grammar({
     ),
 
     // The Thrift compiler takes any (dotted) identifier as the scope and only
-    // warns when it names no known generator (e.g. a plugin's own scope).
+    // warns when it names no known generator (e.g. a plugin's own scope). The
+    // undotted ones are the identifier alias in `namespace_declaration`.
     namespace_scope: _ => choice(
       '*',
       ...namespace_languages,
       ...namespace_languages_ext,
-      /[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+|[A-Za-z_][A-Za-z0-9_]*/,
+      /[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)+/,
     ),
 
     namespace_uri: $ => seq('(', 'uri', '=', $.string, ')'),
@@ -712,7 +719,14 @@ module.exports = grammar({
 
     // only for enum members and fields to parse as a single toke
     // n
-    _identifier_with_dots: $ => alias(/[A-Za-z_][A-Za-z0-9_.]*/, $.identifier),
+    // Fork change (fork.29): a name without a dot is the word token itself; the
+    // token here only takes names with a dot. With one token for both,
+    // `cpp_type` (valid after a list type, where the field name starts) had to
+    // be matched by the main lexer instead of the keyword lexer.
+    _identifier_with_dots: $ => choice(
+      $.identifier,
+      alias(/[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z0-9_.]*/, $.identifier),
+    ),
 
     _type_identifier: $ => seq(
       field('type', $.identifier),

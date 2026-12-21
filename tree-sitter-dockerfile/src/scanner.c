@@ -37,7 +37,39 @@ enum TokenType {
     REQUIRED_LINE_CONTINUATION,
     END_OF_OPTIONS,
     SINGLE_QUOTE_BACKSLASH,
+    // the instruction names, in the order of INSTRUCTION_NAMES
+    FROM_KEYWORD,
+    RUN_KEYWORD,
+    CMD_KEYWORD,
+    LABEL_KEYWORD,
+    EXPOSE_KEYWORD,
+    ENV_KEYWORD,
+    ADD_KEYWORD,
+    COPY_KEYWORD,
+    ENTRYPOINT_KEYWORD,
+    VOLUME_KEYWORD,
+    USER_KEYWORD,
+    WORKDIR_KEYWORD,
+    ARG_KEYWORD,
+    ONBUILD_KEYWORD,
+    STOPSIGNAL_KEYWORD,
+    HEALTHCHECK_KEYWORD,
+    SHELL_KEYWORD,
+    MAINTAINER_KEYWORD,
+    CROSS_BUILD_KEYWORD,
 };
+
+// The instruction names (`INSTRUCTION_NAMES` in grammar.js). They are read
+// here rather than by the generated lexer, where as case-insensitive regexes
+// they took a third of its states and pushed it over the size above which
+// `tree-sitter generate` compiles the lexer without optimizations.
+static const char *const INSTRUCTION_NAMES[] = {
+    "FROM", "RUN", "CMD", "LABEL", "EXPOSE", "ENV", "ADD", "COPY", "ENTRYPOINT",
+    "VOLUME", "USER", "WORKDIR", "ARG", "ONBUILD", "STOPSIGNAL", "HEALTHCHECK",
+    "SHELL", "MAINTAINER", "CROSS_BUILD",
+};
+
+#define INSTRUCTION_NAME_COUNT (sizeof(INSTRUCTION_NAMES) / sizeof(INSTRUCTION_NAMES[0]))
 
 void *tree_sitter_dockerfile_external_scanner_create() {
     scanner_state *state = malloc(sizeof(scanner_state));
@@ -363,6 +395,56 @@ static enum JsonArrayKind json_array_kind(TSLexer *lexer, int32_t escape) {
 static inline void skip_blanks(TSLexer *lexer) {
     while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
         lexer->advance(lexer, false);
+    }
+}
+
+static inline bool is_ascii_letter(int32_t c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
+}
+
+// An instruction name, read as the regexes it replaces were: ASCII letters in
+// any case, `CROSS_BUILD` followed by any letters or `_`. Every name is
+// matched wherever one is valid, as by the one lexer state that held them.
+// No name is a prefix of another, so the first one completed is the match.
+static bool scan_instruction_name(TSLexer *lexer) {
+    // the names that still match what was read
+    uint8_t candidates[INSTRUCTION_NAME_COUNT];
+    unsigned count = 0;
+    for (unsigned len = 0;; len++) {
+        int32_t c = lexer->lookahead;
+        if (c >= 'a' && c <= 'z') {
+            c -= 'a' - 'A';
+        }
+        unsigned kept = 0;
+        if (len == 0) {
+            for (unsigned i = 0; i < INSTRUCTION_NAME_COUNT; i++) {
+                if (INSTRUCTION_NAMES[i][0] == c) {
+                    candidates[kept++] = (uint8_t)i;
+                }
+            }
+        } else {
+            for (unsigned k = 0; k < count; k++) {
+                if (INSTRUCTION_NAMES[candidates[k]][len] == c) {
+                    candidates[kept++] = candidates[k];
+                }
+            }
+        }
+        count = kept;
+        if (count == 0) {
+            return false;
+        }
+        lexer->advance(lexer, false);
+        for (unsigned k = 0; k < count; k++) {
+            if (INSTRUCTION_NAMES[candidates[k]][len + 1] == '\0') {
+                lexer->result_symbol = FROM_KEYWORD + candidates[k];
+                if (lexer->result_symbol == CROSS_BUILD_KEYWORD) {
+                    while (is_ascii_letter(lexer->lookahead) || lexer->lookahead == '_') {
+                        lexer->advance(lexer, false);
+                    }
+                }
+                return true;
+            }
+        }
     }
 }
 
@@ -715,6 +797,24 @@ bool tree_sitter_dockerfile_external_scanner_scan(void *payload, TSLexer *lexer,
             lexer->result_symbol = HEREDOC_NL;
             lexer->advance(lexer, false);
             return true;
+        }
+    }
+
+    // An instruction name: they are valid together at the start of an
+    // instruction, CMD alone after HEALTHCHECK. Skip what the generated
+    // lexer skips before a token; from a line break on, nothing below
+    // matches unless a name follows.
+    if (valid_symbols[CMD_KEYWORD]) {
+        bool line_break = false;
+        while (lexer->lookahead == ' ' || (lexer->lookahead >= '\t' && lexer->lookahead <= '\r')) {
+            line_break = line_break || lexer->lookahead == '\n';
+            lexer->advance(lexer, true);
+        }
+        if (is_ascii_letter(lexer->lookahead)) {
+            return scan_instruction_name(lexer);
+        }
+        if (line_break) {
+            return false;
         }
     }
 

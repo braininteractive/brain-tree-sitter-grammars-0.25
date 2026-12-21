@@ -22,6 +22,9 @@ enum TokenType {
     FIELD_NAME_END,
     PROPERTY_NAME_FOLLOWS,
     ARROW_BODY_END,
+    // Fork change (fork.29): the `&` fragments of JSX strings (see scan_jsx_ampersand_fragment).
+    DOUBLE_JSX_AMPERSAND_FRAGMENT,
+    SINGLE_JSX_AMPERSAND_FRAGMENT,
 };
 
 // Fork addition (fork.26): set when `ARROW_BODY_END` is produced; the next call then inserts the
@@ -640,11 +643,10 @@ static inline bool is_ascii_hex_digit(int32_t c) {
     return is_ascii_digit(c) || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
 }
 
-// Consumes a candidate HTML character reference starting at `&` (mirrors the
+// Consumes a candidate HTML character reference after its `&` (mirrors the
 // `html_character_reference` token: `&name;`, `&#123;` or `&#x1F600;`) and
 // returns whether it is complete. The terminating `;` is not consumed.
 static bool scan_jsx_character_reference(TSLexer *lexer) {
-    advance(lexer);
     unsigned count = 0;
     if (lexer->lookahead == '#') {
         advance(lexer);
@@ -669,6 +671,29 @@ static bool scan_jsx_character_reference(TSLexer *lexer) {
     return count > 0 && lexer->lookahead == ';';
 }
 
+// Fork change (fork.29): at an `&` in a JSX string, the `&` that starts no complete character
+// reference (`title="R&D"`), with the letters, digits and `#` after it (`&[#A-Za-z0-9]*`), or alone
+// before the closing quote (`"ends with &"`): the cases where the string fragment, which takes an
+// `&` followed by any other character (`a & b`, `&1`), cannot start. A complete reference is the
+// longer `html_character_reference`, left to the lexer. Up to fork.28 this was a lexer token,
+// whose overlap with `html_character_reference` took 44 lexer states.
+static bool scan_jsx_ampersand_fragment(TSLexer *lexer, int32_t quote, enum TokenType symbol) {
+    advance(lexer);
+    if (lexer->lookahead == '#' || is_ascii_alpha(lexer->lookahead)) {
+        if (scan_jsx_character_reference(lexer)) {
+            return false;
+        }
+        while (lexer->lookahead == '#' || is_ascii_alpha(lexer->lookahead) || is_ascii_digit(lexer->lookahead)) {
+            advance(lexer);
+        }
+    } else if (lexer->lookahead != quote && lexer->lookahead != 0) {
+        return false;
+    }
+    lexer->mark_end(lexer);
+    lexer->result_symbol = symbol;
+    return true;
+}
+
 static bool scan_jsx_text(TSLexer *lexer) {
     // saw_text will be true if we see any non-whitespace content, or any whitespace content that is not a newline and
     // does not immediately follow a newline.
@@ -685,6 +710,7 @@ static bool scan_jsx_text(TSLexer *lexer) {
             // A complete character reference is lexed as its own `html_character_reference` token, so the text ends
             // before it. Any other `&` (e.g. `Tom & Jerry`, `R&D`) is plain JSX text.
             lexer->mark_end(lexer);
+            advance(lexer);
             if (scan_jsx_character_reference(lexer)) {
                 return saw_text;
             }
@@ -738,6 +764,14 @@ bool tree_sitter_javascript_external_scanner_scan(void *payload, TSLexer *lexer,
     if (valid_symbols[DOUBLE_STRING_FRAGMENT] != valid_symbols[SINGLE_STRING_FRAGMENT]) {
         return valid_symbols[DOUBLE_STRING_FRAGMENT] ? scan_string_fragment(lexer, '"', DOUBLE_STRING_FRAGMENT)
                                                      : scan_string_fragment(lexer, '\'', SINGLE_STRING_FRAGMENT);
+    }
+
+    // Inside a JSX string, at an `&` (only one of the two is valid; both are during error recovery).
+    if (lexer->lookahead == '&' &&
+        valid_symbols[DOUBLE_JSX_AMPERSAND_FRAGMENT] != valid_symbols[SINGLE_JSX_AMPERSAND_FRAGMENT]) {
+        return valid_symbols[DOUBLE_JSX_AMPERSAND_FRAGMENT]
+                   ? scan_jsx_ampersand_fragment(lexer, '"', DOUBLE_JSX_AMPERSAND_FRAGMENT)
+                   : scan_jsx_ampersand_fragment(lexer, '\'', SINGLE_JSX_AMPERSAND_FRAGMENT);
     }
 
     if (valid_symbols[TEMPLATE_CHARS]) {

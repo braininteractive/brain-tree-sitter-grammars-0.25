@@ -22,6 +22,36 @@ const expressionKinds = $ => [
   $.indexing, $.lambda, $.wildcard, $.compound_expression,
 ];
 
+// The key of an option or a map item; `compound` is the key built of parts
+// (keep the alternatives in step with `keyCompound`).
+const key = ($, compound) => choice(
+  $.identifier,
+  alias($._key_bareword, $.bareword),
+  $.string,
+  $.variable,
+  $.output_capture,
+  $.list,
+  $.map,
+  $.empty_map,
+  alias(compound, $.compound_expression),
+);
+
+// Parts of a key written together (`&Ctrl-'['=`); `immediateBareword` is the
+// bareword part.
+const keyCompound = ($, immediateBareword) => prec.left(seq(
+  choice(
+    $.identifier,
+    alias($._key_bareword, $.bareword),
+    $.string,
+    $.variable,
+  ),
+  repeat1(choice(
+    alias(immediateBareword, $.bareword),
+    alias($._immediate_string, $.string),
+    alias($._immediate_variable, $.variable),
+  )),
+));
+
 // `[index ...]` right after an indexable expression.
 const indices = $ => repeat1($._index);
 
@@ -41,6 +71,19 @@ module.exports = grammar({
   ],
 
   word: $ => $.identifier,
+
+  // Fork (fork.29): src/scanner.c lexes the bareword parts written right after
+  // another part (`$x.txt`, `(f)/sub`, `&'a'b=`). As lexer tokens they were
+  // valid in the same states as `number`, and the generated lexer copied the
+  // whole `number` automaton for each of those states. `@` is listed so that
+  // the scanner sees where it is valid.
+  externals: $ => [
+    $._immediate_bareword,
+    $._immediate_key_bareword,
+    $._immediate_option_key_bareword,
+    '@',
+    $._error_sentinel,
+  ],
 
   inline: $ => [
     $._statement,
@@ -305,31 +348,62 @@ module.exports = grammar({
       alias($._blank, $.empty_chunk),
     ),
 
+    // Fork (fork.29): a parameter list is a run of names (`a`, `@rest`,
+    // `opt?`) and options (`&key`, `&key=value`, `&key=`). After `&key=` a word
+    // is the option's value (`{|&mode=fast x|}`), so a name never comes right
+    // after an option left without a value. The two rules below keep that
+    // apart: `_parameters` ends in a name or in any other option,
+    // `_empty_option_parameters` in an option left without a value.
     parameter_list: $ => seq(
       "|",
-      repeat1(field(
-        "parameter",
-        choice(
-          $.option,
-          // `name?` is an optional parameter.
-          seq(
-            optional("@"),
-            alias($._parameter_name, $.identifier),
-            optional(token.immediate("?")),
-          ),
-        )
-      )),
+      choice($._parameters, $._empty_option_parameters),
       "|"
     ),
 
-    // A parameter name loses to a value token, so that after `&opt=` a word is
-    // the default value (`{|&mode=fast x|}`), not the next parameter.
-    _parameter_name: $ => token(prec(-1, new RegExp(IDENTIFIER))),
+    _parameters: $ => choice(
+      seq(optional($._parameters), $._name_parameter),
+      seq(
+        optional(choice($._parameters, $._empty_option_parameters)),
+        choice(
+          $._rest_parameter,
+          field("parameter", alias($._valued_option, $.option)),
+        ),
+      ),
+    ),
+
+    _empty_option_parameters: $ => seq(
+      optional(choice($._parameters, $._empty_option_parameters)),
+      field("parameter", alias($._empty_option, $.option)),
+    ),
+
+    // `name?` is an optional parameter.
+    _name_parameter: $ => field("parameter", seq(
+      $.identifier,
+      optional(token.immediate("?")),
+    )),
+
+    _rest_parameter: $ => field("parameter", seq(
+      "@",
+      $.identifier,
+      optional(token.immediate("?")),
+    )),
+
+    // `option` without the form `&key=`.
+    _valued_option: $ => prec.right(seq(
+      "&", $._key, optional(seq(
+        alias(token.immediate(prec(1, "=")), "="),
+        $._expression,
+      ))
+    )),
+
+    _empty_option: $ => seq(
+      "&", $._key, alias(token.immediate(prec(1, "=")), "="),
+    ),
 
     // Fork: `&key` stands for `&key=$true`; the value may be empty (`&key=`);
     // the key may be quoted or built of parts.
     option: $ => prec.right(seq(
-      "&", $._key, optional(seq(
+      "&", $._option_key, optional(seq(
         // right after the key, `=` is no bareword (`&o=0`)
         alias(token.immediate(prec(1, "=")), "="),
         optional($._expression),
@@ -449,35 +523,19 @@ module.exports = grammar({
     // Fork: a map or option key: a name, a bareword without `=`, a string, a
     // variable, a capture, a list or map, or parts written together
     // (`&Ctrl-'['=`).
-    _key: $ => choice(
-      $.identifier,
-      alias($._key_bareword, $.bareword),
-      $.string,
-      $.variable,
-      $.output_capture,
-      $.list,
-      $.map,
-      $.empty_map,
-      alias($._key_compound, $.compound_expression),
-    ),
+    _key: $ => key($, $._key_compound),
+
+    // Fork (fork.29): the key of an option among command arguments is the same,
+    // but a bareword may follow it there (`echo &k foo`); a part written after
+    // it that goes on past `=` is that bareword (`&'a'b=c`), so the scanner
+    // has to tell the two keys apart.
+    _option_key: $ => key($, $._option_key_compound),
 
     _key_bareword: $ => new RegExp(KEY_BAREWORD),
 
-    _key_compound: $ => prec.left(seq(
-      choice(
-        $.identifier,
-        alias($._key_bareword, $.bareword),
-        $.string,
-        $.variable,
-      ),
-      repeat1(choice(
-        alias($._immediate_key_bareword, $.bareword),
-        alias($._immediate_string, $.string),
-        alias($._immediate_variable, $.variable),
-      )),
-    )),
+    _key_compound: $ => keyCompound($, $._immediate_key_bareword),
 
-    _immediate_key_bareword: $ => token.immediate(new RegExp(KEY_BAREWORD)),
+    _option_key_compound: $ => keyCompound($, $._immediate_option_key_bareword),
 
     // Fork: expressions written together without a blank form one compound
     // expression: `$name.txt`, `"* "$x`, `(f)/sub`, `Ctrl-'['`, `*.go`.
@@ -505,8 +563,6 @@ module.exports = grammar({
         alias($._immediate_wildcard, $.wildcard),
       )),
     )),
-
-    _immediate_bareword: $ => token.immediate(new RegExp(BAREWORD)),
 
     _immediate_string: $ => token.immediate(STRING()),
 

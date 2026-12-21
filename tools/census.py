@@ -348,8 +348,8 @@ def main() -> int:
             f"are not valid input for it ("
             + (", ".join(f"{k} {v}" for k, v in sorted(causes.items()) if k != "grammar?") or "none")
             + "; classified by tools/bar/realworld.py)",
-            f"clean\t{100 * clean / max(1, s['files']):.2f}% of all files, {100 * clean / max(1, valid):.2f}% of valid "
-            f"files ({valid} valid)",
+            f"clean\t{100 * clean / max(1, s['files']):.2f}% of all files, "
+            + (f"{100 * clean / valid:.2f}% of valid files ({valid} valid)" if valid else "no valid files"),
             f"date\t{date}",
         ]
         if shared:
@@ -361,7 +361,7 @@ def main() -> int:
         latest.symlink_to(tag)
         print(f"{lang}: {s['files']} files, {len(kinds)} kinds, {len(forms)} forms, "
               f"{s['with_error']} files with ERROR ({suspect} grammar suspect), {s['with_missing']} with MISSING; "
-              f"clean {100 * clean / max(1, valid):.2f}% of valid", flush=True)
+              + (f"clean {100 * clean / valid:.2f}% of valid" if valid else "no valid files"), flush=True)
     return 0
 
 

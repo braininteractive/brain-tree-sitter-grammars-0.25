@@ -18,6 +18,15 @@ tree-sitter-elvish
 > Same parse table (354 states); `parser.c` only gains the alias entries. Additive: one kind added.
 > Local corpus (8 files) against fork.13: 0 regressions, 0 changed trees. Corpus:
 > `test/corpus/fork_additions.txt` (`Wildcard modifier of each expression kind`). Test: `tests/node_types.rs` (every visible named kind has a node-types entry).
+> **fork.29 faster lexer:** the generated lexer had grown to 392 states, past the 300 above which
+> `tree-sitter generate` turns compiler optimisation off for `parser.c`. The bareword parts written right
+> after another part (`$x.txt`, `&'a'b=`) were lexer tokens valid in the same states as `number`, so the
+> lexer copied the whole `number` automaton for each of those states. A small external scanner
+> (`src/scanner.c`) now lexes them and keeps the lexer's old choices (`@` alone, a port before `>`, a
+> command option key part that goes on past `=`). The parameter-name token, which always lost to the
+> value after `&key=`, is gone: the parameter list now states that a name never follows `&key=`.
+> 275 lexer states, optimisation back on, parsing about 8% faster. Same node types; test corpus and local
+> corpus (8 files): 0 changed trees. Error recovery can differ on input with syntax errors.
 
 [Elvish](https://elv.sh) grammar for [tree-sitter](https://github.com/tree-sitter/tree-sitter).
 

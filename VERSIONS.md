@@ -1,6 +1,45 @@
 # VERSIONS.md — Grammar Manifest
 
-**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.28`**, which the moving tag `latest` follows (fork.13 to fork.28: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.29`**, which the moving tag `latest` follows (fork.13 to fork.29: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+
+## fork.29 — JavaScript, TSX, Python, Thrift, Dockerfile and Elvish parse faster, trees unchanged (2026-12-21, tag `v0.25.0-fork.29`)
+
+**Follow the newest release:** the tag `latest` always points at the newest fork tag; pin the fork tag for a fixed version.
+
+Above 300 main lexer states, `tree-sitter generate` turns compiler optimization off for the whole `parser.c`
+(`#pragma clang optimize off`, GCC `O0`, MSVC `optimize("", off)`), which makes lexing about twice as slow. Five fork
+parsers had crossed that line where upstream had not; all five are back under it. (C, C++, Bash, Ruby, CSS, C# and
+SCSS carry the pragma upstream too.) Each of their lexers must now stay at 300 states or fewer.
+
+- **JavaScript (`tree-sitter-javascript`) and TSX (`tree-sitter-typescript`).** The JSX string token for an `&` that
+  starts no character reference (`title="R&D"`) overlapped `html_character_reference` and doubled its 44 states. The
+  scanner now reads it (two hidden externals, one per quote, still aliased to `string_fragment`), with the same
+  longest-match outcome. Lexer: JavaScript 331 → 285, tsx 342 → 296. Speed ×1.09 (JavaScript) and ×1.17 (`.tsx`)
+  against fork.28, 0.95 and 0.97 of upstream's. typescript only renumbers its symbols.
+- **Python (`tree-sitter-python`): runs of comments read once.** After a line break the scanner read every following
+  whole-line comment to find the next line of code, then again for each comment the lexer took: N²/2 lines for a run
+  of N. It now returns as soon as no INDENT, DEDENT or NEWLINE can come. 5,000 comment lines at the top of a module:
+  2.9 s → 2.4 ms. Sample speed 0.96 → 1.01 of upstream's.
+- **Thrift (`tree-sitter-thrift`).** Two fork tokens kept keywords out of the keyword lexer (the namespace-scope
+  regex matched the 49 scope keywords; the dotted field-name token overlapped `cpp_type`). Undotted scopes and names
+  are the identifier now (aliased as before), the tokens take only dotted names. Lexer 713 → 265, parse states
+  946 → 949, ×1.19, level with upstream.
+- **Dockerfile (`tree-sitter-dockerfile`).** The 19 case-insensitive instruction names (`FROM`, `run`, …) took a
+  third of the lexer; the existing scanner reads them now, exactly as the regexes did. Lexer 349 → 242, about 5% fewer
+  instructions per parse. Token symbol ids are renumbered (names unchanged).
+- **Elvish (`tree-sitter-elvish`).** Barewords written right after another part (`$x.txt`, `&'a'b=`) shared lexer
+  states with `number`, copying its automaton each time; a new small scanner reads them. The parameter list no longer
+  needs a parameter-name token that always lost. Lexer 392 → 275, parse states 516 → 531, about 8% faster.
+
+node-types: unchanged for all six. Trees: identical on every valid file compared. Error recovery on broken input can
+differ in Thrift and Elvish (copies with one random edit: Thrift 5% of trees, 241 with less text under `ERROR` and 240 with more; Elvish
+14%, mostly an extra final `"\n"` token).
+
+**Checks:** corpus tests, `cargo build` and `cargo test`, generation from `grammar.js` byte for byte, `tree-sitter fuzz`
+with seeds 1, 2 and 3, and local code against fork.28 with AddressSanitizer (3,000-file samples for JavaScript,
+TypeScript and Python; every local Dockerfile, Thrift and Elvish file; whole trees with ranges compared): 0
+regressions, 0 changed trees, 0 sanitizer findings. XML: every local file with an ERROR (649 of 182,319) is rejected
+by xmllint as well.
 
 ## fork.28 — C and C++ faster, with kernel and OpenSSL macros; SQL dialect forms; Objective-C, LaTeX, PowerShell, make, Razor, Common Lisp, Vim and DTD fixes (2026-12-21, tag `v0.25.0-fork.28`)
 

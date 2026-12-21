@@ -17,7 +17,7 @@
 >     default-import name (`import defer from "x"`).
 >   - JSX attribute strings with a bare `&` (`title="R&D"`, `"ends with &"`): new hidden token
 >     `unescaped_jsx_ampersand_fragment`, aliased to the existing `string_fragment`; the JSX string-fragment
->     regexes no longer swallow the closing quote after `&`. No node-types change.
+>     regexes no longer swallow the closing quote after `&`. No node-types change. (Scanned since fork.29.)
 >   - Reserved words (new in upstream 0.25) where they are names, via `reserved('properties', ...)`:
 >     module export names (`export { del as delete }`, `export { x as null }`,
 >     `import { super as superNode } from "m"`, `export * as if from "m"`; an import's local binding
@@ -199,6 +199,21 @@
 > "(fork.27)". Parse states 2,451 → 2,517 (+2.7%). TypeScript: its parsers are unchanged (tsc rejects
 > any initializer there). Real code, 3,000-file sample against fork.26: 0 regressions, 0 changed.
 > `tree-sitter fuzz` with seeds 1, 2 and 3: 0 failures. Parse states 2,362 → 2,451 (+3.8%).
+>
+> **fork.29: parse speed, the lexer compiled with optimization again.** Above 300 main lexer states,
+> `tree-sitter generate` turns optimization off for the whole `parser.c` (`#pragma clang optimize off`,
+> GCC `O0`, MSVC `optimize("", off)`); the lexer had 331. 44 of them came from the JSX string token
+> `unescaped_jsx_ampersand_fragment` (`&[#A-Za-z0-9]*`), which overlaps `html_character_reference` (up
+> to 30 letters, 6 hex or 5 decimal digits): every state of the reference was doubled. That `&` is now
+> scanned (`scan_jsx_ampersand_fragment` in `src/scanner.c`; externals
+> `_unescaped_double_jsx_ampersand_fragment` and `_unescaped_single_jsx_ampersand_fragment`, one per
+> quote, still aliased to `string_fragment`), with the same longest-match outcome: a complete reference
+> is left to the lexer, an `&` that the string fragment continues (`a & b`, `&1`) too. Main lexer
+> 331 → 285 states, no pragma; trees, node-types and parse states (2,517) unchanged. Parse speed on a
+> 3,000-file sample, timed alternately with fork.28: ×1.09 (0.91 → 0.95 of upstream 0.25.0's). The
+> main lexer must stay at 300 states or fewer. Real code, 3,000-file sample against fork.28:
+> 0 regressions, 0 changed; AddressSanitizer: 0 findings. `tree-sitter fuzz` with seeds 1, 2 and 3:
+> 0 failures.
 
 # tree-sitter-javascript
 

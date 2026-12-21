@@ -114,8 +114,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[fF][rR][oO][mM]"
+            "type": "SYMBOL",
+            "name": "_from_keyword"
           },
           "named": false,
           "value": "FROM"
@@ -174,8 +174,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[rR][uU][nN]"
+            "type": "SYMBOL",
+            "name": "_run_keyword"
           },
           "named": false,
           "value": "RUN"
@@ -228,8 +228,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[cC][mM][dD]"
+            "type": "SYMBOL",
+            "name": "_cmd_keyword"
           },
           "named": false,
           "value": "CMD"
@@ -255,8 +255,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[lL][aA][bB][eE][lL]"
+            "type": "SYMBOL",
+            "name": "_label_keyword"
           },
           "named": false,
           "value": "LABEL"
@@ -320,8 +320,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[eE][xX][pP][oO][sS][eE]"
+            "type": "SYMBOL",
+            "name": "_expose_keyword"
           },
           "named": false,
           "value": "EXPOSE"
@@ -350,8 +350,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[eE][nN][vV]"
+            "type": "SYMBOL",
+            "name": "_env_keyword"
           },
           "named": false,
           "value": "ENV"
@@ -415,8 +415,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[aA][dD][dD]"
+            "type": "SYMBOL",
+            "name": "_add_keyword"
           },
           "named": false,
           "value": "ADD"
@@ -449,8 +449,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[cC][oO][pP][yY]"
+            "type": "SYMBOL",
+            "name": "_copy_keyword"
           },
           "named": false,
           "value": "COPY"
@@ -560,8 +560,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[eE][nN][tT][rR][yY][pP][oO][iI][nN][tT]"
+            "type": "SYMBOL",
+            "name": "_entrypoint_keyword"
           },
           "named": false,
           "value": "ENTRYPOINT"
@@ -587,8 +587,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[vV][oO][lL][uU][mM][eE]"
+            "type": "SYMBOL",
+            "name": "_volume_keyword"
           },
           "named": false,
           "value": "VOLUME"
@@ -661,8 +661,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[uU][sS][eE][rR]"
+            "type": "SYMBOL",
+            "name": "_user_keyword"
           },
           "named": false,
           "value": "USER"
@@ -778,8 +778,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[wW][oO][rR][kK][dD][iI][rR]"
+            "type": "SYMBOL",
+            "name": "_workdir_keyword"
           },
           "named": false,
           "value": "WORKDIR"
@@ -796,8 +796,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[aA][rR][gG]"
+            "type": "SYMBOL",
+            "name": "_arg_keyword"
           },
           "named": false,
           "value": "ARG"
@@ -985,8 +985,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[oO][nN][bB][uU][iI][lL][dD]"
+            "type": "SYMBOL",
+            "name": "_onbuild_keyword"
           },
           "named": false,
           "value": "ONBUILD"
@@ -1003,8 +1003,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[sS][tT][oO][pP][sS][iI][gG][nN][aA][lL]"
+            "type": "SYMBOL",
+            "name": "_stopsignal_keyword"
           },
           "named": false,
           "value": "STOPSIGNAL"
@@ -1058,8 +1058,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[hH][eE][aA][lL][tT][hH][cC][hH][eE][cC][kK]"
+            "type": "SYMBOL",
+            "name": "_healthcheck_keyword"
           },
           "named": false,
           "value": "HEALTHCHECK"
@@ -1097,8 +1097,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[sS][hH][eE][lL][lL]"
+            "type": "SYMBOL",
+            "name": "_shell_keyword"
           },
           "named": false,
           "value": "SHELL"
@@ -1115,8 +1115,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[mM][aA][iI][nN][tT][aA][iI][nN][eE][rR]"
+            "type": "SYMBOL",
+            "name": "_maintainer_keyword"
           },
           "named": false,
           "value": "MAINTAINER"
@@ -1133,8 +1133,8 @@
         {
           "type": "ALIAS",
           "content": {
-            "type": "PATTERN",
-            "value": "[cC][rR][oO][sS][sS]_[bB][uU][iI][lL][dD][a-zA-Z_]*"
+            "type": "SYMBOL",
+            "name": "_cross_build_keyword"
           },
           "named": false,
           "value": "CROSS_BUILD"
@@ -3051,6 +3051,82 @@
     {
       "type": "SYMBOL",
       "name": "_single_quote_backslash"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_from_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_run_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_cmd_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_label_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_expose_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_env_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_add_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_copy_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_entrypoint_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_volume_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_user_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_workdir_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_arg_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_onbuild_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_stopsignal_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_healthcheck_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_shell_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_maintainer_keyword"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_cross_build_keyword"
     }
   ],
   "inline": [],

@@ -43,6 +43,23 @@
 > namespace. Kept on purpose: strings may span lines and use any escape (fbthrift, thriftgo and Scrooge
 > accept more than Apache's `\n \r \t \" \' \\`), `senum`, `slist`, `;` after a namespace, annotations
 > on named types, integer ranges (checked by compilers, not by the grammar).
+> **fork.29: parse speed, the lexer compiled with optimization again.** Above 300 main lexer states,
+> `tree-sitter generate` turns optimization off for the whole `parser.c` (`#pragma clang optimize off`,
+> GCC `O0`, MSVC `optimize("", off)`); the lexer had 713 (upstream: 170). Two tokens kept keywords out
+> of the keyword lexer, so the main lexer spelled them out letter by letter: the regex that takes any
+> namespace scope (fork.13) also matched the scope keywords (`java`, `rs`, ...: 49 of them), and the
+> token for field and enum member names, dots allowed, overlapped `cpp_type` (fork.15), which is valid
+> where a field name starts after a list type. An undotted scope that names no known generator is now
+> the identifier, aliased to the same `namespace_scope` leaf, and the scope regex only takes dotted
+> names; an undotted field or enum member name is the identifier itself (it was already aliased to
+> `identifier`), and the name token only takes names with a dot. All keywords are in the keyword lexer
+> now. Main lexer 713 → 265 states, no pragma; parse states 946 → 949; trees and node-types unchanged.
+> Local corpus (217 files), timed alternately with fork.28: ×1.19 (17% fewer instructions), level with
+> upstream. The main lexer must stay at 300 states or fewer. Against fork.28: local corpus 217 files,
+> 0 regressions, 0 changed; AddressSanitizer: 0 findings. `tree-sitter fuzz` with seeds 1, 2 and 3:
+> 0 failures. Error recovery can differ on broken input: of 9,120 copies of those files and `examples/`
+> with one random edit, 497 trees differ (241 with less text under `ERROR`, 240 with more; 34,673 →
+> 12,845 bytes under `ERROR` in all).
 
 [![Build Status](https://github.com/duskmoon314/tree-sitter-thrift/actions/workflows/ci.yml/badge.svg)](https://github.com/duskmoon314/tree-sitter-thrift/actions/workflows/ci.yml)
 [![Discord](https://img.shields.io/discord/1063097320771698699?logo=discord)](https://discord.gg/w7nTvsVJhm)

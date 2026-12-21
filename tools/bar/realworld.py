@@ -397,6 +397,9 @@ GLIMMER_OTHER_OUTPUT = re.compile(r"\.(js|mjs|cjs|ts|json|css|scss|html|md|txt|y
 MATLAB_OCTAVE = re.compile(rb"^[ \t]*(endif|endfor|endwhile|endfunction|end_try_catch|end_unwind_protect)\b", re.M)
 
 
+# `{%` inside a start tag but outside its quoted attribute values (`<input {% if x %}checked{% endif %}>`).
+XML_TAG_TEMPLATE = re.compile(rb"<[A-Za-z][^<>\"']*(?:(?:\"[^\"]*\"|'[^']*')[^<>\"']*)*\{%")
+
 INVALID_LIST = Path(__file__).resolve().parents[2] / "target" / "realworld" / "invalid-inputs.tsv"
 _invalid: dict[tuple[str, str], str] | None = None
 
@@ -406,12 +409,15 @@ def listed_invalid(label: str, path: str) -> str | None:
     for the language: label<TAB>path<TAB>reason lines in a local, git-ignored list."""
     global _invalid
     if _invalid is None:
-        _invalid = {}
+        # Built whole before it is published: categorize runs in worker threads, which must
+        # never see a partly filled list (they would report listed files as grammar suspects).
+        listed: dict[tuple[str, str], str] = {}
         if INVALID_LIST.exists():
             for line in INVALID_LIST.read_text(errors="replace").splitlines():
                 f = line.split("\t")
                 if len(f) >= 2 and not line.startswith("#"):
-                    _invalid[(f[0], f[1].removeprefix("./"))] = f[2] if len(f) > 2 else ""
+                    listed[(f[0], f[1].removeprefix("./"))] = f[2] if len(f) > 2 else ""
+        _invalid = listed
     return _invalid.get((label, path.removeprefix("./")))
 
 
@@ -429,6 +435,8 @@ def categorize(label: str, path: str, data: bytes) -> str:
         return "fixture"
     if listed_invalid(label, path) is not None:
         return "invalid"
+    if data.startswith(b"version https://git-lfs.github.com/spec/"):
+        return "other-format"  # a Git LFS pointer, not the file itself
     if label in TEMPLATE_LANGS and any(m in data for m in TEMPLATE_MARKERS):
         return "template"
     if TEMPLATE_PATH.search(path) or "/archetype-resources/" in path:
@@ -515,6 +523,11 @@ def categorize(label: str, path: str, data: bytes) -> str:
         return "invalid"  # empty: xmllint says "Document is empty"
     if label == "tree-sitter-xml/xml" and re.match(rb"---[ \t]*\r?\n", data):
         return "template"  # Jekyll front matter
+    if label == "tree-sitter-xml/xml" and XML_TAG_TEMPLATE.search(data):
+        return "template"  # Liquid/Jinja `{% %}` between the attributes of a tag
+    if label == "tree-sitter-xml/xml" and path.endswith(".plist") and \
+            (data.startswith(b"bplist") or not data.lstrip().startswith(b"<")):
+        return "other-format"  # binary or OpenStep property list
     if label == "tree-sitter-hcl" and "github.com/hashicorp/hcl/" in path and "/v2/" not in path:
         return "other-format"  # HCL 1 test data: its `${}` contents are not HCL 2
     if label == "tree-sitter-sass" and (SASS_RUBY_DIALECT.search(data) or SASS_SCSS_BRACES.search(data)):

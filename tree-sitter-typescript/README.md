@@ -222,6 +222,18 @@
 > 3,000-file samples against fork.25: `.ts` and `.tsx` 0 regressions, no tree changed; AddressSanitizer:
 > 0 findings. `tree-sitter fuzz` with seeds 1, 2 and 3, both parsers: 0 failures.
 >
+> **fork.29: tsx parse speed (the JavaScript fork's fork.29 change).** The tsx lexer had 342 states;
+> above 300, `tree-sitter generate` turns optimization off for the whole `parser.c`
+> (`#pragma clang optimize off`), and lexing took twice as long as in upstream 0.23.2 (294 states).
+> 44 states came from the JSX string `&` token, which the JavaScript fork now scans: two externals it
+> declares, handled by `scan_jsx_ampersand_fragment` in `common/scanner.h`. tsx lexer 342 → 296 states,
+> no pragma; typescript only renumbers its symbols (the two externals are never valid there; lexer 222
+> states). Parse states (8,044 typescript, 8,258 tsx), trees and node-types unchanged. 3,000 `.tsx`
+> files timed alternately: ×1.17 against fork.28, 0.82 → 0.97 of upstream 0.23.2's speed (`.ts`: 0.91
+> to 0.96 of upstream's, within the noise of that measurement). The tsx lexer must stay at 300 states
+> or fewer. Real code, 3,000-file samples against fork.28: `.ts` and `.tsx` 0 regressions, 0 changed;
+> AddressSanitizer: 0 findings. `tree-sitter fuzz` with seeds 1, 2 and 3, both parsers: 0 failures.
+>
 > **Known gaps** (snippets in `test/corpus_gaps/`, not read by the smoke test), all pre-existing
 > upstream, each < 0.03% of files: arbitrary expressions inside `@( ... )` (`@(list[0])`); a type
 > assertion in a destructuring target (`[a as T] = v`, 1 file); `export default abstract class {}`;

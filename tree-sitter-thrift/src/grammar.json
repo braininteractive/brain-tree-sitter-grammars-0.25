@@ -90,8 +90,22 @@
           "value": "namespace"
         },
         {
-          "type": "SYMBOL",
-          "name": "namespace_scope"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "namespace_scope"
+            },
+            {
+              "type": "ALIAS",
+              "content": {
+                "type": "SYMBOL",
+                "name": "identifier"
+              },
+              "named": true,
+              "value": "namespace_scope"
+            }
+          ]
         },
         {
           "type": "CHOICE",
@@ -472,7 +486,7 @@
         },
         {
           "type": "PATTERN",
-          "value": "[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+|[A-Za-z_][A-Za-z0-9_]*"
+          "value": "[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)+"
         }
       ]
     },
@@ -2849,13 +2863,22 @@
       "value": "[A-Za-z_][A-Za-z0-9_]*"
     },
     "_identifier_with_dots": {
-      "type": "ALIAS",
-      "content": {
-        "type": "PATTERN",
-        "value": "[A-Za-z_][A-Za-z0-9_.]*"
-      },
-      "named": true,
-      "value": "identifier"
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
+          "name": "identifier"
+        },
+        {
+          "type": "ALIAS",
+          "content": {
+            "type": "PATTERN",
+            "value": "[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z0-9_.]*"
+          },
+          "named": true,
+          "value": "identifier"
+        }
+      ]
     },
     "_type_identifier": {
       "type": "SEQ",

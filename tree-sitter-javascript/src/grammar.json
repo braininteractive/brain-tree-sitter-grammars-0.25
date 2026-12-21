@@ -3311,7 +3311,7 @@
                     "type": "ALIAS",
                     "content": {
                       "type": "SYMBOL",
-                      "name": "unescaped_jsx_ampersand_fragment"
+                      "name": "_unescaped_double_jsx_ampersand_fragment"
                     },
                     "named": true,
                     "value": "string_fragment"
@@ -3354,7 +3354,7 @@
                     "type": "ALIAS",
                     "content": {
                       "type": "SYMBOL",
-                      "name": "unescaped_jsx_ampersand_fragment"
+                      "name": "_unescaped_single_jsx_ampersand_fragment"
                     },
                     "named": true,
                     "value": "string_fragment"
@@ -3394,13 +3394,6 @@
           "type": "PATTERN",
           "value": "([^'&]|&[^#A-Za-z'])+"
         }
-      }
-    },
-    "unescaped_jsx_ampersand_fragment": {
-      "type": "IMMEDIATE_TOKEN",
-      "content": {
-        "type": "PATTERN",
-        "value": "&[#A-Za-z0-9]*"
       }
     },
     "_jsx_attribute_value": {
@@ -8899,6 +8892,14 @@
     {
       "type": "SYMBOL",
       "name": "_arrow_body_end"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_unescaped_double_jsx_ampersand_fragment"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "_unescaped_single_jsx_ampersand_fragment"
     }
   ],
   "inline": [

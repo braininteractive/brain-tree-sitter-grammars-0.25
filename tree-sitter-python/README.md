@@ -159,6 +159,17 @@
 > `(for_in_clause right: (_) @r)` now matches every one (runtimes up to 0.27 stop at the first child
 > under a field on a hidden rule; tree-sitter#6042 fixes it on master). node-types: unchanged. Test:
 > `tests/field_query.rs`. Parse states 3,089 → 3,089.
+> **fork.29: parse speed, runs of comments read once.** After a line break the scanner reads the
+> whole-line comments that follow up to the next line of code, whose column decides INDENT, DEDENT or
+> NEWLINE. Where none of them can come (at module level since fork.14, which skips such comments
+> everywhere; in a block, for a comment at the block's column, as upstream), it returned nothing, the
+> lexer took one comment and the scanner read the rest again: N²/2 lines for a run of N. It now
+> returns as soon as that outcome is known (`src/scanner.c`). 5,000 comment lines at the top of a
+> module: 2.9 s → 2.4 ms (upstream: 4 to 6 ms); 5,000 inside a class after a method: 2.6 s → 5.4 ms
+> (upstream: 2.6 s); a 15 KB file of commented-out code: 13.8 → 0.2 ms. 3,000-file sample timed
+> alternately: ×1.02 against fork.28, 0.96 → 1.01 of upstream 0.25.0's speed. Trees, node-types and
+> parse states (3,089) unchanged. Real code, 3,000-file sample against fork.28: 0 regressions,
+> 0 changed; AddressSanitizer: 0 findings. `tree-sitter fuzz` with seeds 1, 2 and 3: 0 failures.
 > **Upstream PR:** pending.
 
 # tree-sitter-python

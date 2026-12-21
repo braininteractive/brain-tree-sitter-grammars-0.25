@@ -1,3 +1,19 @@
+// The instruction names, in the order of their tokens in src/scanner.c. The
+// scanner reads them, case-insensitively: as the regexes `/[fF][rR][oO][mM]/`
+// etc. they took a third of the states of the generated lexer and pushed it
+// over the size above which `tree-sitter generate` compiles the lexer without
+// optimizations.
+const INSTRUCTION_NAMES = [
+  "FROM", "RUN", "CMD", "LABEL", "EXPOSE", "ENV", "ADD", "COPY", "ENTRYPOINT",
+  "VOLUME", "USER", "WORKDIR", "ARG", "ONBUILD", "STOPSIGNAL", "HEALTHCHECK",
+  "SHELL", "MAINTAINER", "CROSS_BUILD",
+];
+
+const instructionNameToken = ($, name) => $[`_${name.toLowerCase()}_keyword`];
+
+// An instruction name, shown in capitals whatever its case.
+const instructionName = ($, name) => alias(instructionNameToken($, name), name);
+
 // One token of a shell fragment (see shell_fragment).
 const shellFragmentPart = ($) =>
   choice(
@@ -106,6 +122,7 @@ module.exports = grammar({
     // a bare `--` ending the options of an instruction
     $._end_of_options,
     $._single_quote_backslash,
+    ...INSTRUCTION_NAMES.map((name) => instructionNameToken($, name)),
   ],
 
   rules: {
@@ -137,7 +154,7 @@ module.exports = grammar({
 
     from_instruction: ($) =>
       seq(
-        alias(/[fF][rR][oO][mM]/, "FROM"),
+        instructionName($, "FROM"),
         optional($.param),
         $.image_spec,
         optional(seq(alias(/[aA][sS]/, "AS"), field("as", $.image_alias)))
@@ -145,7 +162,7 @@ module.exports = grammar({
 
     run_instruction: ($) =>
       seq(
-        alias(/[rR][uU][nN]/, "RUN"),
+        instructionName($, "RUN"),
         repeat(
           choice(
             $.param,
@@ -159,13 +176,13 @@ module.exports = grammar({
 
     cmd_instruction: ($) =>
       seq(
-        alias(/[cC][mM][dD]/, "CMD"),
+        instructionName($, "CMD"),
         choice($.json_string_array, $.shell_command)
       ),
 
     label_instruction: ($) =>
       seq(
-        alias(/[lL][aA][bB][eE][lL]/, "LABEL"),
+        instructionName($, "LABEL"),
         choice(
           blankSeparated($, $.label_pair),
           alias($._spaced_label_pair, $.label_pair)
@@ -174,13 +191,13 @@ module.exports = grammar({
 
     expose_instruction: ($) =>
       seq(
-        alias(/[eE][xX][pP][oO][sS][eE]/, "EXPOSE"),
+        instructionName($, "EXPOSE"),
         repeat1(choice($.expose_port, $.expansion))
       ),
 
     env_instruction: ($) =>
       seq(
-        alias(/[eE][nN][vV]/, "ENV"),
+        instructionName($, "ENV"),
         choice(
           blankSeparated($, $.env_pair),
           alias($._spaced_env_pair, $.env_pair)
@@ -189,14 +206,14 @@ module.exports = grammar({
 
     add_instruction: ($) =>
       seq(
-        alias(/[aA][dD][dD]/, "ADD"),
+        instructionName($, "ADD"),
         repeat(choice($.param, $.flag_param)),
         $._copy_arguments
       ),
 
     copy_instruction: ($) =>
       seq(
-        alias(/[cC][oO][pP][yY]/, "COPY"),
+        instructionName($, "COPY"),
         repeat(choice($.param, $.flag_param)),
         $._copy_arguments
       ),
@@ -224,13 +241,13 @@ module.exports = grammar({
 
     entrypoint_instruction: ($) =>
       seq(
-        alias(/[eE][nN][tT][rR][yY][pP][oO][iI][nN][tT]/, "ENTRYPOINT"),
+        instructionName($, "ENTRYPOINT"),
         choice($.json_string_array, $.shell_command)
       ),
 
     volume_instruction: ($) =>
       seq(
-        alias(/[vV][oO][lL][uU][mM][eE]/, "VOLUME"),
+        instructionName($, "VOLUME"),
         choice(
           $.json_string_array,
           seq(
@@ -244,7 +261,7 @@ module.exports = grammar({
 
     user_instruction: ($) =>
       seq(
-        alias(/[uU][sS][eE][rR]/, "USER"),
+        instructionName($, "USER"),
         field("user", choice(
           alias($._user_name_or_group, $.unquoted_string),
           // `USER "$UID"`
@@ -276,11 +293,11 @@ module.exports = grammar({
       ),
 
     workdir_instruction: ($) =>
-      seq(alias(/[wW][oO][rR][kK][dD][iI][rR]/, "WORKDIR"), $.path),
+      seq(instructionName($, "WORKDIR"), $.path),
 
     arg_instruction: ($) =>
       seq(
-        alias(/[aA][rR][gG]/, "ARG"),
+        instructionName($, "ARG"),
         ...argDeclaration($),
         // `ARG A B=2` declares several arguments: the first one is held in
         // the `name` / `default` fields above, each further one in an arg_pair.
@@ -291,11 +308,11 @@ module.exports = grammar({
     arg_pair: ($) => seq(...argDeclaration($)),
 
     onbuild_instruction: ($) =>
-      seq(alias(/[oO][nN][bB][uU][iI][lL][dD]/, "ONBUILD"), $._instruction),
+      seq(instructionName($, "ONBUILD"), $._instruction),
 
     stopsignal_instruction: ($) =>
       seq(
-        alias(/[sS][tT][oO][pP][sS][iI][gG][nN][aA][lL]/, "STOPSIGNAL"),
+        instructionName($, "STOPSIGNAL"),
         $._stopsignal_value
       ),
 
@@ -307,25 +324,22 @@ module.exports = grammar({
 
     healthcheck_instruction: ($) =>
       seq(
-        alias(/[hH][eE][aA][lL][tT][hH][cC][hH][eE][cC][kK]/, "HEALTHCHECK"),
+        instructionName($, "HEALTHCHECK"),
         choice("NONE", seq(repeat($.param), $.cmd_instruction))
       ),
 
     shell_instruction: ($) =>
-      seq(alias(/[sS][hH][eE][lL][lL]/, "SHELL"), $.json_string_array),
+      seq(instructionName($, "SHELL"), $.json_string_array),
 
-    maintainer_instruction: () =>
+    maintainer_instruction: ($) =>
       seq(
-        alias(/[mM][aA][iI][nN][tT][aA][iI][nN][eE][rR]/, "MAINTAINER"),
+        instructionName($, "MAINTAINER"),
         /.*/
       ),
 
-    cross_build_instruction: () =>
+    cross_build_instruction: ($) =>
       seq(
-        alias(
-          /[cC][rR][oO][sS][sS]_[bB][uU][iI][lL][dD][a-zA-Z_]*/,
-          "CROSS_BUILD"
-        ),
+        instructionName($, "CROSS_BUILD"),
         /.*/
       ),
 
