@@ -1,7 +1,7 @@
 # Tree-sitter Grammar Collection — Delivery Report
 
 **Repository:** `github.com/braininteractive/brain-tree-sitter-grammars-0.25`
-**Authoritative tag:** `v0.25.0-fork.30` (the moving tag `latest` follows the newest release; VERSIONS.md has each release's notes)
+**Authoritative tag:** `v0.25.0-fork.31` (the moving tag `latest` follows the newest release; VERSIONS.md has each release's notes)
 **Report date:** 2026-08-01
 **Toolchain:** tree-sitter-cli 0.25.10 · Rust stable · clang
 
@@ -33,7 +33,7 @@ A single monorepo of **118 grammar directories / 120 crates** (several are dual-
 Every grammar is one Cargo line:
 
 ```toml
-<crate-name> = { git = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25", tag = "v0.25.0-fork.30" }
+<crate-name> = { git = "https://github.com/braininteractive/brain-tree-sitter-grammars-0.25", tag = "v0.25.0-fork.31" }
 ```
 
 Cargo locates each crate inside the monorepo by package name. One tag pins the
@@ -190,7 +190,8 @@ regression tests:
 | `v0.25.0-fork.27` | JavaScript arrow functions as for-in initializers; C++ annotation macros after `*` in casts, `sizeof` and `alignof` |
 | `v0.25.0-fork.28` | C and C++ faster, with kernel and OpenSSL macros; SQL dialect forms; Objective-C, LaTeX, PowerShell, make, Razor, Common Lisp, Vim and DTD fixes |
 | `v0.25.0-fork.29` | JavaScript, TSX, Python, Thrift, Dockerfile and Elvish parse faster, trees unchanged |
-| **`v0.25.0-fork.30`** | **TypeScript type assertions as destructuring targets (current)** |
+| `v0.25.0-fork.30` | TypeScript type assertions as destructuring targets |
+| **`v0.25.0-fork.31`** | **Batch: signs after internal commands, text beside variables in names, `for /f` sets over several lines, label names that end at a blank, loop variables that end before punctuation (current)** |
 
 Published tags are never moved; each fix ships as a new tag.
 

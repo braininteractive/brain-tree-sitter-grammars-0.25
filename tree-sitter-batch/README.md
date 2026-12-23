@@ -23,7 +23,7 @@
 > - A colon comment may start with redirections: the `<# : …` and `<!-- : …` hybrid headers.
 > - `for %%x in %list% do …`: an expansion as the whole FOR set.
 > - `(goto)`, `(call)` and `(call )` as the whole body of a block (`bare_goto`, `bare_call`).
->   A bare `goto` or `call` line stays an error, as upstream tests expect.
+>   A bare `goto` or `call` line stays an error, as upstream tests expect (accepted since fork.31).
 > - `rem.` inside a block stops at `)`, so `else (rem.)` closes its block.
 > - `%\n%` at the end of a line continues an unquoted SET value (macro definitions).
 > - Lines led by `;`, `,` or `=` (`;:label`, `;exit /b`, a lone `;`), and separators after a
@@ -58,6 +58,7 @@
 >   after a conditional exit (`if errorlevel 1 (exit /b) else (rem.)`, then WSF XML) is read as batch;
 >   text after the `)` of a block that is no operator or redirection (`(robocopy ...) ^& IF ...`) is an
 >   error (cmd's behavior there is not verified); a bare `call` line stays an error (upstream tests).
+>   fork.31 fixes three of them: the reference in the IF operand, the label name and the bare `call`.
 >   `deep_tag_50k` (bar_check) takes 31 s at fork.14 and now alike, over the 60 s harness limit under
 >   runtime 0.25.10, and passes under 0.27.1.
 > **fork.17 (CALL targets):** the target of `call :label` is a `label_reference`, as for goto, so
@@ -98,7 +99,8 @@
 >    `number: (parameter_number)`, one kind for both; `parameter_tilde` also has
 >    `modifiers: (parameter_modifiers)` (`~dp`) and `search: (parameter_search)` (`$PATH:`). `%*` and the loop variables keep their shapes. The scanner reads the whole reference
 >    first, so a lone `%` is still text, and hands out its parts; a delayed reference whose text has
->    a quote keeps the older splitting and has no children.
+>    a quote keeps the older splitting and has no children (since fork.31 it has them in a quoted SET
+>    value).
 > 2. The set of `for /f` is read by the options. The scanner reads the option text for `usebackq`
 >    (a word, any case) and starts one of two statements. Without it, a set that is one `'...'` is a
 >    `for_command` and one `"..."` a `for_string`. With it, the command is `` `...` ``, `'...'` is a
@@ -128,6 +130,54 @@
 > reference with no percent reference inside, and `%s:~%i%%`, are as before. node-types: additive
 > (those five kinds gain the three reference kinds as children). Parse table 4,222 → 4,279 states
 > (+1.4%). Cases: `test/corpus/fork26-additions.txt`.
+> **fork.31 (names of commands and labels, `for /f` sets over several lines):** no cmd.exe on the build
+> machine. The rules come from ReactOS's cmd source (`cmd.c`, `parser.c`, `echo.c`, `for.c`, `goto.c`),
+> the DosTips threads 774 and 3803, and the description of cmd's parsing phases on Stack Overflow
+> (question 4094699).
+> 1. A sign ends the name of an internal command. ECHO skips the sign and prints the rest, so the sign
+>    is an anonymous token before the arguments: `echo.`, `echo:usage: tool`, `echo(text (in parens)`.
+>    After any other internal command it starts the first argument: `cd..`, `cd\`, `dir/w`,
+>    `type.\notes.txt`. A backslash does so only after a command that takes a path, and an extension
+>    such as `.exe` keeps the word whole, so `start\run.cmd` and `echo.exe` are names of programs. The
+>    name of a program that is one plain word is a leaf, with its signs: `python.exe`, `tools/run`. A
+>    sign ends the keywords `goto`, `call` and `set` too: `call.\x.cmd`, `goto+x`.
+> 2. A name of a command or a jump target with an expansion, a quoted part or an escape in it has a
+>    `text` node for each plain part, in source order: `tool%x%`, `bin\run_%1.exe`, `call :h_%x%`. The
+>    same holds inside a delayed reference: `!arr_%i%!`.
+> 3. The quotes of a `for /f` command or string can stand on any line of the set. A line break between
+>    them separates words, and a caret at a line end works as outside a set. `^^^|` leaves a literal bar
+>    for the inner command line, so it is one `escape_sequence`, and so is `^|` between `^"` quotes. A
+>    quote or a parenthesis inside `%name%` does not end the set: `'dir "%x:"=%"'`,
+>    `'dir %ProgramFiles(x86)%'`. The option `useback` is read like `usebackq`, as in cmd, and needs no
+>    blank after it.
+> 4. A label name ends at the first blank, as cmd reads it, in the definition and in the target. The
+>    rest is `label_text`: `:sub  what it does`, `goto sub now`. A label line with a trailing blank was
+>    a `colon_comment` before. An expansion in the text after a target keeps its node. `goto +sub` and
+>    `goto sub^ now` jump to `sub`.
+> 5. `call` and `goto` without a target are `bare_call` and `bare_goto` anywhere, `call :sub:x` parses,
+>    a double quote is not part of a delayed name (`if exist "!a" md "!a"`), `set "x=!x:"=!"` has the
+>    parts of its reference, and `%\n%` at a line end has its name.
+> 6. A loop variable ends before punctuation. After modifier letters only a letter, a digit, `#`, `@` or
+>    `*` is the name, and else the last of the letters is: `%%~nf.out` is `%%~nf` and the text `.out`.
+>    `%%` before `\`, `/`, `:`, `,`, `;`, `!`, `[`, `]`, a single quote or a backquote is a
+>    `percent_literal`: `%%ROOT%%\bin`, `%%!counter!`. Before, the sign was the name of the variable, in
+>    328 places of the real scripts below, and so was the closing quote in
+>    `for /f %%i in ('type %%~f')`. A declaration takes these signs too: `for %%[ in (a b) do`.
+> 7. An unquoted `)` closes the block after a redirection in SET too: `if a==b (set x=1 >nul) else (goto y)`.
+>    Before, `) else (goto y` was more text of the value. `@` before the command of a set is a
+>    `quiet_statement`. The words between two literal bangs are read as usual:
+>    `echo Done! See "a.txt" now!` has four arguments.
+>
+> node-types: new anonymous tokens `.`, `/`, `\`, `+`, `[` and `]`. `bare_goto` and `bare_call` have
+> `redirect` fields and stand wherever a command can. `substitution_pattern`,
+> `substitution_replacement`, `substring_offset` and `substring_length` can hold `text`.
+> The `command` of `for_command` can be a `quiet_statement`. `label_reference` has at most one `name`.
+> Parse table 4,279 → 4,648 states (+8.6%), lexer 241 → 248. Corrected in place, because they expected
+> the old reading: 27 corpus cases, five of them with a new title, and seven Rust tests. The highlight query now also marks the label of `call :label`. Cases:
+> `test/corpus/fork31-additions.txt`, `tests/fork31.rs`. Real scripts against fork.30 (1,601 local ones
+> and 994 of 38 public projects): 0 new failures, 5 files fixed. Of the 20 files that still have an
+> error, 10 are REXX or OS/400 CL with a `.cmd` name, 7 hold a WSF or PowerShell script after the Batch
+> part, and 3 have a broken statement. Parsing takes about 5% longer.
 > **Licence:** MIT, © 2026 braininteractive; the upstream notice is kept in LICENSE.
 > **Rebase policy:** conform/tests diff, rebased onto upstream when it moves.
 

@@ -12,9 +12,9 @@ quiet label with spacing and ignored tail
     name: (label_name)
     (label_text)))
 
-======================
-label name with spaces
-======================
+====================================
+a blank ends a label definition name
+====================================
 
 :label with spaces
 
@@ -22,7 +22,8 @@ label name with spaces
 
 (program
   (label
-    name: (label_name)))
+    name: (label_name)
+    (label_text)))
 
 =================================
 colon ends a label definition name
@@ -67,9 +68,9 @@ goto :loop ; ignored
       name: (label_name)
       (label_text))))
 
-=================================
-spaces belong to the goto target
-=================================
+========================================
+a blank ends the name of the goto target
+========================================
 
 goto :eof foo bar
 
@@ -79,7 +80,8 @@ goto :eof foo bar
   (goto_statement
     (keyword)
     target: (label_reference
-      name: (label_name))))
+      name: (label_name)
+      (label_text))))
 
 ================================
 dynamic goto target keeps expansion
@@ -211,7 +213,8 @@ goto "foo|bar<in>out"
   (goto_statement
     (keyword)
     target: (label_reference
-      name: (label_name)
+      name: (label_name
+        (string))
       (label_text)))
   (goto_statement
     (keyword)
@@ -239,12 +242,14 @@ goto foo>nul "bar&baz"
     (keyword)
     target: (label_reference
       name: (label_name
-        (string))
+        (text)
+        (string)
+        (text))
       redirect: (redirect_file
         operator: (redirect_operator)
         target: (argument
           (text)))
-      name: (label_name)))
+      (label_text)))
   (goto_statement
     (keyword)
     target: (label_reference
@@ -253,7 +258,7 @@ goto foo>nul "bar&baz"
         operator: (redirect_operator)
         target: (argument
           (text)))
-      name: (label_name
+      (label_text
         (string)))))
 
 ====================================================
@@ -269,12 +274,15 @@ goto pre"foo:ignored>file" >nul later
   (goto_statement
     (keyword)
     target: (label_reference
-      name: (label_name)
+      name: (label_name
+        (string))
       (label_text)))
   (goto_statement
     (keyword)
     target: (label_reference
-      name: (label_name)
+      name: (label_name
+        (text)
+        (string))
       (label_text)
       redirect: (redirect_file
         operator: (redirect_operator)

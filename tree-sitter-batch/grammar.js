@@ -45,7 +45,8 @@ const PREC = {
 // Modifier letters for %~ / %%~ expansions (case-insensitive).
 const TILDE_MODS = '[dpnxfsatzDPNXFSATZ]*';
 // An optional `$ENV:` PATH-search clause inside a %~ expansion.
-const PATH_SEARCH = '(?:\\$[^:\\r\\n]+:)?';
+const PATH_SEARCH_REQUIRED = '\\$[^:\\r\\n]+:';
+const PATH_SEARCH = '(?:' + PATH_SEARCH_REQUIRED + ')?';
 // The whole-token spellings of the percent expansions. The scanner splits them
 // into named children when it can (see `_ref_start`); these remain for places
 // where the parser lexes them without the scanner.
@@ -55,10 +56,19 @@ const PARAMETER_TILDE_TOKEN = new RegExp(
 );
 // A FOR loop variable name is a single character — cmd accepts almost anything,
 // not just letters (e.g. `%%#`, `%%1`/`%%2` from `tokens=1,2`, `%%@`). Exclude
-// only whitespace, `%`, operators, `=` and quotes. `*` and `~` are valid names.
+// whitespace, `%`, operators, separators and quotes. `*` and `~` are valid names.
 // A caret is no name either: cmd reads `%%` as `%` before it handles escapes,
 // so in `%%^)` the caret escapes the `)` (a literal percent sign and a `)`).
-const FOR_VAR = '[^ \\t\\r\\n%&|<>()="^]';
+// A colon, a slash, a bang or a bracket ends the doubled spelling of a variable
+// (`%%PATH%%;`, `%%ROOT%%\\bin`), so `%%` is a literal percent sign before it.
+const FOR_VAR = '[^ \\t\\r\\n%&|<>()="^,;:!\\\\/\\[\\]\'`]';
+// Right after FOR there is no such reading, so a declaration takes these signs:
+// `for %%[ in (a b) do`.
+const FOR_VAR_SIGN = '[:!\\\\/\\[\\]\'`]';
+// The name after modifier letters. cmd takes the character after them when it
+// names a variable, else the last of the letters: `%%~nf.txt` is `%%~nf` and
+// `.txt`. Scripts name no variable with other punctuation.
+const FOR_VAR_MODIFIED = '[A-Za-z0-9#@*]';
 
 /** Build a case-insensitive regexp source for a literal word. */
 function ciSource(word) {
@@ -111,6 +121,68 @@ function wordOf($, lead, frag = lead) {
 /** A word in a slot where cmd treats `,`, `;`, and `=` as separators. */
 function standardWordOf($, lead, frag = lead) {
   return seq(lead, repeat(seq($._standard_concat, frag)));
+}
+
+/**
+ * A name made of adjacent fragments. A name that is one plain fragment is a
+ * leaf. In any other name each plain part is a `text` node beside the quoted
+ * strings, escapes and expansions, in source order. `frag` is `special` or the
+ * aliased `plain`.
+ */
+function nameOf($, plain, special, concat, frag) {
+  return choice(
+    plain,
+    seq(alias(plain, $.text), repeat1(seq(concat, frag))),
+    seq(special, repeat(seq(concat, frag))),
+  );
+}
+
+/**
+ * A part of a delayed reference, plain or with percent references inside it.
+ * The plain text beside such a reference is a `text` node.
+ */
+function referencePart($, plain) {
+  return choice(
+    plain,
+    seq(
+      optional(alias(plain, $.text)),
+      $._nested_reference,
+      repeat(choice(alias(plain, $.text), $._nested_reference)),
+    ),
+  );
+}
+
+/**
+ * The name of a command and the sign that may end it. cmd ends the name of an
+ * internal command at a sign as well as at a blank: `cd..` is `cd ..` and
+ * `dir/w` is `dir /w`, so the sign starts the first argument. ECHO drops its
+ * sign and prints the rest: `echo.text`, `echo(text`. The scanner knows the
+ * internal commands and emits one of the two tokens when a sign follows.
+ */
+function commandName($, name, internal, echo) {
+  return choice(
+    field('name', name),
+    field('name', alias(internal, $.command_name)),
+    seq(
+      field('name', alias(echo, $.command_name)),
+      choice(
+        seq(
+          $._echo_sign,
+          optional(field('argument', alias($._echo_digit, $.argument))),
+        ),
+        token.immediate('('),
+      ),
+    ),
+  );
+}
+
+/**
+ * The keyword of a statement that cmd looks up as an internal command. A sign
+ * may follow it without a blank. The word token ends before `:` and `/`; the
+ * scanner reads the keyword before the other signs: `call.\x.cmd`, `goto+x`.
+ */
+function statementName($, word, name) {
+  return choice(kw($, word), alias(name, $.keyword));
 }
 
 /** A redirection plus separators before the parser resumes its outer rule. */
@@ -295,6 +367,27 @@ module.exports = grammar({
     $._fq_file_mark,
     $._fq_literal_open,
     $._fq_literal_text,
+    // The first word of that command, a caret escape the scanner reads whole,
+    // and a line break between the quotes of the set.
+    $._fq_name_text,
+    $._fq_name_concat,
+    $._fq_escape,
+    $._fq_break,
+    // An internal command whose name ends at a sign: `cd..`, and `echo.text`.
+    // The plain name of a program that holds such a sign: `tools/run`.
+    $._internal_name,
+    $._echo_name,
+    $._program_name,
+    // The keyword of GOTO, CALL or SET that a sign follows: `call.\x.cmd`.
+    $._goto_name,
+    $._call_name,
+    $._set_command_name,
+    // The join of adjacent fragments in the name of a GOTO or CALL target, the
+    // text right after the name of a CALL label, and the name that a label line
+    // defines.
+    $._label_concat,
+    $._call_label_rest,
+    $._label_name,
     // Tree-sitter marks every external token valid during error recovery. Keep
     // this unused token last so the scanner can detect that state and decline
     // zero-width tokens that would otherwise prevent recovery from advancing.
@@ -307,13 +400,19 @@ module.exports = grammar({
   // These pure choices are exposed as transparent supertypes so queries can
   // target the category without adding wrapper nodes to the CST.
   supertypes: ($) => [$._expansion, $._redirection],
-  inline: ($) => [$._label_reference_ignored_tail],
+  inline: ($) => [
+    $._label_reference_ignored_tail,
+    $._command_word,
+    $._echo_sign,
+  ],
 
   // Only horizontal whitespace is globally ignorable. A caret-newline cannot
   // be an extra: cmd discards the newline, then forces the first character of
   // the next physical line to be literal. `escape_sequence` consumes the full
   // `^\nX` spelling so a continued metacharacter cannot become an operator.
-  extras: ($) => [/[ \t]/],
+  // cmd reads a line break between the quotes of a FOR /F command as a blank.
+  // The scanner emits that break only there.
+  extras: ($) => [/[ \t]/, $._fq_break],
 
   conflicts: ($) => [
     [$.quiet_statement, $.label],
@@ -448,7 +547,9 @@ module.exports = grammar({
           $.if_statement,
           $.for_statement,
           $.goto_statement,
+          $.bare_goto,
           $.call_statement,
+          $.bare_call,
           $.set_statement,
           $.macro_block_statement,
         ),
@@ -493,14 +594,6 @@ module.exports = grammar({
               optional($._block_body),
               alias($._block_close, ')'),
             ),
-            // `(goto)` ends the current call frame and `(call)` / `(call )`
-            // set ERRORLEVEL. A target-less GOTO or CALL is accepted only as
-            // the whole body of a block.
-            seq(
-              alias($._block_open, '('),
-              choice($.bare_goto, $.bare_call),
-              alias($._block_close, ')'),
-            ),
           ),
           // cmd skips separators after the closing parenthesis.
           optional($._standard_separator),
@@ -522,7 +615,7 @@ module.exports = grammar({
         PREC.COMMAND,
         seq(
           repeat(redirected($)),
-          field('name', $.command_name),
+          commandName($, $.command_name, $._internal_name, $._echo_name),
           repeat(
             choice(
               field('argument', $.argument),
@@ -531,6 +624,17 @@ module.exports = grammar({
           ),
         ),
       ),
+
+    // The sign after ECHO. cmd skips this one character, whatever it is.
+    _echo_sign: ($) =>
+      choice(
+        ...['.', ':', '/', '\\', '+', '[', ']'].map((sign) =>
+          token.immediate(sign),
+        ),
+      ),
+    // A digit right after the sign is text, not a descriptor: `echo.2>file`. It
+    // is a descriptor after `(`, which ends a word for cmd: `echo(2>file`.
+    _echo_digit: ($) => alias($._escaped_redirect_digit, $.text),
 
     // The `@` echo-suppress prefix.
     quiet: ($) => '@',
@@ -839,11 +943,17 @@ module.exports = grammar({
     // inner command line sees without the caret.
     _fq_statement: ($) =>
       choice(
+        alias($._fq_quiet_statement, $.quiet_statement),
         alias($._fq_command, $.command),
         alias($._fq_seq_list, $.seq_list),
         alias($._fq_or_list, $.or_list),
         alias($._fq_and_list, $.and_list),
         alias($._fq_pipeline, $.pipeline),
+      ),
+    _fq_quiet_statement: ($) =>
+      prec.right(
+        PREC.QUIET,
+        seq(field('quiet', $.quiet), field('body', $._fq_statement)),
       ),
     _fq_seq_list: ($) =>
       prec.left(
@@ -886,7 +996,12 @@ module.exports = grammar({
         PREC.COMMAND,
         seq(
           repeat($._fq_redirected),
-          field('name', alias($._fq_word, $.command_name)),
+          commandName(
+            $,
+            alias($._fq_name, $.command_name),
+            $._fq_internal_name,
+            $._fq_echo_name,
+          ),
           repeat(
             choice(
               field('argument', alias($._fq_word, $.argument)),
@@ -920,13 +1035,28 @@ module.exports = grammar({
         field('operator', alias($._fq_dup_op, $.redirect_dup_operator)),
         $._redirect_dup_target,
       ),
+    // The name ends at `,`, `;` and `=`, as outside a set. Its plain parts are
+    // `text` nodes, also when there is only one.
+    _fq_name: ($) =>
+      seq(
+        $._fq_name_fragment,
+        repeat(seq($._fq_name_concat, $._fq_name_fragment)),
+      ),
+    _fq_name_fragment: ($) =>
+      choice(alias($._fq_name_text, $.text), $._fq_special),
+    _fq_internal_name: ($) => alias($._internal_name, $.text),
+    _fq_echo_name: ($) => alias($._echo_name, $.text),
     _fq_word: ($) =>
       seq($._fq_fragment, repeat(seq($._fq_concat, $._fq_fragment))),
-    _fq_fragment: ($) =>
+    _fq_fragment: ($) => choice(alias($._fq_text, $.text), $._fq_special),
+    // `^^^|` leaves `^|` for the inner command line, where the bar is text, and
+    // `^^^^` leaves `^^`, one caret. The scanner reads each as one escape. It
+    // reads a caret that ends a line inside a word, and an escaped quote, too.
+    _fq_special: ($) =>
       choice(
-        alias($._fq_text, $.text),
         $.string,
-        $.escape_sequence,
+        $._escape_fragment,
+        alias($._fq_escape, $.escape_sequence),
         alias($._caret_escape, $.escape_sequence),
         $._expansion,
         alias($._stray_sigil, $.text),
@@ -1059,15 +1189,16 @@ module.exports = grammar({
     // GOTO / CALL
     // ---------------------------------------------------------------------
     // GOTO label  /  GOTO :EOF. The target is the rest of the command up to a
-    // cmd operator or redirection. Spaces may be part of a label name. A colon
-    // or standard separator ends the lookup name, but its ignored suffix stays
-    // in the CST as label text. cmd removes redirections before interpreting
-    // that target, so preserve them before the keyword and around the target.
+    // cmd operator or redirection. The name of the label is its first word: a
+    // blank, a colon, a plus sign or a standard separator ends it. cmd ignores
+    // the text after the name, which stays in the CST as label text. cmd
+    // removes redirections before interpreting that target, so preserve them
+    // before the keyword and around the target.
     goto_statement: ($) =>
       prec.right(
         seq(
           repeat(redirected($)),
-          kw($, 'goto'),
+          statementName($, 'goto', $._goto_name),
           optional($._standard_separator),
           repeat(redirected($)),
           field('target', $.label_reference),
@@ -1075,34 +1206,36 @@ module.exports = grammar({
         ),
       ),
 
-    bare_goto: ($) => kw($, 'goto'),
-
-    bare_call: ($) => kw($, 'call'),
+    // GOTO and CALL without a target. `(goto)` ends the current call frame,
+    // `call` sets ERRORLEVEL to 1 and `(call )` sets it to 0.
+    bare_goto: ($) =>
+      prec.right(
+        seq(
+          repeat(redirected($)),
+          statementName($, 'goto', $._goto_name),
+          optional($._standard_separator),
+          repeat(redirected($)),
+        ),
+      ),
+    bare_call: ($) =>
+      prec.right(
+        seq(
+          repeat(redirected($)),
+          statementName($, 'call', $._call_name),
+          repeat(redirected($)),
+        ),
+      ),
 
     label_reference: ($) =>
       choice(
         seq(
           optional($._label_reference_prefix),
-          field(
-            'name',
-            alias($._label_reference_name, $.label_name),
-          ),
-          repeat(
-            seq(
-              repeat1(field('redirect', $._redirection)),
-              field('name', alias($._label_reference_name, $.label_name)),
-            ),
-          ),
+          field('name', alias($._label_reference_name, $.label_name)),
           optional($._label_reference_ignored_tail),
         ),
+        // A lookup delimiter inside quotes ends the name there.
         seq(
           optional($._label_reference_prefix),
-          repeat(
-            seq(
-              field('name', alias($._label_reference_name, $.label_name)),
-              repeat1(field('redirect', $._redirection)),
-            ),
-          ),
           field('name', alias($._label_reference_quoted_prefix, $.label_name)),
           alias($._label_reference_quoted_tail, $.label_text),
           repeat(
@@ -1115,30 +1248,66 @@ module.exports = grammar({
         // Keep an empty or doubly-prefixed target, such as `goto ::name`, as a
         // target without inventing a resolvable label name.
         seq(
-          ':',
-          optional($._label_reference_ignored_tail),
+          $._label_reference_prefix,
+          optional(
+            seq(
+              repeat(field('redirect', $._redirection)),
+              alias($._label_reference_unnamed_text, $.label_text),
+              repeat(
+                seq(
+                  repeat1(field('redirect', $._redirection)),
+                  alias($._label_reference_ignored_text, $.label_text),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
+    // cmd skips one colon or plus sign.
     _label_reference_prefix: ($) =>
-      seq(':', optional(token.immediate(/[ \t]+/))),
+      seq(choice(':', '+'), optional(token.immediate(/[ \t]+/))),
+    // One word: a leaf when it is plain text, else its parts in order.
     _label_reference_name: ($) =>
-      repeat1(
-        choice(
-          $._label_reference_text,
-          alias($._label_reference_quoted_name, $.string),
-          $._escape_fragment,
-          alias($._caret_escape, $.escape_sequence),
-          $._expansion,
-          $._stray_sigil,
+      choice(
+        $._label_reference_text,
+        $._label_reference_special,
+        seq($._label_reference_head, $._label_reference_fragment),
+      ),
+    // The fragments before the last one, each with the join after it. The name
+    // and the prefix of a split quoted span share it.
+    _label_reference_head: ($) =>
+      repeat1(seq($._label_reference_fragment, $._label_concat)),
+    _label_reference_fragment: ($) =>
+      choice(
+        alias($._label_reference_text, $.text),
+        $._label_reference_special,
+      ),
+    _label_reference_special: ($) =>
+      choice(
+        alias($._label_reference_quoted_name, $.string),
+        $._label_name_special,
+      ),
+    _label_name_special: ($) =>
+      choice(
+        $._escape_fragment,
+        alias($._caret_escape, $.escape_sequence),
+        $._expansion,
+        alias($._stray_sigil, $.text),
         alias($._delayed_literal, $.text),
-        ),
+        alias($._lparen, $.text),
+        alias($._rparen, $.text),
       ),
     // Quotes protect outer operators, but GOTO still stops lookup at its own
     // delimiters. A split quoted span keeps the name and ignored text separate.
     _label_reference_quoted_name: ($) =>
       seq('"', repeat($._label_reference_quoted_content), $._string_end),
     _label_reference_quoted_prefix: ($) =>
-      seq(optional($._label_reference_name), '"', repeat($._label_reference_quoted_content)),
+      seq(
+        optional($._label_reference_head),
+        alias($._label_reference_quoted_open, $.string),
+      ),
+    _label_reference_quoted_open: ($) =>
+      seq('"', repeat($._label_reference_quoted_content)),
     _label_reference_quoted_content: ($) =>
       choice(
         token.immediate(/[^ \t\r\n":+;,=%!]+/),
@@ -1154,21 +1323,21 @@ module.exports = grammar({
       ),
     _label_reference_text: ($) =>
       token(/[^ \t\r\n:^+;,=&|<>()%!"]+/),
-    _label_reference_tail: ($) =>
+    // The text after a colon that has no name, as in `goto ::name`.
+    _label_reference_unnamed_text: ($) =>
       seq(
         choice(
-          token(/[:+][^ \t\r\n,;=&|<>)^"]*/),
+          token(/[:+][^ \t\r\n,;=&|<>)^"%!]*/),
           token(/[,;=]/),
         ),
         repeat($._label_reference_ignored_word),
       ),
-    // Redirections are siblings of the surviving name/text segments. A name
-    // segment never covers removed source, and a delimiter keeps later text
-    // on the ignored-tail path even across another redirection.
+    // Redirections are siblings of the name and of each piece of ignored text,
+    // so no node covers removed source.
     _label_reference_ignored_tail: ($) =>
       seq(
         repeat(field('redirect', $._redirection)),
-        alias($._label_reference_tail, $.label_text),
+        alias($._label_reference_ignored_text, $.label_text),
         repeat(
           seq(
             repeat1(field('redirect', $._redirection)),
@@ -1178,16 +1347,21 @@ module.exports = grammar({
       ),
     _label_reference_ignored_text: ($) =>
       repeat1($._label_reference_ignored_word),
+    // cmd expands the references in ignored text, so they keep their nodes.
     // With no block open, a `)` is ordinary ignored text.
     _label_reference_ignored_word: ($) =>
       choice(
-        token(/[^ \t\r\n,;=&|<>)^"]+/),
+        $._label_ignored_plain,
         token(/[,;=]/),
         $.string,
         $._escape_fragment,
         alias($._caret_escape, $.escape_sequence),
+        $._expansion,
+        $._stray_sigil,
+        $._delayed_literal,
         $._rparen,
       ),
+    _label_ignored_plain: ($) => token(/[^ \t\r\n,;=&|<>)^"%!]+/),
 
     // CALL :label args  /  CALL file args  /  CALL command. Redirections may
     // precede the keyword or appear anywhere in the argument tail (e.g.
@@ -1198,7 +1372,7 @@ module.exports = grammar({
       prec.right(
         seq(
           repeat(redirected($)),
-          kw($, 'call'),
+          statementName($, 'call', $._call_name),
           repeat(redirected($)),
           field(
             'target',
@@ -1214,18 +1388,36 @@ module.exports = grammar({
       ),
 
     // The label of `call :label`: the first word after the colon. The words
-    // after it are arguments of the subroutine.
+    // after it are arguments of the subroutine. A second colon or a plus sign
+    // ends the name, and cmd ignores the rest of that word.
     _call_label_reference: ($) =>
       seq(
         alias($._call_label_colon, ':'),
         field('name', alias($._call_label_name, $.label_name)),
+        optional(alias($._call_label_tail, $.label_text)),
       ),
-    _call_label_name: ($) => wordOf($, $._call_label_fragment),
-    _call_label_fragment: ($) =>
-      choice(
+    _call_label_name: ($) =>
+      nameOf(
+        $,
         $._label_reference_text,
-        $._expansion,
-        $._escape_fragment,
+        $._label_name_special,
+        $._label_concat,
+        choice(
+          alias($._label_reference_text, $.text),
+          $._label_name_special,
+        ),
+      ),
+    _call_label_tail: ($) =>
+      wordOf(
+        $,
+        $._call_label_rest,
+        choice(
+          $._label_ignored_plain,
+          $.string,
+          $._expansion,
+          $._stray_sigil,
+          $._delayed_literal,
+        ),
       ),
 
     // ---------------------------------------------------------------------
@@ -1235,7 +1427,7 @@ module.exports = grammar({
       prec.right(
         seq(
           repeat(redirected($)),
-          kw($, 'set'),
+          statementName($, 'set', $._set_command_name),
           // Redirections before the payload remain statement children. Once a
           // SET branch starts, that branch keeps later redirections in source
           // order with the surrounding payload fragments.
@@ -1345,7 +1537,14 @@ module.exports = grammar({
     // the common macro idiom. Its expansion continues the SET value on the
     // next physical line, so multi-line macro definitions stay one value.
     _macro_line_break: ($) =>
-      seq(alias($._macro_newline_variable, $.variable), $._macro_newline),
+      seq(alias($._macro_newline_reference, $.variable), $._macro_newline),
+    _macro_newline_reference: ($) =>
+      seq(
+        $._macro_newline_variable,
+        alias($._ref_delim, '%'),
+        field('name', alias($._ref_name, $.variable_name)),
+        alias($._ref_delim, '%'),
+      ),
 
     // SET /A expression. Keep the arithmetic language opaque, but require at
     // least one expression. cmd rejects an empty payload after redirections are
@@ -1635,17 +1834,27 @@ module.exports = grammar({
     // Words: command names and arguments are runs of adjacent fragments.
     // ---------------------------------------------------------------------
     command_name: ($) =>
-      standardWordOf($, $._cmd_lead, $._standard_fragment),
+      nameOf(
+        $,
+        $._command_word,
+        $._command_special,
+        $._standard_concat,
+        $._standard_fragment,
+      ),
 
     // The first fragment of a command name may not begin with `@` (quiet) or
     // `:` (label). A lone `%`/`!` sigil can also lead a name: cmd happily parses
     // `! echo ...` as a command named `!` (it fails at runtime — a common
     // debug-disable trick), and `%`/`!` only form an expansion when they pair up.
-    _cmd_lead: ($) =>
+    _command_word: ($) =>
       choice(
         $._cmd_path,
         $._cmd_punct_lead,
         $._cmd_text,
+        $._program_name,
+      ),
+    _command_special: ($) =>
+      choice(
         $.string,
         $._escape_fragment,
         alias($._caret_escape, $.escape_sequence),
@@ -1661,7 +1870,7 @@ module.exports = grammar({
         prec(
           1,
           choice(
-            /[^ \t\r\n&|<>()^"%!@:,/;=\[\]\\]+[.\\][^ \t\r\n&|<>()^"%!,;=]*/,
+            /[^ \t\r\n&|<>()^"%!@:,/;=\[\]\\][^ \t\r\n&|<>()^"%!:,/;=\[\]\\]*[.\\][^ \t\r\n&|<>()^"%!,;=]*/,
             /\.{1,2}[\\/][^ \t\r\n&|<>()^"%!,;=]*/,
             /\\\\[^ \t\r\n&|<>()^"%!,;=]*/,
           ),
@@ -1675,7 +1884,8 @@ module.exports = grammar({
     // cmd ends an internal-command name at `:.\,/;=[]`, so `goto:eof` is
     // `goto` + `:eof` and `set/a` is `set` + `/a`. Explicit paths and dotted
     // executable names are handled by `_cmd_path`, while a leading drive letter
-    // remains one `_cmd_text` token.
+    // remains one `_cmd_text` token. The scanner reads any other program name
+    // that holds one of these signs.
     _cmd_text: ($) =>
       token(
         choice(
@@ -1837,14 +2047,13 @@ module.exports = grammar({
         optional(field('operation', $._reference_operation)),
         alias($._ref_delim, '%'),
       ),
-    // !NAME!, !NAME:a=b! and !NAME:~1,3! take the same shapes. A reference
-    // whose text holds a quote keeps the scanner's older splitting.
+    // !NAME!, !NAME:a=b! and !NAME:~1,3! take the same shapes. Outside a SET
+    // value, a reference whose text holds a quote is not split.
     delayed_variable: ($) =>
       choice($._delayed_split, $._delayed_variable_whole),
     _delayed_split: ($) =>
       seq(
-        $._delayed_start,
-        alias($._ref_delim, '!'),
+        alias($._delayed_start, '!'),
         field('name', alias($._ref_name_parts, $.variable_name)),
         optional(field('operation', $._reference_operation)),
         alias($._ref_delim, '!'),
@@ -1854,12 +2063,9 @@ module.exports = grammar({
     // plans each of them inside the part that holds it.
     _nested_reference: ($) =>
       choice($.variable, $.parameter, $.parameter_tilde),
-    _ref_name_parts: ($) =>
-      repeat1(choice($._ref_name, $._nested_reference)),
-    _ref_part_a_parts: ($) =>
-      repeat1(choice($._ref_part_a, $._nested_reference)),
-    _ref_part_b_parts: ($) =>
-      repeat1(choice($._ref_part_b, $._nested_reference)),
+    _ref_name_parts: ($) => referencePart($, $._ref_name),
+    _ref_part_a_parts: ($) => referencePart($, $._ref_part_a),
+    _ref_part_b_parts: ($) => referencePart($, $._ref_part_b),
     _reference_operation: ($) =>
       choice($.variable_substitution, $.variable_substring),
     // `:pattern=replacement`; either part may be empty, and the pattern may
@@ -1928,10 +2134,20 @@ module.exports = grammar({
     // binder position aliases it to `loop_variable_declaration`, while the
     // modified form is reachable only through `_expansion` as a reference.
     _loop_variable_declaration: ($) =>
-      alias($.loop_variable, $.loop_variable_declaration),
+      choice(
+        alias($.loop_variable, $.loop_variable_declaration),
+        alias($._loop_variable_sign, $.loop_variable_declaration),
+      ),
     loop_variable: ($) => token(new RegExp('%%' + FOR_VAR)),
+    _loop_variable_sign: ($) => token(new RegExp('%%' + FOR_VAR_SIGN)),
     _loop_variable_modified: ($) =>
-      token(new RegExp('%%~' + TILDE_MODS + PATH_SEARCH + FOR_VAR)),
+      token(
+        choice(
+          new RegExp('%%~' + FOR_VAR),
+          new RegExp('%%~' + TILDE_MODS + FOR_VAR_MODIFIED),
+          new RegExp('%%~' + TILDE_MODS + PATH_SEARCH_REQUIRED + FOR_VAR),
+        ),
+      ),
     // %% literal percent sign.
     percent_literal: ($) => token(/%%/),
 
@@ -1952,14 +2168,9 @@ module.exports = grammar({
           ),
         ),
       ),
-    _label_name: ($) =>
-      token.immediate(
-        prec(
-          2,
-          /[^ \t\r\n:+;,=&|<>()](?:[^:\r\n+;,=&|<>()]*[^ \t:\r\n+;,=&|<>()])?/,
-        ),
-      ),
-    _label_tail: ($) => token(/[^\r\n]+/),
+    // The scanner reads the name. It ends at a blank, as in a GOTO target:
+    // `:sub  what it does` defines `sub`, and cmd ignores the rest of the line.
+    _label_tail: ($) => token(/[^ \t\r\n][^\r\n]*/),
 
     // Keep the body opaque. Expansion-shaped text inside REM is comment text,
     // not an expansion that tooling should treat as live code.

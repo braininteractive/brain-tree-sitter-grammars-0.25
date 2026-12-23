@@ -12,7 +12,8 @@ echo 1 %%[%%^) "%%^" %%^&done
     argument: (argument
       (text))
     argument: (argument
-      (loop_variable)
+      (percent_literal)
+      (text)
       (percent_literal)
       (escape_sequence))
     argument: (argument

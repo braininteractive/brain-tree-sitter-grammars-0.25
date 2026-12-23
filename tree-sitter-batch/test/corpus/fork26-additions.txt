@@ -93,8 +93,10 @@ echo !a%x%b:%y:c=d%=e!
     argument: (argument
       (delayed_variable
         name: (variable_name
+          (text)
           (variable
-            name: (variable_name)))
+            name: (variable_name))
+          (text))
         operation: (variable_substitution
           pattern: (substitution_pattern
             (variable
@@ -148,6 +150,7 @@ echo !s:~1%i%,2!
         name: (variable_name)
         operation: (variable_substring
           offset: (substring_offset
+            (text)
             (variable
               name: (variable_name)))
           length: (substring_length))))))

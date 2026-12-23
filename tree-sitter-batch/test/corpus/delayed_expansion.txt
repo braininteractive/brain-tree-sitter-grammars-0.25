@@ -73,6 +73,7 @@ echo !a"b!&echo hidden"
     (command_name)
     (argument
       (text)
+      (text)
       (string
         (text)))))
 
@@ -90,6 +91,7 @@ echo "!a"b!&echo visible
     (command
       (command_name)
       (argument
+        (text)
         (text)
         (string
           (text))))

@@ -1,2 +1,2 @@
-; FOR quote modes are runtime-sensitive and remain generic set arguments.
-; This grammar does not assign nested-command injection semantics to them.
+; The command of a FOR /F set is parsed in place, as a `for_command`. It needs no
+; injection.

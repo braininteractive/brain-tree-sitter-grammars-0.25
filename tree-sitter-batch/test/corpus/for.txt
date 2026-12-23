@@ -644,6 +644,7 @@ for /f %%a in ('echo (hi)') do echo %%a
         (text))))
   (command
     name: (command_name
+      (text)
       (text))
     argument: (argument
       (text))
@@ -682,9 +683,9 @@ for /f %%d in ('powershell -command "[DateTime]::UtcNow.ToString('yyyy-MM-dd')"'
       argument: (argument
         (loop_variable)))))
 
-=========================================
-multiline for /f apostrophes stay generic
-=========================================
+===============================================
+for /f command on a line of its own in the set
+===============================================
 
 for /f %%a in ('
   echo hi
@@ -700,14 +701,12 @@ for /f %%a in ('
     variable: (loop_variable_declaration)
     (keyword)
     set: (for_set
-      (argument
-        (text))
-      (argument
-        (text))
-      (argument
-        (text))
-      (argument
-        (text)))
+      (for_command
+        command: (command
+          name: (command_name
+            (text))
+          argument: (argument
+            (text)))))
     (keyword)
     body: (command
       name: (command_name)

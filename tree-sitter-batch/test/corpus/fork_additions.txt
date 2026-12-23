@@ -134,7 +134,8 @@ if (WScript.Arguments.length) { WScript.Quit(1); }
   (goto_statement
     (keyword)
     target: (label_reference
-      name: (label_name)))
+      name: (label_name)
+      (label_text)))
   (foreign_code))
 
 ============================================
@@ -420,12 +421,14 @@ echo after
         (text)
         (text)
         (text)
-        (variable)
+        (variable
+          (variable_name))
         (text)
         (text)
         (text)
         (loop_variable)
-        (variable)
+        (variable
+          (variable_name))
         (text))))
   (command
     (command_name)
@@ -615,7 +618,8 @@ macro variable with a block
       (variable_name))
     (block
       (label
-        (label_name))
+        (label_name)
+        (label_text))
       (command
         (command_name)
         (argument

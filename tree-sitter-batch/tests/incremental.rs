@@ -337,13 +337,96 @@ fn open_paren_stays_in_the_current_block_argument() {
         &echo_source[echo.child_by_field_name("name").expect("name").byte_range()],
         b"echo",
     );
-    assert_eq!(
-        &echo_source[echo
-            .child_by_field_name("argument")
-            .expect("literal paren argument")
-            .byte_range()],
-        b"(",
-    );
+    // ECHO skips the sign after its name, so an empty line has no argument.
+    assert!(echo.child_by_field_name("argument").is_none());
+    let sign = echo.child(1).expect("sign");
+    assert_eq!(sign.kind(), "(");
+    assert!(!sign.is_named());
+}
+
+#[test]
+fn edits_of_a_for_f_set_over_several_lines_match_fresh_parses() {
+    let set = "for /f %%a in ('\n  dir /b\n') do echo %%a\necho tail\n";
+    let cases = [
+        // The closing quote moves to another line or another column.
+        (set, "\n') do", "') do"),
+        (set, "\n') do", "\n\n  ') do"),
+        (set, "\n') do", "\n  \n' ) do"),
+        // The command moves to the line of its opening quote, and back.
+        (set, "('\n  dir", "('dir"),
+        (
+            "for /f %%a in ('dir /b') do echo %%a\n",
+            "('dir",
+            "('\n  dir",
+        ),
+        ("for /f %%a in ('dir /b') do echo %%a\n", "/b')", "/b\n')"),
+        // A quote of the same kind earlier or later in the command.
+        (set, "/b", "/b 'x'"),
+        (set, "dir /b", "dir 'x'\n  /b"),
+        // The set stops being a command.
+        (set, "\n') do", "\n' x) do"),
+        ("for /f %%a in ('\n  dir\n' x) do echo %%a\n", "' x)", "')"),
+        // A caret takes a line break away.
+        (set, "dir /b", "di^\nr /b"),
+        (set, "dir /b", "dir ^\n  /b"),
+        ("for /f %%a in ('di^\nr /b\n') do rem\n", "^\n", "\n"),
+        ("for /f %%a in ('a ^^^| b\n') do rem\n", "^^^|", "^|"),
+        // The last quote of the command decides what the operator is.
+        ("for /f %%a in ('^\"x^\" a ^| b') do rem\n", "b'", "\"b\"'"),
+        ("for /f %%a in ('^\"x^\" a ^| b\n') do rem\n", "^\"x", "x"),
+        // The set starts with a caret.
+        ("for /f %%a in (^\n'dir') do rem\n", "'dir'", "%dir%"),
+        ("for /f %%a in (^%x%) do rem\n", "%x%", "\n'dir'"),
+    ];
+    for (before, needle, replacement) in cases {
+        assert_incremental_matches_fresh(before, needle, replacement);
+        assert_incremental_matches_fresh(
+            &before.replace('\n', "\r\n"),
+            &needle.replace('\n', "\r\n"),
+            &replacement.replace('\n', "\r\n"),
+        );
+    }
+}
+
+#[test]
+fn edits_of_names_match_fresh_parses() {
+    let cases = [
+        // A sign that ends the name of an internal command.
+        ("echo text\necho tail\n", "echo ", "echo."),
+        ("echo.text\necho tail\n", ".", ""),
+        ("echo.text\necho tail\n", ".text", ".exe"),
+        ("echo.exe\necho tail\n", ".exe", ".exec"),
+        ("cd..\necho tail\n", "cd", "cdx"),
+        ("cdx..\necho tail\n", "cdx", "cd"),
+        ("start/b\necho tail\n", "/", "\\"),
+        // Plain text beside an expansion.
+        ("tool%x% a\necho tail\n", "tool", ""),
+        ("%x% a\necho tail\n", "%x%", "tool%x%"),
+        ("call :h_%x%\necho tail\n", "%x%", ""),
+        ("goto h\necho tail\n", "h", "h_%x%"),
+        // Text after a label name.
+        (":sub\necho tail\n", "sub", "sub text"),
+        (":sub text\necho tail\n", " text", ""),
+        ("goto sub text\necho tail\n", " text", ":text"),
+        ("goto sub\necho tail\n", " sub", ""),
+        ("call\necho tail\n", "call", "call :sub"),
+        ("call :sub:a b\necho tail\n", ":a", ":ab"),
+        ("call :sub:\"a b\" c\necho tail\n", "\"a", "\"xa"),
+        ("call :sub+a b\necho tail\n", "+a", " +a"),
+        ("call :sub b\necho tail\n", " b", ":b"),
+        // A double quote in a delayed name.
+        ("echo !a! b\necho tail\n", "!a", "!\"a\""),
+        ("echo !\"a\"! b\necho tail\n", "\"a\"", "a"),
+        ("echo a! \"b\" c!\necho tail\n", "\"b\"", "b"),
+        ("echo a! b c!\necho tail\n", "b", "\"b\""),
+        // The end of a block after a redirection.
+        ("(goto x >nul)\necho tail\n", "goto x", "set x=1"),
+        ("(set x=1 >nul)\necho tail\n", ">nul", ""),
+        ("(set x=1 y)\necho tail\n", "y", ">nul"),
+    ];
+    for (before, needle, replacement) in cases {
+        assert_incremental_matches_fresh(before, needle, replacement);
+    }
 }
 
 #[test]
@@ -484,6 +567,12 @@ fn chunked_input_matches_contiguous_input() {
         ": target\r\n",
         "(goto :loop ; ignored)\r\n",
         "goto :\r\n",
+        "for /f \"delims=\" %%c in ('\r\n",
+        "  dir/b ^^^| find \"x\" ^\r\n",
+        "    2^>nul\r\n",
+        "') do echo.%%c\r\n",
+        "call :h_%x% text\r\n",
+        "cd..\r\n",
     )
     .as_bytes();
     let contiguous = parser().parse(source, None).expect("contiguous parse");

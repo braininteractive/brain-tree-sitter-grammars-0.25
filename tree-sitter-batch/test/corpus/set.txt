@@ -1136,7 +1136,11 @@ set ^"x=!a"b"c!&echo visible^"
       (set_quoted
         (escape_sequence)
         (text)
-        (delayed_variable)))
+        (text)
+        (text)
+        (string)
+        (text)
+        (text)))
     right: (command
       name: (command_name)
       argument: (argument

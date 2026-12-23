@@ -106,6 +106,24 @@
 //                  in `%IF_DEBUG% (`. It opens a block like BLOCK_OPEN.
 //   CALL_LABEL_COLON - the `:` of `call :label` when a label name follows it.
 //                  Otherwise the colon starts ordinary argument text.
+//   INTERNAL_NAME / ECHO_NAME
+//                - the name of an internal command that a sign ends, without a
+//                  blank: `cd` in `cd..`, `echo` in `echo.text`. The sign after
+//                  INTERNAL_NAME starts the first argument. ECHO skips its own.
+//   PROGRAM_NAME - the plain name of a program with a sign that would end the
+//                  name of an internal command: `tools/run`.
+//   GOTO_NAME / CALL_NAME / SET_COMMAND_NAME
+//                - the keyword of a statement that a dot, a backslash or a plus
+//                  sign ends: `call` in `call.\x.cmd`.
+//   LABEL_CONCAT - the join of adjacent fragments in the name of a GOTO or CALL
+//                  target. cmd ends that name at `:` and `+` too.
+//   CALL_LABEL_REST - the text right after the name of a CALL label, from a
+//                  colon or a plus sign on: `:x` in `call :sub:x`. cmd ignores
+//                  it. The internal lexer cannot read it, since an argument may
+//                  start with the same signs after a blank.
+//   LABEL_NAME   - the name that a label line defines. A blank, `:`, `+`, a
+//                  standard separator or an operator ends it, as in a GOTO
+//                  target. A parenthesis does not.
 //   ERROR_SENTINEL - unused final token that detects Tree-sitter's all-symbol
 //                    error-recovery state. The scanner declines in that state so
 //                    zero-width CONCAT / STANDARD_CONCAT / REDIRECT_CONCAT /
@@ -203,6 +221,19 @@ enum TokenType {
     FQ_FILE_MARK,
     FQ_LITERAL_OPEN,
     FQ_LITERAL_TEXT,
+    FQ_NAME_TEXT,
+    FQ_NAME_CONCAT,
+    FQ_ESCAPE,
+    FQ_BREAK,
+    INTERNAL_NAME,
+    ECHO_NAME,
+    PROGRAM_NAME,
+    GOTO_NAME,
+    CALL_NAME,
+    SET_COMMAND_NAME,
+    LABEL_CONCAT,
+    CALL_LABEL_REST,
+    LABEL_NAME,
     ERROR_SENTINEL,
 };
 
@@ -210,6 +241,25 @@ enum TokenType {
 // of tokens (delimiter, name, operation, ...). Each entry is a token type and
 // the number of characters it covers.
 #define REF_PLAN_MAX 40
+
+// What a FOR /F command remembers between two tokens.
+typedef enum {
+    // The last token of the scanner was a line break. It ends a word, so the
+    // fragment at the start of this line starts one.
+    FQ_BROKE = 1,
+    // A descriptor digit is next, right after a fragment: `"a"2^>nul`.
+    FQ_SPLIT = 2,
+    // The first character of the command is still to come.
+    FQ_FIRST = 4,
+    // An odd number of `^"` was read. The inner command line sees them as
+    // quotes, this one does not.
+    FQ_QUOTED = 8,
+    // The last token joined a word to the caret line end that is next.
+    FQ_INSIDE = 16,
+    // The command starts with `^"` and holds another quote. The inner command
+    // line takes the first and the last quote off.
+    FQ_STRIPPED = 32,
+} FqFlag;
 
 typedef struct {
     uint32_t depth; // number of currently-open structural blocks
@@ -226,15 +276,37 @@ typedef struct {
     bool in_region;
     // The quote that closes the FOR /F command or string being read, or 0.
     uint8_t fq_quote;
-    // The column of that closing quote. A quote elsewhere in the command is an
-    // ordinary character: cmd ends the command at the last one.
+    // The column of that closing quote, and the line breaks left before its
+    // line. A quote elsewhere in the command is an ordinary character: cmd ends
+    // the command at the last one.
     uint32_t fq_col;
+    uint16_t fq_rows;
+    // The last double quote of the command: its column, and the line breaks
+    // between its line and the one of the closing quote.
+    uint32_t dq_col;
+    uint16_t dq_rows;
+    uint8_t fq_flags; // FqFlag
     // Pending parts of a verified variable reference.
     uint8_t plan_n;
     uint8_t plan_i;
     uint8_t plan_tok[REF_PLAN_MAX];
     uint16_t plan_len[REF_PLAN_MAX];
 } Scanner;
+
+// Forget the FOR /F set being read.
+static void fq_clear(Scanner *s) {
+    s->fq_quote = 0;
+    s->fq_col = 0;
+    s->fq_rows = 0;
+    s->dq_col = 0;
+    s->dq_rows = 0;
+    s->fq_flags = 0;
+}
+
+// A token crossed line breaks of the FOR /F set being read.
+static void fq_pass_breaks(Scanner *s, uint32_t breaks) {
+    s->fq_rows = breaks < s->fq_rows ? (uint16_t)(s->fq_rows - breaks) : 0;
+}
 
 void *tree_sitter_cmd_external_scanner_create(void) {
     Scanner *s = ts_calloc(1, sizeof(Scanner));
@@ -245,25 +317,45 @@ void tree_sitter_cmd_external_scanner_destroy(void *payload) {
     ts_free(payload);
 }
 
+// The state is stored with the parts that are in use, so that it seldom takes
+// more than the 24 bytes tree-sitter keeps without an allocation.
+static void put(char *buffer, unsigned *n, uint32_t value, unsigned bytes) {
+    for (unsigned i = 0; i < bytes; i++)
+        buffer[(*n)++] = (char)((value >> (8 * i)) & 0xff);
+}
+
+static uint32_t take(const char *buffer, unsigned *n, unsigned bytes) {
+    uint32_t value = 0;
+    for (unsigned i = 0; i < bytes; i++)
+        value |= (uint32_t)(uint8_t)buffer[(*n)++] << (8 * i);
+    return value;
+}
+
+enum { STATE_SIZE = 8, STATE_FQ_SIZE = 13, STATE_PART_SIZE = 3 };
+
 unsigned tree_sitter_cmd_external_scanner_serialize(void *payload,
                                                     char *buffer) {
     Scanner *s = payload;
-    memcpy(buffer, &s->depth, sizeof(s->depth));
-    buffer[sizeof(s->depth)] = (char)s->body_boundaries;
-    buffer[sizeof(s->depth) + 1] = (char)s->set_in_quote;
-    buffer[sizeof(s->depth) + 2] = (char)s->delayed_literal;
-    buffer[sizeof(s->depth) + 3] = (char)s->delayed_literal_seen;
-    buffer[sizeof(s->depth) + 4] = (char)s->in_region;
-    unsigned n = sizeof(s->depth) + 5;
-    buffer[n++] = (char)s->fq_quote;
-    for (unsigned i = 0; i < 4; i++)
-        buffer[n++] = (char)((s->fq_col >> (8 * i)) & 0xff);
-    buffer[n++] = (char)s->plan_n;
-    buffer[n++] = (char)s->plan_i;
+    unsigned n = 0;
+    put(buffer, &n, s->depth, 4);
+    put(buffer, &n, s->body_boundaries, 1);
+    put(buffer, &n,
+        (uint32_t)s->set_in_quote | (uint32_t)s->delayed_literal << 1 |
+            (uint32_t)s->delayed_literal_seen << 2 |
+            (uint32_t)s->in_region << 3,
+        1);
+    put(buffer, &n, (uint32_t)(s->plan_n - s->plan_i), 1);
+    put(buffer, &n, s->fq_quote, 1);
+    if (s->fq_quote != 0) {
+        put(buffer, &n, s->fq_col, 4);
+        put(buffer, &n, s->fq_rows, 2);
+        put(buffer, &n, s->dq_col, 4);
+        put(buffer, &n, s->dq_rows, 2);
+        put(buffer, &n, s->fq_flags, 1);
+    }
     for (unsigned i = s->plan_i; i < s->plan_n; i++) {
-        buffer[n++] = (char)s->plan_tok[i];
-        buffer[n++] = (char)(s->plan_len[i] & 0xff);
-        buffer[n++] = (char)(s->plan_len[i] >> 8);
+        put(buffer, &n, s->plan_tok[i], 1);
+        put(buffer, &n, s->plan_len[i], 2);
     }
     return n;
 }
@@ -272,53 +364,36 @@ void tree_sitter_cmd_external_scanner_deserialize(void *payload,
                                                   const char *buffer,
                                                   unsigned length) {
     Scanner *s = payload;
-    s->depth = 0;
-    s->body_boundaries = 0;
-    s->set_in_quote = false;
-    s->delayed_literal = false;
-    s->delayed_literal_seen = false;
-    s->in_region = false;
-    s->plan_n = 0;
-    s->plan_i = 0;
-    s->fq_quote = 0;
-    s->fq_col = 0;
-    if (length >= sizeof(s->depth)) {
-        memcpy(&s->depth, buffer, sizeof(s->depth));
-    }
-    if (length > sizeof(s->depth)) {
-        s->body_boundaries = (uint8_t)buffer[sizeof(s->depth)];
-    }
-    if (length > sizeof(s->depth) + 1) {
-        s->set_in_quote = buffer[sizeof(s->depth) + 1] != 0;
-    }
-    if (length > sizeof(s->depth) + 2) {
-        s->delayed_literal = buffer[sizeof(s->depth) + 2] != 0;
-    }
-    if (length > sizeof(s->depth) + 3) {
-        s->delayed_literal_seen = buffer[sizeof(s->depth) + 3] != 0;
-    }
-    if (length > sizeof(s->depth) + 4) {
-        s->in_region = buffer[sizeof(s->depth) + 4] != 0;
-    }
-    if (length >= sizeof(s->depth) + 12) {
-        unsigned n = sizeof(s->depth) + 5;
-        s->fq_quote = (uint8_t)buffer[n++];
-        for (unsigned i = 0; i < 4; i++)
-            s->fq_col |= (uint32_t)(uint8_t)buffer[n++] << (8 * i);
-        unsigned count = (uint8_t)buffer[n++];
-        unsigned first = (uint8_t)buffer[n++];
-        if (count <= REF_PLAN_MAX && first <= count &&
-            length >= n + 3 * (count - first)) {
-            s->plan_n = (uint8_t)(count - first);
-            for (unsigned i = 0; i < s->plan_n; i++) {
-                s->plan_tok[i] = (uint8_t)buffer[n++];
-                unsigned lo = (uint8_t)buffer[n++];
-                unsigned hi = (uint8_t)buffer[n++];
-                s->plan_len[i] = (uint16_t)(lo | (hi << 8));
-            }
-            if (s->plan_n == 0)
-                s->plan_i = 0;
+    memset(s, 0, sizeof(*s));
+    if (length < STATE_SIZE)
+        return;
+    unsigned n = 0;
+    s->depth = take(buffer, &n, 4);
+    s->body_boundaries = (uint8_t)take(buffer, &n, 1);
+    uint32_t flags = take(buffer, &n, 1);
+    s->set_in_quote = (flags & 1) != 0;
+    s->delayed_literal = (flags & 2) != 0;
+    s->delayed_literal_seen = (flags & 4) != 0;
+    s->in_region = (flags & 8) != 0;
+    unsigned parts = take(buffer, &n, 1);
+    s->fq_quote = (uint8_t)take(buffer, &n, 1);
+    if (s->fq_quote != 0) {
+        if (length < STATE_SIZE + STATE_FQ_SIZE) {
+            fq_clear(s);
+            return;
         }
+        s->fq_col = take(buffer, &n, 4);
+        s->fq_rows = (uint16_t)take(buffer, &n, 2);
+        s->dq_col = take(buffer, &n, 4);
+        s->dq_rows = (uint16_t)take(buffer, &n, 2);
+        s->fq_flags = (uint8_t)take(buffer, &n, 1);
+    }
+    if (parts > REF_PLAN_MAX || length < n + parts * STATE_PART_SIZE)
+        return;
+    s->plan_n = (uint8_t)parts;
+    for (unsigned i = 0; i < parts; i++) {
+        s->plan_tok[i] = (uint8_t)take(buffer, &n, 1);
+        s->plan_len[i] = (uint16_t)take(buffer, &n, 2);
     }
 }
 
@@ -549,6 +624,21 @@ static bool has_later_set_quote(const Scanner *s, TSLexer *lexer, bool quoted) {
     return percent == NO_PERCENT ? look.found_quote : literal.found_quote;
 }
 
+// The join that the grammar expects after the last fragment, if any.
+static bool concat_symbol(const bool *valid_symbols, TSSymbol *symbol) {
+    if (valid_symbols[REDIRECT_CONCAT])
+        *symbol = REDIRECT_CONCAT;
+    else if (valid_symbols[STANDARD_CONCAT])
+        *symbol = STANDARD_CONCAT;
+    else if (valid_symbols[LABEL_CONCAT])
+        *symbol = LABEL_CONCAT;
+    else if (valid_symbols[CONCAT])
+        *symbol = CONCAT;
+    else
+        return false;
+    return true;
+}
+
 static bool is_standard_word_boundary(const Scanner *s, int32_t c) {
     return is_word_boundary(s, c) || c == ',' || c == ';';
 }
@@ -641,15 +731,17 @@ static void plan_text(PlanBuf *p, enum TokenType tok, uint32_t start,
 }
 
 // Plan the parts of `%name...%` or `!name...!` whose `n` inner characters were
-// read. The delimiter is the first and the last part. The references nested in
-// the text are planned inside the part that holds them.
-static bool plan_variable(PlanBuf *p, const RefShape *shape, uint32_t n,
-                          const NestedRef *nest, uint32_t nest_n) {
+// read. The delimiter is the first and the last part, except that the opening
+// bang of a delayed reference is its start token. The references nested in the
+// text are planned inside the part that holds them.
+static bool plan_variable(PlanBuf *p, bool delayed, const RefShape *shape,
+                          uint32_t n, const NestedRef *nest, uint32_t nest_n) {
     if (n == 0)
         return false;
     p->n = 0;
     p->over = false;
-    plan_push(p, REF_DELIM, 1);
+    if (!delayed)
+        plan_push(p, REF_DELIM, 1);
     if (shape->colon > 0 && shape->tilde) {
         uint32_t offset_start = (uint32_t)shape->colon + 2;
         plan_text(p, REF_NAME, 0, (uint32_t)shape->colon, nest, nest_n);
@@ -700,8 +792,11 @@ static bool scan_ref_part(Scanner *s, TSLexer *lexer,
         s->plan_i = 0;
         return false;
     }
-    for (uint32_t i = 0; i < len; i++)
+    for (uint32_t i = 0; i < len; i++) {
+        if (lexer->lookahead == '\n')
+            fq_pass_breaks(s, 1);
         lexer->advance(lexer, false);
+    }
     lexer->mark_end(lexer);
     lexer->result_symbol = tok;
     s->plan_i++;
@@ -787,7 +882,7 @@ static bool scan_percent_ref(Scanner *s, TSLexer *lexer, uint32_t consumed) {
         lexer->advance(lexer, false);
         idx++;
     }
-    if (lexer->eof(lexer) || !plan_variable(&plan, &shape, idx, NULL, 0))
+    if (lexer->eof(lexer) || !plan_variable(&plan, false, &shape, idx, NULL, 0))
         return false;
     plan_install(s, &plan);
     lexer->result_symbol = REF_START;
@@ -848,7 +943,7 @@ static uint32_t nested_ref_at(const int32_t *text, uint32_t n, uint32_t i,
         ref_shape_note(&shape, k - i - 1, text[k]);
         k++;
     }
-    if (k >= n || !plan_variable(out, &shape, k - i - 1, NULL, 0))
+    if (k >= n || !plan_variable(out, false, &shape, k - i - 1, NULL, 0))
         return 0;
     return k + 1 - i;
 }
@@ -899,7 +994,7 @@ static bool plan_delayed(PlanBuf *out, const int32_t *text,
         else
             ref_shape_note(&shape, i, c);
     }
-    return plan_variable(out, &shape, n, nest, nest_n);
+    return plan_variable(out, true, &shape, n, nest, nest_n);
 }
 
 #define DELAYED_TEXT_MAX 4096
@@ -917,16 +1012,22 @@ static bool scan_delayed_variable(Scanner *s, TSLexer *lexer, bool quoted,
                                   bool split_ok) {
     bool initially_quoted = quoted;
     bool saw_quote = false;
-    // A reference that can be split ends as a zero-width start token, so the
-    // end of the token is first marked before the opening bang. Every other
-    // result moves the mark forward.
-    lexer->mark_end(lexer);
+    // A colon ends the name. A double quote before it is not part of a name:
+    // the text is two literal bangs, as in `if exist "!a" md "!a"`.
+    bool in_name = true;
+    bool quote_in_name = false;
+    // The opening bang is the start token of a reference that can be split. It
+    // is literal text when a quote stands in the name. Every other result moves
+    // the mark forward.
     lexer->advance(lexer, false);
+    lexer->mark_end(lexer);
     bool has_content = false;
     // The text of the reference, kept to plan it when the closing bang comes.
     int32_t text[DELAYED_TEXT_MAX];
     uint8_t gone[DELAYED_TEXT_MAX];
     uint32_t idx = 0;
+    uint32_t breaks = 0;        // line breaks read so far, each after a caret
+    uint32_t marked_breaks = 0; // the ones before the marked end
     while (!lexer->eof(lexer)) {
         int32_t c = lexer->lookahead;
         if (c == '\r' || c == '\n')
@@ -958,31 +1059,40 @@ static bool scan_delayed_variable(Scanner *s, TSLexer *lexer, bool quoted,
                 lexer->result_symbol = DELAYED_QUOTE_TEXT;
                 return true;
             }
-            // Split at the first quote so ordinary string rules retain the actual
-            // quote ranges. Keep the paired closing bang literal as well.
-            if (!set_context && quoted != initially_quoted) {
+            // A quote in the name: the two bangs are text, and so is all that
+            // stands between them, as in `echo Done! See "a.txt" now!`. A quote
+            // in the operation: split there, so ordinary string rules retain
+            // the actual quote ranges. The closing bang is literal in both.
+            if (!set_context && (quote_in_name || quoted != initially_quoted)) {
                 s->delayed_literal = true;
                 s->delayed_literal_seen = true;
+                fq_pass_breaks(s, marked_breaks);
                 lexer->result_symbol = DELAYED_LITERAL;
                 return true;
             }
             if (set_context)
                 s->set_in_quote = quoted;
             PlanBuf plan = {0};
-            if (split_ok && !saw_quote && idx <= DELAYED_TEXT_MAX &&
+            if (split_ok && (!saw_quote || (set_context && !quote_in_name)) &&
+                idx <= DELAYED_TEXT_MAX &&
                 plan_delayed(&plan, text, gone, idx)) {
                 plan_install(s, &plan);
                 lexer->result_symbol = DELAYED_START;
                 return true;
             }
             lexer->mark_end(lexer);
+            fq_pass_breaks(s, breaks);
             lexer->result_symbol = DELAYED_VARIABLE;
             return true;
         }
         if (c == '"') {
-            if (!saw_quote)
+            // A SET value never splits at the quote, so the mark can stay.
+            if (!saw_quote && !set_context && !in_name) {
                 lexer->mark_end(lexer);
+                marked_breaks = breaks;
+            }
             saw_quote = true;
+            quote_in_name = quote_in_name || in_name;
             quoted = !quoted;
             has_content = true;
             lexer->advance(lexer, false);
@@ -1009,12 +1119,15 @@ static bool scan_delayed_variable(Scanner *s, TSLexer *lexer, bool quoted,
                     lexer->advance(lexer, false);
                     DELAYED_NOTE('\n', 1);
                     idx++;
+                    breaks++;
                 }
                 if (lexer->eof(lexer))
                     return false;
                 c = lexer->lookahead;
             }
         }
+        if (c == ':' && has_content)
+            in_name = false;
         has_content = true;
         lexer->advance(lexer, false);
         DELAYED_NOTE(c, 0);
@@ -1035,6 +1148,265 @@ static bool scan_delayed_variable(Scanner *s, TSLexer *lexer, bool quoted,
 
 static void skip_ws(TSLexer *lexer);
 
+static bool is_ascii_letter(int32_t c) {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+}
+
+// ---------------------------------------------------------------------------
+// Command words
+// ---------------------------------------------------------------------------
+
+// cmd recognizes REM at an internal-command separator. Other punctuation, such
+// as the hyphen in `rem-foo`, continues the command name.
+static bool is_rem_boundary(int32_t c) {
+    switch (c) {
+    case ' ':
+    case '\t':
+    case '\r':
+    case '\n':
+    case '&':
+    case '|':
+    case '<':
+    case '>':
+    case '(':
+    case ')':
+    case ':':
+    case '.':
+    case ',':
+    case '/':
+    case ';':
+    case '=':
+    case '[':
+    case ']':
+    case '\\':
+        return true;
+    default:
+        return false;
+    }
+}
+
+// The commands that cmd runs itself.
+typedef enum {
+    NOT_INTERNAL,
+    INTERNAL,      // `\` after the name belongs to a path: `start\run.cmd`
+    INTERNAL_PATH, // the command takes a path, so `\` starts it: `cd\temp`
+    INTERNAL_ECHO,
+    INTERNAL_STATEMENT, // it has a rule of its own outside a FOR /F command
+} InternalCommand;
+
+static InternalCommand internal_command(const char *word) {
+    static const struct {
+        const char *name;
+        InternalCommand kind;
+    } commands[] = {
+        {"assoc", INTERNAL},          {"break", INTERNAL},
+        {"call", INTERNAL_STATEMENT}, {"cd", INTERNAL_PATH},
+        {"chdir", INTERNAL_PATH},     {"cls", INTERNAL},
+        {"color", INTERNAL},          {"copy", INTERNAL_PATH},
+        {"date", INTERNAL},           {"del", INTERNAL_PATH},
+        {"dir", INTERNAL_PATH},       {"dpath", INTERNAL},
+        {"echo", INTERNAL_ECHO},      {"endlocal", INTERNAL},
+        {"erase", INTERNAL_PATH},     {"exit", INTERNAL},
+        {"for", INTERNAL_STATEMENT},  {"ftype", INTERNAL},
+        {"goto", INTERNAL_STATEMENT}, {"if", INTERNAL_STATEMENT},
+        {"keys", INTERNAL},           {"md", INTERNAL_PATH},
+        {"mkdir", INTERNAL_PATH},     {"mklink", INTERNAL_PATH},
+        {"move", INTERNAL_PATH},      {"path", INTERNAL},
+        {"pause", INTERNAL},          {"popd", INTERNAL},
+        {"prompt", INTERNAL},         {"pushd", INTERNAL_PATH},
+        {"rd", INTERNAL_PATH},        {"rem", INTERNAL_STATEMENT},
+        {"ren", INTERNAL_PATH},       {"rename", INTERNAL_PATH},
+        {"rmdir", INTERNAL_PATH},     {"set", INTERNAL_STATEMENT},
+        {"setlocal", INTERNAL},       {"shift", INTERNAL},
+        {"start", INTERNAL},          {"time", INTERNAL},
+        {"title", INTERNAL},          {"type", INTERNAL_PATH},
+        {"ver", INTERNAL},            {"verify", INTERNAL},
+        {"vol", INTERNAL},
+    };
+    for (size_t i = 0; i < sizeof(commands) / sizeof(commands[0]); i++) {
+        if (strcmp(word, commands[i].name) == 0)
+            return commands[i].kind;
+    }
+    return NOT_INTERNAL;
+}
+
+// A sign that ends the name of an internal command. The standard separators do
+// it too, and end every other name as well, so they need no token.
+static bool is_name_sign(int32_t c) {
+    switch (c) {
+    case '.':
+    case ':':
+    case '/':
+    case '\\':
+    case '+':
+    case '(':
+    case '[':
+    case ']':
+        return true;
+    default:
+        return false;
+    }
+}
+
+// The lookahead is a dot. True when the rest of the word is the extension of a
+// program, as in `echo.exe` and `time.exe/t`: cmd looks for such a file before
+// it takes the word for the internal command.
+static bool at_program_extension(TSLexer *lexer) {
+    static const char *const extensions[] = {"exe", "com", "bat", "cmd"};
+    char ext[4] = {0};
+    lexer->advance(lexer, false);
+    for (int i = 0; i < 3; i++) {
+        if (!is_ascii_letter(lexer->lookahead))
+            return false;
+        ext[i] = (char)(lexer->lookahead | 0x20);
+        lexer->advance(lexer, false);
+    }
+    bool known = false;
+    for (size_t i = 0; i < 4; i++)
+        known = known || strcmp(ext, extensions[i]) == 0;
+    if (!known)
+        return false;
+    switch (lexer->eof(lexer) ? 0 : lexer->lookahead) {
+    case 0:
+    case ' ':
+    case '\t':
+    case '\r':
+    case '\n':
+    case '&':
+    case '|':
+    case '<':
+    case '>':
+    case '(':
+    case ')':
+    case '^':
+    case '%':
+    case '!':
+    case ',':
+    case ';':
+    case '=':
+    case '/':
+    case '+':
+    case '[':
+    case ']':
+    case '\'':
+    case '`':
+        return true;
+    default:
+        return false;
+    }
+}
+
+// A character of plain text in a command name.
+static bool is_plain_name_char(int32_t c) {
+    switch (c) {
+    case ' ':
+    case '\t':
+    case '\r':
+    case '\n':
+    case '&':
+    case '|':
+    case '<':
+    case '>':
+    case '(':
+    case ')':
+    case '^':
+    case '"':
+    case '%':
+    case '!':
+    case ',':
+    case ';':
+    case '=':
+        return false;
+    default:
+        return true;
+    }
+}
+
+// The first character of a command name that is plain text. An at sign before a
+// command is the quiet operator.
+static bool is_plain_name_start(int32_t c) {
+    return is_plain_name_char(c) && c != '@' && c != '.' && c != ':' &&
+           c != '/' && c != '\\' && c != '[' && c != ']';
+}
+
+// The lookahead is in a plain name that is no keyword and no internal command.
+// The internal lexer ends such a word at `/`, `:`, `[` and `]`, to find the
+// keyword in `set/a`. This token reads it to its end. The internal lexer has
+// tokens of its own for a word without a sign, and for `tool.exe` and `bin\x`.
+static bool scan_program_name(TSLexer *lexer, const bool *valid_symbols) {
+    if (!valid_symbols[PROGRAM_NAME])
+        return false;
+    bool has_sign = false;
+    while (!lexer->eof(lexer) && is_plain_name_char(lexer->lookahead)) {
+        int32_t c = lexer->lookahead;
+        if (!has_sign && (c == '.' || c == '\\'))
+            return false;
+        has_sign = has_sign || c == '/' || c == ':' || c == '[' || c == ']';
+        lexer->advance(lexer, false);
+    }
+    lexer->mark_end(lexer);
+    lexer->result_symbol = PROGRAM_NAME;
+    return has_sign;
+}
+
+// The token for the keyword of a statement before a sign that is no end of the
+// word token, or ERROR_SENTINEL.
+static enum TokenType statement_name(const char *word, int32_t next) {
+    if (next == '.' || next == '\\' || next == '+') {
+        if (strcmp(word, "goto") == 0)
+            return GOTO_NAME;
+        if (strcmp(word, "call") == 0)
+            return CALL_NAME;
+        if (strcmp(word, "set") == 0)
+            return SET_COMMAND_NAME;
+    }
+    return ERROR_SENTINEL;
+}
+
+// The lookahead is the first character of a command. Match REM, the name of an
+// internal command that a sign ends, and the name of a program with a sign.
+// Every other name is left to the grammar.
+static bool scan_command_word(const Scanner *s, TSLexer *lexer,
+                              const bool *valid_symbols) {
+    char word[sizeof("setlocal")];
+    size_t length = 0;
+    while (length < sizeof(word) - 1 && is_ascii_letter(lexer->lookahead)) {
+        word[length++] = (char)(lexer->lookahead | 0x20);
+        lexer->advance(lexer, false);
+    }
+    word[length] = '\0';
+    int32_t next = lexer->eof(lexer) ? 0 : lexer->lookahead;
+    if (valid_symbols[REM] && strcmp(word, "rem") == 0 &&
+        (next == 0 || is_rem_boundary(next))) {
+        lexer->mark_end(lexer);
+        lexer->result_symbol = REM;
+        return true;
+    }
+    InternalCommand kind =
+        is_name_sign(next) ? internal_command(word) : NOT_INTERNAL;
+    if (kind == NOT_INTERNAL)
+        return scan_program_name(lexer, valid_symbols);
+    enum TokenType symbol = INTERNAL_NAME;
+    if (kind == INTERNAL_STATEMENT && s->fq_quote == 0)
+        symbol = statement_name(word, next);
+    if (!valid_symbols[symbol] || (kind == INTERNAL && next == '\\'))
+        return false;
+    lexer->mark_end(lexer);
+    if (next == '.' && at_program_extension(lexer))
+        return false;
+    if (kind == INTERNAL_ECHO) {
+        symbol = ECHO_NAME;
+        // ECHO prints its help for `/?`, with or without a blank before it.
+        if (next == '/') {
+            lexer->advance(lexer, false);
+            if (lexer->lookahead == '?')
+                symbol = INTERNAL_NAME;
+        }
+    }
+    lexer->result_symbol = symbol;
+    return true;
+}
+
 enum { FQ_TOKEN = 1, FQ_DECLINE = 0, FQ_FAIL = -1 };
 static bool fq_is_blank(int32_t c) { return c == ' ' || c == '\t'; }
 
@@ -1048,58 +1420,150 @@ static bool fq_closes(TSLexer *lexer) {
     return lexer->lookahead == ')';
 }
 
-// The lookahead is the character after the opening quote `q`. True when the
-// set ends with `q` and a parenthesis, with only blanks and line breaks
-// between them, and gives in `*close` how many characters follow the opening
-// quote before that closing quote. The command stays on the line of its
-// opening quote; its closing quote may be the last thing on that line.
-static bool fq_verify_set(TSLexer *lexer, int32_t q, uint32_t *close) {
-    bool in_string = false;
-    int32_t last = 0;
-    uint32_t last_at = 0;
-    uint32_t at = 0;
-    while (!lexer->eof(lexer)) {
+// Read a line break. A carriage return without a line feed is no line break.
+static bool fq_read_break(TSLexer *lexer) {
+    if (lexer->lookahead == '\r')
+        lexer->advance(lexer, false);
+    if (lexer->lookahead != '\n')
+        return false;
+    lexer->advance(lexer, false);
+    return true;
+}
+
+// cmd reads at most this many characters of a command line.
+#define FQ_SET_MAX 8191
+
+// How far the text of a set was read, and what a parenthesis would end there.
+typedef struct {
+    bool in_string;
+    bool at_quote; // the last character that is no blank is the quote
+    bool closed;   // a parenthesis ended the set
+    bool failed;   // a parenthesis stood where no quote ends the command
+    uint32_t quote_row;
+    uint32_t quote_col;
+    uint32_t dq_row; // the last double quote, escaped or not
+    uint32_t dq_col;
+} FqReading;
+
+// The end of a set, as the reading found it.
+static bool fq_accept(Scanner *s, const FqReading *r, int32_t q) {
+    if (!r->closed)
+        return false;
+    s->fq_quote = (uint8_t)q;
+    s->fq_col = r->quote_col;
+    s->fq_rows = (uint16_t)r->quote_row;
+    s->dq_col = r->dq_col;
+    s->dq_rows = (uint16_t)(r->quote_row - r->dq_row);
+    s->fq_flags = FQ_FIRST;
+    return true;
+}
+
+// The lookahead is the character after the opening quote. True when the set
+// ends with the same quote and a parenthesis, with only blanks and line breaks
+// between them. The place of that closing quote goes into the scanner state.
+// cmd joins the lines of a set, so a line break between the quotes is a blank.
+// A double quote protects the text up to the end of its line only.
+//
+// cmd expands `%name%` before it looks at quotes and parentheses, so the ones
+// in `%x:"=%` do not count. Whether a percent sign starts such a reference is
+// known at the next one, or at the end of the line. Up to there the text is
+// read as if it does not, and `before` keeps the reading to return to.
+static bool fq_verify_set(Scanner *s, TSLexer *lexer, int32_t q) {
+    FqReading r = {0};
+    FqReading before = {0};
+    bool in_reference = false;
+    uint32_t row = 0;
+    uint32_t col = lexer->get_column(lexer);
+    for (uint32_t n = 0; n < FQ_SET_MAX && !lexer->eof(lexer); n++) {
         int32_t c = lexer->lookahead;
         if (fq_is_break(c)) {
-            if (in_string || last != q)
+            in_reference = false;
+            if (r.closed || r.failed)
+                break;
+            if (!fq_read_break(lexer))
                 return false;
-            *close = last_at;
-            return fq_closes(lexer);
-        }
-        if (in_string) {
-            if (c == '"')
-                in_string = false;
-            lexer->advance(lexer, false);
-            at++;
-            last = c;
-            last_at = at - 1;
+            r.in_string = false;
+            row++;
+            col = 0;
             continue;
         }
-        if (fq_is_blank(c)) {
+        if (c == '%') {
             lexer->advance(lexer, false);
-            at++;
+            col++;
+            if (in_reference) {
+                in_reference = false;
+                r = before;
+            } else {
+                int32_t next = lexer->lookahead;
+                in_reference = next != '%' && next != '*' && next != '~' &&
+                               !(next >= '0' && next <= '9');
+                r.at_quote = false;
+                before = r;
+                if (next == '%') {
+                    lexer->advance(lexer, false);
+                    col++;
+                }
+            }
             continue;
         }
-        if (c == ')') {
-            *close = last_at;
-            return last == q;
-        }
-        if (c == '"')
-            in_string = true;
-        uint32_t start = at;
-        if (c == '^') {
+        if (r.closed || r.failed) {
+            // Only the end of the reference can take the parenthesis back.
             lexer->advance(lexer, false);
-            at++;
-            if (lexer->eof(lexer) || fq_is_break(lexer->lookahead))
-                return false;
-            c = 'x';
+            col++;
+            continue;
         }
-        last = c;
-        last_at = start;
+        if (!r.in_string && c == ')') {
+            r.closed = r.at_quote;
+            r.failed = !r.at_quote;
+            if (!in_reference)
+                break;
+            lexer->advance(lexer, false);
+            col++;
+            continue;
+        }
+        if (!r.in_string && c == '^') {
+            lexer->advance(lexer, false);
+            col++;
+            r.at_quote = false;
+            if (lexer->lookahead == '%')
+                continue;
+            if (fq_is_break(lexer->lookahead)) {
+                // A caret takes the line break away. A second one right after
+                // it would be a line feed in the text of the command.
+                if (!fq_read_break(lexer) || fq_is_break(lexer->lookahead))
+                    return false;
+                in_reference = false;
+                row++;
+                col = 0;
+                // The closing quote may be the first character of its line.
+                if (lexer->lookahead == q || lexer->lookahead == '%' ||
+                    fq_is_blank(lexer->lookahead))
+                    continue;
+            }
+            if (lexer->eof(lexer))
+                return false;
+            if (lexer->lookahead == '"') {
+                r.dq_row = row;
+                r.dq_col = col;
+            }
+            lexer->advance(lexer, false);
+            col++;
+            continue;
+        }
+        if (c == '"') {
+            r.in_string = !r.in_string;
+            r.dq_row = row;
+            r.dq_col = col;
+        }
+        if (!fq_is_blank(c) || r.in_string) {
+            r.at_quote = c == q && !r.in_string;
+            r.quote_row = row;
+            r.quote_col = col;
+        }
         lexer->advance(lexer, false);
-        at++;
+        col++;
     }
-    return false;
+    return fq_accept(s, &r, q);
 }
 
 // The lookahead is a double quote that opens the whole set.
@@ -1133,9 +1597,10 @@ static int scan_for_f_mark(Scanner *s, TSLexer *lexer,
            lexer->lookahead == ',' || lexer->lookahead == ';' ||
            lexer->lookahead == '=')
         lexer->advance(lexer, false);
-    // The options are one word: quoted, or with caret-escaped blanks. A word
-    // that equals USEBACKQ in any case selects the backquote forms.
-    static const char word[] = "usebackq";
+    // The options are one word: quoted, or with caret-escaped blanks. USEBACKQ
+    // in any case selects the backquote forms. cmd compares the first seven
+    // letters, and takes the next option right after them.
+    static const char word[] = "useback";
     bool quoted = lexer->lookahead == '"';
     if (quoted)
         lexer->advance(lexer, false);
@@ -1154,23 +1619,47 @@ static int scan_for_f_mark(Scanner *s, TSLexer *lexer,
                 break;
         }
         lexer->advance(lexer, false);
-        if (c == ' ' || c == '\t') {
-            if (position == 8)
-                found = true;
+        if (c == ' ' || c == '\t')
             position = 0;
-        } else if (position >= 0 && position < 8 &&
-                   (c | 0x20) == word[position]) {
+        else if (position >= 0 && (c | 0x20) == word[position])
             position++;
-        } else {
+        else
             position = -1;
+        if (position == 7) {
+            found = true;
+            break;
         }
     }
-    if (position == 8)
-        found = true;
     enum TokenType symbol = found ? FOR_F_BACKQ : FOR_F_PLAIN;
     if (!valid_symbols[symbol])
         return FQ_FAIL;
     lexer->result_symbol = symbol;
+    return FQ_TOKEN;
+}
+
+// A caret at the start of a FOR /F set. Before a sigil it escapes the first
+// character of the expansion. Before a line break it takes that break away, so
+// the quoted form may still follow. The caret and the break get a token of
+// their own there, and the quote starts the next one. Any other caret is an
+// ordinary escape.
+static int fq_set_caret(TSLexer *lexer, const bool *valid_symbols) {
+    lexer->advance(lexer, false);
+    bool broke = fq_is_break(lexer->lookahead);
+    if (broke && !fq_read_break(lexer))
+        return FQ_FAIL;
+    lexer->mark_end(lexer);
+    if (lexer->lookahead == '%' || lexer->lookahead == '!') {
+        lexer->result_symbol = CARET_ESCAPE;
+        return valid_symbols[CARET_ESCAPE] ? FQ_TOKEN : FQ_FAIL;
+    }
+    if (!broke)
+        return FQ_FAIL;
+    while (fq_is_blank(lexer->lookahead) || fq_is_break(lexer->lookahead))
+        lexer->advance(lexer, false);
+    int32_t c = lexer->lookahead;
+    if (c != '\'' && c != '`' && c != '"')
+        return FQ_FAIL;
+    lexer->result_symbol = FQ_BREAK;
     return FQ_TOKEN;
 }
 
@@ -1185,6 +1674,8 @@ static int scan_fq_set_start(Scanner *s, TSLexer *lexer,
         lexer->advance(lexer, true);
     }
     int32_t c = lexer->lookahead;
+    if (c == '^')
+        return fq_set_caret(lexer, valid_symbols);
     if (c == '\'' || c == '`') {
         enum TokenType symbol;
         if (c == '\'' && valid_symbols[FQ_OPEN_SQ])
@@ -1197,12 +1688,8 @@ static int scan_fq_set_start(Scanner *s, TSLexer *lexer,
             return broke ? FQ_FAIL : FQ_DECLINE;
         lexer->advance(lexer, false);
         lexer->mark_end(lexer);
-        uint32_t base = lexer->get_column(lexer);
-        uint32_t close = 0;
-        if (!fq_verify_set(lexer, c, &close))
+        if (!fq_verify_set(s, lexer, c))
             return FQ_FAIL;
-        s->fq_quote = (uint8_t)c;
-        s->fq_col = base + close;
         lexer->result_symbol = symbol;
         return FQ_TOKEN;
     }
@@ -1244,15 +1731,35 @@ static bool fq_word_stop(int32_t c) {
 // The lookahead is the quote that ends the command. Any other quote of the
 // same kind is an ordinary character of its word.
 static bool fq_at_close(const Scanner *s, TSLexer *lexer) {
-    return lexer->lookahead == s->fq_quote &&
+    return s->fq_rows == 0 && lexer->lookahead == s->fq_quote &&
            lexer->get_column(lexer) == s->fq_col;
 }
 
+// True when the inner command line reads the lookahead between quotes. A
+// `"..."` string outside the lookahead does not count, since it holds a pair.
+// When the last quote was taken off, a quote is missing after it.
+static bool fq_in_quotes(const Scanner *s, TSLexer *lexer) {
+    bool quoted = (s->fq_flags & FQ_QUOTED) != 0;
+    if ((s->fq_flags & FQ_STRIPPED) == 0)
+        return quoted;
+    bool past_last = s->fq_rows < s->dq_rows ||
+                     (s->fq_rows == s->dq_rows &&
+                      lexer->get_column(lexer) > s->dq_col);
+    return quoted != past_last;
+}
+
+static bool is_standard_separator(int32_t c) {
+    return c == ',' || c == ';' || c == '=';
+}
+
 // Text of a word. `has` is true when its first character was read and marked.
-static int fq_text(Scanner *s, TSLexer *lexer, bool has) {
+// The name of a command also ends at a standard separator.
+static int fq_text(Scanner *s, TSLexer *lexer, const bool *v, bool has) {
+    enum TokenType symbol = v[FQ_NAME_TEXT] ? FQ_NAME_TEXT : FQ_TEXT;
     for (;;) {
         int32_t c = lexer->lookahead;
-        if (lexer->eof(lexer) || fq_word_stop(c) || fq_at_close(s, lexer))
+        if (lexer->eof(lexer) || fq_word_stop(c) || fq_at_close(s, lexer) ||
+            (symbol == FQ_NAME_TEXT && has && is_standard_separator(c)))
             break;
         lexer->advance(lexer, false);
         lexer->mark_end(lexer);
@@ -1260,17 +1767,54 @@ static int fq_text(Scanner *s, TSLexer *lexer, bool has) {
     }
     if (!has)
         return FQ_DECLINE;
-    lexer->result_symbol = FQ_TEXT;
+    lexer->result_symbol = symbol;
     return FQ_TOKEN;
 }
 
-// A caret in the command: an escaped operator, or an ordinary escape.
-static int fq_caret(Scanner *s, TSLexer *lexer, const bool *v, bool skipped) {
-    (void)s;
+// A line break of the set, with the caret before it if there is one.
+static int fq_break(Scanner *s, TSLexer *lexer) {
+    if (!fq_read_break(lexer) || s->fq_rows == 0)
+        return FQ_FAIL;
+    lexer->mark_end(lexer);
+    s->fq_rows--;
+    s->fq_flags |= FQ_BROKE;
+    lexer->result_symbol = FQ_BREAK;
+    return FQ_TOKEN;
+}
+
+// The join of two fragments, in a name or in another word.
+static int fq_concat(TSLexer *lexer, const bool *v) {
+    lexer->result_symbol = v[FQ_NAME_CONCAT] ? FQ_NAME_CONCAT : FQ_CONCAT;
+    return FQ_TOKEN;
+}
+
+// A caret in the command: an escaped operator, an ordinary escape, or the end
+// of a line. cmd takes that caret and its line break away and reads the next
+// character as text. Between two words this is a break like any other. Inside a
+// word the token keeps the character, as `escape_sequence` does outside a set,
+// except a sigil, which starts an expansion.
+static int fq_caret(Scanner *s, TSLexer *lexer, const bool *v, bool skipped,
+                    bool inside) {
+    bool joined = (v[FQ_CONCAT] || v[FQ_NAME_CONCAT]) && !skipped;
+    bool first = v[FQ_NAME_TEXT] && (s->fq_flags & FQ_FIRST) != 0;
     lexer->mark_end(lexer);
     lexer->advance(lexer, false);
+    bool broke = fq_is_break(lexer->lookahead);
+    if (broke) {
+        if (s->fq_rows == 0 || !fq_read_break(lexer))
+            return FQ_FAIL;
+        s->fq_rows--;
+    }
     int32_t c = lexer->lookahead;
-    if (c == '|' || c == '&' || c == '>' || c == '<') {
+    bool at_operator = c == '|' || c == '&' || c == '>' || c == '<';
+    if (broke && (fq_is_blank(c) || fq_is_break(c) || fq_at_close(s, lexer) ||
+                  (!joined && !inside && !at_operator))) {
+        lexer->mark_end(lexer);
+        s->fq_flags |= FQ_BROKE;
+        lexer->result_symbol = FQ_BREAK;
+        return FQ_TOKEN;
+    }
+    if (at_operator && !fq_in_quotes(s, lexer)) {
         lexer->advance(lexer, false);
         lexer->mark_end(lexer);
         bool again = false; // a second caret and character follow
@@ -1310,39 +1854,105 @@ static int fq_caret(Scanner *s, TSLexer *lexer, const bool *v, bool skipped) {
         lexer->result_symbol = FQ_REDIR_OP;
         return FQ_TOKEN;
     }
-    if (v[FQ_CONCAT] && !skipped) {
-        lexer->result_symbol = FQ_CONCAT;
-        return FQ_TOKEN;
+    if (joined) {
+        // The join comes first, and the line break is read again after it.
+        if (broke) {
+            s->fq_rows++;
+            s->fq_flags |= FQ_INSIDE;
+        }
+        return fq_concat(lexer, v);
     }
-    if ((c == '%' || c == '!') && v[CARET_ESCAPE]) {
+    if (c == '%' || c == '!') {
+        if (!v[CARET_ESCAPE])
+            return FQ_FAIL;
         lexer->mark_end(lexer);
         lexer->result_symbol = CARET_ESCAPE;
         return FQ_TOKEN;
     }
-    return FQ_FAIL;
+    if (!v[FQ_ESCAPE] || lexer->eof(lexer))
+        return FQ_FAIL;
+    if (c == '"') {
+        // The inner command line reads a quote.
+        if (!first)
+            s->fq_flags ^= FQ_QUOTED;
+        else if (s->fq_rows != s->dq_rows ||
+                 lexer->get_column(lexer) != s->dq_col)
+            s->fq_flags |= FQ_STRIPPED;
+    } else if (c == '^' && !broke) {
+        // `^^^|` leaves `^|` and `^^^^` leaves `^^`: the inner command line
+        // reads the bar and the second caret as text.
+        lexer->advance(lexer, false);
+        if (lexer->lookahead != '^')
+            return FQ_FAIL;
+        lexer->advance(lexer, false);
+        c = lexer->lookahead;
+        if (c != '|' && c != '&' && c != '<' && c != '>' && c != '^')
+            return FQ_FAIL;
+    } else if (!broke && !at_operator) {
+        return FQ_FAIL;
+    }
+    lexer->advance(lexer, false);
+    lexer->mark_end(lexer);
+    lexer->result_symbol = FQ_ESCAPE;
+    return FQ_TOKEN;
+}
+
+// The lookahead is a digit. True when an escaped redirection follows it.
+static bool fq_at_descriptor(TSLexer *lexer) {
+    lexer->advance(lexer, false);
+    if (lexer->lookahead != '^')
+        return false;
+    lexer->advance(lexer, false);
+    return lexer->lookahead == '<' || lexer->lookahead == '>';
 }
 
 // The tokens of the command between the quotes of a FOR /F set.
 static int scan_fq_command(Scanner *s, TSLexer *lexer, const bool *v) {
-    bool skipped = false;
+    // A line break ends a word like a blank does. The internal lexer may have
+    // read a token after it, which the flag does not show.
+    bool skipped =
+        (s->fq_flags & FQ_SPLIT) != 0 ||
+        ((s->fq_flags & FQ_BROKE) != 0 && lexer->get_column(lexer) == 0);
+    bool inside = (s->fq_flags & FQ_INSIDE) != 0;
+    s->fq_flags &= (uint8_t)~(FQ_BROKE | FQ_SPLIT | FQ_INSIDE);
     int32_t c = lexer->lookahead;
     if (fq_is_blank(c)) {
         skip_ws(lexer);
         skipped = true;
         c = lexer->lookahead;
     }
-    if (lexer->eof(lexer) || c == '\r' || c == '\n')
+    if (lexer->eof(lexer))
         return FQ_DECLINE;
-    if (c == '^')
-        return fq_caret(s, lexer, v, skipped);
+    if (fq_is_break(c))
+        return fq_break(s, lexer);
+    if (c == '^') {
+        int r = fq_caret(s, lexer, v, skipped, inside);
+        if (lexer->result_symbol != FQ_BREAK)
+            s->fq_flags &= (uint8_t)~FQ_FIRST;
+        return r;
+    }
+    // An at sign before a command is the quiet operator.
+    if (c == '@' && v[INTERNAL_NAME])
+        return FQ_FAIL;
+    s->fq_flags &= (uint8_t)~FQ_FIRST;
+    bool digit = c >= '0' && c <= '9' && !fq_in_quotes(s, lexer);
     bool at_close = fq_at_close(s, lexer);
-    if (v[FQ_CONCAT] && !skipped) {
+    if ((v[FQ_CONCAT] || v[FQ_NAME_CONCAT]) && !skipped) {
         bool boundary = c == '&' || c == '|' || c == '<' || c == '>' ||
-                        c == ')' || at_close;
+                        c == ')' || at_close ||
+                        (v[FQ_NAME_CONCAT] && is_standard_separator(c));
         if (!boundary) {
             lexer->mark_end(lexer);
-            lexer->result_symbol = FQ_CONCAT;
-            return FQ_TOKEN;
+            // A digit after an escape is text. After any other fragment it is
+            // the descriptor of an escaped redirection, as outside a set. An
+            // empty break ends the word before it.
+            if (digit && v[FQ_REDIR_SOURCE] && !v[ESCAPED_REDIRECT_DIGIT] &&
+                fq_at_descriptor(lexer)) {
+                s->fq_flags |= FQ_SPLIT;
+                lexer->result_symbol = FQ_BREAK;
+                return FQ_TOKEN;
+            }
+            return fq_concat(lexer, v);
         }
     }
     if (at_close) {
@@ -1350,31 +1960,40 @@ static int scan_fq_command(Scanner *s, TSLexer *lexer, const bool *v) {
             return FQ_FAIL;
         lexer->advance(lexer, false);
         lexer->mark_end(lexer);
-        s->fq_quote = 0;
-        s->fq_col = 0;
+        fq_clear(s);
         lexer->result_symbol = FQ_CLOSE;
         return FQ_TOKEN;
     }
-    if (v[FQ_REDIR_SOURCE] && c >= '0' && c <= '9') {
+    if (digit && (v[FQ_REDIR_SOURCE] || v[ESCAPED_REDIRECT_DIGIT])) {
+        // Right after an escape or the sign of ECHO the digit is text.
+        bool literal = v[ESCAPED_REDIRECT_DIGIT] && !skipped;
         lexer->advance(lexer, false);
         lexer->mark_end(lexer);
         if (lexer->lookahead == '^') {
             lexer->advance(lexer, false);
             if (lexer->lookahead == '<' || lexer->lookahead == '>') {
-                lexer->result_symbol = FQ_REDIR_SOURCE;
+                lexer->result_symbol =
+                    literal ? ESCAPED_REDIRECT_DIGIT : FQ_REDIR_SOURCE;
                 return FQ_TOKEN;
             }
-            if (!v[FQ_TEXT])
+            if (!v[FQ_TEXT] && !v[FQ_NAME_TEXT])
                 return FQ_FAIL;
-            lexer->result_symbol = FQ_TEXT;
+            lexer->result_symbol = v[FQ_NAME_TEXT] ? FQ_NAME_TEXT : FQ_TEXT;
             return FQ_TOKEN;
         }
-        if (!v[FQ_TEXT])
+        if (!v[FQ_TEXT] && !v[FQ_NAME_TEXT])
             return FQ_FAIL;
-        return fq_text(s, lexer, true);
+        return fq_text(s, lexer, v, true);
     }
-    if (v[FQ_TEXT])
-        return fq_text(s, lexer, false);
+    if (v[INTERNAL_NAME] && is_ascii_letter(c)) {
+        if (scan_command_word(s, lexer, v))
+            return FQ_TOKEN;
+        // An ordinary name. The letters read so far start it.
+        lexer->mark_end(lexer);
+        return fq_text(s, lexer, v, true);
+    }
+    if (v[FQ_TEXT] || v[FQ_NAME_TEXT])
+        return fq_text(s, lexer, v, false);
     return FQ_DECLINE;
 }
 
@@ -1386,11 +2005,12 @@ static int scan_fq_literal(Scanner *s, TSLexer *lexer, const bool *v) {
             return FQ_FAIL;
         lexer->advance(lexer, false);
         lexer->mark_end(lexer);
-        s->fq_quote = 0;
-        s->fq_col = 0;
+        fq_clear(s);
         lexer->result_symbol = FQ_CLOSE;
         return FQ_TOKEN;
     }
+    if (fq_is_break(lexer->lookahead))
+        return fq_break(s, lexer);
     for (;;) {
         int32_t c = lexer->lookahead;
         if (lexer->eof(lexer) || c == '\r' || c == '\n' || c == '%' ||
@@ -1404,35 +2024,6 @@ static int scan_fq_literal(Scanner *s, TSLexer *lexer, const bool *v) {
         return FQ_DECLINE;
     lexer->result_symbol = FQ_LITERAL_TEXT;
     return FQ_TOKEN;
-}
-
-// cmd recognizes REM at an internal-command separator. Other punctuation, such
-// as the hyphen in `rem-foo`, continues the command name.
-static bool is_rem_boundary(int32_t c) {
-    switch (c) {
-    case ' ':
-    case '\t':
-    case '\r':
-    case '\n':
-    case '&':
-    case '|':
-    case '<':
-    case '>':
-    case '(':
-    case ')':
-    case ':':
-    case '.':
-    case ',':
-    case '/':
-    case ';':
-    case '=':
-    case '[':
-    case ']':
-    case '\\':
-        return true;
-    default:
-        return false;
-    }
 }
 
 static void skip_ws(TSLexer *lexer) {
@@ -1523,9 +2114,14 @@ static bool is_call_label_start(int32_t c) {
     }
 }
 
+// The name of a GOTO or CALL target ends at a blank, a separator, `:` and `+`.
+static bool is_label_name_boundary(const Scanner *s, int32_t c) {
+    return is_argument_concat_boundary(s, c) || c == ',' || c == ';' ||
+           c == ':' || c == '+';
+}
+
 static bool is_label_name_start(int32_t c) {
     switch (c) {
-    case 0:
     case ' ':
     case '\t':
     case '\r':
@@ -1545,29 +2141,6 @@ static bool is_label_name_start(int32_t c) {
     default:
         return true;
     }
-}
-
-// Match `rem` (any case) followed by a word boundary. Leading whitespace is
-// assumed already skipped.
-static bool scan_rem(TSLexer *lexer) {
-    int32_t c = lexer->lookahead;
-    if (c != 'r' && c != 'R')
-        return false;
-    lexer->advance(lexer, false);
-    c = lexer->lookahead;
-    if (c != 'e' && c != 'E')
-        return false;
-    lexer->advance(lexer, false);
-    c = lexer->lookahead;
-    if (c != 'm' && c != 'M')
-        return false;
-    lexer->advance(lexer, false);
-    lexer->mark_end(lexer);
-    if (lexer->eof(lexer) || is_rem_boundary(lexer->lookahead)) {
-        lexer->result_symbol = REM;
-        return true;
-    }
-    return false;
 }
 
 // Reject a keyword before emitting it when another operand fragment follows.
@@ -1640,10 +2213,6 @@ static bool scan_empty_or_block_open(Scanner *s, TSLexer *lexer,
 }
 
 
-static bool is_ascii_letter(int32_t c) {
-    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
-}
-
 typedef enum {
     JUMP_SEGMENT_START,
     JUMP_SEGMENT_WORD,
@@ -1658,7 +2227,7 @@ static JumpSegment classify_jump_word(const char *word, size_t length,
     bool separator = next == ' ' || next == '\t' || next == ',' ||
                      next == ';' || next == '=';
     if (length == 4 && memcmp(word, "goto", 4) == 0 &&
-        (separator || next == ':'))
+        (separator || next == ':' || next == '+'))
         return JUMP_SEGMENT_GOTO;
     if (length == 4 && memcmp(word, "exit", 4) == 0 &&
         (separator || next == '/' || next == '&' || next == '\r' ||
@@ -1793,8 +2362,7 @@ static void reset_line_state(Scanner *s) {
     s->delayed_literal = false;
     s->delayed_literal_seen = false;
     // A set that was left open by an error does not carry into the next line.
-    s->fq_quote = 0;
-    s->fq_col = 0;
+    fq_clear(s);
     s->plan_n = 0;
     s->plan_i = 0;
 }
@@ -1836,10 +2404,10 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
         lexer->lookahead == '\n') {
         s->delayed_literal = false;
         s->delayed_literal_seen = false;
-        // The command of a FOR /F set stays on one line, so a quote still
-        // open at the line end belongs to a set that failed to parse.
-        s->fq_quote = 0;
-        s->fq_col = 0;
+        // A quote still open past its last line belongs to a set that failed
+        // to parse.
+        if (s->fq_rows == 0)
+            fq_clear(s);
     }
 
     if (s->body_boundaries > 0 && !lexer->eof(lexer) &&
@@ -1885,8 +2453,9 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
         int r = FQ_DECLINE;
         if (valid_symbols[FQ_LITERAL_TEXT])
             r = scan_fq_literal(s, lexer, valid_symbols);
-        else if (valid_symbols[FQ_TEXT] || valid_symbols[FQ_CLOSE] ||
-                 valid_symbols[FQ_CONCAT] || valid_symbols[FQ_REDIR_OP] ||
+        else if (valid_symbols[FQ_TEXT] || valid_symbols[FQ_NAME_TEXT] ||
+                 valid_symbols[FQ_CLOSE] || valid_symbols[FQ_CONCAT] ||
+                 valid_symbols[FQ_NAME_CONCAT] || valid_symbols[FQ_REDIR_OP] ||
                  valid_symbols[FQ_DUP_OP])
             r = scan_fq_command(s, lexer, valid_symbols);
         if (r != FQ_DECLINE)
@@ -1900,6 +2469,7 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
     // Leading horizontal space is skipped by every token that can start a
     // top-level line, so skipping it here keeps the later checks unchanged.
     if (valid_symbols[LINE_MARK]) {
+        fq_clear(s);
         skip_ws(lexer);
         if (!lexer->eof(lexer) && lexer->lookahead == ':' && s->in_region) {
             lexer->mark_end(lexer);
@@ -1926,14 +2496,8 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
 
     if (s->delayed_literal && valid_symbols[DELAYED_LITERAL] &&
         lexer->lookahead == '!') {
-        if (valid_symbols[REDIRECT_CONCAT] || valid_symbols[STANDARD_CONCAT] ||
-            valid_symbols[CONCAT]) {
-            lexer->result_symbol =
-                valid_symbols[REDIRECT_CONCAT]   ? REDIRECT_CONCAT
-                : valid_symbols[STANDARD_CONCAT] ? STANDARD_CONCAT
-                                                 : CONCAT;
+        if (concat_symbol(valid_symbols, &lexer->result_symbol))
             return true;
-        }
         lexer->advance(lexer, false);
         lexer->mark_end(lexer);
         s->delayed_literal = false;
@@ -1967,14 +2531,19 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
             }
             lexer->advance(lexer, false);
         }
-        lexer->mark_end(lexer);
         while (lexer->lookahead == ' ' || lexer->lookahead == '\t')
             lexer->advance(lexer, false);
         if (lexer->lookahead == '\r')
             lexer->advance(lexer, false);
-        if (lexer->lookahead != '\n')
+        bool at_break = lexer->lookahead == '\n';
+        if (!at_break && !valid_symbols[REF_START])
             return false;
-        lexer->result_symbol = MACRO_NEWLINE_VARIABLE;
+        PlanBuf plan = {0};
+        plan_push(&plan, REF_DELIM, 1);
+        plan_push(&plan, REF_NAME, 2);
+        plan_push(&plan, REF_DELIM, 1);
+        plan_install(s, &plan);
+        lexer->result_symbol = at_break ? MACRO_NEWLINE_VARIABLE : REF_START;
         return true;
     }
 
@@ -2006,14 +2575,8 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
             lexer->result_symbol = ESCAPED_REDIRECT_DIGIT;
             return true;
         }
-        if (valid_symbols[REDIRECT_CONCAT] || valid_symbols[STANDARD_CONCAT] ||
-            valid_symbols[CONCAT]) {
-            lexer->result_symbol =
-                valid_symbols[REDIRECT_CONCAT]   ? REDIRECT_CONCAT
-                : valid_symbols[STANDARD_CONCAT] ? STANDARD_CONCAT
-                                                 : CONCAT;
+        if (concat_symbol(valid_symbols, &lexer->result_symbol))
             return true;
-        }
         // SET payloads repeat fragments without a CONCAT token. Continue the
         // ordinary word after its first digit, which is literal after an escape.
         // Keep later digits in that same word unless a separator intervenes.
@@ -2129,28 +2692,35 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
             return true;
         }
         if (c != '(' && c != ')' && c != '^' && c != '!' && c != '%' &&
-            c != 'r' && c != 'R' && (c < '0' || c > '9')) {
+            !is_plain_name_start(c)) {
             return false;
         }
     }
 
     // A label definition may ignore horizontal space after its colon, but only
-    // when a real name follows. Looking ahead here prevents the higher-precedence
-    // label rule from consuming a whitespace-only colon line and recovering a
-    // missing name instead of using the colon-comment rule.
-    if (valid_symbols[LABEL_LEADING_SPACE]) {
+    // when a real name follows. Looking ahead here keeps a whitespace-only colon
+    // line on the colon-comment path.
+    if (valid_symbols[LABEL_NAME]) {
         bool has_space = false;
         while (lexer->lookahead == ' ' || lexer->lookahead == '\t') {
             lexer->advance(lexer, false);
             has_space = true;
         }
-        if (has_space && !lexer->eof(lexer) &&
-            is_label_name_start(lexer->lookahead)) {
+        if (lexer->eof(lexer) || !is_label_name_start(lexer->lookahead))
+            return false;
+        if (has_space) {
             lexer->mark_end(lexer);
             lexer->result_symbol = LABEL_LEADING_SPACE;
-            return true;
+            return valid_symbols[LABEL_LEADING_SPACE];
         }
-        return false;
+        do {
+            lexer->advance(lexer, false);
+        } while (!lexer->eof(lexer) &&
+                 (is_label_name_start(lexer->lookahead) ||
+                  lexer->lookahead == '(' || lexer->lookahead == ')'));
+        lexer->mark_end(lexer);
+        lexer->result_symbol = LABEL_NAME;
+        return true;
     }
 
     // A redirect may split an unquoted SET binding name. Confirm the final gap
@@ -2172,19 +2742,13 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
     // The body-boundary check may already have skipped whitespace. Keep that
     // source boundary for every adjacency check below.
     if (!skipped_body_space && valid_symbols[REDIRECT_SOURCE] &&
-        (valid_symbols[CONCAT] || valid_symbols[STANDARD_CONCAT] ||
-         valid_symbols[REDIRECT_CONCAT]) &&
-        lexer->lookahead >= '0' && lexer->lookahead <= '9') {
+        lexer->lookahead >= '0' && lexer->lookahead <= '9' &&
+        concat_symbol(valid_symbols, &lexer->result_symbol)) {
         lexer->mark_end(lexer);
         lexer->advance(lexer, false);
         if (lexer->lookahead == '<' || lexer->lookahead == '>') {
             lexer->mark_end(lexer);
             lexer->result_symbol = REDIRECT_SOURCE;
-        } else {
-            lexer->result_symbol =
-                valid_symbols[REDIRECT_CONCAT]   ? REDIRECT_CONCAT
-                : valid_symbols[STANDARD_CONCAT] ? STANDARD_CONCAT
-                                                 : CONCAT;
         }
         return true;
     }
@@ -2202,6 +2766,47 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
         !lexer->eof(lexer) && !is_standard_word_boundary(s, lexer->lookahead)) {
         lexer->result_symbol = STANDARD_CONCAT;
         return true;
+    }
+
+    // LABEL_CONCAT: a colon or a plus sign ends the name of a target. CALL reads
+    // a quote there as an argument. cmd removes carets before it looks for the
+    // end of the name, so an escaped delimiter ends it too. No blank was skipped
+    // here, so CALL_LABEL_REST always touches the name.
+    if ((valid_symbols[LABEL_CONCAT] || valid_symbols[CALL_LABEL_REST]) &&
+        !lexer->eof(lexer)) {
+        int32_t c = lexer->lookahead;
+        bool escaped = c == '^';
+        if (escaped) {
+            lexer->mark_end(lexer);
+            lexer->advance(lexer, false);
+            c = lexer->lookahead;
+        }
+        if (c == ':' || c == '+') {
+            if (!valid_symbols[CALL_LABEL_REST])
+                return false;
+            do {
+                lexer->advance(lexer, false);
+            } while (!lexer->eof(lexer) &&
+                     is_plain_name_char(lexer->lookahead));
+            lexer->mark_end(lexer);
+            lexer->result_symbol = CALL_LABEL_REST;
+            return true;
+        }
+        if (escaped) {
+            if (c == ' ' || c == '\t' || c == ',' || c == ';' || c == '=' ||
+                !valid_symbols[LABEL_CONCAT])
+                return false;
+            lexer->result_symbol = LABEL_CONCAT;
+            return true;
+        }
+    }
+    if (valid_symbols[LABEL_CONCAT] && !lexer->eof(lexer)) {
+        int32_t c = lexer->lookahead;
+        if (!is_label_name_boundary(s, c) &&
+            (c != '"' || !valid_symbols[ARGUMENT_TEXT])) {
+            lexer->result_symbol = LABEL_CONCAT;
+            return true;
+        }
     }
 
     // CONCAT: adjacency only, no whitespace skipping.
@@ -2550,7 +3155,7 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
         return true;
     }
 
-    bool want_rem = valid_symbols[REM];
+    bool want_command_word = valid_symbols[REM] || valid_symbols[INTERNAL_NAME];
     bool want_redirect_source = valid_symbols[REDIRECT_SOURCE];
     bool want_caret = valid_symbols[CARET_ESCAPE];
     bool want_delayed = valid_symbols[DELAYED_VARIABLE];
@@ -2561,8 +3166,9 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
                       valid_symbols[BLOCK_OPEN] || valid_symbols[BLOCK_CLOSE] ||
                       valid_symbols[LPAREN] || valid_symbols[RPAREN];
     bool want_ref = valid_symbols[REF_START];
-    if (!want_rem && !want_redirect_source && !want_caret && !want_delayed &&
-        !want_text && !want_if_keyword && !want_paren && !want_ref) {
+    if (!want_command_word && !want_redirect_source && !want_caret &&
+        !want_delayed && !want_text && !want_if_keyword && !want_paren &&
+        !want_ref) {
         return false;
     }
 
@@ -2613,7 +3219,7 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
             lexer->result_symbol = REDIRECT_SOURCE;
             return true;
         }
-        return false;
+        return scan_program_name(lexer, valid_symbols);
     }
 
     // Keep a caret before `%`/`!` separate from the expansion. The caret may be
@@ -2644,11 +3250,8 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
         return false;
     }
 
-    if (want_rem && (c == 'r' || c == 'R')) {
-        if (scan_rem(lexer))
-            return true;
-        return false;
-    }
+    if (want_command_word && is_plain_name_start(c))
+        return scan_command_word(s, lexer, valid_symbols);
 
     if (c == '(' && valid_symbols[MACRO_BLOCK_OPEN]) {
         lexer->advance(lexer, false);
@@ -2725,9 +3328,10 @@ bool tree_sitter_cmd_external_scanner_scan(void *payload, TSLexer *lexer,
             lexer->result_symbol = BLOCK_CLOSE;
             return true;
         }
-        // Otherwise (depth 0, or a state that only admits a literal here) a `)` is
-        // literal text and does not change the block depth.
-        if (valid_symbols[RPAREN]) {
+        // With no block open a `)` is literal text. cmd ends every token at a
+        // `)` inside a block, so none is literal there, also where the grammar
+        // offers only the literal: `(goto x >nul) else (echo y)`.
+        if (s->depth == 0 && valid_symbols[RPAREN]) {
             lexer->advance(lexer, false);
             lexer->result_symbol = RPAREN;
             return true;

@@ -292,7 +292,8 @@ echo ok >%1,after
   (goto_statement
     (keyword)
     target: (label_reference
-      name: (label_name
+      name: (label_name)
+      (label_text
         (escape_sequence))))
   (command
     name: (command_name)

@@ -420,7 +420,6 @@ fn protected_metacharacters_remain_in_delayed_references() {
         ("(echo \"!ProgramFiles(x86)!\")\n", "!ProgramFiles(x86)!"),
         ("set \"x=!a&b!\"\n", "!a&b!"),
         ("set \"_path=!_path:\"Q=!\"\n", "!_path:\"Q=!"),
-        ("echo !x\"&y\"!\n", "!x\"&y\"!"),
     ] {
         let tree = parser()
             .parse(source, None)
@@ -508,10 +507,11 @@ fn caret_set_delayed_fragments_preserve_operator_and_bang_boundaries() {
         .expect("parser should return a tree");
     let root = tree.root_node();
     assert!(!root.has_error(), "{}", root.to_sexp());
-    assert_eq!(
-        node_sources(root, "delayed_variable", source),
-        ["!a\"b\"c!"]
+    assert!(
+        node_sources(root, "delayed_variable", source).is_empty(),
+        "a name has no double quote"
     );
+    assert_eq!(node_sources(root, "string", source), ["\"b\""]);
     assert_eq!(node_sources(root, "command_name", source), ["echo"]);
     assert_eq!(node_sources(root, "seq_list", source), [source.trim_end()]);
 }
@@ -924,7 +924,7 @@ fn else_remains_in_command_tails() {
         ("set x=else", "argument", "else"),
         ("set /p x=else", "argument", "else"),
         ("set /a else", "argument", "else"),
-        ("goto someone else", "label_name", "someone else"),
+        ("goto someone else", "label_text", "else"),
         ("call :helper else", "argument", "else"),
         ("echo first >nul else", "argument", "else"),
         ("echo first & echo someone else here", "argument", "else"),
@@ -1121,27 +1121,50 @@ fn for_binder_requires_a_source_separator_before_in() {
 
 #[test]
 fn goto_target_segments_do_not_include_removed_redirections() {
-    for (source, names, redirects) in [
-        ("goto foo>nul bar\n", vec!["foo", "bar"], vec![">nul"]),
-        ("goto foo 2>nul bar\n", vec!["foo", "bar"], vec!["2>nul"]),
+    for (source, names, texts, redirects) in [
+        ("goto foo>nul bar\n", vec!["foo"], vec!["bar"], vec![">nul"]),
+        (
+            "goto foo 2>nul bar\n",
+            vec!["foo"],
+            vec!["bar"],
+            vec!["2>nul"],
+        ),
         (
             "goto foo>nul bar>err baz\n",
-            vec!["foo", "bar", "baz"],
+            vec!["foo"],
+            vec!["bar", "baz"],
             vec![">nul", ">err"],
         ),
-        ("goto foo;ignored>nul more\n", vec!["foo"], vec![">nul"]),
-        ("goto foo;ignored 2>nul more\n", vec!["foo"], vec!["2>nul"]),
+        (
+            "goto foo;ignored>nul more\n",
+            vec!["foo"],
+            vec![";ignored", "more"],
+            vec![">nul"],
+        ),
+        (
+            "goto foo;ignored 2>nul more\n",
+            vec!["foo"],
+            vec![";ignored", "more"],
+            vec!["2>nul"],
+        ),
         (
             "goto foo;ignored>nul more 2>err end\n",
             vec!["foo"],
+            vec![";ignored", "more", "end"],
             vec![">nul", "2>err"],
         ),
         (
             "goto foo>nul ;ignored>err more\n",
             vec!["foo"],
+            vec![";ignored", "more"],
             vec![">nul", ">err"],
         ),
-        ("goto ::skip>nul later\n", vec![], vec![">nul"]),
+        (
+            "goto ::skip>nul later\n",
+            vec![],
+            vec![":skip", "later"],
+            vec![">nul"],
+        ),
     ] {
         let tree = parser()
             .parse(source, None)
@@ -1149,6 +1172,7 @@ fn goto_target_segments_do_not_include_removed_redirections() {
         let root = tree.root_node();
         assert!(!root.has_error(), "{source}: {}", root.to_sexp());
         assert_eq!(node_sources(root, "label_name", source), names);
+        assert_eq!(node_sources(root, "label_text", source), texts);
         assert_eq!(node_sources(root, "redirect_file", source), redirects);
         assert_eq!(node_sources(root, "label_reference", source).len(), 1);
     }
@@ -1227,13 +1251,13 @@ fn goto_quotes_preserve_outer_boundaries_and_source_spelling() {
         ),
         (
             "goto pre\"foo>bar\"post>nul tail\n",
-            vec!["pre\"foo>bar\"post", "tail"],
+            vec!["pre\"foo>bar\"post"],
             vec![">nul"],
             vec![],
         ),
         (
             "goto foo>nul \"bar&baz\"\n",
-            vec!["foo", "\"bar&baz\""],
+            vec!["foo"],
             vec![">nul"],
             vec![],
         ),

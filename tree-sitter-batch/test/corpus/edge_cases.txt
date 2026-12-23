@@ -217,7 +217,9 @@ echo.version(s) of the tool
 
 (program
   (command
-    name: (command_name
+    name: (command_name)
+    argument: (argument
+      (text)
       (text)
       (text)
       (text))
@@ -239,9 +241,7 @@ blank-line echo idiom inside a block
 (program
   (block
     (command
-      name: (command_name)
-      argument: (argument
-        (text)))))
+      name: (command_name))))
 
 ===========================================
 empty parens outside command-block position

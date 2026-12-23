@@ -1,6 +1,52 @@
 # VERSIONS.md — Grammar Manifest
 
-**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.30`**, which the moving tag `latest` follows (fork.13 to fork.30: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+**Publication model (2026-07-16):** the whole collection ships as a **single monorepo** — one grammar per top-level `tree-sitter-<lang>/` directory. Rust consumption: `<crate-name> = { git = "<monorepo-url>", tag = "v0.25.0-fork.2" }` — cargo locates the crate inside the repo by package name (crate names can differ from directory names; see the tables). The per-grammar tags listed below predate the monorepo merge; the authoritative tag is the monorepo-wide one — **latest: `v0.25.0-fork.31`**, which the moving tag `latest` follows (fork.13 to fork.31: see their sections below; `v0.25.0-fork.8` added Section I: 15 grammars — julia, fsharp (`tree-sitter-fsharp`, dual w/ LANGUAGE_SIGNATURE), perl (`ts-parser-perl`), powershell, elm, d, lua 0.5-line, md 0.5.3-line (dual block+inline), scss (modernized), prisma (`tree-sitter-prisma-io`), properties, jsonc-adjacent embedded-template (ERB/EJS), mustache, haml, commonlisp (`LANGUAGE_COMMONLISP`) — plus cmake and r regenerated to ABI 15, making the whole collection uniformly ABI 15; `v0.25.0-fork.7` added Section H: swift, nix, crystal, graphql; `v0.25.0-fork.6` = collision hardening: hcl C symbols renamed `tree_sitter_hcl`->`tree_sitter_hcl_ng` — same ast-grep latent collision as kotlin — and `links = "..."` keys added to both kotlin-ng and hcl so any future duplicate native symbol is a hard cargo error; `v0.25.0-fork.5` = fix set 2: kotlin C-symbol rename `tree_sitter_kotlin`->`tree_sitter_kotlin_ng` to end the link-time collision with crates.io `tree-sitter-kotlin-sg`; doxygen `///` support; sass `@each` bare comma-lists; neon comma-less multiline entities; `v0.25.0-fork.4` added Section G: zig, nim, dart; `v0.25.0-fork.3` = fix set: groovy named-args, vyper C scanner, abap LICENSE; `v0.25.0-fork.2` added the Section F crate-replacement forks; `v0.25.0-fork.1` = the original 48-grammar set). (Per-repo fork histories are archived locally, not published.)
+
+## fork.31 — Batch: signs after internal commands, text beside variables in names, `for /f` sets over several lines (2026-12-23, tag `v0.25.0-fork.31`)
+
+**Follow the newest release:** the tag `latest` always points at the newest fork tag; pin the fork tag for a fixed version.
+
+All changes are in Batch (`tree-sitter-batch`, crate `tree-sitter-cmd`).
+
+- **A sign ends the name of an internal command.** The signs are `.` `:` `/` `\` `+` `(` `[` `]`. ECHO skips its sign
+  and prints the rest, so the sign is an anonymous token and the text after it is the argument: `echo.`,
+  `echo:usage: tool`, `echo(text (in parens)`. After any other internal command the sign starts the first argument:
+  `cd..`, `cd\`, `dir/w`, `type.\notes.txt`. Before, the sign and the text up to the next blank were part of the
+  `command_name`. A backslash ends the name only when the command takes a path, so `start\run.cmd` stays one name, and
+  so does `echo.exe`. The name of a program that is one plain word is a leaf, with its signs (`tools/run`). A sign ends
+  the keywords `goto`, `call` and `set` too (`call.\x.cmd`).
+- **Plain text beside a variable in a name is a `text` node.** `tool%x%` holds `(text) (variable)`, `bin\run_%1.exe`
+  holds `(text) (parameter) (text)`. This holds for command names, for the names in `goto` and `call :label` targets,
+  and for the parts of a delayed reference with a percent reference inside (`!arr_%i%!`).
+- **`for /f` sets over several lines.** The quotes of the command or string can stand on any line of the set, and the
+  tree is the one of the same set on one line. A line break between the quotes separates words. A caret at a line end
+  works as outside a set. `^^^|` leaves a literal bar for the inner command line, so it is one `escape_sequence`, and so
+  is `^|` between `^"` quotes. A quote or a parenthesis inside `%name%` does not end the set (`%x:"=%`,
+  `%ProgramFiles(x86)%`). The option `useback` is read like `usebackq`, as in cmd.
+- **A label name ends at the first blank,** as cmd reads it, in the definition and in the target. The rest is
+  `label_text`: `:sub  what it does` defines `sub`, `goto sub now` jumps to `sub`. A label line with a trailing blank
+  was a `colon_comment` before. An expansion in the text after a target keeps its node.
+- **A loop variable ends before punctuation.** `%%~nf.out` is the variable `%%~nf` and the text `.out`, and
+  `%%ROOT%%\bin` ends in a `percent_literal` and the text `\bin`. Before, the sign was the name of the variable
+  (`%%~nf.`, `%%\`), and so was the closing quote in `for /f %%i in ('type %%~f')`. A letter, a digit, `#`, `@` or `*`
+  after the modifier letters is the name, as before.
+- **A block ends at its `)` after a redirection in SET too.** `if a==b (set x=1 >nul) else (goto y)` has its ELSE
+  branch. Before, `) else (goto y` was more text of the value.
+- **Also fixed:** `call` and `goto` without a target outside `(...)` and `call :sub:x` were ERRORs. `@` before the
+  command of a `for /f` set is a `quiet_statement`. Two bangs around a double quote are literal text
+  (`if exist "!a" md "!a"`), not one reference, and the words between them are read as usual. `set "x=!x:"=!"` has the
+  name and the operation of its reference. `%\n%` at the end of a macro line has its name.
+
+node-types: new anonymous tokens `.` `/` `\` `+` `[` `]`. `bare_goto` and `bare_call` gain `redirect` and stand wherever
+a command can. `substitution_pattern`, `substitution_replacement`, `substring_offset` and `substring_length` can hold
+`text`. The `command` of `for_command` can be a `quiet_statement`. `label_reference` has at most one `name`, since a
+redirection no longer splits it. Parse states 4,279 → 4,648, lexer states 241 → 248.
+
+**Checks:** corpus tests (421), `cargo build` and `cargo test`, generation from `grammar.js` byte for byte,
+`tree-sitter fuzz` with seeds 1 and 7, and real scripts against fork.30 (1,601 local ones and 994 of 38 public projects)
+with AddressSanitizer: 0 regressions, 5 files fixed, 0 sanitizer findings. Of the 20 files that still have an error, 10
+are REXX or OS/400 CL with a `.cmd` name, 7 hold a WSF or PowerShell script after the Batch part, and 3 have a broken
+statement. Parsing takes about 5% longer than with fork.30.
 
 ## fork.30 — TypeScript type assertions as destructuring targets (2026-12-21, tag `v0.25.0-fork.30`)
 

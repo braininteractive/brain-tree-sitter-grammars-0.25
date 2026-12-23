@@ -273,30 +273,27 @@ fn deleting_and_restoring_bodies_preserves_the_complete_cst() {
 }
 
 #[test]
-fn required_goto_and_call_targets_retain_recovery_state() {
+fn goto_and_call_without_a_target_end_at_their_line() {
+    // cmd accepts both. `call` sets ERRORLEVEL to 1, and `goto` ends the
+    // current call frame.
     let cases: &[(&[u8], &str)] = &[
-        (b"goto\necho tail\n", "ERROR"),
-        (b"call\necho tail\n", "ERROR"),
-        (b"goto >log\necho tail\n", "goto_statement"),
-        (b"call <input\necho tail\n", "call_statement"),
+        (b"goto\necho tail\n", "bare_goto"),
+        (b"call\necho tail\n", "bare_call"),
+        (b"goto >log\necho tail\n", "bare_goto"),
+        (b"call <input\necho tail\n", "bare_call"),
     ];
 
     for &(source, controller_kind) in cases {
-        let tree = parser().parse(source, None).expect("malformed parse");
+        let tree = parser().parse(source, None).expect("parse");
         let root = tree.root_node();
-        assert!(root.has_error(), "missing target parsed without recovery");
+        assert!(!root.has_error(), "{}", root.to_sexp());
         assert_eq!(root.named_child_count(), 2);
 
         let controller = root.named_child(0).expect("controller");
         let tail = root.named_child(1).expect("tail command");
         assert_eq!(controller.kind(), controller_kind);
-        assert!(
-            controller.has_error(),
-            "controller lost missing-target state"
-        );
         assert_eq!(controller.end_position().row, 0);
         assert_eq!(tail.kind(), "command");
         assert_eq!(tail.start_position().row, 1);
-        assert!(!tail.has_error(), "next-line command entered recovery");
     }
 }

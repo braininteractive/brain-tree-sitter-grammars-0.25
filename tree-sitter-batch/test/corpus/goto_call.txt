@@ -112,15 +112,16 @@ goto preserves redirections in source order
       target: (argument
         (text)))
     target: (label_reference
-      name: (label_name))
+      name: (label_name)
+      (label_text))
     redirect: (redirect_file
       operator: (redirect_operator)
       target: (argument
         (text)))))
 
-=========================================
-bare goto and call retain recovery state
-=========================================
+==============================
+goto and call without a target
+==============================
 
 goto
 call
@@ -129,18 +130,18 @@ echo tail
 ---
 
 (program
-  (ERROR
+  (bare_goto
     (keyword))
-  (ERROR
+  (bare_call
     (keyword))
   (command
     name: (command_name)
     argument: (argument
       (text))))
 
-=================================================
-redirection-only goto and call have missing targets
-=================================================
+======================================================
+goto and call without a target keep their redirections
+======================================================
 
 goto >log
 call <input
@@ -149,22 +150,18 @@ echo tail
 ---
 
 (program
-  (goto_statement
+  (bare_goto
     (keyword)
     redirect: (redirect_file
       operator: (redirect_operator)
       target: (argument
-        (text)))
-    target: (label_reference
-      (MISSING ":")))
-  (call_statement
+        (text))))
+  (bare_call
     (keyword)
     redirect: (redirect_file
       operator: (redirect_operator)
       target: (argument
-        (text)))
-    target: (argument
-      (MISSING text)))
+        (text))))
   (command
     name: (command_name)
     argument: (argument

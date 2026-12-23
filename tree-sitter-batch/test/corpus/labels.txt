@@ -72,7 +72,7 @@ goto foo>nul bar>err baz
         operator: (redirect_operator)
         target: (argument
           (text)))
-      name: (label_name)))
+      (label_text)))
   (goto_statement
     (keyword)
     target: (label_reference
@@ -82,7 +82,7 @@ goto foo>nul bar>err baz
         operator: (redirect_operator)
         target: (argument
           (text)))
-      name: (label_name)))
+      (label_text)))
   (goto_statement
     (keyword)
     target: (label_reference
@@ -91,12 +91,12 @@ goto foo>nul bar>err baz
         operator: (redirect_operator)
         target: (argument
           (text)))
-      name: (label_name)
+      (label_text)
       redirect: (redirect_file
         operator: (redirect_operator)
         target: (argument
           (text)))
-      name: (label_name))))
+      (label_text))))
 
 ============================================================
 GOTO ignored text continues around redirections

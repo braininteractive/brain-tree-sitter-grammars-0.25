@@ -127,11 +127,14 @@ call :Init &:# inline comment
 
 (program
   (label
-    name: (label_name))
+    name: (label_name)
+    (label_text))
   (label
-    name: (label_name))
+    name: (label_name)
+    (label_text))
   (label
-    name: (label_name))
+    name: (label_name)
+    (label_text))
   (seq_list
     left: (call_statement
       (keyword)

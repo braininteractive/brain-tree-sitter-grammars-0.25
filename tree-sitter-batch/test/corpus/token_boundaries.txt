@@ -578,10 +578,10 @@ for %%a in(x) do echo %%a
   (ERROR
     (keyword)
     (loop_variable_declaration)
-    (keyword)
-    (UNEXPECTED '('))
+    (keyword))
   (command
     name: (command_name
+      (text)
       (text))
     argument: (argument
       (text))
@@ -606,8 +606,7 @@ for %%a in (x) do(echo %%a)
     set: (for_set
       (argument
         (text)))
-    (keyword)
-    (UNEXPECTED '('))
+    (keyword))
   (command
     name: (command_name)
     argument: (argument
